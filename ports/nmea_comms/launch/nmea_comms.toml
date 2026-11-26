@@ -1,0 +1,21 @@
+# hypha launch units for the nmea_comms nodes: one unit for each node, its installed TOML file as
+# the only argument. Adjust the paths to the install prefix and the domain of the system.
+[[units]]
+name = "nmea_serial_node"
+exec = "/usr/local/bin/nmea_serial_node"
+args = ["/usr/local/share/hypha-ports/nmea_comms/nmea_serial_node.toml"]
+restart = "on-failure"
+restartDelaySeconds = 1.0
+
+[units.env]
+HYPHA_DOMAIN = "robot"
+
+[[units]]
+name = "nmea_socket_node"
+exec = "/usr/local/bin/nmea_socket_node"
+args = ["/usr/local/share/hypha-ports/nmea_comms/nmea_socket_node.toml"]
+restart = "on-failure"
+restartDelaySeconds = 1.0
+
+[units.env]
+HYPHA_DOMAIN = "robot"

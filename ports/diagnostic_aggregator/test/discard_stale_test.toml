@@ -1,0 +1,19 @@
+# The analyzers of test_discard_stale_not_published (discard_stale_not_published_analyzers.yaml).
+analyzer_names = ["my_stale_item_that_should_be_ignored"]
+
+[ports.inputs.diagnostics]
+topic = "/diagnostics"
+silence_ms = 5000
+
+[ports.outputs.diagnostics_agg]
+topic = "/diagnostics_agg"
+
+[ports.outputs.diagnostics_toplevel_state]
+topic = "/diagnostics_toplevel_state"
+
+[analyzers.my_stale_item_that_should_be_ignored]
+type = "GenericAnalyzer"
+path = "Nonexistent2"
+find_and_remove_prefix = ["nonexistent2"]
+discard_stale = true
+timeout = 5.0

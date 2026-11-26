@@ -1,0 +1,17 @@
+# nmea_socket_node: NMEA sentences read from the TCP clients go to /nmea_sentence, and each
+# sentence received on /nmea_sentence_out is written to every connected client.
+port = 29500                # the TCP port the node listens on
+frame_id = "navsat"         # frame_id of every published sentence
+
+[node]
+name = "nmea_socket_node"
+
+[ports.outputs.nmea_sentence]
+topic = "/nmea_sentence"
+
+[ports.inputs.nmea_sentence_out]
+topic = "/nmea_sentence_out"
+
+[log]
+level = "info"
+console = true

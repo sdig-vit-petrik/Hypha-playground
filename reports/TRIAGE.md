@@ -56,35 +56,47 @@ installed; `imu_filter_madgwick` does not link until the tf2 row of #205 is deci
 | default-constructed Node fails without saying why | reproduced, accepted | #209 |
 | two inputs of different types share one port table | accepted | #209 |
 
-## Port queue
-
-Batch 2 (Hypha `f8572bf`): `twist_mux` and `imu_filter_madgwick` re-ported, `velodyne_driver` new.
-
-Next, in order: `diagnostic_aggregator` (settles the diagnostics-publisher finding), a Livox
-driver and a Hesai driver (owner's request, 2026-11-26; each needs its vendor SDK checked:
-licence, whether it builds without ROS and on this machine), a GNSS NMEA driver (owner's request; the usual
-`nmea_navsat_driver` is Python, which the guide does not cover, so the candidates are the
-C++ `nmea_comms` for serial and TCP sentences, or `ublox`), `robot_localization`.
-Waiting: `map_server` (native services, Hypha #132; SDL 1.2 image library not available
-here), `socketcan_bridge` (Linux only).
-
-## Batch 2 (Hypha `f8572bf`)
+## Batch 3 (ports built against the SDK of `f8572bf`; Hypha develop moved to `de52cd7` meanwhile)
 
 | Report | Finding | Decision | Hypha issue |
 |---|---|---|---|
-| twist_mux | an ApplicationNode input has no age verdict (BLOCKER) | accepted, raised to P1 | #206 |
-| twist_mux | ugly: one functor per input, bind passes the message only | accepted | #213 |
-| twist_mux | no recipe for N subscriptions from a list; port names unique per direction | accepted | #205 |
-| twist_mux | second Node refused; queue size 1; checked publish(); diagnostics | duplicates | #208, #210, #213, #217 |
-| imu_filter_madgwick | ugly: stamp matching pairs only within one step (half the outputs lost) | accepted, raised to P2 | #207 |
-| imu_filter_madgwick | StepHarness leaves optional ports disabled | accepted | #215 |
-| imu_filter_madgwick | tf2::convert; perStep(2); which time step restarts; own transform at the same stamp | accepted | #205 |
-| velodyne_driver | invalid [log] table or node name exits 70 (DEFECT) | reproduced, accepted | #216 |
-| velodyne_driver | no diagnostics publisher (third port) | accepted as a decision to take | #217 |
-| velodyne_driver | a worker blocked in its read cannot be stopped | accepted as a guide row | #205 |
-| velodyne_driver | ugly: no RosTime from seconds or nanoseconds | accepted | #213 |
-| velodyne_driver | ugly: replay pacing is a hand-written sleep | rejected: pacing a file replay is the driver's own logic | |
-| velodyne_driver | comments of removed glue; tf_prefix; growable payload bound; startup_exit_code.cmake not installed | accepted | #205 |
+| diagnostic_aggregator | no measure of the input-to-output time of a node | accepted | #232 |
+| diagnostic_aggregator | arrays cannot sit in a table list; no scalar-or-list reader; `param validate` passes a file the node refuses | accepted as a decision to take | #234 |
+| diagnostic_aggregator | what an aggregator needs; `~/state` cannot feed it | evidence added | #217 |
+| diagnostic_aggregator | queue of 32 per step against ROS 1000 (1044 dropped at 100 Hz) | accepted as a guide row: `perStep` for one period | #205 |
+| diagnostic_aggregator | per-name staleness of one topic has no port limit | rejected: the per-item timeout is the aggregator's logic | |
+| diagnostic_aggregator | ugly: an item's age starts at the step that reads it | accepted as a guide row (the send time accessor) | #205 |
+| diagnostic_aggregator | ugly: no assertion macro; WARN_COND; MODULE_INIT in a header; an unread key; list readers | accepted | #205 |
+| diagnostic_aggregator | ugly: constructors stamp with the placeholder clock under simulated time | evidence added | #213 |
+| hesai_lidar | publishing from a thread the node does not own; ugly: its own hand-over class | accepted as a decision to take | #233 |
+| hesai_lidar | no sizing rule for a cloud of unknown point count; `fromSec`; `config().ignore()` | accepted | #205, #213 |
 
-Owner decisions asked by the ports, not taken here: `silence_ms` = 1000 for the IMU and the
-magnetometer; no output on a missing or stale IMU.
+Not Hypha: the Hesai SDK does not build on macOS arm64 (`htobe32`, `TCGETS2`, `CBAUD`); the
+port moves to the Linux container. Owner decision asked by `diagnostic_aggregator`: the
+response to a missing or stale `/diagnostics` (the port ignores the verdict, as ROS does).
+
+## Hypha changes from this loop
+
+Merged: #204, #179, #198, #205 (two passes), #216, #219, #206 (the multi-trigger cycle).
+Open: #226 (draft: a trigger step's arrivals on host time, #207), #230 (port-table keys, #220).
+Not planned: #224 (one clock); in its place #227 (clock domains as types), #228, #229.
+Filed and open: #132, #178, #207, #208, #209, #210, #213, #215, #217, #222, #231, #232, #233, #234.
+
+## Port queue
+
+Batch 2 (Hypha `f8572bf`): `twist_mux` and `imu_filter_madgwick` re-ported, `velodyne_driver` new.
+Batch 3: `diagnostic_aggregator` (ported), the Hesai driver (blocked on macOS, to the container), `nmea_comms` (running).
+
+Next, from `reports/vet-drivers.md`:
+- **Livox HAP** (owner, 2026-11-26: the HAP must be supported): `livox_ros_driver2` with
+  Livox-SDK2. The first-generation driver, the only one with a file replay, does not cover
+  the HAP. The second has no replay path, so a test without the lidar needs a recorded
+  capture of a HAP or a simulated source of the SDK2 protocol.
+- **Hesai:** `HesaiLidar_ROS_2.0` (its SDK has no ROS includes and reads pcap itself).
+- **GNSS NMEA:** `nmea_comms` (C++, NMEA text over serial and TCP; it does not decode
+  sentences into fixes and has no LICENSE file).
+- `robot_localization`.
+
+Waiting: `twist_mux` re-port as a cycle (Hypha #206 merged, #220 pending), `map_server`
+(native services, Hypha #132; SDL 1.2 image library not available here; buildable in the
+`ros:noetic` container), `socketcan_bridge` (Linux only; buildable in a container).

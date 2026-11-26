@@ -1,0 +1,19 @@
+# The analyzers of test_expected_stale (expected_stale_analyzers.yaml).
+analyzer_names = ["my_path"]
+
+[ports.inputs.diagnostics]
+topic = "/diagnostics"
+silence_ms = 5000
+
+[ports.outputs.diagnostics_agg]
+topic = "/diagnostics_agg"
+
+[ports.outputs.diagnostics_toplevel_state]
+topic = "/diagnostics_toplevel_state"
+
+[analyzers.my_path]
+type = "GenericAnalyzer"
+path = "My Path"
+discard_stale = true
+expected = ["expected1", "expected2", "expected3", "expected4", "expected5"]
+startswith = ["startsw"]

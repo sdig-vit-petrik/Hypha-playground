@@ -1,0 +1,11 @@
+# The hypha launch unit of diagnostic_aggregator: the installed binary, with its installed
+# parameter file as the only argument. The paths are those of a deployment; change them there.
+[[units]]
+name = "diagnostic_aggregator"
+exec = "/opt/hypha/bin/aggregator_node"
+args = ["/etc/hypha/diagnostic_aggregator.toml"]
+restart = "on-failure"
+restartDelaySeconds = 1.0
+
+[units.env]
+HYPHA_DOMAIN = "robot"

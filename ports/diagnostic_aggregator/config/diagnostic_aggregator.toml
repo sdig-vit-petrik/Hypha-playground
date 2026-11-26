@@ -1,0 +1,26 @@
+# The parameter file of diagnostic_aggregator. The analyzers are the tables under [analyzers],
+# one for each name in analyzer_names; see inc/diagnostic_aggregator/aggregator.h for the rest.
+
+base_path = ""
+other_as_errors = false
+analyzer_names = ["motors"]
+
+[cycle]
+rate_hz = 1.0
+
+[analyzers.motors]
+type = "GenericAnalyzer"
+path = "Motors"
+contains = ["motor"]
+
+# /diagnostics is many publishers; no single publisher's silence is a fault of the aggregator.
+# An input silent for this long is only shown on ~/state: the report goes on as in ROS.
+[ports.inputs.diagnostics]
+topic = "/diagnostics"
+silence_ms = 5000
+
+[ports.outputs.diagnostics_agg]
+topic = "/diagnostics_agg"
+
+[ports.outputs.diagnostics_toplevel_state]
+topic = "/diagnostics_toplevel_state"

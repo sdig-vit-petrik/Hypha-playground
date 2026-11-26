@@ -1,16 +1,16 @@
 # Compare with ROS 1: imu_filter_madgwick
 
-**Preliminary: host under load.** The 1 minute load average of the host at the start of the four runs was: ROS 1 paced 14.32, ROS 1 full 13.13, Hypha paced 14.29, Hypha full 9.23 (a final measurement needs every run below 4). Read the timing and CPU numbers as an order of magnitude, not as a result.
+**Preliminary: host under load.** The 1 minute load average of the host at the start of the four runs was: ROS 1 paced 53.57, ROS 1 full 20.19, Hypha paced 32.65, Hypha full 13.45 (a final measurement needs every run below 4). Read the timing and CPU numbers as an order of magnitude, not as a result.
 
-Run on 2026-11-26T21:13:43Z. Load average (1, 5, 15 minutes) of the Docker VM when each container started: ROS 1 paced 1.91 2.12 1.46, ROS 1 full 0.63 1.69 1.36, Hypha paced 1.14 1.90 1.41, Hypha full 0.41 1.52 1.31.
+Run on 2026-11-26T22:42:13Z. Load average (1, 5, 15 minutes) of the Docker VM when each container started: ROS 1 paced 4.53 6.15 6.63, ROS 1 full 2.36 5.21 6.27, Hypha paced 3.64 5.76 6.48, Hypha full 1.37 4.65 6.04.
 
 ## Setup
 
 |  | ROS 1 | Hypha |
 |---|---|---|
-| node | released package `ros-noetic-imu-filter-madgwick 1.2.7-1focal.20250521.003233` (`ros:noetic`, Ubuntu 20.04) | the port, built from source against the SDK of commit `ca3c34213201` |
+| node | released package `ros-noetic-imu-filter-madgwick 1.2.7-1focal.20250521.003233` (`ros:noetic`, Ubuntu 20.04) | the port, built from source against the SDK of commit `a5c7cfdca960` |
 | image | `sha256:fd20dae2eade` | `ghcr.io/sdig-vit-petrik/hypha-builder:7e0b6c31bec7-arm64` (Ubuntu 26.04) |
-| command | `/opt/ros/noetic/lib/imu_filter_madgwick/imu_filter_node __name:=imu_filter_node _gain:=0.1 _zeta:=0.0 _mag_bias_x:=0.0 _mag_bias_y:=0.0 _mag_bias_z:=0.0 _orientation_stddev:=0.0 _stateless:=false _reverse_tf:=false _fixed_frame:=odom _world_frame:=enu _remove_gravity_vector:=false _yaw_offset:=0.0 _declination:=0.0 _constant_dt:=0.0 _time_jump_threshold:=0.0 _use_mag:=true _publish_tf:=true _publish_debug_topics:=false ` | `/sdk/ca3c342132018dfb519e1e3580607d6b34dfa47d/playground/build/imu_filter_madgwick/imu_filter_node /repo/ports/imu_filter_madgwick/config/imu_filter_madgwick.toml` |
+| command | `/opt/ros/noetic/lib/imu_filter_madgwick/imu_filter_node __name:=imu_filter_node _gain:=0.1 _zeta:=0.0 _mag_bias_x:=0.0 _mag_bias_y:=0.0 _mag_bias_z:=0.0 _orientation_stddev:=0.0 _stateless:=false _reverse_tf:=false _fixed_frame:=odom _world_frame:=enu _remove_gravity_vector:=false _yaw_offset:=0.0 _declination:=0.0 _constant_dt:=0.0 _time_jump_threshold:=0.0 _use_mag:=true _publish_tf:=true _publish_debug_topics:=false ` | `/sdk/a5c7cfdca960ad94b8aa8524e79c4da627aef459/playground/build/imu_filter_madgwick/imu_filter_node /repo/ports/imu_filter_madgwick/config/imu_filter_madgwick.toml` |
 
 Host: Darwin 27.2.0 arm64. Docker: Docker Desktop, 10 CPUs, 8214851584 bytes, aarch64. The node runs on VM CPUs 2,3, the probe (and `roscore` on the ROS 1 side) on 4,5; each container may use both sets. Input: 30 s of the same synthetic IMU and magnetometer sequence (seed 1), replayed at 10 Hz (paced runs) and 200 Hz (full runs), the same input file for both sides.
 
@@ -88,69 +88,70 @@ Largest difference of all fields: 2.104e-05 (`orientation_x`, stamp_ns 170000000
 
 | output | ROS 1 | Hypha | both | ROS 1 only | Hypha only |
 |---|---|---|---|---|---|
-| /imu/data | 5989 | 6000 | 5989 | 0 | 11 |
-| /tf | 5989 | 6000 | 5989 | 0 | 11 |
+| /imu/data | 5993 | 6000 | 5993 | 0 | 7 |
+| /tf | 5993 | 6000 | 5993 | 0 | 7 |
 
 `/imu/data` on ROS 1 only: 0 rows.
 
-`/imu/data` on Hypha only: 11 rows, input rows [331, 906, 4994, 4995, 5519, 5520, 5521, 5991, 5992, 5993] and more.
+`/imu/data` on Hypha only: 7 rows, input rows [687, 5558, 5559, 5560, 5561, 5562, 5563].
 
 | field | largest absolute difference | at stamp_ns | note |
 |---|---|---|---|
-| orientation_x | 6.548e-04 | 1700000027610000000 | up to sign; sign flipped at 0 stamps |
-| orientation_y | 1.508e-03 | 1700000029975000000 | up to sign; sign flipped at 0 stamps |
-| orientation_z | 7.126e-04 | 1700000029975000000 | up to sign; sign flipped at 0 stamps |
-| orientation_w | 1.146e-03 | 1700000027610000000 | up to sign; sign flipped at 0 stamps |
-| tf_rotation_x | 6.548e-04 | 1700000027610000000 | up to sign; sign flipped at 0 stamps |
-| tf_rotation_y | 1.508e-03 | 1700000029975000000 | up to sign; sign flipped at 0 stamps |
-| tf_rotation_z | 7.126e-04 | 1700000029975000000 | up to sign; sign flipped at 0 stamps |
-| tf_rotation_w | 1.146e-03 | 1700000027610000000 | up to sign; sign flipped at 0 stamps |
-| orientation_covariance_0 | 0.000e+00 | 1700000021710000000 | exactly equal at 5989 of 5989 stamps |
-| orientation_covariance_1 | 0.000e+00 | 1700000021710000000 | exactly equal at 5989 of 5989 stamps |
-| orientation_covariance_2 | 0.000e+00 | 1700000021710000000 | exactly equal at 5989 of 5989 stamps |
-| orientation_covariance_3 | 0.000e+00 | 1700000021710000000 | exactly equal at 5989 of 5989 stamps |
-| orientation_covariance_4 | 0.000e+00 | 1700000021710000000 | exactly equal at 5989 of 5989 stamps |
-| orientation_covariance_5 | 0.000e+00 | 1700000021710000000 | exactly equal at 5989 of 5989 stamps |
-| orientation_covariance_6 | 0.000e+00 | 1700000021710000000 | exactly equal at 5989 of 5989 stamps |
-| orientation_covariance_7 | 0.000e+00 | 1700000021710000000 | exactly equal at 5989 of 5989 stamps |
-| orientation_covariance_8 | 0.000e+00 | 1700000021710000000 | exactly equal at 5989 of 5989 stamps |
-| angular_velocity_x | 0.000e+00 | 1700000021710000000 | exactly equal at 5989 of 5989 stamps |
-| angular_velocity_y | 0.000e+00 | 1700000021710000000 | exactly equal at 5989 of 5989 stamps |
-| angular_velocity_z | 0.000e+00 | 1700000021710000000 | exactly equal at 5989 of 5989 stamps |
-| linear_acceleration_x | 0.000e+00 | 1700000021710000000 | exactly equal at 5989 of 5989 stamps |
-| linear_acceleration_y | 0.000e+00 | 1700000021710000000 | exactly equal at 5989 of 5989 stamps |
-| linear_acceleration_z | 0.000e+00 | 1700000021710000000 | exactly equal at 5989 of 5989 stamps |
+| orientation_x | 2.352e-02 | 1700000023410000000 | up to sign; sign flipped at 0 stamps |
+| orientation_y | 8.129e-03 | 1700000023410000000 | up to sign; sign flipped at 0 stamps |
+| orientation_z | 2.469e-03 | 1700000025305000000 | up to sign; sign flipped at 0 stamps |
+| orientation_w | 8.231e-03 | 1700000023410000000 | up to sign; sign flipped at 0 stamps |
+| tf_rotation_x | 2.352e-02 | 1700000023410000000 | up to sign; sign flipped at 0 stamps |
+| tf_rotation_y | 8.129e-03 | 1700000023410000000 | up to sign; sign flipped at 0 stamps |
+| tf_rotation_z | 2.469e-03 | 1700000025305000000 | up to sign; sign flipped at 0 stamps |
+| tf_rotation_w | 8.231e-03 | 1700000023410000000 | up to sign; sign flipped at 0 stamps |
+| orientation_covariance_0 | 0.000e+00 | 1700000021710000000 | exactly equal at 5993 of 5993 stamps |
+| orientation_covariance_1 | 0.000e+00 | 1700000021710000000 | exactly equal at 5993 of 5993 stamps |
+| orientation_covariance_2 | 0.000e+00 | 1700000021710000000 | exactly equal at 5993 of 5993 stamps |
+| orientation_covariance_3 | 0.000e+00 | 1700000021710000000 | exactly equal at 5993 of 5993 stamps |
+| orientation_covariance_4 | 0.000e+00 | 1700000021710000000 | exactly equal at 5993 of 5993 stamps |
+| orientation_covariance_5 | 0.000e+00 | 1700000021710000000 | exactly equal at 5993 of 5993 stamps |
+| orientation_covariance_6 | 0.000e+00 | 1700000021710000000 | exactly equal at 5993 of 5993 stamps |
+| orientation_covariance_7 | 0.000e+00 | 1700000021710000000 | exactly equal at 5993 of 5993 stamps |
+| orientation_covariance_8 | 0.000e+00 | 1700000021710000000 | exactly equal at 5993 of 5993 stamps |
+| angular_velocity_x | 0.000e+00 | 1700000021710000000 | exactly equal at 5993 of 5993 stamps |
+| angular_velocity_y | 0.000e+00 | 1700000021710000000 | exactly equal at 5993 of 5993 stamps |
+| angular_velocity_z | 0.000e+00 | 1700000021710000000 | exactly equal at 5993 of 5993 stamps |
+| linear_acceleration_x | 0.000e+00 | 1700000021710000000 | exactly equal at 5993 of 5993 stamps |
+| linear_acceleration_y | 0.000e+00 | 1700000021710000000 | exactly equal at 5993 of 5993 stamps |
+| linear_acceleration_z | 0.000e+00 | 1700000021710000000 | exactly equal at 5993 of 5993 stamps |
 
 Text fields that differ: `frame_id` at 0 stamps, `tf_frames` at 0 stamps.
 
-Largest difference of all fields: 1.508e-03 (`orientation_y`, stamp_ns 1700000029975000000). Compared: 5989 stamps of `/imu/data`, 5989 of `/tf`.
+Largest difference of all fields: 2.352e-02 (`orientation_x`, stamp_ns 1700000023410000000). Compared: 5993 stamps of `/imu/data`, 5993 of `/tf`.
 
 ## Performance (200 Hz, full run)
 
 |  | ROS 1 | Hypha |
 |---|---|---|
-| input rate | 199.91 Hz | 199.98 Hz |
-| output rate | 199.55 Hz | 199.98 Hz |
-| outputs / inputs | 5989 / 6000 | 6000 / 6000 |
-| latency min | 0.188 ms | 0.042 ms |
-| latency median | 0.981 ms | 0.236 ms |
-| latency p99 | 5.800 ms | 3.129 ms |
-| latency worst | 55.999 ms | 48.853 ms |
-| CPU of the node, mean | 8.2 % of one CPU | 3.2 % of one CPU |
-| CPU of the node, max of 1 s samples | 10.9 % of one CPU | 4.9 % of one CPU |
+| input rate | 199.98 Hz | 200.00 Hz |
+| output rate | 199.75 Hz | 200.01 Hz |
+| outputs / inputs | 5993 / 6000 | 6000 / 6000 |
+| latency min | 0.176 ms | 0.044 ms |
+| latency median | 0.958 ms | 0.220 ms |
+| latency p99 | 5.566 ms | 2.572 ms |
+| latency worst | 33.351 ms | 16.681 ms |
+| CPU of the node, mean | 7.8 % of one CPU | 2.9 % of one CPU |
+| CPU of the node, max of 1 s samples | 8.9 % of one CPU | 5.9 % of one CPU |
 | resident memory, mean | 12.3 MB | 10.6 MB |
-| resident memory, max | 12.4 MB | 10.7 MB |
-| samples lost (sent, no `/imu/data`) | 11 (0.18 %) | 0 (0.00 %) |
-| samples sent in a burst (< 1 ms after the one before) | 133 | 218 |
+| resident memory, max | 12.3 MB | 10.6 MB |
+| samples lost (sent, no `/imu/data`) | 7 (0.12 %) | 0 (0.00 %) |
+| samples sent in a burst (< 1 ms after the one before) | 97 | 84 |
 | lost samples that were sent in a burst | 6 | 0 |
 
 Node log of the full run (what the node itself printed):
 
-- ROS 1: 7 lines, 0 with warn, error or fatal.
+- ROS 1: 10 lines, 1 with warn, error or fatal:
+  - `[WARN] [1795733030.948649500]: Detected jump back in time of 0.0 s. Resetting IMU filter.`
 - Hypha: 18 lines, 3 with warn, error or fatal:
-  - `[2026-11-26T21:15:31.251Z] [WARN] [hypha/transport] hypha_iceoryx2: the data service is in use by another endpoint, attempt 1: PublishSubscribeCreateError(AlreadyExists)`
-  - `[2026-11-26T21:16:03.351Z] [WARN] [hypha] hypha: cycle 'imu_filter_node' input 'imu_raw' (/imu/data_raw) is stale: newest sample is 1004 ms old, silence_ms = 1000`
-  - `[2026-11-26T21:16:03.352Z] [WARN] [hypha] hypha: cycle 'imu_filter_node' input 'mag' (/imu/mag) is stale: newest sample is 1004 ms old, silence_ms = 1000`
+  - `[2026-11-26T22:44:03.258Z] [WARN] [hypha] hypha: cycle 'imu_filter_node' input 'imu_raw' (/imu/data_raw) never arrived: no sample for 1001 ms, silence_ms = 1000`
+  - `[2026-11-26T22:44:34.263Z] [WARN] [hypha] hypha: cycle 'imu_filter_node' input 'imu_raw' (/imu/data_raw) is stale: newest sample is 1006 ms old, silence_ms = 1000`
+  - `[2026-11-26T22:44:34.264Z] [WARN] [hypha] hypha: cycle 'imu_filter_node' input 'mag' (/imu/mag) is stale: newest sample is 1006 ms old, silence_ms = 1000`
 
 ## Method and limits
 

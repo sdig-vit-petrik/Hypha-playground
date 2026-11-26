@@ -1,0 +1,28 @@
+# The analyzers of test_loader (all_basic_analyzers.yaml). The ignored analyzer keeps its
+# path, which IgnoreAnalyzer never reads: unused lists it, so the start does not refuse it.
+analyzer_names = ["prefix1", "prefix2", "prefix3", "prefix4"]
+unused = ["analyzers.prefix4.path"]
+
+[analyzers.prefix1]
+type = "GenericAnalyzer"
+path = "First"
+remove_prefix = ["prefix1"]
+find_and_remove_prefix = ["find1_items"]
+startswith = ["pref1"]
+contains = ["contains1a", "contains1b"]
+name = ["name1"]
+expected = ["prefix1: expected1a", "prefix1: expected1b", "prefix1: expected1c", "prefix1: expected1d"]
+
+[analyzers.prefix2]
+type = "GenericAnalyzer"
+path = "Second"
+contains = ["contain2a", "contain2b"]
+
+[analyzers.prefix3]
+type = "DiscardAnalyzer"
+path = "Third"
+contains = ["nocontains"]
+
+[analyzers.prefix4]
+type = "IgnoreAnalyzer"
+path = "Fourth"

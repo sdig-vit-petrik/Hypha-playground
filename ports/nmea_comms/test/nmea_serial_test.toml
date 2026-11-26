@@ -1,0 +1,13 @@
+# The parameters of the serial tests: the device is the pseudo-terminal the test opens.
+port = "${NMEA_COMMS_TEST_PORT}"
+baud = 115200
+frame_id = "navsat"
+
+[node]
+name = "nmea_serial_node"
+
+[ports.outputs.nmea_sentence]
+topic = "/nmea_sentence"
+
+[ports.inputs.nmea_sentence_out]
+topic = "/nmea_sentence_out"

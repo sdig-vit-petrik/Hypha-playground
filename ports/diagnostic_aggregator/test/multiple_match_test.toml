@@ -1,0 +1,23 @@
+# The analyzers of test_multiple_match (multiple_match_analyzers.yaml).
+analyzer_names = ["my_path", "other_path"]
+
+[ports.inputs.diagnostics]
+topic = "/diagnostics"
+silence_ms = 5000
+
+[ports.outputs.diagnostics_agg]
+topic = "/diagnostics_agg"
+
+[ports.outputs.diagnostics_toplevel_state]
+topic = "/diagnostics_toplevel_state"
+
+[analyzers.my_path]
+type = "GenericAnalyzer"
+path = "Header1"
+expected = ["multi"]
+startswith = ["Something"]
+
+[analyzers.other_path]
+type = "GenericAnalyzer"
+path = "Header2"
+expected = ["multi"]
