@@ -1,5 +1,8 @@
 #pragma once
 
+#include <algorithm>
+#include <array>
+#include <chrono>
 #include <condition_variable>
 #include <cstddef>
 #include <deque>
@@ -7,16 +10,21 @@
 #include <optional>
 #include <stdexcept>
 #include <utility>
+#include <variant>
 
 namespace hesai_lidar {
 
-// The bounded FIFO between the vendor SDK's threads (push) and the worker that owns the
-// publishers (pop). Shape of CloudHandover in examples/sensor_pipeline/src/cloud_processor.cpp:
-// one mutex guards every member, one condition variable wakes the worker.
-template <typename T>
+// The bounded FIFO between threads the node does not run (push) and the worker that owns the
+// publishers (pop). It carries one of several kinds of message, in arrival order. Each kind
+// has its own depth: a kind at its depth drops its oldest message, so a burst of small
+// messages never pushes a point cloud out. One mutex guards every member; the condition
+// variable wakes the worker.
+template <typename... Kinds>
 class Handover
 {
   public:
+    using Item = std::variant<Kinds...>;
+
     explicit Handover(std::size_t depth) : depth_(depth)
     {
         if (depth == 0U) {
@@ -24,37 +32,49 @@ class Handover
         }
     }
 
-    // Any SDK thread. Never waits: a full queue drops its oldest item and counts it.
-    void push(T item)
+    // Any thread. Never waits.
+    // @return True when the kind was at its depth and its oldest message was dropped.
+    bool push(Item item)
     {
+        bool displaced = false;
         {
             const std::lock_guard<std::mutex> lock(this->mutex_);
-            const bool                        full = this->items_.size() >= this->depth_;
+            const std::size_t                 kind = item.index();
+            const bool                        full = this->queued_[kind] >= this->depth_;
             if (full) {
-                this->items_.pop_front();
+                const auto oldest = std::ranges::find_if(
+                    this->items_, [kind](const Item& queued) { return queued.index() == kind; }
+                );
+                this->items_.erase(oldest);
+                --this->queued_[kind];
                 ++this->dropped_;
+                displaced = true;
             }
             this->items_.push_back(std::move(item));
+            ++this->queued_[kind];
         }
         this->wake_.notify_one();
+        return displaced;
     }
 
-    // Worker. Waits for an item. Empty only once stop() was called and the queue is drained.
-    std::optional<T> pop()
+    // Worker. Waits up to @p timeout for a message.
+    // @return Empty when the time ran out, and after stop() once the queue is drained.
+    std::optional<Item> popFor(std::chrono::milliseconds timeout)
     {
         std::unique_lock<std::mutex> lock(this->mutex_);
-        while (this->items_.empty()) {
-            if (this->stopping_) {
-                return std::nullopt;
-            }
-            this->wake_.wait(lock);
+        this->wake_.wait_for(lock, timeout, [this] {
+            return !this->items_.empty() || this->stopping_;
+        });
+        if (this->items_.empty()) {
+            return std::nullopt;
         }
-        T item = std::move(this->items_.front());
+        Item item = std::move(this->items_.front());
         this->items_.pop_front();
+        --this->queued_[item.index()];
         return item;
     }
 
-    // Any thread. The worker drains what is queued, then its pop() returns empty.
+    // Any thread. The worker drains what is queued; popFor() then returns empty at once.
     void stop()
     {
         {
@@ -64,7 +84,14 @@ class Handover
         this->wake_.notify_all();
     }
 
-    // Items dropped because the queue was full.
+    // True after stop().
+    bool stopped() const
+    {
+        const std::lock_guard<std::mutex> lock(this->mutex_);
+        return this->stopping_;
+    }
+
+    // Messages dropped because their kind was at its depth, all kinds together.
     std::size_t dropped() const
     {
         const std::lock_guard<std::mutex> lock(this->mutex_);
@@ -72,12 +99,13 @@ class Handover
     }
 
   private:
-    std::size_t             depth_;
-    mutable std::mutex      mutex_;
-    std::condition_variable wake_;
-    std::deque<T>           items_;
-    std::size_t             dropped_ = 0U;
-    bool                    stopping_ = false;
+    std::size_t                               depth_;
+    mutable std::mutex                        mutex_;
+    std::condition_variable                   wake_;
+    std::deque<Item>                          items_;
+    std::array<std::size_t, sizeof...(Kinds)> queued_{};
+    std::size_t                               dropped_ = 0U;
+    bool                                      stopping_ = false;
 };
 
 }  // namespace hesai_lidar

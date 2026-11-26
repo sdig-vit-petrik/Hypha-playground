@@ -1,0 +1,41 @@
+# The driver node on the synthetic PandarXT-32 capture of test/make_xt32_pcap.py, at the rate of
+# the sensor. The paths come from the environment of the test. Every test_driver.cpp case changes
+# some of these lines.
+source_type = 2
+use_gpu = false
+frame_start_azimuth = 0
+thread_num = 1
+enable_packet_loss_tool = true
+frame_id = "hesai_lidar"
+handover_depth = 10
+cloud_max_bytes = 1_800_000
+pcap_end_wait_s = 1
+
+[node]
+name = "hesai_ros_driver_node"
+
+[pcap_type]
+pcap_path = "${HESAI_TEST_PCAP}"
+correction_file_path = "${HESAI_TEST_DIR}/data/PandarXT_Angle_Correction_File.csv"
+firetimes_path = "${HESAI_TEST_DIR}/data/PandarXT_Firetime_Correction_File.csv"
+pcap_play_synchronization = true
+pcap_play_in_loop = false
+play_rate_ = 1.0
+
+[ports.outputs.points]
+topic = "/lidar_points"
+[ports.outputs.imu]
+topic = ""
+[ports.outputs.packet_loss]
+topic = "/lidar_packets_loss"
+[ports.outputs.packets]
+topic = ""
+[ports.outputs.every_packet]
+topic = ""
+[ports.outputs.ptp]
+topic = ""
+[ports.outputs.correction]
+topic = ""
+
+[log]
+level = "info"

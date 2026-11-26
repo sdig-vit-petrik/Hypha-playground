@@ -1,0 +1,43 @@
+# twist_mux: the inputs of config/twist_mux_topics.yaml and config/twist_mux_locks.yaml, and
+# the output of launch/twist_mux.launch (cmd_vel_out remapped to twist_mux/cmd_vel).
+#
+# One table per input. A velocity input's silence_ms is the ROS timeout (in ms), and it is
+# required. A lock with no silence_ms never expires (timeout 0.0 in ROS). The priority is in
+# [0, 255]: the higher the more priority over the other inputs.
+
+# Velocity inputs (geometry_msgs/Twist).
+[ports.inputs.navigation]
+topic = "/nav_vel"
+silence_ms = 500
+priority = 10
+
+[ports.inputs.joystick]
+topic = "/joy_vel"
+silence_ms = 500
+priority = 100
+
+[ports.inputs.keyboard]
+topic = "/key_vel"
+silence_ms = 500
+priority = 90
+
+[ports.inputs.tablet]
+topic = "/tab_vel"
+silence_ms = 500
+priority = 100
+
+# Locks (std_msgs/Bool). The joystick lock is named joystick_lock: joystick is the velocity.
+[ports.inputs.pause]
+topic = "/pause_navigation"
+priority = 100                # same as joystick control, so it does not block it
+
+[ports.inputs.loop_closure]
+topic = "/stop_closing_loop"
+priority = 200
+
+[ports.inputs.joystick_lock]
+topic = "/joy_priority"
+priority = 100
+
+[ports.outputs.cmd_vel_out]
+topic = "/twist_mux/cmd_vel"

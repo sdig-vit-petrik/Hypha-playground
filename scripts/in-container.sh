@@ -1,0 +1,54 @@
+#!/usr/bin/env bash
+# usage: in-container.sh <port> [command...]
+#
+# Builds the Hypha SDK of HYPHA_COMMIT into the Docker volume hypha-playground-sdk (first run
+# only; /sdk/<commit>/done marks it), builds ports/<port> against it there (compare/hypha/
+# build-port.sh), and runs <command> in the builder container with a 2 GB /dev/shm and a
+# writable /tmp/iceoryx2. In the command, $SDK is /sdk/<commit>, $PORT_BUILD the port's build
+# directory and /work (build/in-container/<port> on the host) a writable directory.
+#
+# For a port whose dependencies do not build on macOS. The builder image is the local
+# ghcr.io/sdig-vit-petrik/hypha-builder:<tag>, or $IN_CONTAINER_IMAGE (a port's own
+# Dockerfile FROM the builder image).
+# Environment: HYPHA_CHECKOUT (default <repo>/../Hypha; read only), CMAKE_BUILD_TYPE.
+set -euo pipefail
+
+if [ "$#" -lt 1 ]; then
+  echo "usage: in-container.sh <port> [command...]" >&2
+  exit 2
+fi
+
+root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+port="$1"
+shift
+checkout="${HYPHA_CHECKOUT:-$root/../Hypha}"
+commit="$(tr -d '[:space:]' < "$root/HYPHA_COMMIT")"
+sdk_volume=hypha-playground-sdk
+work="$root/build/in-container/$port"
+
+builder_tag="$(git -C "$checkout" rev-parse --short=12 "$commit:docker")-$(uname -m | sed 's/x86_64/amd64/;s/aarch64/arm64/')"
+builder="ghcr.io/sdig-vit-petrik/hypha-builder:$builder_tag"
+image="${IN_CONTAINER_IMAGE:-$builder}"
+if ! docker image inspect "$image" > /dev/null 2>&1; then
+  echo "in-container.sh: no image $image; build it in $checkout with docker/build.sh builder" >&2
+  exit 1
+fi
+
+if ! docker run --rm -v "$sdk_volume:/sdk:ro" "$builder" test -e "/sdk/$commit/done"; then
+  echo "in-container: building the Hypha SDK $commit into volume $sdk_volume (first run only)" >&2
+  docker volume create "$sdk_volume" > /dev/null
+  git -C "$checkout" archive "$commit" | docker run -i --rm -v "$sdk_volume:/sdk" "$builder" \
+    sh -c "mkdir -p /sdk/$commit/src && tar -x -C /sdk/$commit/src"
+  docker run --rm -v "$sdk_volume:/sdk" -v "$root:/repo:ro" "$builder" \
+    /repo/compare/hypha/build-sdk.sh "$commit"
+fi
+
+docker run --rm -e CMAKE_BUILD_TYPE="${CMAKE_BUILD_TYPE:-Release}" -v "$sdk_volume:/sdk" \
+  -v "$root:/repo:ro" "$image" /repo/compare/hypha/build-port.sh "$commit" "$port"
+
+if [ "$#" -gt 0 ]; then
+  mkdir -p "$work"
+  docker run --rm --shm-size 2g --tmpfs /tmp/iceoryx2 -e "SDK=/sdk/$commit" \
+    -e "PORT_BUILD=/sdk/$commit/playground/build/$port" -v "$sdk_volume:/sdk:ro" \
+    -v "$root:/repo:ro" -v "$work:/work" "$image" "$@"
+fi

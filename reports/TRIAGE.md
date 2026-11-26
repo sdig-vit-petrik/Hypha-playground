@@ -82,12 +82,30 @@ Not Hypha: the Hesai SDK does not build on macOS arm64 (`htobe32`, `TCGETS2`, `C
 port moves to the Linux container. Owner decision asked by `diagnostic_aggregator`: the
 response to a missing or stale `/diagnostics` (the port ignores the verdict, as ROS does).
 
+## Batch 4 (the SDK of an integration branch: develop `de52cd7` plus #226 and #230)
+
+`twist_mux` re-ported as a multi-trigger cycle: no blocker, 18 tests (the three upstream
+cases on the bus), one table per input, no clock comparison in the node.
+
+| Report | Finding | Decision | Hypha issue |
+|---|---|---|---|
+| twist_mux | an optional input with no limit cannot be declared; a trigger needs a limit of at most an hour; a ROS timeout of 0.0 | accepted as a decision to take | #238 |
+| twist_mux | in host time the output's stamp is not the trigger sample's stamp (DEFECT) | accepted: docs or code, to be pinned by a test | #239 |
+| twist_mux | ugly: a port table cannot be enumerated | evidence added | #234 |
+| twist_mux | no tool gives the input-to-output time | third port to derive it by hand | #232 |
+| twist_mux | ugly: an idle advisory input logs WARN at each change of judgement | accepted | #209 |
+| twist_mux | verdict of an unsupervised input before its first sample; the run-time form of the tags; timeout 0.0 | accepted | #205 |
+
+Owner decisions asked by the port: a parse error of the input list exits 78 (upstream kept
+going with fewer inputs); a priority out of range is refused (upstream clamped); the
+response to a stale input (no output, as upstream); velocity timeout 0.0 as 3600 s.
+
 ## Hypha changes from this loop
 
 Merged: #204, #179, #198, #205 (two passes), #216, #219, #206 (the multi-trigger cycle).
-Open: #226 (draft: a trigger step's arrivals on host time, #207), #230 (port-table keys, #220).
+Ready for the owner's merge: #226 (a trigger step's arrivals on host time, #207), #230 (port-table keys, #220), #235 (clippy in the image, #131), #236 (a second Node, #208). Draft: #237 (the step harness and optional ports, #215).
 Not planned: #224 (one clock); in its place #227 (clock domains as types), #228, #229.
-Filed and open: #132, #178, #207, #208, #209, #210, #213, #215, #217, #222, #231, #232, #233, #234.
+Filed and open: #132, #178, #207, #209, #210, #213, #217, #222, #227, #228, #229, #231, #232, #233, #234, #238, #239.
 
 ## Port queue
 
@@ -104,6 +122,6 @@ Next, from `reports/vet-drivers.md`:
   sentences into fixes and has no LICENSE file).
 - `robot_localization`.
 
-Waiting: `twist_mux` re-port as a cycle (Hypha #206 merged, #220 pending), `map_server`
+Waiting: `map_server`
 (native services, Hypha #132; SDL 1.2 image library not available here; buildable in the
 `ros:noetic` container), `socketcan_bridge` (Linux only; buildable in a container).

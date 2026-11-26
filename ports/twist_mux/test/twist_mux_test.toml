@@ -1,0 +1,30 @@
+# The values of test/system_config.yaml (upstream system_blackbox), one table per input.
+# input2 has timeout 0.0 in ROS (no limit). A trigger needs a silence_ms, and the largest
+# one, one hour, is the nearest this node has to "never".
+
+[ports.inputs.input1]
+topic = "/vel_1"
+silence_ms = 700
+priority = 5
+
+[ports.inputs.input2]
+topic = "/vel_2"
+silence_ms = 3600000
+priority = 1
+
+[ports.inputs.input3]
+topic = "/vel_3"
+silence_ms = 300
+priority = 10
+
+[ports.inputs.emergency_255]
+topic = "/lock_1"
+silence_ms = 500
+priority = 255
+
+[ports.inputs.emergency_10]
+topic = "/lock_2"
+priority = 10                 # timeout 0.0 in ROS: no silence_ms, never expires
+
+[ports.outputs.cmd_vel_out]
+topic = "/cmd_vel_out"
