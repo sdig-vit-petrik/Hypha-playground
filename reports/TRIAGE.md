@@ -71,6 +71,13 @@ installed; `imu_filter_madgwick` does not link until the tf2 row of #205 is deci
 | hesai_lidar | publishing from a thread the node does not own; ugly: its own hand-over class | accepted as a decision to take | #233 |
 | hesai_lidar | no sizing rule for a cloud of unknown point count; `fromSec`; `config().ignore()` | accepted | #205, #213 |
 
+| nmea_comms | ugly: a blocking device write inside a subscriber callback | evidence added | #233 |
+| nmea_comms | an ApplicationNode's state cannot show that its device is absent | evidence added | #121 |
+| nmea_comms | no one-of constraint for a value from a short list | evidence added | #234 |
+| nmea_comms | no bus tool reports how many samples a subscriber lost | evidence added | #232 |
+| nmea_comms | no endpoint shutdown; `ros::shutdown()` row; ignored SIGINT of a background job; retry loop | accepted | #205 |
+| nmea_comms | ugly: one subscriber and a registry of connections | rejected: follows from "no endpoint shutdown", which is the guide row above | |
+
 Not Hypha: the Hesai SDK does not build on macOS arm64 (`htobe32`, `TCGETS2`, `CBAUD`); the
 port moves to the Linux container. Owner decision asked by `diagnostic_aggregator`: the
 response to a missing or stale `/diagnostics` (the port ignores the verdict, as ROS does).
@@ -85,7 +92,7 @@ Filed and open: #132, #178, #207, #208, #209, #210, #213, #215, #217, #222, #231
 ## Port queue
 
 Batch 2 (Hypha `f8572bf`): `twist_mux` and `imu_filter_madgwick` re-ported, `velodyne_driver` new.
-Batch 3: `diagnostic_aggregator` (ported), the Hesai driver (blocked on macOS, to the container), `nmea_comms` (running).
+Batch 3: `diagnostic_aggregator` (ported), the Hesai driver (blocked on macOS, to the container), `nmea_comms` (ported: 14 of 14 tests, both nodes `ApplicationNode`s).
 
 Next, from `reports/vet-drivers.md`:
 - **Livox HAP** (owner, 2026-11-26: the HAP must be supported): `livox_ros_driver2` with

@@ -23,12 +23,18 @@ ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCL
 ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 */
 
+#pragma once
+
+#include <functional>
 #include <string>
 #include <stdint.h>
 
 #include <hypha/hypha.h>
 #include <nmea_msgs/Sentence.h>
 
-void rx_thread_start(hypha::Publisher<nmea_msgs::Sentence>& publisher, int fd, std::string frame_id, uint32_t byte_time_ns = 0);
+// A fatal failure of a reader or writer ends the run as failed: fail is hypha::ApplicationNode::failRun.
+using FailFunction = std::function<void(const std::string&)>;
+
+void rx_thread_start(hypha::Publisher<nmea_msgs::Sentence>& publisher, int fd, std::string frame_id, FailFunction fail, uint32_t byte_time_ns = 0);
 void rx_stop_all();
 int rx_prune_threads();

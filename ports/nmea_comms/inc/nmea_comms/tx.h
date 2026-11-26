@@ -23,10 +23,14 @@ ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCL
 ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 */
 
+#pragma once
+
+#include "nmea_comms/rx.h"
+
 #include <hypha/hypha.h>
 #include <nmea_msgs/Sentence.h>
 
-void tx_msg_callback(const nmea_msgs::SentenceConstPtr sentence_msg_ptr, int fd);
+void tx_msg_callback(const nmea_msgs::SentenceConstPtr sentence_msg_ptr, int fd, const FailFunction& fail);
 void tx_link_add(int fd);
 void tx_link_remove(int fd);
-void tx_msg_broadcast(const nmea_msgs::SentenceConstPtr& sentence_msg_ptr);
+void tx_msg_broadcast(const nmea_msgs::SentenceConstPtr& sentence_msg_ptr, const FailFunction& fail);

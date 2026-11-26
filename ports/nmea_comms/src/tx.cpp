@@ -54,17 +54,17 @@ void tx_link_remove(int fd)
   std::erase(transmit_fds, fd);
 }
 
-void tx_msg_broadcast(const nmea_msgs::SentenceConstPtr& sentence_msg_ptr)
+void tx_msg_broadcast(const nmea_msgs::SentenceConstPtr& sentence_msg_ptr, const FailFunction& fail)
 {
   const std::lock_guard<std::mutex> lock(transmit_mutex);
   for (const int fd : transmit_fds)
   {
-    tx_msg_callback(sentence_msg_ptr, fd);
+    tx_msg_callback(sentence_msg_ptr, fd, fail);
   }
 }
 
 
-void tx_msg_callback(const nmea_msgs::SentenceConstPtr sentence_msg_ptr, int fd)
+void tx_msg_callback(const nmea_msgs::SentenceConstPtr sentence_msg_ptr, int fd, const FailFunction& fail)
 {
   static int consecutive_errors = 0;
 
@@ -89,7 +89,8 @@ void tx_msg_callback(const nmea_msgs::SentenceConstPtr sentence_msg_ptr, int fd)
     if (pollfds[0].revents & POLLERR)
     {
       HYPHA_LOG_FATAL("Killing node due to device error.");
-      hypha::requestStop();
+      fail("device error on write");
+      return;
     }
 
     retval = write(fd, buffer_write, buffer_length - (buffer_write - buffer));
@@ -104,7 +105,8 @@ void tx_msg_callback(const nmea_msgs::SentenceConstPtr sentence_msg_ptr, int fd)
       if (++consecutive_errors >= 10)
       {
         HYPHA_LOG_FATAL("Killing node due to {} consecutive write errors.", consecutive_errors);
-        hypha::requestStop();
+        fail("consecutive write errors on the device");
+        return;
       }
       break;
     }

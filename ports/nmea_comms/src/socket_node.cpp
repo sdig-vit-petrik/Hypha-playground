@@ -46,8 +46,9 @@ class NmeaSocketNode final : public hypha::ApplicationNode
 {
   public:
     NmeaSocketNode()
-        : port_(hypha::config().required<int>("port")),
-          frame_id_(hypha::config().required<std::string>("frame_id"))
+        : port_(hypha::config().required<int>("port", hypha::constraints::range(1, 65535))),
+          frame_id_(hypha::config().required<std::string>("frame_id")),
+          fail_(hypha::bind<&NmeaSocketNode::fail>(*this))
     {
     }
 
@@ -65,7 +66,9 @@ class NmeaSocketNode final : public hypha::ApplicationNode
     void setup(hypha::Node& node) override
     {
         this->sentence_ = node.advertise<nmea_msgs::Sentence>("nmea_sentence");
-        this->sentence_out_ = node.subscribe<nmea_msgs::Sentence>("nmea_sentence_out", tx_msg_broadcast);
+        this->sentence_out_ = node.subscribe<nmea_msgs::Sentence>(
+            "nmea_sentence_out", hypha::bind<&NmeaSocketNode::transmit>(*this)
+        );
     }
 
     void started(hypha::Node& /*node*/) override
@@ -74,13 +77,25 @@ class NmeaSocketNode final : public hypha::ApplicationNode
     }
 
   private:
+    // Every sentence of nmea_sentence_out is written to every connected client.
+    void transmit(const hypha::MessagePtr<nmea_msgs::Sentence>& sentence)
+    {
+        tx_msg_broadcast(sentence, this->fail_);
+    }
+
+    // The failure path of the listener and reader threads: the run ends as failed.
+    void fail(const std::string& reason)
+    {
+        this->failRun(reason);
+    }
+
     void listen_loop()
     {
         int listener_fd = socket(AF_INET, SOCK_STREAM, 0);
         if (listener_fd < 0)
         {
             HYPHA_LOG_FATAL("ERROR opening socket");
-            hypha::requestStop();
+            this->fail("could not open the socket");
             return;
         }
 
@@ -132,7 +147,7 @@ class NmeaSocketNode final : public hypha::ApplicationNode
                 }
                 else
                 {
-                    rx_thread_start(this->sentence_, new_client_fd, this->frame_id_);
+                    rx_thread_start(this->sentence_, new_client_fd, this->frame_id_, this->fail_);
                 }
             }
             else
@@ -147,6 +162,7 @@ class NmeaSocketNode final : public hypha::ApplicationNode
 
     int                                    port_;
     std::string                            frame_id_;
+    FailFunction                           fail_;
     std::atomic<bool>                      stopping_{false};
     std::thread                            listener_;
     hypha::Publisher<nmea_msgs::Sentence>  sentence_;

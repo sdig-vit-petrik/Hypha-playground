@@ -174,7 +174,7 @@ class PortTest : public ::testing::Test
     hypha::Publisher<Sentence>   published;
 };
 
-class SocketNode : public PortTest
+class NMEASocketTest : public PortTest
 {
   protected:
     void SetUp() override
@@ -212,7 +212,7 @@ class SocketNode : public PortTest
     std::unique_ptr<NodeProcess> node;
 };
 
-class SerialNode : public PortTest
+class NMEASerialTest : public PortTest
 {
   protected:
     void SetUp() override
@@ -244,7 +244,7 @@ class SerialNode : public PortTest
 }  // namespace
 
 // Upstream: basic_rx_test. One sentence written to the socket arrives as one message.
-TEST_F(SocketNode, BasicRx)
+TEST_F(NMEASocketTest, basic_rx_test)
 {
     const int dev = this->connect_client();
     ASSERT_GE(dev, 0);
@@ -265,7 +265,7 @@ TEST_F(SocketNode, BasicRx)
 }
 
 // Upstream: multi_rx_test. Five clients, ten sentences each, all arrive.
-TEST_F(SocketNode, MultiRx)
+TEST_F(NMEASocketTest, multi_rx_test)
 {
     const int num_devs = 5;
     const int msgs_per_dev = 10;
@@ -300,7 +300,7 @@ TEST_F(SocketNode, MultiRx)
 }
 
 // Upstream: basic_tx_test. A sentence published on /nmea_sentence_out is written to the client.
-TEST_F(SocketNode, BasicTx)
+TEST_F(NMEASocketTest, basic_tx_test)
 {
     const int dev = this->connect_client();
     ASSERT_GE(dev, 0);
@@ -323,7 +323,7 @@ TEST_F(SocketNode, BasicTx)
 }
 
 // New: sample.nmea written over TCP arrives as one message per sentence, in order.
-TEST_F(SocketNode, ReplayCountAndOrder)
+TEST_F(NMEASocketTest, replay_count_and_order)
 {
     const std::vector<std::string> lines = sample_lines();
     ASSERT_EQ(12U, lines.size());
@@ -342,7 +342,7 @@ TEST_F(SocketNode, ReplayCountAndOrder)
 }
 
 // The same replay, each message being the sentence alone without its line end.
-TEST_F(SocketNode, ReplayedSentenceIsTheSentenceAlone)
+TEST_F(NMEASocketTest, replayed_sentence_is_the_sentence_alone)
 {
     const std::vector<std::string> lines = sample_lines();
     const int dev = this->connect_client();
@@ -360,7 +360,7 @@ TEST_F(SocketNode, ReplayedSentenceIsTheSentenceAlone)
 }
 
 // New: sample.nmea written to the device arrives as one message per sentence, in order.
-TEST_F(SerialNode, ReplayCountAndOrder)
+TEST_F(NMEASerialTest, replay_count_and_order)
 {
     const std::vector<std::string> lines = sample_lines();
     ASSERT_EQ(12U, lines.size());
@@ -375,7 +375,7 @@ TEST_F(SerialNode, ReplayCountAndOrder)
 }
 
 // The same replay through the device, each message being the sentence alone.
-TEST_F(SerialNode, ReplayedSentenceIsTheSentenceAlone)
+TEST_F(NMEASerialTest, replayed_sentence_is_the_sentence_alone)
 {
     const std::vector<std::string> lines = sample_lines();
 
@@ -389,7 +389,7 @@ TEST_F(SerialNode, ReplayedSentenceIsTheSentenceAlone)
 }
 
 // New: a sentence published on /nmea_sentence_out is written to the device with its line end.
-TEST_F(SerialNode, TxReachesTheDevice)
+TEST_F(NMEASerialTest, tx_reaches_the_device)
 {
     const std::vector<std::string> lines = sample_lines();
     this->pump(1.0);

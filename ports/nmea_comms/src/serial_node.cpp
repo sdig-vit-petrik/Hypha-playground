@@ -41,9 +41,10 @@ class NmeaSerialNode final : public hypha::ApplicationNode
 {
   public:
     NmeaSerialNode()
-        : port_(hypha::config().required<std::string>("port")),
-          baud_(hypha::config().required<int32_t>("baud")),
-          frame_id_(hypha::config().required<std::string>("frame_id"))
+        : port_(hypha::config().required<std::string>("port", hypha::constraints::nonempty())),
+          baud_(hypha::config().required<int32_t>("baud", hypha::constraints::range(9600, 115200))),
+          frame_id_(hypha::config().required<std::string>("frame_id")),
+          fail_(hypha::bind<&NmeaSerialNode::fail>(*this))
     {
     }
 
@@ -56,13 +57,27 @@ class NmeaSerialNode final : public hypha::ApplicationNode
     void setup(hypha::Node& node) override
     {
         this->sentence_ = node.advertise<nmea_msgs::Sentence>("nmea_sentence");
-        this->sentence_out_ = node.subscribe<nmea_msgs::Sentence>("nmea_sentence_out", tx_msg_broadcast);
+        this->sentence_out_ = node.subscribe<nmea_msgs::Sentence>(
+            "nmea_sentence_out", hypha::bind<&NmeaSerialNode::transmit>(*this)
+        );
         this->timer_ = node.timer(
             hypha::Duration::fromSeconds(1.0), hypha::bind<&NmeaSerialNode::manage_connection>(*this)
         );
     }
 
   private:
+    // Every sentence of nmea_sentence_out is written to the device.
+    void transmit(const hypha::MessagePtr<nmea_msgs::Sentence>& sentence)
+    {
+        tx_msg_broadcast(sentence, this->fail_);
+    }
+
+    // The failure path of the reader and writer threads: the run ends as failed.
+    void fail(const std::string& reason)
+    {
+        this->failRun(reason);
+    }
+
     // One attempt for each tick of the timer. The retry loop of the ROS node is the timer.
     void manage_connection()
     {
@@ -128,7 +143,7 @@ class NmeaSerialNode final : public hypha::ApplicationNode
             break;
         default:
             HYPHA_LOG_FATAL("Unsupported baud rate: {}", this->baud_);
-            hypha::requestStop();
+            this->fail("unsupported baud rate " + std::to_string(this->baud_));
             close(serial_fd);
             return;
         }
@@ -142,7 +157,7 @@ class NmeaSerialNode final : public hypha::ApplicationNode
         // Successful connection setup; kick off servicing thread.
         HYPHA_LOG_INFO("Successfully connected on {}.", this->port_);
         previous_success = 1;
-        rx_thread_start(this->sentence_, serial_fd, this->frame_id_, 1000000000 / this->baud_ * 10);
+        rx_thread_start(this->sentence_, serial_fd, this->frame_id_, this->fail_, 1000000000 / this->baud_ * 10);
         return;
 
 close_serial:
@@ -159,6 +174,7 @@ retry_connection:
     std::string                         port_;
     int32_t                             baud_;
     std::string                         frame_id_;
+    FailFunction                        fail_;
     hypha::Publisher<nmea_msgs::Sentence>  sentence_;
     hypha::Subscriber<nmea_msgs::Sentence> sentence_out_;
     hypha::Timer                        timer_;

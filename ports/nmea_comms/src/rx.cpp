@@ -63,7 +63,7 @@ static void _handle_sentence(hypha::Publisher<nmea_msgs::Sentence>& publisher, h
 
 static std::atomic<int> threads_active{1};
 
-static void _thread_func(hypha::Publisher<nmea_msgs::Sentence>& pub, int fd, std::string frame_id, uint32_t byte_time_ns = 0)
+static void _thread_func(hypha::Publisher<nmea_msgs::Sentence>& pub, int fd, std::string frame_id, const FailFunction& fail, uint32_t byte_time_ns = 0)
 {
   HYPHA_LOG_DEBUG("New connection handler thread beginning.");
 
@@ -88,7 +88,10 @@ static void _thread_func(hypha::Publisher<nmea_msgs::Sentence>& pub, int fd, std
     else if (retval < 0)
     {
       HYPHA_LOG_FATAL("Error polling device. Terminating node.");
-      hypha::requestStop();
+      fail("error polling the device");
+      tx_link_remove(fd);
+      close(fd);
+      return;
     }
     else if (pollfds[0].revents & (POLLHUP | POLLERR | POLLNVAL))
     {
@@ -167,7 +170,10 @@ static void _thread_func(hypha::Publisher<nmea_msgs::Sentence>& pub, int fd, std
       else
       {
         HYPHA_LOG_FATAL("Error reading from device. retval={}, errno={}, revents={}", retval, errno, pollfds[0].revents);
-        hypha::requestStop();
+        fail("error reading from the device, errno " + std::to_string(errno));
+        tx_link_remove(fd);
+        close(fd);
+        return;
       }
     }
     HYPHA_LOG_DEBUG("Buffer size after reading from fd: {}", buffer_write - buffer);
@@ -209,9 +215,9 @@ struct ReaderThread
 
 static std::list<std::unique_ptr<ReaderThread>> rx_threads;
 
-static void _thread_main(ReaderThread& reader, hypha::Publisher<nmea_msgs::Sentence>& pub, int fd, std::string frame_id, uint32_t byte_time_ns)
+static void _thread_main(ReaderThread& reader, hypha::Publisher<nmea_msgs::Sentence>& pub, int fd, std::string frame_id, FailFunction fail, uint32_t byte_time_ns)
 {
-  _thread_func(pub, fd, frame_id, byte_time_ns);
+  _thread_func(pub, fd, frame_id, fail, byte_time_ns);
   reader.finished = true;
 }
 
@@ -247,10 +253,10 @@ void rx_stop_all()
   HYPHA_LOG_INFO("Closed {} thread(s) cleanly.", thread_close_i);
 }
 
-void rx_thread_start(hypha::Publisher<nmea_msgs::Sentence>& publisher, int fd, std::string frame_id, uint32_t byte_time_ns)
+void rx_thread_start(hypha::Publisher<nmea_msgs::Sentence>& publisher, int fd, std::string frame_id, FailFunction fail, uint32_t byte_time_ns)
 {
   rx_prune_threads();
   std::unique_ptr<ReaderThread> reader = std::make_unique<ReaderThread>();
-  reader->thread = std::thread(_thread_main, std::ref(*reader), std::ref(publisher), fd, frame_id, byte_time_ns);
+  reader->thread = std::thread(_thread_main, std::ref(*reader), std::ref(publisher), fd, frame_id, fail, byte_time_ns);
   rx_threads.push_back(std::move(reader));
 }

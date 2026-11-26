@@ -63,14 +63,14 @@ target_compile_definitions(nmea_comms_test PRIVATE
   NMEA_COMMS_TEST_DIR="${CMAKE_CURRENT_SOURCE_DIR}/test")
 
 # The gtest cases of test_nmea_comms.cpp, one ctest entry for each group.
-hypha_add_test(nmea_socket_rx COMMAND nmea_comms_test --gtest_filter=SocketNode.BasicRx)
-hypha_add_test(nmea_socket_multi_rx COMMAND nmea_comms_test --gtest_filter=SocketNode.MultiRx)
-hypha_add_test(nmea_socket_tx COMMAND nmea_comms_test --gtest_filter=SocketNode.BasicTx)
-hypha_add_test(nmea_socket_replay COMMAND nmea_comms_test --gtest_filter=SocketNode.ReplayCountAndOrder)
-hypha_add_test(nmea_socket_replay_text COMMAND nmea_comms_test --gtest_filter=SocketNode.ReplayedSentenceIsTheSentenceAlone)
-hypha_add_test(nmea_serial_replay COMMAND nmea_comms_test --gtest_filter=SerialNode.ReplayCountAndOrder)
-hypha_add_test(nmea_serial_replay_text COMMAND nmea_comms_test --gtest_filter=SerialNode.ReplayedSentenceIsTheSentenceAlone)
-hypha_add_test(nmea_serial_tx COMMAND nmea_comms_test --gtest_filter=SerialNode.TxReachesTheDevice)
+hypha_add_test(nmea_socket_rx COMMAND nmea_comms_test --gtest_filter=NMEASocketTest.basic_rx_test)
+hypha_add_test(nmea_socket_multi_rx COMMAND nmea_comms_test --gtest_filter=NMEASocketTest.multi_rx_test)
+hypha_add_test(nmea_socket_tx COMMAND nmea_comms_test --gtest_filter=NMEASocketTest.basic_tx_test)
+hypha_add_test(nmea_socket_replay COMMAND nmea_comms_test --gtest_filter=NMEASocketTest.replay_count_and_order)
+hypha_add_test(nmea_socket_replay_text COMMAND nmea_comms_test --gtest_filter=NMEASocketTest.replayed_sentence_is_the_sentence_alone)
+hypha_add_test(nmea_serial_replay COMMAND nmea_comms_test --gtest_filter=NMEASerialTest.replay_count_and_order)
+hypha_add_test(nmea_serial_replay_text COMMAND nmea_comms_test --gtest_filter=NMEASerialTest.replayed_sentence_is_the_sentence_alone)
+hypha_add_test(nmea_serial_tx COMMAND nmea_comms_test --gtest_filter=NMEASerialTest.tx_reaches_the_device)
 
 # A node refuses a configuration it cannot run: exit 78, never restarted.
 foreach(node nmea_serial_node nmea_socket_node)
