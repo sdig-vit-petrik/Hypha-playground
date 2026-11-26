@@ -7,7 +7,7 @@
 #   unsupported  source_type 3, the packets of a topic, which is not ported
 #   badvalue   a handover_depth of 0, below its range
 #   unread     a key that nothing reads
-#   nopcap     a pcap file that does not exist: the driver does not initialise (the SDK runs)
+#   nopcap     a pcap file that does not exist: the SDK does not initialise, and the run fails (70)
 #
 # A configuration refused before the run is exit 78 (hypha::kExitConfiguration), which a
 # supervisor never restarts; 70 would be restarted without end.

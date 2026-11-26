@@ -5,7 +5,8 @@
 # only; /sdk/<commit>/done marks it), builds ports/<port> against it there (compare/hypha/
 # build-port.sh), and runs <command> in the builder container with a 2 GB /dev/shm and a
 # writable /tmp/iceoryx2. In the command, $SDK is /sdk/<commit>, $PORT_BUILD the port's build
-# directory and /work (build/in-container/<port> on the host) a writable directory.
+# directory (the port's tests write there) and /work (build/in-container/<port> on the host) a
+# writable directory; /repo is the repository, read only.
 #
 # For a port whose dependencies do not build on macOS. The builder image is the local
 # ghcr.io/sdig-vit-petrik/hypha-builder:<tag>, or $IN_CONTAINER_IMAGE (a port's own
@@ -49,6 +50,6 @@ docker run --rm -e CMAKE_BUILD_TYPE="${CMAKE_BUILD_TYPE:-Release}" -v "$sdk_volu
 if [ "$#" -gt 0 ]; then
   mkdir -p "$work"
   docker run --rm --shm-size 2g --tmpfs /tmp/iceoryx2 -e "SDK=/sdk/$commit" \
-    -e "PORT_BUILD=/sdk/$commit/playground/build/$port" -v "$sdk_volume:/sdk:ro" \
+    -e "PORT_BUILD=/sdk/$commit/playground/build/$port" -v "$sdk_volume:/sdk" \
     -v "$root:/repo:ro" -v "$work:/work" "$image" "$@"
 fi

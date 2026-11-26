@@ -100,17 +100,35 @@ Owner decisions asked by the port: a parse error of the input list exits 78 (ups
 going with fewer inputs); a priority out of range is refused (upstream clamped); the
 response to a stale input (no output, as upstream); velocity timeout 0.0 as 3600 s.
 
+### The Hesai driver, finished in the Linux container (Sonnet)
+
+One `ApplicationNode` fed by the vendor SDK's thread: 19 of 19 tests in the container,
+10 Hz clouds of 1.66 MB, 1.4 ms median from the SDK callback to the published frame,
+nothing dropped. The capture is synthetic (PandarXT-32, 1500 packets).
+
+| Finding | Decision | Hypha issue |
+|---|---|---|
+| large messages: no policy, no sizing rule; the default pool would be 1.17 GB | accepted | #241 |
+| ugly: no PointCloud2 iterator and no addPointField in sensor_msgs | accepted | #242 |
+| `Time::fromSeconds` loses up to 256 ns (DEFECT) | accepted, to be confirmed by a test | #243 |
+| ugly: its own hand-over class; publishing from a foreign thread | what a hand-over must offer, added | #233 |
+| an application counter has nowhere to go | evidence added | #121 |
+| no tool gives the input-to-output time; echo cannot print the send stamp alone | fourth port | #232 |
+| `started()` must not block; the no-ports start-up test with optional outputs; `fromSec` | accepted | #205 |
+
+Vendor SDK notes (not Hypha) are in `ports/hesai_lidar/UPSTREAM.md`.
+
 ## Hypha changes from this loop
 
 Merged: #204, #179, #198, #205 (two passes), #216, #219, #206 (the multi-trigger cycle).
-Ready for the owner's merge: #226 (a trigger step's arrivals on host time, #207), #230 (port-table keys, #220), #235 (clippy in the image, #131), #236 (a second Node, #208). Draft: #237 (the step harness and optional ports, #215).
+Ready for the owner's merge: #226 (a trigger step's arrivals on host time, #207), #230 (port-table keys, #220), #235 (clippy in the image, #131), #236 (a second Node, #208). #237 (the step harness and optional ports, #215), #240 (a triggered step's output stamp, #239).
 Not planned: #224 (one clock); in its place #227 (clock domains as types), #228, #229.
-Filed and open: #132, #178, #207, #209, #210, #213, #217, #222, #227, #228, #229, #231, #232, #233, #234, #238, #239.
+Filed and open: #132, #178, #207, #209, #210, #213, #217, #222, #227, #228, #229, #231, #232, #233, #234, #238, #241, #242, #243.
 
 ## Port queue
 
 Batch 2 (Hypha `f8572bf`): `twist_mux` and `imu_filter_madgwick` re-ported, `velodyne_driver` new.
-Batch 3: `diagnostic_aggregator` (ported), the Hesai driver (blocked on macOS, to the container), `nmea_comms` (ported: 14 of 14 tests, both nodes `ApplicationNode`s).
+Batch 3: `diagnostic_aggregator` (ported), the Hesai driver (ported in the Linux container), `nmea_comms` (ported: 14 of 14 tests, both nodes `ApplicationNode`s).
 
 Next, from `reports/vet-drivers.md`:
 - **Livox HAP** (owner, 2026-11-26: the HAP must be supported): `livox_ros_driver2` with

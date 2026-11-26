@@ -110,14 +110,16 @@ foreach(case IN ITEMS
     SkippedSequenceNumbersAreReportedAsLostPackets
     TheRawPacketsAreSentWhenTheirTopicsAreSet
     ACloudAboveItsBoundIsRefusedAndTheNodeRunsOn
-    InterruptEndsTheNodeWhileItPlays)
+    EveryCloudOfAFastPlayIsReceivedOrCounted
+    InterruptEndsTheNodeWhileItPlays
+    ALiveSourceWaitingForItsLidarReportsItsStateAndEndsOnInterrupt)
   hypha_add_test(hesai_driver_${case} COMMAND hesai_driver_test --gtest_filter=DriverTest.${case})
   set_tests_properties(hesai_driver_${case} PROPERTIES TIMEOUT 120)
 endforeach()
 
 # A node refuses a configuration it cannot run: exit 78, never restarted. The cases of
 # test/startup_exit_code.cmake change test/pcap_node.toml, whose paths the environment gives.
-foreach(case IN ITEMS missing malformed unsupported badvalue unread nopcap)
+foreach(case IN ITEMS missing malformed unsupported badvalue unread)
   hypha_add_test(hesai_ros_driver_node_startup_${case} COMMAND ${CMAKE_COMMAND}
     -DNODE=$<TARGET_FILE:hesai_ros_driver_node>
     -DCASE=${case}
@@ -128,3 +130,15 @@ foreach(case IN ITEMS missing malformed unsupported badvalue unread nopcap)
   set_tests_properties(hesai_ros_driver_node_startup_${case} PROPERTIES
     ENVIRONMENT "HESAI_TEST_DIR=${CMAKE_CURRENT_SOURCE_DIR}/test;HESAI_TEST_PCAP=${HESAI_TEST_PCAP}")
 endforeach()
+
+# A pcap that cannot be opened is not a configuration the node can tell from a lidar that does not
+# answer: the run fails (70), and a supervisor restarts it.
+hypha_add_test(hesai_ros_driver_node_startup_nopcap COMMAND ${CMAKE_COMMAND}
+  -DNODE=$<TARGET_FILE:hesai_ros_driver_node>
+  -DCASE=nopcap
+  -DEXPECTED=70
+  -DWORK_DIR=${CMAKE_CURRENT_BINARY_DIR}
+  -DCONFIG=${CMAKE_CURRENT_SOURCE_DIR}/test/pcap_node.toml
+  -P ${CMAKE_CURRENT_SOURCE_DIR}/test/startup_exit_code.cmake)
+set_tests_properties(hesai_ros_driver_node_startup_nopcap PROPERTIES
+  ENVIRONMENT "HESAI_TEST_DIR=${CMAKE_CURRENT_SOURCE_DIR}/test;HESAI_TEST_PCAP=${HESAI_TEST_PCAP}")

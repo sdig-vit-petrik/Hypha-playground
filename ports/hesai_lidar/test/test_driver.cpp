@@ -9,6 +9,8 @@
 
 #include <hypha/hypha.h>
 
+#include <hypha_msgs/NodeState.h>
+
 #include <hesai_ros_driver/LossPacket.h>
 #include <hesai_ros_driver/UdpFrame.h>
 #include <hesai_ros_driver/UdpPacket.h>
@@ -30,6 +32,7 @@
 #include <cstring>
 #include <fstream>
 #include <memory>
+#include <regex>
 #include <sstream>
 #include <string>
 #include <thread>
@@ -200,8 +203,9 @@ class DriverTest : public ::testing::Test
   protected:
     void SetUp() override
     {
-        setenv("HESAI_TEST_DIR", HESAI_TEST_DIR, 1);
-        setenv("HESAI_TEST_PCAP", HESAI_TEST_PCAP, 1);
+        // Unless the environment names others (test/performance.sh plays a longer capture).
+        setenv("HESAI_TEST_DIR", HESAI_TEST_DIR, 0);
+        setenv("HESAI_TEST_PCAP", HESAI_TEST_PCAP, 0);
         this->bus = std::make_unique<hypha::Node>("hesai_driver_test");
         this->cloud = this->bus->subscribe<PointCloud2>(
             hypha::Topic{"/lidar_points"}, hypha::bind<&Received::onCloud>(this->received)
@@ -400,6 +404,35 @@ TEST_F(DriverTest, ACloudAboveItsBoundIsRefusedAndTheNodeRunsOn)
     EXPECT_NE(readFile(this->outputPath()).find("/lidar_points not sent: TooLarge"), std::string::npos);
 }
 
+// The capture played as fast as the SDK reads it, into a hand-over of depth 2: every cloud the SDK
+// made is received, or lost and counted, at the hand-over (the node's last log line) or at the
+// subscriber (missingSequences()). Nothing is asserted about how many are lost: that is the speed
+// of the host.
+TEST_F(DriverTest, EveryCloudOfAFastPlayIsReceivedOrCounted)
+{
+    this->runToTheEnd(this->config({
+        {"pcap_play_synchronization = true", "pcap_play_synchronization = false"},
+        {"handover_depth = 10", "handover_depth = 2"},
+        {"[ports.outputs.packet_loss]\ntopic = \"/lidar_packets_loss\"", "[ports.outputs.packet_loss]\ntopic = \"\""},
+    }));
+
+    const std::string log = readFile(this->outputPath());
+    std::size_t       made = 0;
+    for (std::size_t at = log.find("raw frame:"); at != std::string::npos; at = log.find("raw frame:", at + 1)) {
+        ++made;
+    }
+    std::smatch dropped;
+    ASSERT_TRUE(std::regex_search(log, dropped, std::regex("hand-over: ([0-9]+) messages dropped")));
+    const std::size_t atTheHandover = std::stoul(dropped[1]);
+    std::printf(
+        "made %zu clouds: received %zu, lost at the subscriber %lu, dropped by the hand-over %zu\n", made,
+        this->received.clouds.size(), static_cast<unsigned long>(this->cloud.missingSequences()), atTheHandover
+    );
+    EXPECT_EQ(this->exitCode, 0);
+    EXPECT_GT(made, 0U);
+    EXPECT_EQ(this->received.clouds.size() + this->cloud.missingSequences() + atTheHandover, made);
+}
+
 // Ctrl-C while the capture still plays ends the node with exit status 0.
 TEST_F(DriverTest, InterruptEndsTheNodeWhileItPlays)
 {
@@ -415,4 +448,41 @@ TEST_F(DriverTest, InterruptEndsTheNodeWhileItPlays)
     }
     EXPECT_FALSE(node.alive());
     EXPECT_EQ(node.exitCode, 0);
+}
+
+// A live source with no lidar: the SDK waits for the first packet, and the node meanwhile reports
+// its state and ends on Ctrl-C.
+TEST_F(DriverTest, ALiveSourceWaitingForItsLidarReportsItsStateAndEndsOnInterrupt)
+{
+    struct States
+    {
+        void onState(const hypha::MessagePtr<hypha_msgs::NodeState>&)
+        {
+            ++this->count;
+        }
+
+        std::size_t count = 0;
+    } states;
+    hypha::Subscriber<hypha_msgs::NodeState> state = this->bus->subscribe<hypha_msgs::NodeState>(
+        hypha::Topic{"/hesai_ros_driver_node/state"}, hypha::bind<&States::onState>(states)
+    );
+    const std::string path = this->config({
+        {"source_type = 2", "source_type = 1"},
+        {"[node]\nname = \"hesai_ros_driver_node\"",
+         "[node]\nname = \"hesai_ros_driver_node\"\n\n[lidar_udp_type]\nuse_ptc_connected = false\n"
+         "udp_port = 2399\ndevice_ip_address = \"\"\nhost_ip_address = \"\"\nmulticast_ip_address = \"\""},
+    });
+    NodeProcess node(path, this->outputPath());
+    for (int waited = 0; waited < 100 && states.count == 0 && node.alive(); ++waited) {
+        this->pump(0.05);
+    }
+    EXPECT_TRUE(node.alive());
+    EXPECT_GT(states.count, 0U);
+    node.interrupt();
+    for (int waited = 0; waited < 100 && node.alive(); ++waited) {
+        this->pump(0.1);
+    }
+    EXPECT_FALSE(node.alive());
+    EXPECT_EQ(node.exitCode, 0);
+    EXPECT_TRUE(this->received.clouds.empty());
 }

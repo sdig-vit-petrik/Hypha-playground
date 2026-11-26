@@ -1,0 +1,37 @@
+# The settings of the ROS 1 node twist_mux (its private parameters `topics` and `locks`, lists
+# of structs: name, topic, timeout in seconds, priority) and the key of the Hypha parameter file
+# (twist_mux.toml beside this file) that holds the same setting. `ros` is `list[name].field`, and
+# the elements keep the order of their first row, which is the order of the node's lists.
+# compare/ros_args.py refuses a row whose `toml_value` is not what the file holds; a row with no
+# `toml_value` says the key is absent.
+#
+# Where the port differs by decision (reports/twist_mux.md), the comparison avoids it:
+# - A ROS timeout of 0.0 on a velocity input (never expires) is 3600 s in the port. Every
+#   velocity input here has a timeout of 0.5 s = silence_ms 500.
+# - A ROS timeout of 0.0 on a lock (never expires, free until its first message) is no
+#   silence_ms in the port, and means the same. `pause` has a timeout of 0.5 s = silence_ms 500:
+#   it is locked until its first message and again 0.5 s after its last.
+# - The port refuses a priority outside 0..255 where ROS clamps it. Every priority is inside.
+param = [
+  { ros = "topics[navigation].topic", ros_value = "/nav_vel", toml = "ports.inputs.navigation.topic", toml_value = "/nav_vel" },
+  { ros = "topics[navigation].timeout", ros_value = 0.5, toml = "ports.inputs.navigation.silence_ms", toml_value = 500 },
+  { ros = "topics[navigation].priority", ros_value = 10, toml = "ports.inputs.navigation.priority", toml_value = 10 },
+  { ros = "topics[joystick].topic", ros_value = "/joy_vel", toml = "ports.inputs.joystick.topic", toml_value = "/joy_vel" },
+  { ros = "topics[joystick].timeout", ros_value = 0.5, toml = "ports.inputs.joystick.silence_ms", toml_value = 500 },
+  { ros = "topics[joystick].priority", ros_value = 100, toml = "ports.inputs.joystick.priority", toml_value = 100 },
+  { ros = "topics[keyboard].topic", ros_value = "/key_vel", toml = "ports.inputs.keyboard.topic", toml_value = "/key_vel" },
+  { ros = "topics[keyboard].timeout", ros_value = 0.5, toml = "ports.inputs.keyboard.silence_ms", toml_value = 500 },
+  { ros = "topics[keyboard].priority", ros_value = 90, toml = "ports.inputs.keyboard.priority", toml_value = 90 },
+  { ros = "topics[tablet].topic", ros_value = "/tab_vel", toml = "ports.inputs.tablet.topic", toml_value = "/tab_vel" },
+  { ros = "topics[tablet].timeout", ros_value = 0.5, toml = "ports.inputs.tablet.silence_ms", toml_value = 500 },
+  { ros = "topics[tablet].priority", ros_value = 100, toml = "ports.inputs.tablet.priority", toml_value = 100 },
+  { ros = "locks[pause].topic", ros_value = "/pause_navigation", toml = "ports.inputs.pause.topic", toml_value = "/pause_navigation" },
+  { ros = "locks[pause].timeout", ros_value = 0.5, toml = "ports.inputs.pause.silence_ms", toml_value = 500 },
+  { ros = "locks[pause].priority", ros_value = 100, toml = "ports.inputs.pause.priority", toml_value = 100 },
+  { ros = "locks[loop_closure].topic", ros_value = "/stop_closing_loop", toml = "ports.inputs.loop_closure.topic", toml_value = "/stop_closing_loop" },
+  { ros = "locks[loop_closure].timeout", ros_value = 0.0, toml = "ports.inputs.loop_closure.silence_ms" },
+  { ros = "locks[loop_closure].priority", ros_value = 200, toml = "ports.inputs.loop_closure.priority", toml_value = 200 },
+  { ros = "locks[joystick_lock].topic", ros_value = "/joy_priority", toml = "ports.inputs.joystick_lock.topic", toml_value = "/joy_priority" },
+  { ros = "locks[joystick_lock].timeout", ros_value = 0.0, toml = "ports.inputs.joystick_lock.silence_ms" },
+  { ros = "locks[joystick_lock].priority", ros_value = 100, toml = "ports.inputs.joystick_lock.priority", toml_value = 100 },
+]

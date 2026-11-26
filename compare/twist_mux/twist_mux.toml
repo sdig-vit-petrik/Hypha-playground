@@ -1,0 +1,41 @@
+# The parameter file of the Hypha node in the comparison: ports/twist_mux/config/twist_mux.toml
+# with one change, marked below. The production file has no timed lock, and the comparison needs
+# one (a lock that goes silent counts as locked). Keep the rest equal to the production file.
+
+# Velocity inputs (geometry_msgs/Twist).
+[ports.inputs.navigation]
+topic = "/nav_vel"
+silence_ms = 500
+priority = 10
+
+[ports.inputs.joystick]
+topic = "/joy_vel"
+silence_ms = 500
+priority = 100
+
+[ports.inputs.keyboard]
+topic = "/key_vel"
+silence_ms = 500
+priority = 90
+
+[ports.inputs.tablet]
+topic = "/tab_vel"
+silence_ms = 500
+priority = 100
+
+# Locks (std_msgs/Bool).
+[ports.inputs.pause]
+topic = "/pause_navigation"
+silence_ms = 500              # the change: timeout 0.5 in ROS (production: no silence_ms)
+priority = 100
+
+[ports.inputs.loop_closure]
+topic = "/stop_closing_loop"
+priority = 200
+
+[ports.inputs.joystick_lock]
+topic = "/joy_priority"
+priority = 100
+
+[ports.outputs.cmd_vel_out]
+topic = "/twist_mux/cmd_vel"

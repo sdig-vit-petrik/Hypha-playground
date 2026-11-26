@@ -4,51 +4,62 @@
 - Branch: master
 - Commit: 3d54078a3d770004ef30ec2cacc26673f4172b22 (`Merge pull request #123 from ForStack/ci/add-legacy-distros`)
 - Package: `hesai_ros_driver` 1.5.0 (`package.xml:3-4`); driver version 2.0.12 (`CMakeLists.txt:8-10`)
-- Vendor SDK: submodule `src/driver/HesaiLidar_SDK_2.0`, pinned at 357ff14c0b4486d21ac0de0b218e34546276cacb (`git submodule status`)
+- Vendor SDK: submodule `src/driver/HesaiLidar_SDK_2.0`, pinned at 357ff14c0b4486d21ac0de0b218e34546276cacb (`git submodule status`: `v2.0.11-18-g357ff14`)
 - Clone: `.upstream/hesai_lidar` (with submodules; read-only after the clone)
+- ROS 1 side only: the same master also builds on ROS 2 (`CMakeLists.txt:63-112`).
 
 ## Files taken
 
-Copied into `msg/`, byte for byte (`cmp` against the upstream file is equal):
+Copied byte for byte (`cmp` equal):
 
 | Upstream | Port |
 |---|---|
-| `msg/UdpPacket.msg` | `msg/UdpPacket.msg` |
-| `msg/UdpFrame.msg` | `msg/UdpFrame.msg` |
-| `msg/LossPacket.msg` | `msg/LossPacket.msg` |
-| `msg/Ptp.msg` | `msg/Ptp.msg` |
-| `msg/Firetime.msg` | `msg/Firetime.msg` |
+| `msg/UdpPacket.msg`, `msg/UdpFrame.msg`, `msg/LossPacket.msg`, `msg/Ptp.msg`, `msg/Firetime.msg` | `msg/` |
+| `Version.h.in` | `Version.h.in` |
+| `LICENSE` | `LICENSE` |
+| `src/driver/HesaiLidar_SDK_2.0/correction/angle_correction/PandarXT_Angle Correction File.csv` (33 lines) | `test/data/PandarXT_Angle_Correction_File.csv` (name without spaces) |
+| `src/driver/HesaiLidar_SDK_2.0/correction/firetime_correction/PandarXT_Firetime Correction File.csv` (355 bytes) | `test/data/PandarXT_Firetime_Correction_File.csv` |
 
-Read, in scope, not yet ported (the port waits for the SDK, see below):
+Ported (derived files keep the upstream licence header and the upstream expressions, order and comments of the logic; the glue is replaced):
 
-- `node/hesai_ros_driver_node.cc` (116 lines): the node executable, ROS 1 branch.
-- `src/manager/node_manager.h` (59) and `src/manager/node_manager.cc` (113): the source manager.
-- `src/manager/source_driver_ros1.hpp` (426): the ROS 1 source driver class.
+| Upstream (lines) | Port |
+|---|---|
+| `node/hesai_ros_driver_node.cc` (116), `src/manager/node_manager.h` (59), `src/manager/node_manager.cc` (113), the class of `src/manager/source_driver_ros1.hpp` (426, without `ToRosMsg`) | `src/hesai_ros_driver_node.cpp`: one `hypha::ApplicationNode` |
+| the `ToRosMsg` overloads of `src/manager/source_driver_ros1.hpp` | `src/to_ros_msg.cpp`, `inc/hesai_lidar/to_ros_msg.h` |
+| `src/manager/source_drive_common.hpp` (103, shared with ROS 2, read here because the node's parameters are in it) | `src/read_driver_param.cpp`, `inc/hesai_lidar/read_driver_param.h` |
 
-Read, shared with ROS 2, not copied: `src/manager/source_drive_common.hpp` (103, no ROS include),
-`src/utility/yaml_reader.hpp` (48, no ROS include).
+New, with no upstream counterpart: `inc/hesai_lidar/handover.h`, `inc/hesai_lidar/qos.h`, `config/hesai_lidar.toml`, `launch/hesai_lidar_units.toml`, `CMakeLists.txt`, and everything in `test/`.
 
-Out of scope (ROS 2): `src/manager/source_driver_ros2.hpp`, `msg/msg_ros2/`, `node/hesai_ros_driver_node.cu` (CUDA variant of the node).
+Not taken, out of scope or replaced: `src/utility/yaml_reader.hpp` (YAML, replaced by TOML), `config/config.yaml` (its values are in `config/hesai_lidar.toml`), `launch/start.launch` (replaced by `launch/hesai_lidar_units.toml`; its one parameter `config_path` is the argument of `runNode`), `rviz/`, `package.xml`, `CMakeLists.txt` (catkin), `README.md`, `change notes.md`, the ROS 2 files (`src/manager/source_driver_ros2.hpp`, `msg/msg_ros2/`, `launch/*.py`, `node/hesai_ros_driver_node.cu`), and the SDK's own sample programs (`test/test.cc`, `test/multi_test.cc`, `tool/`, `tool_ptc/`: not built, `DISENABLE_TEST_CC`).
 
-## Licence
+Upstream has no unit tests: `grep -rln 'gtest\|rostest\|add_rostest' .upstream/hesai_lidar --include='CMakeLists.txt' --include='*.cc' --include='*.cpp'` prints no file (the SDK's two sample programs are not tests).
+
+## Licence, as the source states it
 
 - `LICENSE:1-4`: "Copyright (C) 2023 Hesai Technology Co., Ltd." with the Modified BSD text.
 - `package.xml:7`: `<license>BSD</license>`.
-- Headers say "Modified BSD License" (`node/hesai_ros_driver_node.cc:3-4`, `src/manager/source_driver_ros1.hpp:3-4`).
-- The SDK `LICENSE` (`src/driver/HesaiLidar_SDK_2.0/LICENSE:1-4`) is the same Modified BSD text.
-- All agree. No licence file is copied into the port yet.
+- Headers of the node, the manager and the source driver: "Modified BSD License", the same text. The ported files keep it.
+- The SDK `LICENSE` is the same Modified BSD text; the SDK headers and sources carry the same header.
+- **They do not all agree.** `Version.h.in:3-14` carries the Apache License 2.0 header ("Copyright [2022] [Hesai Technology Co., Ltd]"). The port copies that file unchanged (it generates `Version.h`) and keeps its header.
 
-## Vendor SDK: build on macOS arm64 (blocked, not patched)
+## The vendor SDK in the port
 
-The SDK at 357ff14 was configured out of tree (`cmake -S <sdk> -B build/hesai_lidar_probe -DDISENABLE_TEST_CC=ON -DCMAKE_BUILD_TYPE=Release`) with no other option set. OpenSSL 3.6.4 was found by CMake (`WITH_PTCS_USE` stays ON), so no OpenSSL/PTC option was turned off. Build fails:
+The SDK is third-party code, built unchanged by `add_subdirectory(<SDK dir> sdk SYSTEM)` in `CMakeLists.txt`, as the static libraries its own CMake defines (`log_lib`, `platutils_lib`, `source_lib`, `ptcClient_lib`, `serialClient_lib`; `udpParser_lib`, `lidar_lib` and `hesai_sdk_lib` are interface libraries of headers). The path is the cache variable `HESAI_SDK_DIR`, by default `../../.upstream/hesai_lidar/src/driver/HesaiLidar_SDK_2.0` from the port. `compare/hypha/build-port.sh` copies `.upstream/<port>` (no git data) beside the port when it exists, which is how the container build finds it. The SDK is not vendored into `ports/hesai_lidar`.
 
-- `ptcClient_lib`: `libhesai/PtcParser/include/ptc_1_0_parser.h:84-87`, `use of undeclared identifier 'htobe32'` (4 errors; four translation units include it).
-- `source_lib` (and so `serialClient_lib`): `libhesai/Source/src/serial_source.cc:154`, `TCGETS2`; `:168`, `CBAUD`; `:178`, `TCSETS2`.
+Options: `DISENABLE_TEST_CC=ON`, nothing else changed. `WITH_PTCS_USE` stays ON: the builder image has OpenSSL (3.5.5), which `find_package(OpenSSL)` finds, so the PTC client keeps its TLS mode. No package was installed into the image and no Dockerfile was needed. `FIND_CUDA` is off (the CPU parser; the SDK logs `cpu version, not support for gpu`). The SDK compiles as C++17 (its own `CMAKE_CXX_STANDARD`); the node includes its headers in C++23 without a warning or an error.
 
-Three lines of what a patch would need, not applied: `htobe32` needs a macOS byte-order header; the serial code uses Linux-only termios2 ioctls; both must be guarded or replaced in the SDK before it can be built as static libraries here.
+Build environment: `ghcr.io/sdig-vit-petrik/hypha-builder:7e0b6c31bec7-arm64` (GCC 15.2.0, CMake 4.2.3, Python 3.14.4, OpenSSL 3.5.5), Hypha `e92bcf76a345`. `scripts/in-container.sh hesai_lidar` builds and tests the port there.
 
-Built: `log_lib`, `platutils_lib`. Not built: `ptcClient_lib`, `source_lib`, `serialClient_lib`. `udpParser_lib` and `lidar_lib` are interface libraries and need those to link.
+### On macOS arm64 (why the container)
 
-## Port status
+The SDK at 357ff14 does not build on macOS, tried with `cmake -S <sdk> -B build/hesai_lidar_probe -DDISENABLE_TEST_CC=ON -DCMAKE_BUILD_TYPE=Release` (the earlier partial port): `ptcClient_lib`: `libhesai/PtcParser/include/ptc_1_0_parser.h:84-87`, `use of undeclared identifier 'htobe32'` (4 errors); `source_lib` (and so `serialClient_lib`): `libhesai/Source/src/serial_source.cc:154`, `TCGETS2`; `:168`, `CBAUD`; `:178`, `TCSETS2`. Third-party portability, not patched.
 
-The port builds the message package `hesai_ros_driver` and the sensor hand-over test. The node and the manager are not ported because they need the SDK's `HesaiLidarSdk` and cannot link. The SDK is not vendored into `ports/hesai_lidar`.
+### What the SDK does that the port had to work around or report (vendor behaviour, not Hypha findings)
+
+- `Lidar::Init` takes the first packet of the source only to find the lidar model (`lidar.h:261-271`: `GetOnePacket`, then `DecodePacket` while no parser exists) and never decodes it into a frame. The first cloud of a pcap therefore has one packet less (249 of 250 for the synthetic capture).
+- `Lidar::Init` sets `init_running = true` as one of its first statements (`lidar.h:163`). A `StopInit()` that comes before the init thread has run is lost, and `HesaiLidarSdk::Start()` (`hesai_lidar_sdk.hpp:203-214`) never returns for a source that sends nothing. The node's destructor repeats `StopInit()` until `Start()` has returned (seen under CPU load: `ALiveSource...` test hung 10 s, then passed 15 of 15 after the change).
+- `HesaiLidarSdk::~HesaiLidarSdk` calls `Stop()`, which has the same lost stop (`lidar_ptr_->StopInit()`, `init_thread_ptr_->join()`); it is safe in the node only because `Start()` has returned first.
+- Looping a pcap (`pcap_play_in_loop`) restarts the sequence numbers: the SDK's loss counter then prints `pkt loss freq: 4294965796/1249` (an unsigned underflow) at each wrap, and the play-rate sleep (`udp_parser.h:487`) does not sleep for the one frame after the wrap, so a looped 100-frame capture plays one frame in 100 at once (`topic hz` of the looped capture shows intervals of 7 ms among the 100 ms ones).
+- `PcapSource` and the pcap rate: with `pcap_play_synchronization = true` the SDK sleeps once per frame on the `Run` thread (`udp_parser.h:477-492`), so the 250 packets of a frame come out of the SDK in one burst.
+- The fault-message callback (`RegRecvCallback(const std::function<void(const FaultMessageInfo&)>&)`) exists in the SDK; the ROS 1 driver never registers it, so the port does not either.
+- `source_type` 3 (`DATA_FROM_ROS_PACKET`) feeds the SDK's `origin_packets_buffer_` from a ROS callback and sleeps 10 ms while it is full (`source_driver_ros1.hpp:402`). It is not ported (report, Decisions).

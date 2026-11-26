@@ -1,6 +1,10 @@
-upstream_lines=714
-glue_removed=0
-glue_added=118
-logic_changed=0
-agent_model=haiku
-agent_turns=57
+# upstream_lines: wc -l of the five upstream C++ files in scope (hesai_ros_driver_node.cc 116, node_manager.h 59, node_manager.cc 113, source_driver_ros1.hpp 426, source_drive_common.hpp 103).
+# glue_removed: "<" lines of `diff` of those five files, concatenated, against the port's seven sources, concatenated (src/hesai_ros_driver_node.cpp, src/to_ros_msg.cpp, src/read_driver_param.cpp, inc/hesai_lidar/{to_ros_msg,read_driver_param,handover,qos}.h). The files are not one to one, and each licence header counts as equal text: read the figure as an upper bound.
+# glue_added: ">" lines of the same diff (654), plus every line of CMakeLists.txt (144), config/hesai_lidar.toml (112) and launch/hesai_lidar_units.toml (12).
+# logic_changed: lines of upstream logic whose behaviour changed, from reading the diff: the end-of-pcap rule (IsPlayEnded slept 3 s and killed rviz; the node waits until nothing arrived for pcap_end_wait_s, 3 lines) and the init failure that upstream ignored (the node fails the run, 3 lines). The ToRosMsg bodies keep their expressions; the point loop and the field table replace ROS's iterator and addPointField (guide section 5, not counted).
+upstream_lines=817
+glue_removed=631
+glue_added=922
+logic_changed=6
+agent_model=sonnet
+agent_turns=155

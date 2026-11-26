@@ -12,7 +12,7 @@ one row per port.
 | `ports/<port>/` | a port: `src/`, `inc/`, `config/` (TOML), `test/`, `CMakeLists.txt`, `METRICS` |
 | `reports/<port>.md` | findings about Hypha, one `[hypha BLOCKER/GAP/DEFECT/DOCS]` entry each |
 | `metrics/ports.csv` | one row per port |
-| `scripts/` | `install-hypha.sh`, `build.sh`, `measure.sh`, `compare-ros.sh` |
+| `scripts/` | `install-hypha.sh`, `build.sh`, `in-container.sh`, `measure.sh`, `compare-ros.sh` |
 | `compare/<port>/` | what `compare-ros.sh` needs of one port: `port.env`, `params.toml`, input generator, two probes |
 | `reports/compare/<port>.md` | the written comparison of a port with its ROS 1 original |
 | `HYPHA_COMMIT` | the Hypha commit the ports are built against |
@@ -39,6 +39,21 @@ Ports find the SDK with `find_package(hypha CONFIG REQUIRED)` and `CMAKE_PREFIX_
 (`.sdk/`, or `HYPHA_PREFIX`). Transport tests need `/tmp/iceoryx2` writable; for a stale
 shared-memory error run `.sdk/bin/hypha clean`.
 
+## Build and test a port in the builder container
+
+For a port whose third-party code does not build on macOS (`hesai_lidar`):
+
+```sh
+scripts/in-container.sh hesai_lidar                              # builds the SDK once, then the port, runs ctest
+scripts/in-container.sh hesai_lidar bash /repo/ports/hesai_lidar/test/performance.sh   # and runs a command
+```
+
+It builds the SDK of `HYPHA_COMMIT` into the volume `hypha-playground-sdk` (`/sdk/<commit>/`, cached
+by a `done` marker; the same one `compare-ros.sh` uses), builds the port there with
+`compare/hypha/build-port.sh`, and runs the command in the builder container with a 2 GB `/dev/shm`
+and a writable `/tmp/iceoryx2`. In the command, `$SDK`, `$PORT_BUILD` and `/work`
+(`build/in-container/<port>`) name the SDK, the port's build directory and a writable place.
+
 ## Measure a port
 
 ```sh
@@ -53,10 +68,11 @@ Finding counts come from `reports/<port>.md`; other numbers come from `ports/<po
 
 ```sh
 scripts/compare-ros.sh imu_filter_madgwick    # writes reports/compare/imu_filter_madgwick.md
+scripts/compare-ros.sh twist_mux              # writes reports/compare/twist_mux.md
 ```
 
 Runs the released ROS 1 Noetic node and the ported Hypha node under the same synthetic input
-(one CSV from a seed, replayed at a fixed rate by a probe on each side), one after the other,
+(one CSV from a seed, replayed by a probe on each side), one after the other,
 each in a Docker container on the same CPUs, and reports whether their outputs agree and how
 they perform: output rate, input-to-output time, CPU share and resident memory of the node
 process, samples lost. The report states the method's limits and marks the numbers
@@ -76,11 +92,16 @@ VM CPUs. The script keeps these between runs:
 Containers run with `--rm`. The first run builds the SDK (tens of minutes); later runs rebuild
 only what changed. To add a port, write `compare/<port>/`:
 
-- `port.env`: the ROS package and node, the Hypha executable and TOML, the input.
+- `port.env`: the ROS package and node, the Hypha executable and TOML, the input, and
+  optionally `PHASES` (default `paced full`; `paced-repeat` is the paced run again).
 - `params.toml`: each ROS parameter beside the TOML key it matches; the script refuses a row
-  that disagrees with the TOML.
+  that disagrees with the TOML (a row with no `toml_value` says the key is absent). A list of
+  structs is written `list[element].field`. A node that takes a list is started by
+  `compare/ros/params-node.sh`, which sets the parameters with `rosparam` first.
 - `generate_input.py`, `ros_probe.py`, `hypha_probe.cpp`: the input and the two probes. They
   know the port's message types; the rest is shared.
+- `report.py` (optional): the port's own report, in place of `compare/report.py`, which compares
+  samples by stamp. `compare/twist_mux/` compares forwarded messages by value.
 - `notes.md` (optional): text the report appends.
 
 ## Rules for a port

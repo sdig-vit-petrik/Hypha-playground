@@ -26,6 +26,7 @@ if [ ! -f "$port_dir/port.env" ]; then
   echo "compare-ros.sh: no comparison for '$port' (expected $port_dir/port.env)" >&2
   exit 2
 fi
+PHASES=(paced full)
 # shellcheck source=/dev/null
 . "$port_dir/port.env"
 
@@ -53,15 +54,15 @@ host_load() { uptime | sed -E 's/.*load averages?: *//' | awk '{print $1}' | tr 
 in_builder() { docker run --rm -v "$root:/repo:ro" -v "$work:/work" "$builder" "$@"; }
 
 # run_side <side> <phase> <image> <docker options...> -- <NAME=value of run_side.sh...>
-# One container: <side> is ros or hypha, <phase> paced (the functional run) or full (the
-# performance run). The raw results are left in $work/<side>-<phase>.
+# One container: <side> is ros or hypha, <phase> paced (the functional run), paced-repeat (the
+# same, again) or full (the performance run). The raw results are left in $work/<side>-<phase>.
 run_side() {
-  local side="$1" phase="$2" image="$3" options=() env=() rate="$RATE_HZ"
+  local side="$1" phase="$2" image="$3" options=() env=() input="${2%-repeat}" rate="$RATE_HZ"
   shift 3
   while [ "$1" != "--" ]; do options+=("$1"); shift; done
   shift
-  [ "$phase" = paced ] && rate="$PACED_RATE_HZ"
-  for assignment in "$@" "RUN=$side-$phase" "INPUT=/work/input-$phase.csv" "RATE_HZ=$rate" \
+  [ "$input" = paced ] && rate="$PACED_RATE_HZ"
+  for assignment in "$@" "RUN=$side-$phase" "INPUT=/work/input-$input.csv" "RATE_HZ=$rate" \
       "DURATION_S=$DURATION_S" "NODE_CPUS=$node_cpus" "PROBE_CPUS=$probe_cpus"; do
     env+=(-e "$assignment")
   done
@@ -112,7 +113,7 @@ docker run --rm -e CMAKE_BUILD_TYPE=Release -v "$sdk_volume:/sdk" -v "$root:/rep
   echo "ros_version=$(docker run --rm "$ros_image" dpkg-query -W -f '${Package} ${Version}' "ros-noetic-$(echo "$ROS_PACKAGE" | tr _ -)")"
   echo "hypha_commit=$commit"
   echo "builder_image=$builder"
-  for quaternion in "${QUATERNIONS[@]}"; do echo "quaternion=$quaternion"; done
+  for quaternion in ${QUATERNIONS[@]+"${QUATERNIONS[@]}"}; do echo "quaternion=$quaternion"; done
 } >> "$work/meta.env"
 
 ros_node="$ROS_NODE_EXE __name:=$ROS_NODE_NAME $(echo "$ros_args" | tr '\n' ' ')"
@@ -125,7 +126,8 @@ hypha_node="$hypha_sdk/playground/build/$port/$HYPHA_NODE_EXE /repo/ports/$port/
 
 # The paced run feeds the functional comparison at a rate no node should lose a sample at;
 # the full run is the performance measurement (and a second functional comparison, as run).
-for phase in paced full; do
+# A port may list more in PHASES (port.env), such as paced-repeat: the paced run again.
+for phase in "${PHASES[@]}"; do
   log "measuring the ROS 1 node ($phase)"
   run_side ros "$phase" "$ros_image" -- "NODE_CMD=$ros_node" \
     "PROBE_CMD=python3 /repo/compare/$port/ros_probe.py" \
@@ -136,7 +138,9 @@ for phase in paced full; do
 done
 
 log "writing reports/compare/$port.md"
-in_builder python3 /repo/compare/report.py /work "/repo/compare/$port/params.toml" > "$work/report.md"
+report=/repo/compare/report.py
+if [ -f "$port_dir/report.py" ]; then report="/repo/compare/$port/report.py"; fi
+in_builder python3 "$report" /work "/repo/compare/$port/params.toml" > "$work/report.md"
 mkdir -p "$root/reports/compare"
 cp "$work/report.md" "$root/reports/compare/$port.md"
 log "done"

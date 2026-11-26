@@ -46,6 +46,7 @@
 #include "Version.h"
 #include "hesai_lidar_sdk.hpp"
 
+#include <atomic>
 #include <chrono>
 #include <functional>
 #include <optional>
@@ -71,9 +72,15 @@ class HesaiDriverNode final : public hypha::ApplicationNode
     HesaiDriverNode()
         : driver_param_(hesai_lidar::readDriverParam())
         , frame_id_(hypha::config().optional<std::string>("frame_id", "hesai_lidar"))
-        , cloud_max_bytes_(hypha::config().required<uint64_t>("cloud_max_bytes", hypha::constraints::range(1, 1 << 30)))
-        , pcap_end_wait_(std::chrono::seconds(hypha::config().optional<int>("pcap_end_wait_s", 3, hypha::constraints::range(1, 3600))))
-        , handover_(hypha::config().required<uint32_t>("handover_depth", hypha::constraints::range(1, 1024)))
+        , cloud_max_bytes_(
+              hypha::config().required<uint64_t>("cloud_max_bytes", hypha::constraints::range(1, 1 << 30))
+          )
+        , pcap_end_wait_(std::chrono::seconds(
+              hypha::config().optional<int>("pcap_end_wait_s", 3, hypha::constraints::range(1, 3600))
+          ))
+        , handover_(
+              hypha::config().required<uint32_t>("handover_depth", hypha::constraints::range(1, 1024))
+          )
     {
     }
 
@@ -81,6 +88,13 @@ class HesaiDriverNode final : public hypha::ApplicationNode
     ~HesaiDriverNode() override
     {
         this->handover_.stop();
+        // A Start() still waiting for the first packet returns when the init is stopped. The
+        // SDK's init thread takes the stop back when it only begins after it (it sets
+        // init_running again), so the stop is repeated until Start() has returned.
+        while (this->worker_.joinable() && this->waiting_for_the_lidar_) {
+            this->sdk_.lidar_ptr_->StopInit();
+            std::this_thread::sleep_for(std::chrono::milliseconds(10));
+        }
         if (this->worker_.joinable()) {
             this->worker_.join();
         }
@@ -90,27 +104,28 @@ class HesaiDriverNode final : public hypha::ApplicationNode
     // The publishers; an empty topic in [ports.outputs.<name>] leaves one off.
     void setup(hypha::Node& node) override
     {
+        const hypha::MaxPayloadDynamic cloudBound = hypha::maxPayloadDynamic(this->cloud_max_bytes_);
         this->outputs_ = Outputs{
-            node.advertise<sensor_msgs::PointCloud2>("points", hypha::optionalTopic, hypha::maxPayloadDynamic(this->cloud_max_bytes_)),
+            node.advertise<sensor_msgs::PointCloud2>("points", hypha::optionalTopic, cloudBound),
             node.advertise<sensor_msgs::Imu>("imu", hypha::optionalTopic),
             node.advertise<hesai_ros_driver::LossPacket>("packet_loss", hypha::optionalTopic),
             node.advertise<hesai_ros_driver::Ptp>("ptp", hypha::optionalTopic, hypha::latched),
-            node.advertise<std_msgs::UInt8MultiArray>("correction", hypha::optionalTopic, hypha::latched),
+            node.advertise<std_msgs::UInt8MultiArray>(
+                "correction", hypha::optionalTopic, hypha::latched
+            ),
             node.advertise<hesai_ros_driver::UdpFrame>("packets", hypha::optionalTopic),
             node.advertise<hesai_ros_driver::UdpPacket>("every_packet", hypha::optionalTopic)};
     }
 
     void started(hypha::Node& /*node*/) override
     {
-        HYPHA_LOG_INFO("-------- Hesai Lidar ROS V{}.{}.{} --------", VERSION_MAJOR, VERSION_MINOR, VERSION_TINY);
+        HYPHA_LOG_INFO(
+            "-------- Hesai Lidar ROS V{}.{}.{} --------", VERSION_MAJOR, VERSION_MINOR, VERSION_TINY
+        );
         this->registerCallbacks();
         this->driver_param_.decoder_param.enable_parser_thread = true;
         if (!this->sdk_.Init(this->driver_param_)) {
             throw hypha::ConfigError("hypha: Driver Initialize Error....");
-        }
-        this->sdk_.Start();
-        if (this->sdk_.lidar_ptr_->GetInitFinish(FailInit)) {
-            throw hypha::ConfigError("hypha: the driver did not initialise; the SDK log says why");
         }
         this->worker_ = std::thread(&HesaiDriverNode::serve, this);
     }
@@ -203,17 +218,28 @@ class HesaiDriverNode final : public hypha::ApplicationNode
     {
         const bool displaced = this->handover_.push(std::move(message));
         if (displaced) {
-            HYPHA_LOG_WARN_THROTTLE(1.0, "hand-over full: dropped the oldest message ({} so far)", this->handover_.dropped());
+            HYPHA_LOG_WARN_THROTTLE(
+                1.0, "hand-over full: dropped the oldest message ({} so far)", this->handover_.dropped()
+            );
         }
     }
 
-    // The worker: the only user of the publishers once it runs. The upstream main loop waited
-    // for the end of the pcap; here the node stops when the pcap has ended and nothing arrived
-    // for pcap_end_wait_s.
+    // The worker: the only user of the publishers once it runs. Start() waits for the first
+    // packet of a lidar, so it is here and not in started(): the node reports its state and ends
+    // on Ctrl-C meanwhile. The upstream main loop waited for the end of the pcap; here the node
+    // stops when the pcap has ended and nothing arrived for pcap_end_wait_s.
     void serve()
     {
+        this->sdk_.Start();
+        this->waiting_for_the_lidar_ = false;
+        const bool failed = this->sdk_.lidar_ptr_->GetInitFinish(FailInit);
+        if (failed && !this->handover_.stopped()) {
+            this->failRun("the driver did not initialise; the SDK log says why");
+            return;
+        }
         for (;;) {
-            const std::optional<Handover::Item> message = this->handover_.popFor(this->pcap_end_wait_);
+            const std::optional<Handover::Item> message =
+                this->handover_.popFor(this->pcap_end_wait_);
             if (message.has_value()) {
                 std::visit([this](const auto& content) { this->send(content); }, *message);
             } else if (this->handover_.stopped()) {
@@ -230,17 +256,20 @@ class HesaiDriverNode final : public hypha::ApplicationNode
     {
         hypha::Publisher<Message>& publisher = this->output<Message>();
         if (!publisher.publish(message)) {
-            HYPHA_LOG_WARN_THROTTLE(1.0, "{} not sent: {}", publisher.topic(), publisher.lastPublishStatus().name());
+            HYPHA_LOG_WARN_THROTTLE(
+                1.0, "{} not sent: {}", publisher.topic(), publisher.lastPublishStatus().name()
+            );
         }
     }
 
-    DriverParam           driver_param_;
-    std::string           frame_id_;
-    uint64_t              cloud_max_bytes_;
-    std::chrono::seconds  pcap_end_wait_;
-    Handover              handover_;
-    Outputs               outputs_;
-    std::thread           worker_;
+    DriverParam          driver_param_;
+    std::string          frame_id_;
+    uint64_t             cloud_max_bytes_;
+    std::chrono::seconds pcap_end_wait_;
+    Handover             handover_;
+    Outputs              outputs_;
+    std::thread          worker_;
+    std::atomic<bool>    waiting_for_the_lidar_{true};
     // Last: the SDK's threads call back into the members above until it is destroyed.
     HesaiLidarSdk<LidarPointXYZIRT> sdk_;
 };

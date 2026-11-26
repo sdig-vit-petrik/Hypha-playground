@@ -1,0 +1,12 @@
+# The hypha launch unit of the Hesai lidar driver node: its installed TOML file is the only
+# argument. Adjust the paths to the install prefix and the domain of the system. A second
+# lidar is a second unit with its own parameter file and its own [node].name.
+[[units]]
+name = "hesai_ros_driver_node"
+exec = "/usr/local/bin/hesai_ros_driver_node"
+args = ["/usr/local/share/hypha-ports/hesai_lidar/hesai_lidar.toml"]
+restart = "on-failure"
+restartDelaySeconds = 1.0
+
+[units.env]
+HYPHA_DOMAIN = "robot"

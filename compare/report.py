@@ -51,7 +51,9 @@ def rate_hz(times_ns):
 
 
 def toml_literal(value):
-    return str(value).lower() if isinstance(value, bool) else str(value)
+    if value is None:
+        return "(absent)"
+    return f"`{str(value).lower() if isinstance(value, bool) else value}`"
 
 
 def table(header, rows):
@@ -212,27 +214,21 @@ def node_logs(runs):
     return "\n".join(out)
 
 
-def main(work, params_path):
-    work = Path(work)
-    meta = read_meta(work / "meta.env")
-    runs = {phase: {side: Run(work, side, phase) for side in SIDES} for phase in PHASES}
-    quaternions = [q.split(",") for q in meta["quaternion"]]
-    loads = {(side, phase): float(meta[f"{side}-{phase}_host_load"]) for side in SIDES for phase in PHASES}
-    with open(params_path, "rb") as f:
-        params = tomllib.load(f)["param"]
-
+def preamble(meta, runs, params, input_text):
+    """Title, load averages, setup and parameter mapping of a report. `runs` is {phase: {side: Run}}."""
+    loads = {(side, phase): float(meta[f"{side}-{phase}_host_load"]) for side in SIDES for phase in runs}
     print(f"# Compare with ROS 1: {meta['port']}")
     print()
     load_text = ", ".join(f"{SIDE_NAMES[s]} {p} {load:g}" for (s, p), load in loads.items())
     if max(loads.values()) >= LOAD_LIMIT:
-        print(f"**Preliminary: host under load.** The 1 minute load average of the host at the start of the "
-              f"four runs was: {load_text} (a final measurement needs every run below {LOAD_LIMIT:g}). "
+        print(f"**Preliminary: host under load.** The 1 minute load average of the host at the start of each "
+              f"run was: {load_text} (a final measurement needs every run below {LOAD_LIMIT:g}). "
               f"Read the timing and CPU numbers as an order of magnitude, not as a result.")
     else:
-        print(f"Load average (1 minute) of the host at the start of the four runs: {load_text}; "
+        print(f"Load average (1 minute) of the host at the start of each run: {load_text}; "
               f"every one below the limit of {LOAD_LIMIT:g}.")
     print()
-    vm_loads = ", ".join(f"{SIDE_NAMES[s]} {p} {' '.join(runs[p][s].vm_load)}" for s in SIDES for p in PHASES)
+    vm_loads = ", ".join(f"{SIDE_NAMES[s]} {p} {' '.join(runs[p][s].vm_load)}" for s in SIDES for p in runs)
     print(f"Run on {meta['date']}. Load average (1, 5, 15 minutes) of the Docker VM when each container "
           f"started: {vm_loads}.")
     print()
@@ -247,16 +243,28 @@ def main(work, params_path):
     print()
     print(f"Host: {meta['host']}. Docker: {meta['docker']}. The node runs on VM CPUs {meta['node_cpus']}, "
           f"the probe (and `roscore` on the ROS 1 side) on {meta['probe_cpus']}; each container may use both sets. "
-          f"Input: {meta['duration_s']} s of the same synthetic IMU and magnetometer sequence (seed {meta['seed']}), "
-          f"replayed at {meta['paced_rate_hz']} Hz (paced runs) and {meta['rate_hz']} Hz (full runs), "
-          f"the same input file for both sides.")
+          f"{input_text}")
     print()
     print("### Parameter mapping")
     print()
     print(table(["ROS 1 parameter", "value", "TOML key of the port", "value"],
-                [(p["ros"], f"`{toml_literal(p['ros_value'])}`", f"`{p['toml']}`", f"`{toml_literal(p['toml_value'])}`")
+                [(p["ros"], toml_literal(p["ros_value"]), f"`{p['toml']}`", toml_literal(p.get("toml_value")))
                  for p in params]))
     print()
+
+
+def main(work, params_path):
+    work = Path(work)
+    meta = read_meta(work / "meta.env")
+    runs = {phase: {side: Run(work, side, phase) for side in SIDES} for phase in PHASES}
+    quaternions = [q.split(",") for q in meta["quaternion"]]
+    with open(params_path, "rb") as f:
+        params = tomllib.load(f)["param"]
+
+    preamble(meta, runs, params,
+             f"Input: {meta['duration_s']} s of the same synthetic IMU and magnetometer sequence (seed {meta['seed']}), "
+             f"replayed at {meta['paced_rate_hz']} Hz (paced runs) and {meta['rate_hz']} Hz (full runs), "
+             f"the same input file for both sides.")
     print("## Functional equivalence")
     print()
     print("Outputs are joined by `header.stamp`; a quaternion is compared up to sign.")
