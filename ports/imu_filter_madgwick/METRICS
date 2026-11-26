@@ -1,0 +1,6 @@
+upstream_lines=1394
+glue_removed=257
+glue_added=377
+logic_changed=1
+agent_model=haiku
+agent_turns=105

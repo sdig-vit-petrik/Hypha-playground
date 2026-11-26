@@ -1,0 +1,68 @@
+# twist_mux: the deployment's parameter file (the one argument of the node). The values are the
+# launch file's defaults: config/twist_mux_topics.yaml and config/twist_mux_locks.yaml upstream.
+#
+#   build/twist_mux/twist_mux ports/twist_mux/config/twist_mux.toml
+
+[node]
+name = "twist_mux"
+
+# The velocity inputs: name, and priority in [0, 255]; the higher the more priority. The
+# upstream timeouts are not ported (reports/twist_mux.md, BLOCKER).
+[[topics]]
+name = "navigation"
+priority = 10
+
+[[topics]]
+name = "joystick"
+priority = 100
+
+[[topics]]
+name = "keyboard"
+priority = 90
+
+[[topics]]
+name = "tablet"
+priority = 100
+
+# The locks: name, and priority in [0, 255]; a locked lock stops the inputs of lower priority.
+# The upstream lock "joystick" is "joystick_lock" here: a port name is one namespace for the
+# topics and the locks (reports/twist_mux.md).
+[[locks]]
+name = "pause"
+priority = 100
+
+[[locks]]
+name = "loop_closure"
+priority = 200
+
+[[locks]]
+name = "joystick_lock"
+priority = 100
+
+[ports.inputs.navigation]
+topic = "/nav_vel"
+
+[ports.inputs.joystick]
+topic = "/joy_vel"
+
+[ports.inputs.keyboard]
+topic = "/key_vel"
+
+[ports.inputs.tablet]
+topic = "/tab_vel"
+
+[ports.inputs.pause]
+topic = "/pause_navigation"
+
+[ports.inputs.loop_closure]
+topic = "/stop_closing_loop"
+
+[ports.inputs.joystick_lock]
+topic = "/joy_priority"
+
+[ports.outputs.cmd_vel_out]
+topic = "/twist_mux/cmd_vel"
+
+[log]
+level = "info"
+console = true

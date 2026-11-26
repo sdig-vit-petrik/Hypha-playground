@@ -1,0 +1,38 @@
+# map_server: the deployment's parameter file (the one argument of the node).
+#
+#   build/map_server/map_server ports/map_server/config/map_server.toml
+
+# The map description file (yaml), as the ROS node read it from argv[1]. A relative path
+# is read from the working directory of the process, as before.
+map_file = "maps/map.yaml"
+
+# The frame the map is published in (the ROS parameter frame_id, default "map").
+frame_id = "map"
+
+[node]
+name = "map_server"
+
+# The map: latched, so a late subscriber gets the last map.
+[ports.outputs.map]
+topic = "/map"
+
+[ports.outputs.map_metadata]
+topic = "/map_metadata"
+
+# static_map, as a request and a reply topic (reports/map_server.md).
+[ports.inputs.static_map_request]
+topic = "/static_map/request"
+
+[ports.outputs.static_map_reply]
+topic = "/static_map/reply"
+
+# change_map, as a request and a reply topic (reports/map_server.md).
+[ports.inputs.change_map_request]
+topic = "/change_map/request"
+
+[ports.outputs.change_map_reply]
+topic = "/change_map/reply"
+
+[log]
+level = "info"
+console = true

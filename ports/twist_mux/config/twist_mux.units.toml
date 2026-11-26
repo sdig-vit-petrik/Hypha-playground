@@ -1,0 +1,12 @@
+# twist_mux: the hypha launch unit (the ROS launch file's node, as one unit). The parameter file
+# is the one argument; the installed paths follow the install rules of CMakeLists.txt.
+
+[[units]]
+name = "twist_mux"
+exec = "/opt/hypha/bin/twist_mux"
+args = ["/etc/hypha/twist_mux.toml"]
+restart = "on-failure"
+restartDelaySeconds = 1.0
+
+[units.env]
+HYPHA_DOMAIN = "robot"

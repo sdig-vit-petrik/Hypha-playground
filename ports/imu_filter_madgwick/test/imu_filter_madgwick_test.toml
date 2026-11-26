@@ -1,0 +1,43 @@
+# The parameters of the step test: the values of config/, short silence limits, and the
+# topics of the test. The magnetometer is off here: a StepHarness never starts the ports, so
+# enabled() is false and the step takes the IMU-only path (see the report).
+gain = 0.1
+zeta = 0.0
+mag_bias_x = 0.0
+mag_bias_y = 0.0
+mag_bias_z = 0.0
+orientation_stddev = 0.0
+stateless = false
+reverse_tf = false
+fixed_frame = "odom"
+world_frame = "enu"
+remove_gravity_vector = false
+yaw_offset = 0.0
+declination = 0.0
+constant_dt = 0.0
+time_jump_threshold = 0.0
+
+[node]
+name = "imu_filter_node"
+
+[ports.inputs.imu_raw]
+topic = "/imu_filter_test/imu_raw"
+silence_ms = 200
+
+[ports.inputs.mag]
+topic = ""
+
+[ports.outputs.imu_filtered]
+topic = "~/imu_filtered"
+
+[ports.outputs.tf]
+topic = ""
+
+[ports.outputs.rpy_filtered]
+topic = ""
+
+[ports.outputs.rpy_raw]
+topic = ""
+
+[ports.outputs.orientation_filtered]
+topic = ""

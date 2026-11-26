@@ -1,0 +1,25 @@
+# The parameters of the hertz tests: the sensor model and a capture of its packets, both set by
+# the test through the environment (see velodyne_node_hertz_test.cpp). The other values are
+# those of config/velodyne_node.toml.
+
+model = "${VELODYNE_TEST_MODEL}"
+rpm = 600.0
+frame_id = "velodyne"
+port = 2368
+cut_angle = -0.01
+time_offset = 0.0
+enabled = true
+timestamp_first_packet = false
+gps_time = false
+device_ip = ""
+pcap = "${VELODYNE_TEST_PCAP}"
+
+[node]
+name = "velodyne_node"
+
+[ports.outputs.velodyne_packets]
+topic = "/velodyne_packets"
+
+[log]
+level = "info"
+console = true

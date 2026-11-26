@@ -1,0 +1,12 @@
+# The parameters of the step test: short silence limit, the same topics as config/.
+gain = 2.0
+
+[cycle]
+rate_hz = 100.0
+
+[ports.inputs.input]
+topic = "/hello_cycle_test/input"
+silence_ms = 200
+
+[ports.outputs.output]
+topic = "~/output"

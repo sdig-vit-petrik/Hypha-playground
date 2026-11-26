@@ -1,0 +1,25 @@
+# The parameters of the rtest port: the map of upstream test/testmap.yaml, and the topics
+# of config/map_server.toml. The test copies the yaml and image files into the test directory.
+map_file = "test/testmap.yaml"
+frame_id = "map"
+
+[node]
+name = "map_server"
+
+[ports.outputs.map]
+topic = "/map"
+
+[ports.outputs.map_metadata]
+topic = "/map_metadata"
+
+[ports.inputs.static_map_request]
+topic = "/static_map/request"
+
+[ports.outputs.static_map_reply]
+topic = "/static_map/reply"
+
+[ports.inputs.change_map_request]
+topic = "/change_map/request"
+
+[ports.outputs.change_map_reply]
+topic = "/change_map/reply"

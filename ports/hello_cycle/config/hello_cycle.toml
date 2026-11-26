@@ -1,0 +1,12 @@
+gain = 2.0                    # the output is the input times gain
+
+[cycle]
+rate_hz = 10.0
+
+[ports.inputs.input]
+topic = "/hello_cycle/input"
+# Older than this after it was sent, the input is stale and no output is sent.
+silence_ms = 500
+
+[ports.outputs.output]
+topic = "~/output"

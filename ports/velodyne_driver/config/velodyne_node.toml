@@ -1,0 +1,26 @@
+# velodyne_node: the Velodyne 3D LIDAR driver of ros-drivers/velodyne (master). Read once at
+# start. The values are the defaults of the ROS 1 node; set model and port for the sensor.
+
+model = "64E"                # 64E, 64E_S2, 64E_S2.1, 64E_S3, 32E, 32C, VLP16 or VLS128
+rpm = 600.0                  # rotation rate of the device, in RPM
+frame_id = "velodyne"        # frame of each scan header, written in full (no tf_prefix)
+port = 2368                  # UDP data port of the device
+cut_angle = -0.01            # cutting angle in radians; negative turns the cut off
+time_offset = 0.0            # seconds added to each packet stamp, between -1.0 and 1.0
+enabled = true               # poll the device
+timestamp_first_packet = false
+gps_time = false             # stamp each packet from the GPS time it carries
+device_ip = ""               # accept packets only from this sensor IP; empty accepts any
+pcap = ""                    # replay this capture file instead of the socket; empty reads the socket
+# npackets: packets per scan. Left out, it is one revolution of the model at rpm.
+# read_once, read_fast, repeat_delay and pcap_time are read only when pcap is set.
+
+[node]
+name = "velodyne_node"
+
+[ports.outputs.velodyne_packets]
+topic = "/velodyne_packets"
+
+[log]
+level = "info"
+console = true

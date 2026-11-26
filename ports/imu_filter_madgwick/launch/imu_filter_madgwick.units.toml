@@ -1,0 +1,11 @@
+# hypha launch units of the IMU filter: one unit, the installed node with its parameter file.
+# Copy the file of config/ to the deployment path given here, or change the paths.
+[[units]]
+name = "imu_filter_node"
+exec = "/opt/hypha/bin/imu_filter_node"
+args = ["/opt/hypha/share/hypha-ports/imu_filter_madgwick/imu_filter_madgwick.toml"]
+restart = "on-failure"
+restartDelaySeconds = 1.0
+
+[units.env]
+HYPHA_DOMAIN = "robot"

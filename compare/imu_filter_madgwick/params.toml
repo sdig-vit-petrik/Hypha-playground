@@ -1,0 +1,28 @@
+# The settings of the ROS 1 node imu_filter_node (its private parameters) and the key of the
+# port's config/imu_filter_madgwick.toml that holds the same setting. `toml` is a dotted path.
+# compare/ros_args.py refuses a row whose `toml_value` is not what the file holds. The ROS
+# node reads the gains and the magnetometer bias from the parameter server at start, as
+# dynamic_reconfigure initial values.
+param = [
+  { ros = "gain", ros_value = 0.1, toml = "gain", toml_value = 0.1 },
+  { ros = "zeta", ros_value = 0.0, toml = "zeta", toml_value = 0.0 },
+  { ros = "mag_bias_x", ros_value = 0.0, toml = "mag_bias_x", toml_value = 0.0 },
+  { ros = "mag_bias_y", ros_value = 0.0, toml = "mag_bias_y", toml_value = 0.0 },
+  { ros = "mag_bias_z", ros_value = 0.0, toml = "mag_bias_z", toml_value = 0.0 },
+  { ros = "orientation_stddev", ros_value = 0.0, toml = "orientation_stddev", toml_value = 0.0 },
+  { ros = "stateless", ros_value = false, toml = "stateless", toml_value = false },
+  { ros = "reverse_tf", ros_value = false, toml = "reverse_tf", toml_value = false },
+  { ros = "fixed_frame", ros_value = "odom", toml = "fixed_frame", toml_value = "odom" },
+  { ros = "world_frame", ros_value = "enu", toml = "world_frame", toml_value = "enu" },
+  { ros = "remove_gravity_vector", ros_value = false, toml = "remove_gravity_vector", toml_value = false },
+  { ros = "yaw_offset", ros_value = 0.0, toml = "yaw_offset", toml_value = 0.0 },
+  { ros = "declination", ros_value = 0.0, toml = "declination", toml_value = 0.0 },
+  { ros = "constant_dt", ros_value = 0.0, toml = "constant_dt", toml_value = 0.0 },
+  { ros = "time_jump_threshold", ros_value = 0.0, toml = "time_jump_threshold", toml_value = 0.0 },
+  # use_mag, publish_tf and publish_debug_topics are an empty topic in the port.
+  { ros = "use_mag", ros_value = true, toml = "ports.inputs.mag.topic", toml_value = "/imu/mag" },
+  { ros = "publish_tf", ros_value = true, toml = "ports.outputs.tf.topic", toml_value = "/tf" },
+  { ros = "publish_debug_topics", ros_value = false, toml = "ports.outputs.rpy_filtered.topic", toml_value = "" },
+  { ros = "publish_debug_topics", ros_value = false, toml = "ports.outputs.rpy_raw.topic", toml_value = "" },
+  { ros = "publish_debug_topics", ros_value = false, toml = "ports.outputs.orientation_filtered.topic", toml_value = "" },
+]

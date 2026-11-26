@@ -1,0 +1,59 @@
+# The Madgwick IMU filter. The values are the defaults of the ROS 1 node (cfg/ImuFilterMadgwick.cfg
+# and the parameters of imu_filter_ros.cpp). One step runs for each IMU message.
+
+# Filter gains and magnetometer bias (dynamic_reconfigure in ROS 1, read once here).
+gain = 0.1                  # 0 to 1: higher converges faster and is noisier
+zeta = 0.0                  # gyro drift gain, -1 to 1 (approx. rad/s)
+mag_bias_x = 0.0            # magnetometer hard-iron bias, -10 to 10
+mag_bias_y = 0.0
+mag_bias_z = 0.0
+orientation_stddev = 0.0    # standard deviation of the orientation, 0 to 100
+
+# Frames and conventions.
+stateless = false           # true: the orientation is computed from each sample alone
+reverse_tf = false          # true: the transform is published inverted
+fixed_frame = "odom"        # the frame of the transform and of orientation_filtered
+world_frame = "enu"         # "enu", "ned" or "nwu"
+remove_gravity_vector = false
+yaw_offset = 0.0            # radians
+declination = 0.0           # radians
+
+# Timing. constant_dt = 0 takes dt from the IMU time stamps. time_jump_threshold: seconds the
+# wall clock may step back before the filter is reset (0: any step back resets it).
+constant_dt = 0.0           # s
+time_jump_threshold = 0.0   # s
+
+[node]
+name = "imu_filter_node"
+
+# One step per IMU message. Older than silence_ms after it was sent, the IMU is stale and the
+# step sends nothing. The ROS 1 node had no such limit: the value is a choice to confirm.
+[ports.inputs.imu_raw]
+topic = "/imu/data_raw"
+silence_ms = 1000
+
+# Optional magnetometer. An empty topic switches it off, and the filter runs on the IMU alone
+# (the ROS 1 parameter use_mag = false). An IMU message is paired with the magnetometer message
+# of the same step nearest in time; with none in its step, the IMU message is dropped.
+[ports.inputs.mag]
+topic = "/imu/mag"
+silence_ms = 1000
+
+[ports.outputs.imu_filtered]
+topic = "/imu/data"
+
+# The transform of the orientation (publish_tf in ROS 1). An empty topic sends none.
+[ports.outputs.tf]
+topic = "/tf"
+
+# Debug outputs (publish_debug_topics in ROS 1). Each one is sent when its topic is set:
+# rpy_filtered "/imu/rpy/filtered", rpy_raw "/imu/rpy/raw" (magnetometer path only),
+# orientation_filtered "/imu/orientation_filtered".
+[ports.outputs.rpy_filtered]
+topic = ""
+
+[ports.outputs.rpy_raw]
+topic = ""
+
+[ports.outputs.orientation_filtered]
+topic = ""

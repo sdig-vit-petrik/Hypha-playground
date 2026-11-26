@@ -1,0 +1,6 @@
+# Installed Hypha SDK (scripts/install-hypha.sh) and upstream clones used while porting.
+/.sdk/
+/.upstream/
+build/
+.DS_Store
+/.batch1/
