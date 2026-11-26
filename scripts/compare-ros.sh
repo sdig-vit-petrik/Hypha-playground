@@ -3,7 +3,8 @@
 #
 # Runs the original ROS 1 node and the ported Hypha node of <port> under the same input, one at
 # a time, each in a Linux container, and writes reports/compare/<port>.md. The port's side of
-# the comparison is compare/<port>/ (port.env, params.toml, the input generator and the probes).
+# the comparison is compare/<port>/ (port.env, params.toml, the input generator and the probes,
+# and a report.py if the port needs its own report).
 #
 # Needs Docker, the Hypha checkout at HYPHA_CHECKOUT (default <repo>/../Hypha; read only) and the
 # Hypha builder image of its commit (docker/build.sh builder). Images and volumes it keeps:
