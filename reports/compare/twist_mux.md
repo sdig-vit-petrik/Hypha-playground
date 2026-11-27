@@ -1,8 +1,8 @@
 # Compare with ROS 1: twist_mux
 
-**Preliminary: host under load.** The 1 minute load average of the host at the start of each run was: ROS 1 paced 85.5, ROS 1 paced-repeat 36.96, ROS 1 full 19.43, Hypha paced 55.12, Hypha paced-repeat 24.97, Hypha full 14.63 (a final measurement needs every run below 4). Read the timing and CPU numbers as an order of magnitude, not as a result.
+**Preliminary: host under load.** The 1 minute load average of the host at the start of each run was: ROS 1 paced 4.04, ROS 1 paced-repeat 3.23, ROS 1 full 3.26, Hypha paced 3.78, Hypha paced-repeat 4.07, Hypha full 3 (a final measurement needs every run below 4). Read the timing and CPU numbers as an order of magnitude, not as a result.
 
-Run on 2026-11-26T23:45:42Z. Load average (1, 5, 15 minutes) of the Docker VM when each container started: ROS 1 paced 6.30 3.98 2.65, ROS 1 paced-repeat 2.20 3.27 2.51, ROS 1 full 0.82 2.63 2.34, Hypha paced 3.84 3.66 2.60, Hypha paced-repeat 1.34 2.94 2.42, Hypha full 0.63 2.38 2.26.
+Run on 2026-11-27T03:32:38Z. Load average (1, 5, 15 minutes) of the Docker VM when each container started: ROS 1 paced 0.17 0.07 0.02, ROS 1 paced-repeat 0.17 0.10 0.03, ROS 1 full 0.22 0.14 0.05, Hypha paced 0.31 0.12 0.04, Hypha paced-repeat 0.27 0.14 0.05, Hypha full 0.12 0.12 0.05.
 
 ## Setup
 
@@ -50,21 +50,21 @@ The paced script has 1298 velocity messages (691 navigation, 428 joystick, 96 ke
 
 | input | sent | ROS 1 | Hypha | both | ROS 1 only | Hypha only |
 |---|---|---|---|---|---|---|
-| all | 1298 | 626 | 624 | 622 | 4 | 2 |
-| navigation | 691 | 144 | 144 | 144 | 0 | 0 |
-| joystick | 428 | 389 | 391 | 389 | 0 | 2 |
-| keyboard | 96 | 53 | 50 | 50 | 3 | 0 |
-| tablet | 83 | 40 | 39 | 39 | 1 | 0 |
+| all | 1298 | 624 | 626 | 621 | 3 | 5 |
+| navigation | 691 | 143 | 144 | 143 | 0 | 1 |
+| joystick | 428 | 389 | 391 | 388 | 1 | 3 |
+| keyboard | 96 | 53 | 51 | 51 | 2 | 0 |
+| tablet | 83 | 39 | 40 | 39 | 0 | 1 |
 
 ### ROS 1 against Hypha, the repeat
 
 | input | sent | ROS 1 | Hypha | both | ROS 1 only | Hypha only |
 |---|---|---|---|---|---|---|
-| all | 1298 | 624 | 625 | 621 | 3 | 4 |
-| navigation | 691 | 143 | 144 | 143 | 0 | 1 |
+| all | 1298 | 621 | 626 | 620 | 1 | 6 |
+| navigation | 691 | 144 | 144 | 143 | 1 | 1 |
 | joystick | 428 | 389 | 391 | 389 | 0 | 2 |
-| keyboard | 96 | 53 | 50 | 50 | 3 | 0 |
-| tablet | 83 | 39 | 40 | 39 | 0 | 1 |
+| keyboard | 96 | 50 | 51 | 50 | 0 | 1 |
+| tablet | 83 | 38 | 40 | 38 | 0 | 2 |
 
 ### What one node does to itself
 
@@ -72,182 +72,186 @@ ROS 1, the first run against its repeat:
 
 | input | sent | run | repeat | both | run only | repeat only |
 |---|---|---|---|---|---|---|
-| all | 1298 | 626 | 624 | 623 | 3 | 1 |
-| navigation | 691 | 144 | 143 | 143 | 1 | 0 |
-| joystick | 428 | 389 | 389 | 389 | 0 | 0 |
-| keyboard | 96 | 53 | 53 | 52 | 1 | 1 |
-| tablet | 83 | 40 | 39 | 39 | 1 | 0 |
+| all | 1298 | 624 | 621 | 618 | 6 | 3 |
+| navigation | 691 | 143 | 144 | 143 | 0 | 1 |
+| joystick | 428 | 389 | 389 | 387 | 2 | 2 |
+| keyboard | 96 | 53 | 50 | 50 | 3 | 0 |
+| tablet | 83 | 39 | 38 | 38 | 1 | 0 |
 
 Hypha, the first run against its repeat:
 
 | input | sent | run | repeat | both | run only | repeat only |
 |---|---|---|---|---|---|---|
-| all | 1298 | 624 | 625 | 624 | 0 | 1 |
-| navigation | 691 | 144 | 144 | 144 | 0 | 0 |
+| all | 1298 | 626 | 626 | 625 | 1 | 1 |
+| navigation | 691 | 144 | 144 | 143 | 1 | 1 |
 | joystick | 428 | 391 | 391 | 391 | 0 | 0 |
-| keyboard | 96 | 50 | 50 | 50 | 0 | 0 |
-| tablet | 83 | 39 | 40 | 39 | 0 | 1 |
+| keyboard | 96 | 51 | 51 | 51 | 0 | 0 |
+| tablet | 83 | 40 | 40 | 40 | 0 | 0 |
 
-4 messages differ between the two ROS 1 runs and 1 between the two Hypha runs. 4 of them have a margin of at most 50 ms, the largest 0.5 ms: **the band is 0.5 ms**. 1 have no margin and a second message of the same input within 5 ms; 0 have neither.
+9 messages differ between the two ROS 1 runs and 2 between the two Hypha runs. 8 of them have a margin of at most 50 ms, the largest 5 ms: **the band is 5 ms**. 3 have no margin and a second message of the same input within 5 ms; 0 have neither.
 
-### Every message that differs in the paced runs (9)
+### Every message that differs in the paced runs (12)
 
 A message is listed when two of the four runs disagree on it: the two ROS 1 runs, the two Hypha runs, or the ROS 1 and the Hypha run of one pair. *margin* is the smallest shift of the message, in any of the four runs, that changes what the rules of twist_mux decide at the times that run sent its events (and what changes). *same input* is the time to the nearest message of the same input in any run. A message is explained by the timing when its margin is not more than the band, and by a second message of the same input when that is 5 ms or less away.
 
 | value | input | second | ROS 1 | ROS 1 repeat | Hypha | Hypha repeat | burst | margin: what changes | same input | explained by |
 |---|---|---|---|---|---|---|---|---|---|---|
-| 96 | keyboard | 4.046 | yes | yes | no | no | burst | 0.5 ms: tablet usable to expired at -0.5 ms | 0.69 ms | timing and same input |
-| 165 | joystick | 5.855 | no | no | yes | yes |  | more than 50 ms | 0.14 ms | same input |
-| 551 | joystick | 15.110 | no | no | yes | yes | burst | more than 50 ms | 0.19 ms | same input |
-| 552 | keyboard | 15.110 | yes | no | no | no | burst | 0.5 ms: joystick usable to expired at -0.5 ms | 4394.81 ms | timing |
-| 842 | navigation | 19.504 | yes | no | yes | yes | burst | 0.5 ms: keyboard expired to usable, tablet expired to usable at +0.5 ms | 29.87 ms | timing |
-| 843 | keyboard | 19.504 | no | yes | no | no | burst | 0.5 ms: tablet expired to usable at +0.5 ms | 55.64 ms | timing |
-| 854 | tablet | 19.804 | yes | yes | no | yes | burst | 0.5 ms: joystick expired to usable at +0.5 ms | 233.59 ms | timing |
-| 872 | tablet | 20.633 | yes | no | yes | yes | burst | more than 50 ms | 0.24 ms | same input |
-| 873 | keyboard | 20.633 | yes | yes | no | no | burst | 0.5 ms: tablet usable to expired at -0.5 ms | 662.96 ms | timing |
+| 96 | keyboard | 4.046 | yes | no | no | no | burst | 0.5 ms: tablet usable to expired at -0.5 ms | 0.34 ms | timing and same input |
+| 165 | joystick | 5.855 | yes | no | yes | yes |  | more than 50 ms | 0.24 ms | same input |
+| 551 | joystick | 15.110 | no | no | yes | yes | burst | more than 50 ms | 0.13 ms | same input |
+| 842 | navigation | 19.504 | no | yes | yes | no | burst | 0.5 ms: keyboard expired to usable at +0.5 ms | 36.45 ms | timing |
+| 843 | keyboard | 19.504 | yes | no | yes | yes | burst | 0.5 ms: tablet expired to usable at +0.5 ms | 61.75 ms | timing |
+| 854 | tablet | 19.804 | yes | no | yes | yes | burst | 0.5 ms: joystick expired to usable at +0.5 ms | 234.27 ms | timing |
+| 868 | navigation | 20.300 | no | no | no | yes |  | 5 ms: joystick expired to usable, tablet expired to usable at -5 ms | 30.38 ms | timing |
+| 872 | tablet | 20.633 | no | no | yes | yes | burst | more than 50 ms | 0.25 ms | same input |
+| 873 | keyboard | 20.633 | yes | no | no | no | burst | 0.5 ms: tablet usable to expired at -0.5 ms | 661.24 ms | timing |
+| 1010 | joystick | 23.917 | yes | no | no | no |  | 0.5 ms: loop_closure locked to free at +0.5 ms | 11.80 ms | timing |
+| 1062 | joystick | 24.615 | no | yes | yes | yes |  | more than 50 ms | 0.26 ms | same input |
+| 1071 | joystick | 24.735 | no | yes | yes | yes |  | more than 50 ms | 0.56 ms | same input |
 
-9 are explained by the timing or by a second message of the same input; 0 are not.
+12 are explained by the timing or by a second message of the same input; 0 are not.
 
 Each run against the rules of twist_mux applied to the times at which that run sent its events (no shift):
 
 | run | as the rules say | not forwarded, rules say yes | forwarded, rules say no | of these, explained by nothing |
 |---|---|---|---|---|
-| ROS 1 | 1292 | 3 | 3 | 0 |
-| ROS 1 repeat | 1292 | 4 | 2 | 0 |
-| Hypha | 1296 | 2 | 0 | 0 |
+| ROS 1 | 1290 | 5 | 3 | 0 |
+| ROS 1 repeat | 1293 | 5 | 0 | 0 |
+| Hypha | 1298 | 0 | 0 | 0 |
 | Hypha repeat | 1297 | 1 | 0 | 0 |
 
 ### Full run, 400 Hz (as run)
 
 | input | sent | ROS 1 | Hypha | both | ROS 1 only | Hypha only |
 |---|---|---|---|---|---|---|
-| all | 10435 | 5579 | 5790 | 5571 | 8 | 219 |
-| navigation | 5563 | 1540 | 1590 | 1540 | 0 | 50 |
-| joystick | 3960 | 3792 | 3952 | 3785 | 7 | 167 |
-| keyboard | 499 | 130 | 131 | 130 | 0 | 1 |
-| tablet | 413 | 117 | 117 | 116 | 1 | 1 |
+| all | 10435 | 5712 | 5796 | 5710 | 2 | 86 |
+| navigation | 5563 | 1576 | 1589 | 1575 | 1 | 14 |
+| joystick | 3960 | 3887 | 3959 | 3887 | 0 | 72 |
+| keyboard | 499 | 131 | 131 | 131 | 0 | 0 |
+| tablet | 413 | 118 | 117 | 117 | 1 | 0 |
 
-227 messages differ; 227 are explained by the timing or by a second message of the same input; 0 are not.
+88 messages differ; 88 are explained by the timing or by a second message of the same input; 0 are not.
 
 Each run against the rules of twist_mux applied to the times at which that run sent its events (no shift):
 
 | run | as the rules say | not forwarded, rules say yes | forwarded, rules say no | of these, explained by nothing |
 |---|---|---|---|---|
-| ROS 1 | 10218 | 217 | 0 | 3 |
-| Hypha | 10426 | 8 | 1 | 0 |
+| ROS 1 | 10347 | 86 | 2 | 1 |
+| Hypha | 10433 | 1 | 1 | 0 |
 
 | value | input | second | ROS 1 | Hypha | burst | margin: what changes | same input | explained by |
 |---|---|---|---|---|---|---|---|---|
-| 55 | navigation | 0.566 | no | yes |  | more than 50 ms | 0.17 ms | same input |
-| 133 | navigation | 0.956 | no | yes |  | more than 50 ms | 3.41 ms | same input |
-| 164 | navigation | 1.111 | no | yes |  | more than 50 ms | 3.29 ms | same input |
-| 167 | navigation | 1.126 | no | yes |  | more than 50 ms | 0.45 ms | same input |
-| 196 | navigation | 1.271 | no | yes |  | more than 50 ms | 0.43 ms | same input |
-| 241 | navigation | 1.496 | no | yes |  | more than 50 ms | 0.11 ms | same input |
-| 257 | navigation | 1.576 | no | yes |  | more than 50 ms | 2.72 ms | same input |
-| 270 | navigation | 1.641 | no | yes |  | more than 50 ms | 0.08 ms | same input |
-| 271 | navigation | 1.646 | no | yes |  | more than 50 ms | 0.02 ms | same input |
-| 283 | navigation | 1.707 | no | yes |  | more than 50 ms | 0.36 ms | same input |
-| 313 | navigation | 1.856 | no | yes |  | more than 50 ms | 3.40 ms | same input |
-| 337 | navigation | 1.977 | no | yes |  | more than 50 ms | 0.38 ms | same input |
-| 395 | navigation | 2.266 | no | yes |  | more than 50 ms | 0.17 ms | same input |
-| 426 | navigation | 2.421 | no | yes |  | more than 50 ms | 0.17 ms | same input |
-| 502 | navigation | 2.801 | no | yes |  | more than 50 ms | 0.29 ms | same input |
-| 615 | navigation | 3.367 | no | yes |  | more than 50 ms | 0.28 ms | same input |
-| 616 | navigation | 3.371 | no | yes |  | more than 50 ms | 0.02 ms | same input |
-| 635 | navigation | 3.466 | no | yes |  | more than 50 ms | 1.65 ms | same input |
-| 665 | navigation | 3.616 | no | yes |  | more than 50 ms | 0.18 ms | same input |
-| 691 | navigation | 3.746 | no | yes |  | more than 50 ms | 0.15 ms | same input |
-| 692 | navigation | 3.751 | no | yes |  | more than 50 ms | 0.02 ms | same input |
-| 741 | joystick | 3.994 | no | yes |  | more than 50 ms | 0.13 ms | same input |
-| 758 | joystick | 4.019 | no | yes |  | more than 50 ms | 0.73 ms | same input |
-| 803 | joystick | 4.094 | no | yes |  | more than 50 ms | 0.15 ms | same input |
-| 851 | joystick | 4.174 | no | yes |  | more than 50 ms | 0.29 ms | same input |
-| 1001 | joystick | 4.394 | no | yes |  | more than 50 ms | 2.32 ms | same input |
-| 1018 | joystick | 4.419 | no | yes | burst | more than 50 ms | 0.31 ms | same input |
-| 1158 | joystick | 4.619 | no | yes |  | more than 50 ms | 0.50 ms | same input |
-| 1182 | joystick | 4.652 | no | yes | burst | more than 50 ms | 0.02 ms | same input |
-| 1512 | joystick | 5.124 | no | yes |  | more than 50 ms | 0.18 ms | same input |
-| 1584 | joystick | 5.227 | no | yes | burst | more than 50 ms | 0.11 ms | same input |
-| 1603 | joystick | 5.254 | no | yes |  | more than 50 ms | 1.79 ms | same input |
-| 1703 | joystick | 5.397 | no | yes | burst | more than 50 ms | 2.05 ms | same input |
-| 1704 | joystick | 5.399 | no | yes | burst | more than 50 ms | 0.73 ms | same input |
-| 1719 | joystick | 5.419 | no | yes | burst | more than 50 ms | 0.46 ms | same input |
-| 1787 | joystick | 5.517 | no | yes |  | more than 50 ms | 0.12 ms | same input |
-| 1831 | joystick | 5.579 | no | yes | burst | more than 50 ms | 0.44 ms | same input |
-| 1833 | joystick | 5.582 | no | yes |  | more than 50 ms | 0.02 ms | same input |
-| 1861 | joystick | 5.622 | no | yes | burst | more than 50 ms | 0.78 ms | same input |
-| 1864 | joystick | 5.627 | no | yes | burst | more than 50 ms | 0.02 ms | same input |
+| 39 | navigation | 0.486 | no | yes |  | more than 50 ms | 0.73 ms | same input |
+| 250 | navigation | 1.541 | no | yes |  | more than 50 ms | 4.11 ms | same input |
+| 276 | navigation | 1.671 | no | yes |  | more than 50 ms | 0.19 ms | same input |
+| 325 | navigation | 1.916 | no | yes |  | more than 50 ms | 0.27 ms | same input |
+| 349 | navigation | 2.037 | no | yes |  | more than 50 ms | 0.16 ms | same input |
+| 741 | joystick | 3.994 | no | yes |  | more than 50 ms | 0.14 ms | same input |
+| 743 | navigation | 3.995 | yes | no | burst | 0.5 ms: joystick usable to expired at -0.5 ms | 0.03 ms | timing and same input |
+| 903 | joystick | 4.254 | no | yes |  | more than 50 ms | 2.46 ms | same input |
+| 958 | joystick | 4.332 | no | yes | burst | more than 50 ms | 0.10 ms | same input |
+| 1136 | joystick | 4.587 | no | yes | burst | more than 50 ms | 0.09 ms | same input |
+| 1152 | joystick | 4.609 | no | yes | burst | more than 50 ms | 0.02 ms | same input |
+| 1161 | joystick | 4.622 | no | yes | burst | more than 50 ms | 0.07 ms | same input |
+| 1249 | joystick | 4.749 | no | yes |  | more than 50 ms | 1.48 ms | same input |
+| 1252 | joystick | 4.752 | no | yes | burst | more than 50 ms | 0.04 ms | same input |
+| 1253 | joystick | 4.754 | no | yes |  | more than 50 ms | 0.03 ms | same input |
+| 1442 | joystick | 5.024 | no | yes |  | more than 50 ms | 0.37 ms | same input |
+| 1444 | joystick | 5.027 | no | yes | burst | more than 50 ms | 0.02 ms | same input |
+| 1445 | joystick | 5.029 | no | yes |  | more than 50 ms | 0.02 ms | same input |
+| 1448 | joystick | 5.032 | no | yes | burst | more than 50 ms | 0.01 ms | same input |
+| 1603 | joystick | 5.254 | no | yes |  | more than 50 ms | 0.13 ms | same input |
+| 1890 | joystick | 5.664 | no | yes |  | more than 50 ms | 0.61 ms | same input |
+| 1953 | joystick | 5.754 | no | yes |  | more than 50 ms | 0.37 ms | same input |
+| 1955 | joystick | 5.757 | no | yes | burst | more than 50 ms | 0.06 ms | same input |
+| 1991 | joystick | 5.809 | no | yes |  | more than 50 ms | 0.17 ms | same input |
+| 2289 | joystick | 6.234 | no | yes |  | more than 50 ms | 0.30 ms | same input |
+| 2291 | joystick | 6.237 | no | yes | burst | more than 50 ms | 0.30 ms | same input |
+| 2707 | joystick | 6.929 | no | yes |  | more than 50 ms | 0.14 ms | same input |
+| 2827 | joystick | 7.129 | no | yes |  | more than 50 ms | 0.19 ms | same input |
+| 2880 | joystick | 7.217 | no | yes | burst | more than 50 ms | 0.03 ms | same input |
+| 2881 | joystick | 7.219 | no | yes |  | more than 50 ms | 0.03 ms | same input |
+| 2883 | joystick | 7.222 | no | yes | burst | more than 50 ms | 0.02 ms | same input |
+| 2905 | joystick | 7.259 | no | yes |  | more than 50 ms | 0.24 ms | same input |
+| 2922 | joystick | 7.287 | no | yes | burst | more than 50 ms | 0.02 ms | same input |
+| 3208 | joystick | 7.764 | no | yes |  | more than 50 ms | 1.66 ms | same input |
+| 3278 | joystick | 7.927 | no | yes |  | more than 50 ms | 1.07 ms | same input |
+| 3299 | navigation | 8.781 | no | yes |  | more than 50 ms | 0.24 ms | same input |
+| 4386 | navigation | 12.791 | no | yes |  | 0.5 ms: pause locked to free at +0.5 ms | 0.44 ms | timing and same input |
+| 4403 | navigation | 12.876 | no | yes |  | more than 50 ms | 0.14 ms | same input |
+| 4421 | navigation | 12.967 | no | yes |  | 6 ms: joystick_lock free to locked at +6 ms | 2.79 ms | same input |
+| 4603 | joystick | 13.875 | no | yes |  | more than 50 ms | 0.07 ms | same input |
 
-and 187 more.
+and 48 more.
 
 Each output was matched to its message by `linear.x`; `linear.y` must be the input's index.
 
 | run | outputs | wrong `linear.y` | messages output twice | outputs of a lock row | probe.log |
 |---|---|---|---|---|---|
-| ROS 1 paced | 626 | 0 | 0 | 0 | ros_probe: 626 outputs received |
-| ROS 1 paced-repeat | 624 | 0 | 0 | 0 | ros_probe: 624 outputs received |
-| ROS 1 full | 5579 | 0 | 0 | 0 | ros_probe: 5579 outputs received |
-| Hypha paced | 624 | 0 | 0 | 0 | hypha_probe: 624 outputs received, 0 frames lost before the probe read them |
-| Hypha paced-repeat | 625 | 0 | 0 | 0 | hypha_probe: 625 outputs received, 0 frames lost before the probe read them |
-| Hypha full | 5790 | 0 | 0 | 0 | hypha_probe: 5790 outputs received, 0 frames lost before the probe read them |
+| ROS 1 paced | 624 | 0 | 0 | 0 | ros_probe: 624 outputs received |
+| ROS 1 paced-repeat | 621 | 0 | 0 | 0 | ros_probe: 621 outputs received |
+| ROS 1 full | 5712 | 0 | 0 | 0 | ros_probe: 5712 outputs received |
+| Hypha paced | 626 | 0 | 0 | 0 | [2026-11-27T03:33:17.857Z] [WARN] [hypha/transport] hypha_iceoryx2: the data service is in use by another endpoint, attempt 1: PublishSubscribeCreateError(AlreadyExists)
+hypha_probe: 626 outputs received, 0 frames lost before the probe read them |
+| Hypha paced-repeat | 626 | 0 | 0 | 0 | hypha_probe: 626 outputs received, 0 frames lost before the probe read them |
+| Hypha full | 5796 | 0 | 0 | 0 | hypha_probe: 5796 outputs received, 0 frames lost before the probe read them |
 
 ## Performance, Paced run (50 Hz)
 
 |  | ROS 1 | Hypha |
 |---|---|---|
 | velocity messages sent | 1298 (43.8 Hz) | 1298 (43.8 Hz) |
-| outputs | 626 (21.1 Hz) | 624 (21.0 Hz) |
-| input to output, min | 0.209 ms | 0.196 ms |
-| input to output, median | 0.588 ms | 0.642 ms |
-| input to output, p99 | 5.891 ms | 4.850 ms |
-| input to output, worst | 16.197 ms | 13.800 ms |
-| CPU of the node, mean | 1.0 % of one CPU | 1.0 % of one CPU |
-| CPU of the node, max of 1 s samples | 2.0 % of one CPU | 3.0 % of one CPU |
+| outputs | 624 (21.0 Hz) | 626 (21.1 Hz) |
+| input to output, min | 0.167 ms | 0.024 ms |
+| input to output, median | 0.714 ms | 0.269 ms |
+| input to output, p99 | 4.847 ms | 2.104 ms |
+| input to output, worst | 9.649 ms | 4.058 ms |
+| CPU of the node, mean | 1.1 % of one CPU | 0.5 % of one CPU |
+| CPU of the node, max of 1 s samples | 3.0 % of one CPU | 2.0 % of one CPU |
 | resident memory, mean | 10.5 MB | 7.6 MB |
 | resident memory, max | 10.5 MB | 7.6 MB |
 
 Node log (what the node itself printed):
 
 - ROS 1: 7 lines, 0 with warn, error or fatal.
-- Hypha: 1349 lines, 26 with warn, error or fatal:
-  - `[2026-11-26T23:46:26.133Z] [WARN] [hypha/transport] hypha_iceoryx2: the data service is in use by another endpoint, attempt 1: PublishSubscribeCreateError(AlreadyExists)`
-  - `[2026-11-26T23:46:26.749Z] [WARN] [hypha] hypha: cycle 'twist_mux' input 'navigation' (/nav_vel) never arrived: no sample for 502 ms, silence_ms = 500 (advisory)`
-  - `[2026-11-26T23:46:26.750Z] [WARN] [hypha] hypha: cycle 'twist_mux' input 'joystick' (/joy_vel) never arrived: no sample for 502 ms, silence_ms = 500 (advisory)`
-  - `[2026-11-26T23:46:26.750Z] [WARN] [hypha] hypha: cycle 'twist_mux' input 'keyboard' (/key_vel) never arrived: no sample for 502 ms, silence_ms = 500 (advisory)`
-  - `[2026-11-26T23:46:26.750Z] [WARN] [hypha] hypha: cycle 'twist_mux' input 'tablet' (/tab_vel) never arrived: no sample for 502 ms, silence_ms = 500 (advisory)`
-  - `[2026-11-26T23:46:31.823Z] [WARN] [hypha] hypha: cycle 'twist_mux' input 'tablet' (/tab_vel) is stale: newest sample is 533 ms old, silence_ms = 500 (advisory)`
-  - `[2026-11-26T23:46:33.595Z] [WARN] [hypha] hypha: cycle 'twist_mux' input 'tablet' (/tab_vel) is stale: newest sample is 504 ms old, silence_ms = 500 (advisory)`
-  - `[2026-11-26T23:46:33.881Z] [WARN] [hypha] hypha: cycle 'twist_mux' input 'navigation' (/nav_vel) is stale: newest sample is 507 ms old, silence_ms = 500 (advisory)`
-  - and 18 more
+- Hypha: 50 lines, 25 with warn, error or fatal:
+  - `[2026-11-27T03:33:18.391Z] [WARN] [hypha] hypha: cycle 'twist_mux' input 'navigation' (/nav_vel) never arrived: no sample for 506 ms, silence_ms = 500 (advisory)`
+  - `[2026-11-27T03:33:18.392Z] [WARN] [hypha] hypha: cycle 'twist_mux' input 'joystick' (/joy_vel) never arrived: no sample for 506 ms, silence_ms = 500 (advisory)`
+  - `[2026-11-27T03:33:18.392Z] [WARN] [hypha] hypha: cycle 'twist_mux' input 'keyboard' (/key_vel) never arrived: no sample for 506 ms, silence_ms = 500 (advisory)`
+  - `[2026-11-27T03:33:18.392Z] [WARN] [hypha] hypha: cycle 'twist_mux' input 'tablet' (/tab_vel) never arrived: no sample for 506 ms, silence_ms = 500 (advisory)`
+  - `[2026-11-27T03:33:23.546Z] [WARN] [hypha] hypha: cycle 'twist_mux' input 'tablet' (/tab_vel) is stale: newest sample is 529 ms old, silence_ms = 500 (advisory)`
+  - `[2026-11-27T03:33:25.324Z] [WARN] [hypha] hypha: cycle 'twist_mux' input 'tablet' (/tab_vel) is stale: newest sample is 503 ms old, silence_ms = 500 (advisory)`
+  - `[2026-11-27T03:33:25.626Z] [WARN] [hypha] hypha: cycle 'twist_mux' input 'navigation' (/nav_vel) is stale: newest sample is 522 ms old, silence_ms = 500 (advisory)`
+  - `[2026-11-27T03:33:27.109Z] [WARN] [hypha] hypha: cycle 'twist_mux' input 'keyboard' (/key_vel) is stale: newest sample is 505 ms old, silence_ms = 500 (advisory)`
+  - and 17 more
 
 ## Performance, Full run (400 Hz)
 
 |  | ROS 1 | Hypha |
 |---|---|---|
-| velocity messages sent | 10435 (351.4 Hz) | 10435 (351.5 Hz) |
-| outputs | 5579 (187.9 Hz) | 5790 (195.1 Hz) |
-| input to output, min | 0.104 ms | 0.105 ms |
-| input to output, median | 0.492 ms | 0.609 ms |
-| input to output, p99 | 3.598 ms | 8.420 ms |
-| input to output, worst | 16.589 ms | 23.390 ms |
-| CPU of the node, mean | 5.6 % of one CPU | 6.1 % of one CPU |
-| CPU of the node, max of 1 s samples | 12.7 % of one CPU | 10.8 % of one CPU |
-| resident memory, mean | 10.6 MB | 7.6 MB |
-| resident memory, max | 10.6 MB | 7.6 MB |
+| velocity messages sent | 10435 (351.4 Hz) | 10435 (351.4 Hz) |
+| outputs | 5712 (192.3 Hz) | 5796 (195.2 Hz) |
+| input to output, min | 0.105 ms | 0.017 ms |
+| input to output, median | 0.492 ms | 0.178 ms |
+| input to output, p99 | 2.063 ms | 1.747 ms |
+| input to output, worst | 8.082 ms | 13.538 ms |
+| CPU of the node, mean | 5.3 % of one CPU | 2.6 % of one CPU |
+| CPU of the node, max of 1 s samples | 10.9 % of one CPU | 4.9 % of one CPU |
+| resident memory, mean | 10.6 MB | 9.0 MB |
+| resident memory, max | 10.6 MB | 9.0 MB |
 
 Node log (what the node itself printed):
 
 - ROS 1: 7 lines, 0 with warn, error or fatal.
-- Hypha: 10468 lines, 20 with warn, error or fatal:
-  - `[2026-11-26T23:48:49.403Z] [WARN] [hypha] hypha: cycle 'twist_mux' input 'navigation' (/nav_vel) never arrived: no sample for 501 ms, silence_ms = 500 (advisory)`
-  - `[2026-11-26T23:48:49.403Z] [WARN] [hypha] hypha: cycle 'twist_mux' input 'joystick' (/joy_vel) never arrived: no sample for 501 ms, silence_ms = 500 (advisory)`
-  - `[2026-11-26T23:48:49.403Z] [WARN] [hypha] hypha: cycle 'twist_mux' input 'keyboard' (/key_vel) never arrived: no sample for 501 ms, silence_ms = 500 (advisory)`
-  - `[2026-11-26T23:48:49.403Z] [WARN] [hypha] hypha: cycle 'twist_mux' input 'tablet' (/tab_vel) never arrived: no sample for 501 ms, silence_ms = 500 (advisory)`
-  - `[2026-11-26T23:48:56.625Z] [WARN] [hypha] hypha: cycle 'twist_mux' input 'tablet' (/tab_vel) is stale: newest sample is 501 ms old, silence_ms = 500 (advisory)`
-  - `[2026-11-26T23:48:58.368Z] [WARN] [hypha] hypha: cycle 'twist_mux' input 'navigation' (/nav_vel) is stale: newest sample is 698 ms old, silence_ms = 500 (advisory)`
-  - `[2026-11-26T23:48:58.368Z] [WARN] [hypha] hypha: cycle 'twist_mux' input 'joystick' (/joy_vel) is stale: newest sample is 508 ms old, silence_ms = 500 (advisory)`
-  - `[2026-11-26T23:49:01.586Z] [WARN] [hypha] hypha: cycle 'twist_mux' input 'pause' (/pause_navigation) is stale: newest sample is 500 ms old, silence_ms = 500`
+- Hypha: 40 lines, 20 with warn, error or fatal:
+  - `[2026-11-27T03:35:41.958Z] [WARN] [hypha] hypha: cycle 'twist_mux' input 'navigation' (/nav_vel) never arrived: no sample for 501 ms, silence_ms = 500 (advisory)`
+  - `[2026-11-27T03:35:41.958Z] [WARN] [hypha] hypha: cycle 'twist_mux' input 'joystick' (/joy_vel) never arrived: no sample for 501 ms, silence_ms = 500 (advisory)`
+  - `[2026-11-27T03:35:41.959Z] [WARN] [hypha] hypha: cycle 'twist_mux' input 'keyboard' (/key_vel) never arrived: no sample for 501 ms, silence_ms = 500 (advisory)`
+  - `[2026-11-27T03:35:41.959Z] [WARN] [hypha] hypha: cycle 'twist_mux' input 'tablet' (/tab_vel) never arrived: no sample for 501 ms, silence_ms = 500 (advisory)`
+  - `[2026-11-27T03:35:49.191Z] [WARN] [hypha] hypha: cycle 'twist_mux' input 'tablet' (/tab_vel) is stale: newest sample is 501 ms old, silence_ms = 500 (advisory)`
+  - `[2026-11-27T03:35:50.935Z] [WARN] [hypha] hypha: cycle 'twist_mux' input 'navigation' (/nav_vel) is stale: newest sample is 699 ms old, silence_ms = 500 (advisory)`
+  - `[2026-11-27T03:35:50.936Z] [WARN] [hypha] hypha: cycle 'twist_mux' input 'joystick' (/joy_vel) is stale: newest sample is 510 ms old, silence_ms = 500 (advisory)`
+  - `[2026-11-27T03:35:54.151Z] [WARN] [hypha] hypha: cycle 'twist_mux' input 'pause' (/pause_navigation) is stale: newest sample is 500 ms old, silence_ms = 500`
   - and 12 more
 
 ## Method and limits

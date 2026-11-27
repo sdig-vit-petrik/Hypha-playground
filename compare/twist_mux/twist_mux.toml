@@ -1,5 +1,5 @@
 # The parameter file of the Hypha node in the comparison: ports/twist_mux/config/twist_mux.toml
-# with one change, marked below. The production file has no timed lock, and the comparison needs
+# with two changes, marked below. The production file has no timed lock, and the comparison needs
 # one (a lock that goes silent counts as locked). Keep the rest equal to the production file.
 
 # Velocity inputs (geometry_msgs/Twist).
@@ -39,3 +39,8 @@ priority = 100
 
 [ports.outputs.cmd_vel_out]
 topic = "/twist_mux/cmd_vel"
+
+# Second change: ROS prints nothing at DEBUG by default, and a Hypha node's default level is
+# "debug", so the port's one debug line per velocity message would be counted in its CPU.
+[log]
+level = "info"
