@@ -5,8 +5,7 @@
 - Commit: `f44bb1fc2810399165115cc98b530fe4b9397c18` (2025-06-04, "Eol work (#1269)")
 - Package directory: `map_server/` in that repository. `package.xml` version 1.17.3;
   `CHANGELOG.rst` top entry 1.17.3 (2023-01-10).
-- Files taken (copied from the commit, unchanged, then edited as the guide allows; see
-  `reports/map_server.md` for each change):
+- Files taken (copied from the commit, unchanged, then edited as the guide allows):
   - `map_server/src/main.cpp` (node; the class moved to `include/map_server/map_server_node.h`,
     and `src/main.cpp` now holds only `main`)
   - `map_server/src/image_loader.cpp`

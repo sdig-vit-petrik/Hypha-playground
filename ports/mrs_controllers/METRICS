@@ -1,5 +1,0 @@
-upstream_lines=1312
-glue_removed=264
-glue_added=958
-logic_changed=13
-agent_model=sonnet

@@ -145,7 +145,7 @@ VelodyneDriver::VelodyneDriver()
   int udp_port = hypha::config().required<int>("port", hypha::constraints::range(1, 65535));
 
   // the parameters are read once: no dynamic reconfigure server (by design)
-  // initialize diagnostics: not ported, see reports/velodyne_driver.md (GAP: diagnostics)
+  // initialize diagnostics: not ported
   const double diag_freq = packet_rate/config_.npackets;
   HYPHA_LOG_INFO("expected frequency: {:.3f} (Hz)", diag_freq);
 
@@ -285,7 +285,7 @@ bool VelodyneDriver::poll(void)
   }
 
   // notify diagnostics that a message has been published, updating its status:
-  // not ported, see reports/velodyne_driver.md (GAP: diagnostics)
+  // not ported
 
   return true;
 }

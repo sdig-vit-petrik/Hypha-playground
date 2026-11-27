@@ -1,9 +1,0 @@
-# upstream_lines: wc -l of the seven upstream C++ files of the node (arena_camera_node.cpp 1995, arena_camera_parameter.cpp 493, encoding_conversions.cpp 202, main.cpp 67, arena_camera_node.h 400, arena_camera_parameter.h 335, encoding_conversions.h 58). Not counted: the Pylon leftover base class (arena_camera.cpp 98, arena_camera.h 494, internal/arena_camera.h 186), write_device_user_id_to_camera.cpp (96), and the 216 lines of image_encodings.h, which are copied unchanged.
-# glue_removed: "<" lines of `diff -w -B` of those seven files, concatenated, against the port's sources (src/*.cpp and inc/arena_camera/*.h, 1674 lines, the licence headers of the derived files counted as equal text). The files are not one to one: read the figure as an upper bound. It holds the 63 + 154 + 204 + 33 + 8 + 65 lines of the dropped services, actions, brightness search, rectification, diagnostics, constructor and getters (reports/arena_camera.md, "Logic and glue").
-# glue_added: ">" lines of the same diff (798), plus every line of CMakeLists.txt (53), cmake/ArenaSdk.cmake (46), config/arena_camera.toml (62) and launch/arena_camera_units.toml (12). The test double and the tests are not counted.
-# logic_changed: lines of kept logic whose behaviour changed, from reading UPSTREAM.md, "The logic edits": the sliced GetImage (15), the stop in the trigger loop (5), the retry helper in place of five loops (11), the refusals of the parameter reader in place of the resets (30), the table of eight cases as one rule (6), the dead frame rate branch and the unread rate (5), the system closed (2), the frame id of the calibration (1), the failed start (3), no sleep after the camera was found (1), the image size bound (6), the encoding branch (6).
-upstream_lines=3550
-glue_removed=2674
-glue_added=971
-logic_changed=91
-agent_model=sonnet

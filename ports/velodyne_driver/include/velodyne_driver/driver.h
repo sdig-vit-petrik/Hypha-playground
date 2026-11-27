@@ -86,7 +86,7 @@ private:
   std::atomic<bool> stopping_{false};
   std::thread worker_;
 
-  /* diagnostics updater: not ported, see reports/velodyne_driver.md (GAP: diagnostics) */
+  /* diagnostics updater: not ported */
 };
 
 }  // namespace velodyne_driver

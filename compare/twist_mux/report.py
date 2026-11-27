@@ -4,7 +4,7 @@
 The report of the twist_mux comparison, from what scripts/compare-ros.sh left in the work
 directory: meta.env, the input of each kind of run (input-paced.csv, input-full.csv) and, per
 run (<side>-<phase>), the files of compare/report.py and probe.log. An output.csv has one row
-per event of the input (ros_probe.py). A notes.md beside <params.toml> is appended.
+per event of the input (ros_probe.py).
 
 A velocity message is forwarded when its row has t_received_ns. Two things can make two runs
 of the same node disagree on a message, and the report looks for them in every message that
@@ -345,9 +345,6 @@ def main(work, params_path):
         print(node_logs(runs[phase]))
         print()
     print(METHOD)
-    notes = Path(params_path).with_name("notes.md")
-    if notes.exists():
-        print(notes.read_text())
 
 
 METHOD = """## Method and limits
@@ -360,8 +357,8 @@ METHOD = """## Method and limits
 - The comparison configuration has a finite timeout on every velocity input (0.5 s, `silence_ms`
   500) and on the lock `pause`, and none on the other two locks. This avoids the three decisions
   of the port that differ from ROS (`timeout: 0.0` of a velocity input is 3600 s, priorities
-  outside 0..255 are refused, an untimed lock has no `silence_ms`): see the parameter mapping and
-  `reports/twist_mux.md`. The comparison does not test them. The Hypha node reads
+  outside 0..255 are refused, an untimed lock has no `silence_ms`): see the parameter mapping.
+  The comparison does not test them. The Hypha node reads
   `compare/twist_mux/twist_mux.toml`, the production file with `silence_ms = 500` on `pause`.
 - The probe replays the events of the input file on the monotonic clock. `t_sent` is taken just
   before the publish call, `t_received` on entering the callback of the output topic. An output is
@@ -389,8 +386,8 @@ METHOD = """## Method and limits
 - The band is the largest margin among the messages that one side forwards in one of its two paced
   runs and not in the other. A difference between the sides with a margin inside the band is a
   timing difference that the same node shows against itself; one with a second message of the
-  same input within 2 ms is the queue of one of the ROS 1 subscribers (the port has none, see
-  `reports/twist_mux.md`); any other is a finding.
+  same input within 2 ms is the queue of one of the ROS 1 subscribers (the port has none); any
+  other is a finding.
 - The node's CPU share and resident memory come from `/proc/<pid>/stat` and `/proc/<pid>/status`
   once a second during the `duration_s` seconds after the probe starts sending, by
   `compare/sample_process.sh`. `roscore` and the probe are not in the numbers. The ROS 1 node

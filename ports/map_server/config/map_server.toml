@@ -19,14 +19,14 @@ topic = "/map"
 [ports.outputs.map_metadata]
 topic = "/map_metadata"
 
-# static_map, as a request and a reply topic (reports/map_server.md).
+# static_map, as a request and a reply topic.
 [ports.inputs.static_map_request]
 topic = "/static_map/request"
 
 [ports.outputs.static_map_reply]
 topic = "/static_map/reply"
 
-# change_map, as a request and a reply topic (reports/map_server.md).
+# change_map, as a request and a reply topic.
 [ports.inputs.change_map_request]
 topic = "/change_map/request"
 

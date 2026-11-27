@@ -414,7 +414,7 @@ namespace RobotLocalization
       params.optional<double>("transform_time_offset", 0.0, hypha::constraints::finite()));
 
     // transform_timeout has no counterpart: a lookup of the step never waits, and a measurement
-    // whose transform is not there is dropped (reports/robot_localization.md, "Transforms").
+    // whose transform is not there is dropped.
 
     // Update frequency and sensor timeout
     frequency_ = params.required<double>("frequency", hypha::constraints::positive());
@@ -424,13 +424,12 @@ namespace RobotLocalization
     // Determine if we're in 2D mode
     twoDMode_ = params.optional<bool>("two_d_mode", false);
 
-    // Smoothing of lagged data (smooth_lagged_data, history_length) is not ported
-    // (reports/robot_localization.md, "Stamps"): a measurement older than the filter's state is
+    // Smoothing of lagged data (smooth_lagged_data, history_length) is not ported:
+    // a measurement older than the filter's state is
     // integrated as it is, never re-ordered into a history. Asking for it refuses the start.
     if (params.optional<bool>("smooth_lagged_data", false))
     {
-      throw hypha::ConfigError("hypha: smooth_lagged_data = true is not supported by this port "
-                               "(see reports/robot_localization.md, \"Stamps\")");
+      throw hypha::ConfigError("hypha: smooth_lagged_data = true is not supported by this port");
     }
 
     // Wether we reset filter on jump back in time
@@ -438,8 +437,7 @@ namespace RobotLocalization
 
     predictToCurrentTime_ = params.optional<bool>("predict_to_current_time", false);
 
-    // The control input (use_control and its keys, cmd_vel) is not ported: out of scope
-    // (reports/robot_localization.md, "Out of scope").
+    // The control input (use_control and its keys, cmd_vel) is not ported: out of scope.
 
     filter_.setUseDynamicProcessNoiseCovariance(params.optional<bool>("dynamic_process_noise_covariance", false));
 

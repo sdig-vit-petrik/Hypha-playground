@@ -1,7 +1,7 @@
 # map_server: a hypha port of ros-planning/navigation map_server (noetic-devel, package
 # version 1.17.3). The node loads a map (yaml + image) named by the TOML key map_file and
 # publishes it latched on /map and /map_metadata; static_map and change_map are request and
-# reply topic pairs (see reports/map_server.md). Built against an installed Hypha SDK:
+# reply topic pairs. Built against an installed Hypha SDK:
 #
 #   cmake -S ports/map_server -B build/map_server -DCMAKE_PREFIX_PATH=<prefix>
 #   cmake --build build/map_server && ctest --test-dir build/map_server

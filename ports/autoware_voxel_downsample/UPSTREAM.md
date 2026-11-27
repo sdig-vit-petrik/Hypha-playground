@@ -32,7 +32,7 @@ The core and its test, copied byte for byte. Each SHA-256 equals the value in `v
 | `src/voxel_grid_downsample_filter/faster_voxel_grid_downsample_filter.cpp` | same path |
 | `test/test_voxel_grid_downsample_filter.cpp` | `test/test_voxel_grid_downsample_filter.cpp`, unchanged (6 tests) |
 
-`upstream_lines` in `METRICS` counts the core (424 lines) and the node (141 lines: `.hpp` 68, `.cpp` 73).
+The port takes the core (424 lines) and the node (141 lines: `.hpp` 68, `.cpp` 73).
 
 ## Edits to the copied core (every edited line is preceded by a `// hypha port:` comment)
 
@@ -55,7 +55,7 @@ Upstream line numbers are those of the `.hpp` and `.cpp` in `sensing/autoware_do
    to `EIGEN_MAKE_ALIGNED_OPERATOR_NEW`). The node is not copied, and the port's node holds no
    Eigen-aligned member.
 
-Edits 1 and 2 change 11 lines of logic files (`METRICS` `logic_changed`), all of them names and
+Edits 1 and 2 change 11 lines of logic files, all of them names and
 includes; no statement changes.
 
 ## The PointCloud2 iterator: from the SDK

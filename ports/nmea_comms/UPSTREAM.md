@@ -10,7 +10,7 @@
 
 ## Files taken
 
-Copied from the commit, with the licence headers kept, then edited as the report's Decisions list says.
+Copied from the commit, with the licence headers kept, then edited.
 
 | Upstream file | Upstream lines | In the port |
 |---|---|---|

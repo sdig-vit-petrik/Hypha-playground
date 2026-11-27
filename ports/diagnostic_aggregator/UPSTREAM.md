@@ -5,8 +5,7 @@
 - Commit: `e0c1beece30e47f41dcc305c73b04b739c5f9736` ("Merge pull request #684 from
   tfoote-ros-wiki-migration-forks/ros-wiki-migration-diagnostic_analysis", 2026-11-10). Package
   `diagnostic_aggregator`, version 1.12.1 (`package.xml`). The clone is in `.upstream/diagnostic_aggregator`.
-- Files taken (copied from the commit; the logic is kept, the glue is replaced as in
-  `reports/diagnostic_aggregator.md`):
+- Files taken (copied from the commit; the logic is kept, the glue is replaced):
   - `src/aggregator.cpp`, `src/analyzer_group.cpp`, `src/generic_analyzer.cpp`,
     `src/discard_analyzer.cpp`, `src/downgrade_analyzer.cpp`, `src/ignore_analyzer.cpp`,
     `src/status_item.cpp`, `src/aggregator_node.cpp` (`main`).
@@ -19,7 +18,7 @@
 - Not taken: `analyzer_plugins.xml` (the type list is `createAnalyzer` in `src/analyzer_group.cpp`),
   `CMakeLists.txt`, `package.xml`, `demo/` and `scripts/add_analyzers` (out of scope),
   `gtest-1.7.0/` (vendored gtest, not used), `test/launch/`, `test/*.yaml`, `test/*.py`
-  (re-expressed in `test/` as described in `reports/diagnostic_aggregator.md`),
+  (re-expressed in `test/`),
   `test/analyzer_loader.cpp` (re-expressed as `test/analyzer_loader_test.cpp`).
   Replaced: `CMakeLists.txt`, `package.xml`.
 - Licence, as fact:

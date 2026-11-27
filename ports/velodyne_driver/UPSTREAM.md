@@ -34,7 +34,7 @@ Taken as values only: velodyne_driver/cfg/VelodyneNode.cfg (time_offset default 
 - Nodelet: src/driver/nodelet.cc, nodelet_velodyne.xml, launch/nodelet_manager.launch.
 - Rostest files tests/*.test. The three node hertz cases are re-expressed in
   tests/velodyne_node_hertz_test.cpp. The nodelet hertz cases are out of scope, and the
-  diagnostics hertz cases are open (see reports/velodyne_driver.md).
+  diagnostics hertz cases are open.
 - tests/diagnostic_agg.yaml, src/vdump, mainpage.dox.
 - include/velodyne_driver/ring_sequence.h: no user in the node.
 - package.xml and CMakeLists.txt files: replaced by ports/velodyne_driver/CMakeLists.txt, which

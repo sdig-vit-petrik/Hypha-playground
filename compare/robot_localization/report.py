@@ -3,8 +3,7 @@
 
 The report of the robot_localization comparison, from what scripts/compare-ros.sh left in the work
 directory: meta.env and, per run (<side>-<phase>), the files of compare/report.py and sent.csv.
-output.csv has one row per `/odometry/filtered` message of the run (ros_probe.py). A notes.md
-beside <params.toml> is appended.
+output.csv has one row per `/odometry/filtered` message of the run (ros_probe.py).
 
 The filter runs on a timer and stamps its output with the time of the update, so two runs of the
 same node differ. The real-time runs (paced, paced-repeat, full) are therefore compared by the
@@ -287,9 +286,6 @@ def main(work, params_path):
     print(node_logs(runs["full"]))
     print()
     print(METHOD)
-    notes = Path(params_path).with_name("notes.md")
-    if notes.exists():
-        print(notes.read_text())
 
 
 METHOD = """## Method and limits

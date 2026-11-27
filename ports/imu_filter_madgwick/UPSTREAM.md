@@ -19,7 +19,7 @@ Second upstream: tf2 `LinearMath` headers, for the copy in `third_party/tf2/Line
 
 ## Files taken
 
-Node and logic (in scope; `upstream_lines` in `METRICS` counts these eight files):
+Node and logic (in scope, eight files):
 
 | Upstream file | Port file | How |
 |---|---|---|

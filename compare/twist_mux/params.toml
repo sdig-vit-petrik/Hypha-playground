@@ -5,7 +5,7 @@
 # compare/ros_args.py refuses a row whose `toml_value` is not what the file holds; a row with no
 # `toml_value` says the key is absent.
 #
-# Where the port differs by decision (reports/twist_mux.md), the comparison avoids it:
+# Where the port differs by decision, the comparison avoids it:
 # - A ROS timeout of 0.0 on a velocity input (never expires) is 3600 s in the port. Every
 #   velocity input here has a timeout of 0.5 s = silence_ms 500.
 # - A ROS timeout of 0.0 on a lock (never expires, free until its first message) is no

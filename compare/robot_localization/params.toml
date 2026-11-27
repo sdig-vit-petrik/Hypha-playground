@@ -3,7 +3,7 @@
 # path. compare/ros_args.py refuses a row whose `toml_value` is not what the file holds; a row
 # with no `toml_value` says the key is absent.
 #
-# Where the port differs by decision (reports/robot_localization.md), the comparison avoids it:
+# Where the port differs by decision, the comparison avoids it:
 # - transform_timeout is 0 (upstream's lookup never waits); the port has no such key, its lookup
 #   never waits. Every message is in the frame of the filter, so no lookup happens.
 # - print_diagnostics is false: the diagnostics are not ported.

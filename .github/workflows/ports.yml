@@ -1,0 +1,49 @@
+# Builds every port against the Hypha SDK of HYPHA_COMMIT and runs its tests, in Hypha's
+# builder image: the same scripts/test-all.sh as a local run. Weekly too, to catch the pinned
+# upstream sources and the builder image going away.
+name: ports
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: "23 3 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: read
+
+concurrency:
+  group: ports-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ports:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: The Hypha commit
+        run: echo "HYPHA_COMMIT=$(tr -d '[:space:]' < HYPHA_COMMIT)" >> "$GITHUB_ENV"
+
+      - uses: actions/checkout@v7
+        with:
+          repository: sdig-vit-petrik/Hypha
+          ref: ${{ env.HYPHA_COMMIT }}
+          path: hypha
+
+      # Pulled when this repository may read Hypha's image, built otherwise; never pushed.
+      - name: The builder image
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          echo "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin || true
+          hypha/docker/build.sh --pull builder
+
+      - name: Build and test the ports
+        env:
+          HYPHA_CHECKOUT: ${{ github.workspace }}/hypha
+        run: scripts/test-all.sh

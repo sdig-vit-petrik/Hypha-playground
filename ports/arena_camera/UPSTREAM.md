@@ -28,7 +28,7 @@ Ported (derived files keep the upstream licence header, and the expressions, ord
 
 New, with no upstream counterpart: `inc/arena_camera/qos.h`, `inc/arena_camera/stop_sleep.h`, the `[calibration]` reader of `src/camera_info.cpp`, `cmake/ArenaSdk.cmake`, `CMakeLists.txt`, `config/arena_camera.toml`, `launch/arena_camera_units.toml`, and everything in `test/`.
 
-Not taken, with the reason (`reports/arena_camera.md` has the counts):
+Not taken, with the reason:
 
 - the seven services (`set_binning`, `set_roi`, `set_exposure`, `set_gain`, `set_gamma`, `set_brightness`, `set_sleeping`) and their callbacks, `camera_control_msgs/`: no native services (Hypha #132), and the guide gives no service pattern for an `ApplicationNode`;
 - the two `actionlib` actions `grab_images_raw` and `grab_images_rect` (guide section 7);

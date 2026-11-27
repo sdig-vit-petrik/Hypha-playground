@@ -2,7 +2,7 @@
 # usage: compare-ros.sh <port>
 #
 # Runs the original ROS 1 node and the ported Hypha node of <port> under the same input, one at
-# a time, each in a Linux container, and writes reports/compare/<port>.md. The port's side of
+# a time, each in a Linux container, and writes build/compare/<port>/report.md. The port's side of
 # the comparison is compare/<port>/ (port.env, params.toml, the input generator and the probes,
 # and a report.py if the port needs its own report).
 #
@@ -141,10 +141,8 @@ for phase in "${PHASES[@]}"; do
     "NODE_CMD=$hypha_node" "PROBE_CMD=$hypha_sdk/probe-$port/hypha_probe" "HYPHA_DOMAIN=compare"
 done
 
-log "writing reports/compare/$port.md"
+log "writing build/compare/$port/report.md"
 report=/repo/compare/report.py
 if [ -f "$port_dir/report.py" ]; then report="/repo/compare/$port/report.py"; fi
 in_builder python3 "$report" /work "/repo/compare/$port/params.toml" > "$work/report.md"
-mkdir -p "$root/reports/compare"
-cp "$work/report.md" "$root/reports/compare/$port.md"
 log "done"

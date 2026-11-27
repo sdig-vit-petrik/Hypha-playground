@@ -11,7 +11,7 @@
 
 ## Files taken
 
-Copied from the commit with the licence headers kept, then edited as `reports/robot_localization.md` lists.
+Copied from the commit with the licence headers kept, then edited.
 
 | Upstream file | Upstream lines | In the port |
 |---|---|---|

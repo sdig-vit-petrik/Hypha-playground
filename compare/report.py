@@ -4,7 +4,7 @@
 Writes the Markdown report of one comparison from what scripts/compare-ros.sh left in the
 work directory: meta.env, and per run (<side>-<phase>, side ros or hypha, phase paced or full)
 output.csv (one row per input row, see ros_probe.py), cpu.txt (sample_process.sh), node.log and
-loadavg.txt. A notes.md beside <params.toml> is appended to the report.
+loadavg.txt.
 """
 import csv
 import math
@@ -284,9 +284,6 @@ def main(work, params_path):
     print(node_logs(runs["full"]))
     print()
     print(METHOD)
-    notes = Path(params_path).with_name("notes.md")
-    if notes.exists():
-        print(notes.read_text())
 
 
 METHOD = """## Method and limits
