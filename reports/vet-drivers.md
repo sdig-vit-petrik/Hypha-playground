@@ -202,3 +202,302 @@ Estimate (not measured): port 1,000 to 1,400 lines of new source, CMake and TOML
 7. Whether a 5 to 15 MB `Image` publishes under Hypha with a bounded policy, and what it costs in CPU and `/dev/shm`.
 8. The state of the open fork `adam-gm/arena_camera_ros` (seven 2026 commits: hardware trigger, exposure sync); not read.
 9. Whether the Arena SDK on Linux needs the GVCP/GVSP ports and a jumbo-frame MTU that Docker's bridge does not give (the driver's master code asks for packet-size negotiation).
+
+---
+
+## mrs_uav_system
+
+Status: research only. Nothing was built, run, installed or ported. Read in the worktree `/Users/vitpe/git/Hypha/.claude/worktrees/playground-integration` (`develop` `43e16a8`, the same commit as `HYPHA_COMMIT`); citations are `path:line` relative to `examples/mrs/` there unless a repository is named. Line counts are `wc -l`. `grep` counts are lines, not call sites, and the groups overlap. Open Hypha issues were read with `gh issue list` on 2026-11-27 (96 open).
+
+### 1. Inventory
+
+The example is a ROS 1 system that runs on Hypha through a shim. Four things are different kinds of code:
+
+| Part | Lines | What it is |
+|---|---|---|
+| `upstream/` (ctu-mrs, branch `ros1`, heads of 2026-10-22; commits in each `upstream/<repo>/README.md`) | mrs_lib 4,004; mrs_uav_managers 3,410; mrs_uav_controllers 3,135; mrs_uav_trackers 2,855; mrs_uav_state_estimators 356: **13,760 C++**; mrs_msgs 1,263 (79 msg, 22 srv, generated); tf2 LinearMath 2,878 (Bullet zlib licence) | the code a native port keeps. The README says only files the port compiles are copied; `CMakeLists.txt:60-138` compiles all of them |
+| `managers/`, `simulator/` | managers 2,979 (control 1,096, mission 471, teleop 413, uav_manager 392, estimation 304, transform 303); simulator 781 | native Hypha code written around upstream functions. Not ports of upstream files: the native port starts from them |
+| `shim/` + `host/` | shim 980, host 1,826 (together 2,806) | the ROS surface (section 2) |
+| `test/`, `config/` | tests 905; TOML 29 to 246 lines each (control_manager 246, estimation_manager 64, uav_manager 49, transform_manager 44) | the TOMLs are the YAML layers converted once; ROS names `a/b/c` read `[a.b] c` (`host/include/mrs_lib/param_loader.h:5-7`), so they carry over to a native port |
+
+What runs (`README.md` table, `run.sh`, `launch/mrs_teleop.toml`), in Hypha terms:
+
+| Process | Hypha shape today | Inputs / outputs | Services | tf | Timers, threads |
+|---|---|---|---|---|---|
+| `mrs_simulator` | rate cycle 100 Hz, clock driver (`simulator/mrs_simulator.cpp`) | out `hw_api/*`, `/clock`; in `attitude_rate_cmd` | 2 servers (`:144,156`: arming, offboard) | none | none |
+| `estimation_manager` | triggered on `hw_api/ground_truth`, `silence_ms` 100 | out `odom_main`, `uav_state`, up to 4 more | none | its `Transformer` has no tf input (README) | the plugin's 2 timers |
+| `control_manager` | triggered on `uav_state`, fallback step = failsafe after 100 ms | in `hw_api_status`, `hw_api_capabilities` (Latest), `/tf`; out `attitude_rate_cmd`, `tracker_cmd`, 2 diagnostics | 4 servers (`:432-481`: toggle_output, switch_tracker, switch_controller, goto) | `Transforms` | the plugins' 4 timers |
+| `transform_manager` | triggered on `odom_main` | out `/tf`, `/tf_static` | none | broadcaster | none |
+| `uav_manager` | rate 100 Hz, takeoff as a state machine | | 1 server (`:112`), 5 clients | none | none |
+| `mission`, `teleop` | rate 10 Hz, 20 Hz | | 9 clients, 5 clients | none | none |
+
+The upstream parts are plugins hosted by `control_manager` and `estimation_manager`, not nodes (`PLUGINLIB_EXPORT_CLASS`, 12 lines). A plugin has no process; the manager calls it from its step:
+
+| Plugin (file, lines) | Kind | Endpoints it makes in `initialize()` | Param lines / `ROS_*` lines | Timers | tf | Used by the flight |
+|---|---|---|---|---|---|---|
+| `NullTracker` (`mrs_uav_managers/src/null_tracker.cpp`, 248) | tracker | none | 0 / 4 | none | none | yes |
+| `LandoffTracker` (`mrs_uav_trackers/.../landoff_tracker.cpp`, 1,575) | tracker | 3 services `takeoff`, `land`, `eland` (`:312-314`) | 18 / 33 | 1 at `_main_timer_rate_` 100 Hz (`:318`), 108 mutex lines in the two trackers | none | yes, takeoff |
+| `LineTracker` (`.../line_tracker.cpp`, 1,280) | tracker | none | 8 / 24 | 1 at `tracker_loop_rate` 100 Hz (`:270`) | none | yes, goto |
+| `Se3Controller` (`mrs_uav_controllers/src/se3_controller.cpp`, 1,898), also as EmergencyController | controller | subscriber `hw_api/imu` (`:342`); `dynamic_reconfigure::Server` (`:11,106`) | 37 / 64 | 1 gains filter at 10 Hz (`:384`) | 6 `transformSingle` (`:660,896,1002,1022,1135,1384`) | yes |
+| `FailsafeController` (`.../failsafe_controller.cpp`, 553) | controller | subscriber `hw_api/orientation` (`:176`) | 7 / 20 | none | none | yes, on 100 ms of silence |
+| `GroundTruth` (`mrs_uav_state_estimators/.../ground_truth.cpp` 270 + `.h` 86) | state estimator | subscriber (`:47`), up to 6 publishers (`:50-62`) | 2 / 10 | 2 at 100 Hz (`:34-35`) | via `Transformer` | yes |
+
+Interfaces and bases the plugins sit on, about 925 lines of pure glue shape: `tracker.h` 212, `controller.h` 151, `state_estimator.h` 90, `estimation_manager/estimator.h` 111, both `common_handlers.h` (88, 70), both `private_handlers.h` (28, 26), `estimation_manager/types.h` 76, `agl_estimator.h` 73. `initialize()` takes `ros::NodeHandle`, `CommonHandlers_t` and `PrivateHandlers_t` (`tracker.h:65`, `controller.h:80`, `estimator.h:71`). Logic bases: `estimator.cpp` 211, `state_estimator.cpp` 187, `common.cpp` 1,228 (UAV model parameters), `support.h` 315. Libraries in `mrs_lib`: `attitude_converter` 460 + 521, `geometry/` 185 + 372 + 528, `safety_zone` 76 + 206 + 59, `scope_timer` 261 + 166, `mutex.h` 176, `quadratic_throttle_model.h` 121, `math`, `utils`.
+
+Vendored and compiled but not used (grep): `mrs_lib/lkf.h` 376 and `kalman_filter.h` 89 (included at `ground_truth.h:10`, no use found), `agl_estimator.h` 73. Named in the README as not ported, not vendored, sizes not measured: MPC tracker and controller (binary-only solvers), constraint and gain managers, autostart, trajectories, landing, `latlon_origin`, joystick, RC, bumper, parachute, escalating failsafe, GPS and AGL estimators.
+
+### 2. What the shim provides, and the call sites it serves
+
+Grep over the built upstream (`upstream/{mrs_lib,mrs_uav_managers,mrs_uav_controllers,mrs_uav_trackers,mrs_uav_state_estimators}`; lines; lib / managers / controllers / trackers / estimators):
+
+| Group | Lines | Served by | Native replacement |
+|---|---|---|---|
+| `ros::NodeHandle` | 27 (1/12/6/6/2) | `shim/include/ros/node_handle.h` 218 | none: a plugin gets a typed config struct |
+| Parameters (`ParamLoader`, `loadParam`) | 134 (6/32/54/36/6); `loadParam` lines per file: `se3_controller` 37, `landoff_tracker` 18, `line_tracker` 8, `failsafe_controller` 7, `ground_truth` 2, `common.cpp` 10 | `host/include/mrs_lib/param_loader.h` 285 over `hypha::config()` | `hypha::config()` in the plugin's constructor |
+| Logging `ROS_*` | 318 (18/140/93/57/10) | `shim/include/ros/console.h` 90 | `HYPHA_LOG_*`, mechanical |
+| `ros::Time`, `Duration`, `Rate` | 84 (16/11/36/12/9); `ros::Time::now()` 39 | `shim/include/ros/time.h` 294 (now = scheduled time of the step) | `time.stamp`, `hypha::Time` |
+| Subscribers (`SubscribeHandler`) | 9 lines, 3 handles | `host/include/mrs_lib/subscribe_handler.h` 205 | ports the manager owns, value passed to `update()` |
+| Publishers (`PublisherHandler`) | 14 lines, GroundTruth 6 | `publisher_handler.h` 84 | `Output` members; topic from TOML (`config/*.toml` already name them) |
+| Services | 6 lines, 3 `advertiseService` | `host/include/mrs_host/service.h` 277, `plugin_host` | #132 |
+| Timers | 5 `createTimer` sites (21 lines) | `plugin_host.{h,cpp}` 345 + 313 (dividers on the host cycle) | step body; one divider for the 10 Hz gains timer |
+| `dynamic_reconfigure` | 3 (`se3_controller.cpp:11,106`, `cfg`) | `shim/include/dynamic_reconfigure/server.h` 51, which never calls the callback | dropped (guide section 7 stops and asks) |
+| `pluginlib` | 12 | `shim/include/pluginlib/class_list_macros.h` 71 (`mrs::PluginRegistry`) | see section 3 |
+| tf (`Transformer`, `tf2_ros`, `tf2::`) | 96 (43/53/0/0/0); `transformSingle` 7 sites | `host/include/mrs_lib/transformer.h` 289 over `hypha::Transforms` | `Transforms` port in the manager's step; the 43 `lib` lines are `attitude_converter` math on LinearMath types |
+| Mutexes | 196 (26/18/39/108/5) | none (host is single threaded) | dropped (guide row for the callback mutex) |
+| `Profiler`, `ScopeTimer` | 92 (43/6/20/22/1) | `mrs_lib/profiler.h` no-op, 35 | dropped; no tool for it (#232) |
+| `message_filters`, `diagnostic_updater`, `actionlib`, `ros::spin`, threads | 0 (grep) | | none needed |
+
+So the glue a native port rewrites in upstream files is small against the 13,760 lines: about 134 parameter lines, 318 log lines (mechanical), 27 `NodeHandle` lines, 5 timers, 3 services, 3 subscribers, 6 publishers, one `dynamic_reconfigure` server, the 925 lines of plugin interface headers, and the 4 host wrappers (`param_loader`, `subscribe_handler`, `publisher_handler`, `transformer`, 863 lines in `host/`) that disappear.
+
+### 3. Blockers and gaps against Hypha
+
+| Item | Reading | Verdict |
+|---|---|---|
+| Services (#132, open) | 10 servers (4 `control_manager`, 3 `LandoffTracker`, 1 `uav_manager`, 2 simulator) and 19 client objects (mission 9, teleop 5, `uav_manager` 5). The flight is a sequence of them: `mission.cpp:62-87` holds clients for arming, offboard, `toggle_output`, `switch_controller`, `switch_tracker`, `landoff_tracker/takeoff`, `goto` and `uav_manager` takeoff, and the scenarios call them in that kind of sequence (order not traced). They are the control interface of the system, essential, not operator conveniences. Today they are `mrs_bridge/Call` topic pairs in `host/service.h` | a native `control_manager` and the whole flight wait for #132. The plugin classes and the estimation chain do not |
+| Plugins | The native shape, from the guide and the example: one process, the manager's cycle calls plain classes linked statically, chosen by name from the TOML (`control_manager.toml` lists them); no loader. The plugin's own `update()` contract is "within 1 ms" (`tracker.h`), so a process per plugin would put a bus hop in a 100 Hz loop. The guide's section 7 stops and asks on `nodelet` and in-process composition; plugins are not named in any of the three docs (`grep -ci pluginlib` is 0 in each) | owner decision, recommended: static linking. Finding below |
+| Sub-rate timers in a triggered cycle | `Se3Controller::timerGains` 10 Hz inside a 100 Hz triggered cycle; guide section 3 Step 2 (`ros1-migration-guide.md:168`): "a second rate is a composed `hypha::Cycle`"; `cpp-api.md:594`: a rate and a trigger exclude each other | design cost; finding below |
+| tf | `Transforms` port in the step, never waits (#91). `retryLookupNewest` and `transformSingle` of vectors and poses at a stamp are not SDK content (#205 row on tf2 beyond LinearMath, accepted, open). **StepHarness cannot feed a `Transforms` port (#248, open)**, so `Se3Controller` (6 lookups) and `GroundTruth` cannot be step-tested, only bus-tested | gap, known |
+| Parameters at scale (#234, open) | about 100 loaded names per plugin set, nested `[mrs_uav_controllers.se3_controller.se3.default_gains.horizontal]`, matrices as flat lists (`loadMatrixStatic`); the example's TOMLs already cover them. A list of tables that hold arrays is the #234 case; none was found in `control_manager.toml` | no blocker |
+| Diagnostics (#217, #121) | no `diagnostic_updater` in the built code. Diagnostics are ordinary topics (`ControlManagerDiagnostics`, `ControllerDiagnostics`, `EstimatorDiagnostics`) | no blocker |
+| Two publishers on a replay input (#262, open) | `/tf` has one publisher in the example (`transform_manager`); two UAVs or a second tf source would hit it | no blocker for one UAV |
+| Rate cycle waits in whole ms (#256, PR #259) | simulator and managers run at 100 Hz (0 to 10 of 3,000 periods missed per the issue); no 1 kHz loop in the built code | no blocker |
+| Large messages (#241, #242, #255) | none: the largest messages are `UavState`, `TrackerCommand`, `Hw*Cmd` | not applicable |
+| `dynamic_reconfigure` | `Se3Controller` takes gains from `Drs` at run time; the shim never calls the callback, so the example already flies without it | owner decision: drop, gains from TOML (guide section 7) |
+| Message synchronisers (#207, closed) | none used | not applicable |
+
+New, not yet issues, "from reading, not run":
+
+```text
+[hypha DOCS] no row for pluginlib or a manager-hosted plugin
+Node:        control_manager.cpp, estimation_manager.cpp; PLUGINLIB_EXPORT_CLASS at null_tracker.cpp,
+             line_tracker.cpp, landoff_tracker.cpp, se3_controller.cpp, failsafe_controller.cpp, ground_truth.cpp
+ROS 1 use:   pluginlib class loader chooses trackers, controllers and estimators by name from a parameter list
+hypha today: docs/ros1-migration-guide.md section 7 stops and asks for nodelet; "pluginlib" is in none of
+             ros1-migration-guide.md, cpp-api.md, features.md (grep -ci = 0)
+Impact:      a port decides alone between a name-to-factory table in the manager, one process per plugin,
+             or a std::variant; the example's mrs::PluginRegistry is a shim and PORTING.md forbids copying it
+Evidence:    from reading, not run
+Proposal:    a guide row: a plugin is a plain class linked into the hosting node and selected by a TOML name
+             through one table in that node; say which of the three is the Hypha way
+```
+
+```text
+[hypha GAP] a triggered cycle cannot also run a slower body of its own
+Node:        Se3Controller::timerGains, se3_controller.cpp:384 (10 Hz in a 100 Hz triggered cycle)
+ROS 1 use:   ros::Timer at a rate unrelated to the node's inputs
+hypha today: cpp-api.md:594 "a rate and a trigger exclude each other"; ros1-migration-guide.md:168 names a
+             second composed hypha::Cycle; sim_twin runs three composed cycles
+Impact:      either a hand-written divider on time.stamp in step() (the example's PluginHost::addTimer is one,
+             plugin_host.h) or a second cycle that shares plugin state with the first; whether two cycles of one
+             process may share state without a lock is not stated
+Evidence:    from reading, not run
+Proposal:    document the divider as the pattern for a body slower than the step, or offer one
+```
+
+```text
+[hypha DOCS] a plugin builds topic names from its own parameters
+Node:        se3_controller.cpp:342 ("/" + uav_name + "/hw_api/imu"), failsafe_controller.cpp:176, ground_truth.cpp:47
+ROS 1 use:   a plugin creates its own subscribers and publishers at run time
+hypha today: ports are members of the node with their topic in [ports.*] of the TOML; PORTING.md: code fixes no topic
+Impact:      the manager owns every port and hands the value to the plugin's update(); the plugin interface
+             (tracker.h, controller.h, estimator.h) changes, which no row of the guide covers
+Evidence:    from reading, not run
+```
+
+### 4. First batch
+
+All three build on macOS with Eigen and the SDK (the example needs nothing else, `CMakeLists.txt:12-16`); tf2's LinearMath is copied as `third_party/`, as `robot_localization` did. No upstream test exists for these classes in the vendored tree (`mrs_uav_testing` is configuration and a mission sequence). Reference: the shim example's own output. For each pilot the plan is to run the example's lockstep scenario in the builder container (as `scripts/compare-ros.sh` runs ROS 1), record the plugin's inputs and outputs with `hypha record`, and keep a golden CSV in the playground; the native class must reproduce it. The simulator is a clock driver and every process runs in lockstep (README), so a bit-equal result is expected; not run.
+
+| # | Pilot | Upstream files, lines | Hypha shape | Test | Expected gaps | Tier |
+|---|---|---|---|---|---|---|
+| M1 | estimation chain | `ground_truth.cpp` + `.h` 356, `estimator.cpp` 211, `state_estimator.cpp` 187, `support.h` 315, interfaces 373: about 1,440 | the already native triggered `estimation_manager` (304) calling a plain `GroundTruth`; the manager owns the 6 optional outputs | scenario `estimation` of `run.sh` (`uav_state` flows) against the golden; step tests with `StepHarness` | pluginlib row, sub-rate timer (here both timers are 100 Hz, equal to the step), #248 for the one `transformSingle` | Sonnet |
+| M2 | `NullTracker` + `LineTracker` | 248 + 1,280 + `tracker.h` 212: about 1,740 | plain classes with a typed config struct; `update(uav_state, last_control_output)`, `activate`, `goto` | synthetic `UavState` sequences and a goto reference against a golden `tracker_cmd` from the shim build | pluginlib row, `ros::Timer` at the step rate, `mutex` removal; no service, no tf | Sonnet; the `ROS_*` and `loadParam` sweep (32 lines, 24 logs) can go to Haiku with the recipe |
+| M3 | `FailsafeController` | 553 + `controller.h` 151 + `pid.hpp` 100: about 800 | plain class; the manager owns `hw_api/orientation` and passes it in | golden `ControlOutput` for scripted state | topic-in-plugin DOCS finding, `ControlOutput` variant (`std::variant`) | Sonnet or Haiku (800 lines, one subscriber) |
+
+Together about 3,990 upstream lines, between `arena_camera` (3,550) and `robot_localization` (6,295). They produce no flight: that needs `Se3Controller`, `LandoffTracker` and #132.
+
+### 5. Order, size, what to land first
+
+Order after the pilots: (2) `Se3Controller` 1,898 + `common.cpp` 387 + `pid.hpp` 100 (the gains `Drs` decision; 6 tf lookups, bus-tested until #248), then `control_manager` natively hosting `NullTracker`, `LineTracker`, `Se3Controller`, `FailsafeController` without its 4 services (plain `step()` test with scripted `uav_state`; the flight is not complete); `common.cpp` 1,228 (UAV model parameters); `uav_manager` takeoff state machine; (3) after #132: `LandoffTracker` 1,575 (3 services), the manager services, `mission`, `teleop`, the simulator's two services, and the flight scenarios of `run.sh` against the golden; (4) not planned: MPC, constraint and gain managers and the other items of the README list.
+
+Size, an extrapolation: logic kept 13,760 upstream lines minus about 925 of interface headers; glue touched in upstream files about 134 parameter + 318 log + 27 handle lines plus the 925 interface lines; new glue 2,500 to 4,000 lines (typed config structs, 5 plugins; `robot_localization` needed 3,330 new lines for 6,295 upstream, `arena_camera` 971 for 3,550); TOML largely exists (`control_manager.toml` 246 and `estimation_manager.toml` 64 for the plugin sets). Tests about 1,000 lines. Unsure: the ratio of 0.2 to 0.3 new lines per upstream line, and how many of the 134 parameter lines need a new type in the config struct.
+
+Before starting: nothing must land for M1 to M3. Start now. For what follows, wait for #132 (the flight), #248 (testing `Se3Controller` and `GroundTruth` by step), #205's tf2 row. Found by porting: the plugin shape, the sub-rate body, whether the `update()` budget of 1 ms holds with a `Transforms` lookup in the step.
+
+### 6. Licences
+
+All vendored MRS repositories carry a BSD 3-Clause `LICENSE` ("Copyright (c) 2020 or 2023, Multi-robot Systems (MRS) group at Czech Technical University in Prague", first three lines of each `upstream/<repo>/LICENSE`); the vendored sources carry no per-file copyright header (grep). `geometry2` LinearMath is the Bullet zlib licence in the files and in `upstream/geometry2/LICENSE`. Redistribution in a public playground is allowed with the licence texts; keep each `LICENSE` and `UPSTREAM.md`. Cannot be redistributed or copied: the MPC solver binaries (not vendored, no licence read); `mrs_uav_hw_api` and `mrs_multirotor_simulator`, which the README says carry no licence file, so the native simulator (Hypha code) must not copy them; the X500 meshes of `mrs_uav_gazebo_simulator` are labelled BSD-3 there, their own provenance was not checked, and no port needs them. The upstream repositories were not cloned for this reading: only what the example vendors was read, so a third-party notice that exists only in an unvendored file is not seen.
+
+### Unknowns (mrs_uav_system)
+
+1. Whether the native plugins reproduce the shim flight bit for bit: the order of a timer body against `update()` in one step is the example's choice (`plugin_host.cpp`, not read in full), and ROS interleaved them on threads.
+2. Whether `FailsafeController` and `GroundTruth` really need no tf: only grep counts were read, not the code paths.
+3. How far the 925 interface lines can be cut: `CommonHandlers_t` carries `ScopeTimer_t`, `SafetyArea_t`, `getMass`; which fields a native manager still needs was not traced.
+4. Upstream sizes of the unvendored parts (MPC, constraint and gain managers) were not measured.
+5. Whether #132's API fits a service that answers later (`landoff_tracker/takeoff` answers after the climb): the issue text was read to the C ABI sketch.
+
+---
+
+## autoware
+
+Status: research only. Nothing was built, run, installed or ported. Read in the worktree `/Users/vitpe/git/Hypha/.claude/worktrees/playground-integration` (`develop` `43e16a8`, equal to `HYPHA_COMMIT`); citations are `path:line` relative to `examples/autoware/` there unless a repository is named. Line counts are `wc -l`; the code counts exclude `test/`. `grep` counts are lines, not call sites, and the groups overlap. Autoware 2.1.0: `autoware_core` 1.10.0 (384bcd4), `autoware_universe` 0.53.2 (62a5739), `autoware_utils` 1.11.0, `autoware_msgs` 1.13.0 (commits in each `upstream/<repo>/README.md`).
+
+### 1. Inventory
+
+Nothing is a ROS 1 node: every node is an `rclcpp` component built from its own sources on `shim/` (3,481 lines, `rclcpp.hpp` 1,430 of them) with a patch per package (`upstream/patches/`, 14 files, 1,034 patch lines, 171 lines added and 200 removed in all), one program per component (`shim/src/component_main.cpp` 81), one TOML each (`config/`, 864 lines in all). Fourteen programs are built from 13 packages; ten run in `launch/isuzu.toml` (bag replay, beside two tools of the example); the crop box, the concatenate node and the two core clustering nodes are built and tested but not launched. The README test table has 60 rows (upstream unit tests, and each node on the bus).
+
+| Component (package) | Code lines (node file) / upstream tests | In launch | Hypha shape, by reading | Inputs / outputs / services / timers / tf |
+|---|---|---|---|---|
+| `autoware_crop_box_filter` (core) | 625 (223) / 717 | no | triggered cycle, one in, one out | in `input` PointCloud2; out `output`, `crop_box_polygon` (optional), debug; tf lookup of the input frame to the box frame at start with a 1 s wait (`crop_box_filter_node.cpp:47-64`); 12 parameter lines |
+| `autoware_voxel_grid_downsample_filter` (core, `autoware_downsample_filters`) | 565 (73) / 229 | yes | triggered cycle, Eigen only | PointCloud2 in, out; 4 parameter lines |
+| `autoware_ground_filter` (core) | 2,495 (374) / 858 | yes | triggered cycle; `use_indices` path (`ground_filter_node.cpp:192-220`, `message_filters`) refused by the patch | in cloud; out cloud, processing-time detail; 25 parameter lines |
+| `autoware_euclidean_cluster` and `voxel_grid_based_euclidean_cluster` (`autoware_euclidean_cluster_object_detector`, core) | 876 (242 for both) / 734 | no | triggered cycle each | PointCloud2 in; `DetectedObjects`, debug cloud out |
+| `autoware_concatenate_and_time_sync` (`autoware_pointcloud_preprocessor`, universe; only `concatenate_data/` vendored) | 2,818 (81 + 176 header) / 1,426 | no | multi-trigger cycle: N clouds trigger, twist and odometry queued; a collector with a timeout per reference stamp | in N clouds (`input_topics`, 3 in the config), twist, odometry; out cloud, info, N republished clouds; collector timers created in callbacks (`cloud_collector.ipp:49`); waiting tf (`ManagedTransformBuffer`) |
+| `autoware_ekf_localizer` (core) | 2,838 (434) / 1,631 | yes | rate cycle 50 Hz (`predict_frequency`, `tf_rate`), `Arrivals` for pose, twist, initial pose; the shape of `robot_localization`'s EKF | 3 in; 10 out incl. `/diagnostics`, and tf `map` to `base_link`; **1 service** `trigger_node_srv` (`ekf_localizer_node.cpp:98-102,423-427`) gates the whole estimate; 2 timers (`:63,82`); 2 callback groups |
+| `autoware_gyro_odometer` (core) | 819 (204) / 1,173 | yes | multi-trigger cycle on twist and IMU (`gyro_odometer_node.cpp:86-92`), 100 ms diagnostics timer (`:106`) | 2 in; 4 out, `/diagnostics`; tf lookup of the IMU frame |
+| `autoware_gnss_poser` (core) | 499 (388) / 2,394 | yes | triggered on the fix; the map projector latched | 3 in (one `transient_local`), 3 out, tf out `map` to `gnss_base_link`; needs `autoware_geography_utils` 371 and the Lanelet2 projectors |
+| `autoware_map_projection_loader` (core) | 316 (51) / 365 | yes | plain application publishing once, latched | reads YAML or a Lanelet2 map, 1 out |
+| `autoware_universe_voxel_grid_based_euclidean_cluster` (universe `autoware_euclidean_cluster`) | 1,313 (106) / 375 | yes | triggered cycle | cloud in; `DetectedObjectsWithFeature` out (clusters with their points) |
+| `autoware_shape_estimation` (universe) | 2,714 (191) / 1,047 | yes | triggered cycle, OpenCV | objects in and out |
+| `autoware_detected_object_feature_remover` (universe) | 261 (54) / 95 | yes | triggered cycle | objects in, `DetectedObjects` out |
+| `autoware_multi_object_tracker` (universe) | 16,110 (431) / 824 | yes | measurement callbacks plus an optional publish timer (`multi_object_tracker_node.cpp:63,259-298`): no clean shape (section 3) | up to 12 channel inputs (`input/detection01..12/channel` in the config), odometry, tf; `TrackedObjects`, optional merged objects; 38 parameter lines and a 408-line TOML |
+
+Libraries the components stand on, kept or vendored: `autoware_kalman_filter` 707 (tests 670), `autoware_localization_util` 134, `autoware_point_types` 367, `autoware_component_interface_specs` 263, `autoware_utils` 1,739 (parts), `common_interfaces` point cloud iterators 768, `point_cloud_msg_wrapper` 960, `pcl_conversions` 953; third party: Lanelet2 16,315, `autoware_lanelet2_extension` 603, `muSSP` 1,300, `applanix_driver` 1,167, tf2 (jazzy) 3,434. Autoware code in play: **32,249 lines in the 13 packages, 34,091 with the Autoware libraries above** (tracker 16,110 of it). Tools that are not upstream: `tools/applanix_lvx_client_replay.cpp`, `gnss_pose_initializer.cpp` (the EKF's activator), `slice_a_compare.cpp`. Vendored but not used: the Lanelet2 readers outside the projection path were not traced.
+
+### 2. What the shim provides, and the call sites it serves
+
+Grep over the 13 packages (lines; per package in the order crop box, voxel, ground, cluster, concatenate, EKF, gyro, gnss, map loader, universe cluster, shape, remover, tracker):
+
+| Group | Lines | Served by (`shim/`) | Native replacement |
+|---|---|---|---|
+| Node class, `NodeOptions`, `agnocast_wrapper` macros (`AUTOWARE_*`) | 65 + 921 lines mention `rclcpp::`, `agnocast_wrapper` or `AUTOWARE_` (tracker 572 of them: `rclcpp::Time`) | `rclcpp/rclcpp.hpp`, `autoware/agnocast_wrapper` | `CycleNode`, `runNode`; the macros go |
+| Parameters (`declare_parameter`, `get_parameter`) | 153 (12/4/25/12/0/31/2/6/2/8/12/1/38) | `declare_parameter` on `hypha::config()` | `hypha::config()` required and optional; the TOMLs in `config/` exist |
+| `add_on_set_parameters_callback` | 2 (ground filter, crop box) | kept, never called | dropped (guide section 7) |
+| Publishers (`create_publisher`, `->publish`, `DebugPublisher`) | 110 | ports from TOML; literal topic for absolute names | `Output` members |
+| Subscriptions | 28 | ports | `Arrivals` and `Latest` |
+| Services | 2 lines: the EKF's one server (`:98-102`); the `agnocast` macros add generic wrappers | `ServiceCall` topic pair (README rows; #134) | #132 |
+| Timers (`create_timer`) | 6 sites (EKF 2, gyro 1, concatenate 1, tracker 2) | `hypha::Timer` of the node (#90) | none in a cycle (section 3) |
+| Logging `RCLCPP_*` | 95 (`_THROTTLE`, `_STREAM` 35) | `HYPHA_LOG_*` with the logger name | `HYPHA_LOG_*` |
+| QoS (`QoS{n}`, `SensorDataQoS().keep_last(n)`, `transient_local`, `ServicesQoS`) | 46; `transient_local` 1 (gnss poser, `:63-64`) | depth checked against the hypha policy; `twist` policy of depth 100 in `hypha_rclcpp/qos_policies.hpp` | `perStep(n)` up to 32, `latched`; a policy header per type (#241) |
+| Time (`rclcpp::Time`, `Duration`, `now()`, `get_clock`) | 402 (351 in the tracker) | framework time | `time.stamp`, `hypha::Time` |
+| tf (`tf2_ros`, `tf2::`, `TransformListener`, `ManagedTransformBuffer`, `tf2_geometry_msgs`) | 143 (tracker 82, EKF 15, gnss 16, shape 11) | `hypha::TransformBuffer` | `Transforms` in the step; math on vendored tf2 types |
+| `message_filters` | 20 (ground filter 15, concatenate 5, includes) | patched out | `Arrivals` ports (#207, closed) |
+| Diagnostics (`DiagnosticStatus`, `DiagnosticsInterface`, `diagnostic_updater`) | 137 (EKF 73, tracker 27, concatenate 15, gyro 14) | `diagnostic_updater` shim 140, `autoware_utils_diagnostics` unchanged | #217 decides; until then dropped with one comment |
+| Callback groups, executors | 7 (EKF) | no effect | none: one step |
+| Lifecycle | 0 | | |
+| Components | 14 `RCLCPP_COMPONENTS_REGISTER_NODE` | `component_main.cpp`, one program per component | `runNode` |
+| Threads, mutexes | 15 (EKF 12) | | none |
+| Message types in the ROS 2 namespace (`::msg::`) | 1,139 | `hypha_generate_ros2_headers` | owner decision: ROS 1 names (mechanical) or the generated ROS 2 names |
+| PointCloud2 and PCL (`pcl::`, `PointCloud2Iterator`) | 202 (cluster 64, ground 35, shape 26) | vendored `point_cloud2_iterator.hpp`, `pcl_conversions` | #242; PCL for ground filter and clusters |
+| Autoware helpers (`autoware_utils`, `StopWatch`, `TimeKeeper`, `ProcessingTimeDetail`) | 254 and 76 (tracker 112 and 25) | shim headers (`autoware_utils_debug`, 62 + 82) | debug outputs dropped or optional ports; no latency tool (#232) |
+
+Patches, lines added / removed / patch file lines: `pointcloud_preprocessor` 62 / 72 / 352 (the `sec`, `nanosec` to `secs`, `nsecs` rename in 66 places, an unsigned-stamp-safe twist cutoff, five `message_filters` includes); `ground_filter` 17 / 50 / 152 (`message_filters` removed, `use_indices` refused, `abs` to `std::abs`, `docs/autoware-ground-filter-abs.md`); `utils_geometry` 6 / 31 / 101 (the `PredictedObject` overloads removed, `builtin_interfaces/Duration`); `euclidean_cluster_object_detector` 21 / 14 / 93; `universe_euclidean_cluster` 17 / 6 / 52; `multi_object_tracker` 13 / 2 / 58 (includes, a `DiagnosticStatus` level kept in its own type, one symmetric covariance); `crop_box` 7 / 5 / 41; `gyro_odometer` 7 / 6 / 40; `ekf_localizer` 6 / 5 / 38; `downsample_filters` 5 / 4 / 32; `gnss_poser` 4 / 1 / 25; `localization_util` 3 / 2 / 18; `pcl_conversions` 1 / 2 / 16; `point_cloud_msg_wrapper` 2 / 0 / 16. Most change a ROS 2 time field name (#45) or add an include libstdc++ gave for free. The patches are small; the shim (3,481) and the 1,139 + 921 lines that still name rclcpp are the glue.
+
+### 3. Blockers and gaps against Hypha
+
+| Item | Reading | Verdict |
+|---|---|---|
+| Services (#132, #134) | one server in the 13 nodes: the EKF's `trigger_node_srv`; the node publishes nothing until it is called with `true` (`ekf_localizer_node.cpp:423-427`, `gnss_pose_initializer.cpp` calls it). Not an operator convenience: essential to the pipeline, but one service | EKF waits for #132, or starts activated (a logic change, owner) |
+| ROS 2 message definitions (#45, open) | the Autoware message packages vendored here are ROS 2 definitions that are valid ROS 1 syntax (README); time fields are `secs`, `nsecs`; `builtin_interfaces/Duration` reads as ROS 1 `duration`. `hypha convert` reads ROS 2 bags (`features.md:187`) and `hypha_generate_ros2_headers` gives the ROS 2 type names over the ROS 1 types (`features.md:185`, `cpp-api.md:186-205`). A native port can use `stamp.secs` without a patch | no blocker for native ports; #45 matters for a bridge to real ROS 2 Autoware |
+| Components, QoS | one program per component, `runNode` (#137 states the example's runner has its own `main`); QoS reliability has no counterpart, depth maps to `perStep` or a policy (#241); `transient_local` is `latched` | no blocker |
+| Large clouds | #241 (no policy, default pool over a gigabyte), #255 (typed publish copies twice; PR #261 open), #242 (no PointCloud2 iterator or `addPointField`), #232. The bag-4 cloud is about 81,600 points (README) and the concatenated XYZIRC cloud is probably 16 bytes a point, about 1.3 MB at 10 Hz (point size inferred, not read). `Hesai` and `Livox` ports already live with the first two | not a blocker; every cloud port writes its own policy header and reports "ugly:" |
+| tf | `Transforms` never waits (#91). Crop box waits up to 1 s for a static transform at construction; the concatenate node waits in `ManagedTransformBuffer`. Both are guide section 7 stops. **#248 (open): `StepHarness` cannot feed a `Transforms` port**, so crop box, gyro, gnss poser and tracker are bus-tested only | owner decision on the wait: hold or drop until the transform is there (the shim already drops a source) |
+| Message synchronisers (#207, closed) | only the ground filter's `use_indices` path | not ported, as in the shim |
+| Parameters at scale (#234, #125) | 153 parameter lines; the tracker's 408-line TOML (per-class tables, `input/detection01..12/channel`); `autoware_launch` YAML to TOML by script in the example (not in the playground) | no blocker; the example's TOMLs are the start |
+| Diagnostics (#217, #121) | 137 lines; the `DiagnosticsInterface` publishes `/diagnostics` | owner decision with #217: drop, as `robot_localization` did, or keep upstream's class on an `Output<DiagnosticArray>` |
+| Two publishers on a replay input (#262) | `/tf` has several publishers (EKF, gnss poser, static); the lockstep replay orders such inputs by when the node was served | hits the comparison of EKF and tracker in lockstep |
+| Plain callbacks in a replay (`features.md:220`, #153) | the lockstep runs cycles only; a native port as cycles is replayable, the shim's plain nodes are not (`launch/isuzu.toml` runs open loop) | a reason for the cycle shapes above |
+| `rclcpp::Time` sources | `now()`, `get_clock()`, `msg.header.stamp`; hypha stamps are unsigned, so `stamp - 1 s` below 1 s fails (the patch in `pointcloud_preprocessor`); `Time::seconds()` #253 closed | arithmetic is logic to check on every port |
+
+New, not yet issues, "from reading, not run":
+
+```text
+[hypha DOCS] no rclcpp rows: the migration guide is ROS 1 only
+Node:        every node above (13 packages, 14 programs)
+ROS 2 use:   declare_parameter, create_subscription with SensorDataQoS().keep_last(n) or QoS{n},
+             transient_local, callback groups, RCLCPP_COMPONENTS_REGISTER_NODE, rclcpp::Time and Clock,
+             RCLCPP_*_THROTTLE, tf2_ros::Buffer and ManagedTransformBuffer, autoware::agnocast_wrapper macros
+hypha today: grep -ci rclcpp over ros1-migration-guide.md, cpp-api.md, features.md = 0 in each; ROS 2 appears only as
+             message names (cpp-api.md:186) and bags (features.md:187)
+Impact:      a port reads the shim's README table (examples/autoware/README.md, "The shim") as the guide, which
+             PORTING.md forbids ("the port must come from the guide")
+Evidence:    from reading, not run
+Proposal:    a ROS 2 section or companion page with the 14 rows above; the shim README is the corpus
+```
+
+```text
+[hypha GAP] a rate or triggered cycle has no second timer, and a cycle cannot create a timer in a step
+Node:        multi_object_tracker_node.cpp:63,259-298 (publish_on_timer = true in config/isuzu_tracking, 10 Hz,
+             beside measurement callbacks); ekf_localizer_node.cpp:63,82 (control timer and a diagnostics
+             timer); gyro_odometer_node.cpp:106 (100 ms diagnostics timer beside two triggers);
+             cloud_collector.ipp:49 (a timeout timer created in a callback, one per collector)
+ROS 2 use:   several timers of unrelated periods in one node
+hypha today: ros1-migration-guide.md:168 one CycleNode per process, a second rate is a composed Cycle;
+             cpp-api.md:594 a rate and a trigger exclude each other; features.md:76 a timer created in a
+             callback is for a plain node (#90); features.md:220 the lockstep runs cycles only
+Impact:      the tracker cannot be a triggered cycle that also publishes on a timer without a fallback step or a
+             second cycle sharing state; the collector's timeout must become a deadline checked in the step
+             (a logic edit). Neither is tried
+Evidence:    from reading, not run
+```
+
+```text
+[hypha GAP] a rate cycle takes the period of its step; a second period inside it is hand-written
+Node:        ekf_localizer_node.cpp:82 diagnostics_publish_period beside predict_frequency 50 Hz (config/ekf_localizer.toml)
+hypha today: cpp-api.md section 5.4 gives one rate_hz
+Impact:      a divider on time.stamp in step(); small, but every port writes its own
+Evidence:    from reading, not run
+```
+
+### 4. First batch
+
+None of the three includes PCL or Lanelet2 (grep of their `#include` lines; the voxel grid uses Eigen only, README patch row). The crop box includes `tf2_eigen` and `tf2_geometry_msgs` and `point_cloud2_iterator.hpp`, the gyro odometer `tf2_geometry_msgs`: neither tf2 header is in the SDK (#205 row on tf2 beyond LinearMath, accepted, open), and the jazzy `tf2_geometry_msgs` needs KDL (`upstream/geometry2/README.md`); the example replaces them with 170 + 51 lines of formulas in `shim/`, which a port may not copy. So A2 and A3 need a decision on the tf2 conversions first (copy of tf2's LinearMath as `third_party/`, as `robot_localization` did, and the one conversion each needs written as logic); `point_cloud2_iterator.hpp` is Apache and vendored in `upstream/common_interfaces/`. On macOS they should build with Eigen and GTest. Reference: the example's built nodes in the builder container (the Autoware example needs PCL 1.12, Lanelet2 etc., `docker/Dockerfile` in the Hypha checkout; Hypha is read-only for the playground, so build it out of tree as `compare-ros.sh` does) on the same synthetic input in lockstep, with outputs compared by value. The Hypha-side node tests (`test/test_*_node.cpp`, 109 to 384 lines each) give the scenarios and values and are Apache-2.0, so they can be copied; they instantiate the shim's classes and need rewriting around a `runNode` process. The ROS 2 golden of #47 is open: no comparison with real Autoware exists.
+
+| # | Pilot | Upstream files, lines | Hypha shape | Test | Expected gaps | Tier |
+|---|---|---|---|---|---|---|
+| A1 | `autoware_voxel_grid_downsample_filter` | `voxel_grid_downsample_filter.{cpp,hpp}` 94 + 53, `faster_voxel_grid_downsample_filter.{cpp,hpp}` 184 + 93, node 73 + 68: 565 | triggered cycle, one `Arrivals<PointCloud2>` trigger with `silence_ms`, one `Output` | the upstream unit test (229 lines) unchanged on the core; the node scenario of `test_voxel_grid_downsample_filter_node.cpp` on the bus; shim output on the same cloud, expected byte equal | #241 (policy and `maxPayloadDynamic`), #255, #242, #232, ROS 2 rows; `max_queue_size` to `perStep` | Haiku for core copy and 73-line node, Sonnet to review (no earlier evidence that Haiku wrote a node file; `robot_localization`'s Haiku stopped at a glue file) |
+| A2 | `autoware_crop_box_filter` | `crop_box_filter.{cpp,hpp}` 222 + 85, node 223 + 95: 625 | triggered cycle plus a `Transforms` port; optional polygon `Output` | upstream unit test (384) unchanged; node scenario (147 in the example) on the bus with `/tf_static` (no `StepHarness`, #248) | the 1 s wait for the static transform (guide section 7), #241, #242, optional debug output, #248 | Sonnet |
+| A3 | `autoware_gyro_odometer` | `gyro_odometer.{cpp,hpp}` 238 + 129, `gyro_odometer_diagnostics.{cpp,hpp}` 72 + 68, node 204 + 108: 819 | multi-trigger cycle on twist and IMU, `Transforms` for the IMU frame, 4 outputs | upstream unit tests (543 + 144) unchanged; the four scenarios of the example's node test (244) on the bus; shim output on the same samples | `QoS{10}` against the `twist` policy depth 100, the diagnostics timer (second-timer finding), #217, #248, `perStep` of a queued pair, the tf2 conversion | Sonnet |
+
+Together 2,009 upstream lines, below every earlier port. Small, representative of the three shapes (1-in 1-out, 1-in with tf, two-in fusion) and runnable without hardware.
+
+### 5. Order, size, what to land first
+
+After the pilots: batch 2 (Sonnet): `ground_filter` 2,495 (with the `abs` bug fix as a report entry, not a silent change), both core cluster nodes 876, Universe clustering 1,313, `detected_object_feature_remover` 261, `shape_estimation` 2,714 (OpenCV; container); `ekf_localizer` 2,838 + `autoware_kalman_filter` 707 + `localization_util` 134, on the template of `robot_localization`, with the service left for #132. Batch 3: `gnss_poser` 499 + `geography_utils` 371 + `map_projection_loader` 316, which need Lanelet2 projectors (16,315 lines vendored by the example; the brief forbids installing, so they build in a container with a package or wait: not checked whether the builder image has Lanelet2); `concatenate_and_time_sync` 2,818 (collector timers, waiting transforms, N inputs from a list: #234; Sonnet with an Opus review of the timer design). Batch 4: `multi_object_tracker` 16,110: Opus to plan its cycle shape (publish timer, N channels, the 408-line TOML, `rclcpp::Time` in 351 lines), Sonnet to port it in slices. Not planned: NDT, the pose initializer and the other slice B nodes (not vendored), the TensorRT shape estimator.
+
+Size, an extrapolation: logic kept about 32,000 of the 34,091 lines; glue to rewrite about 2,850 lines of node files plus the 921 lines that mention `rclcpp::` (572 of them in the tracker) plus the `::msg::` mentions (1,139, mechanical); new glue 5,000 to 9,000 lines for 14 programs (`robot_localization` 3,330 for 6,295; `arena_camera` 971 for 3,550), of which about 860 lines of TOML exist in `config/`. Tests 2,000 to 3,000 more. Unsure: how much of the tracker's 351 time lines changes; whether Lanelet2 can be linked.
+
+Before starting: nothing blocks A1 to A3. Start now with A1 to A3. Wait for #132 before the EKF's service; for #217 before any diagnostics; for #248 before step-testing any tf node; for PR #261 (#255) and #242 before cloud ports stop reporting "ugly:" (they do not stop working). #45 is not needed. Found by porting: the cycle shape of the tracker and the collector, how the policies of two clouds in one pipeline agree, whether the 1.3 MB cloud publishes in a bounded pool (#241), the cost of the wait decision.
+
+### 6. Licences
+
+Apache 2.0 with a `NOTICE` that a copy must carry: `autoware_core`, `autoware_universe`, `autoware_msgs`; Apache 2.0, `LICENSE` only: `autoware_utils`, `autoware_lanelet2_extension`, `muSSP`, `common_interfaces` (ROS 2), `point_cloud_msg_wrapper` (Apex.AI), `demos`, `applanix` (the sources say LeoDrive.ai, `package.xml` says "none"). BSD 3-Clause files: Lanelet2 (FZI), `geometry2` (ROS 2), `unique_identifier_msgs`. BSD in `package.xml` or a header only, no licence file: `pcl_msgs`, `geographic_msgs`, `pcl_conversions`. 354 source files carry a copyright line; most say TIER IV or the Autoware Foundation. Apache 2.0 section 4 asks for a notice in each modified file stating the change, which `PORTING.md` ("licence headers stay") does not provide for: a port's `UPSTREAM.md` and a comment in each edited file must. Not redistributable: the Leo Drive Isuzu bags and everything `hypha convert` makes from them (the README keeps `/data/` out of the repository while their licence is open); the Istanbul Open Dataset (not vendored, licence not read); the geoid dataset two tests need (not vendored). Nothing else was found that cannot go into a public playground. The Hypha repository itself is Apache 2.0, so its tests may be copied with the notice.
+
+### Unknowns (autoware)
+
+1. Whether the playground's builder image has Lanelet2, OpenCV, PCL, pugixml and yaml-cpp (`gnss_poser`, `map_projection_loader`, `shape_estimation`, the clusters need them); only the example's `docker/Dockerfile` names them.
+2. The size of a concatenated XYZIRC point (16 bytes is inferred) and of the largest `DetectedObjectsWithFeature`: a variable message carrying clouds has no `maxPayloadDynamic` rule (#241 covers a cloud, not nested ones).
+3. Whether a composed second `Cycle` beside a `CycleNode` may share state with it.
+4. Whether the 60 test rows of the README have values that depend on shim behaviour; only their README rows were read.
+5. How much of the tracker's `rclcpp::Time` use (351 lines) is conversion and how much is logic.
+6. The shapes of `gnss_poser` and `map_projection_loader` were read from the CMake and the node file's first lines only.
