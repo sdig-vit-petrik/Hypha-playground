@@ -233,3 +233,23 @@ Dropped, for the owner: seven setter services and `set_camera_info` (#132), two 
 rectification, `image_transport` plugins; bad parameters refuse the file (exit 78) where upstream
 reset them. When the SDK arrives: build with `ARENA_SDK_ROOT`, write a hardware smoke test, and
 check the five assumptions the test double decided (listed in the report).
+
+## `autoware_voxel_downsample` (Hypha `43e16a8`, Haiku; the first native Autoware node)
+
+The voxel grid downsample filter of Autoware 2.1.0 as a triggered `CycleNode`; the core copied
+with marked edits (`tl::expected` to `std::expected`, PCL includes to Eigen), upstream's unit
+test unchanged, 6 of 6. 12 ctest entries pass (re-run by the triage). The agent stopped at the
+two blockers first, as briefed, and went on after the decisions. With 100,000 points at 10 Hz
+(host load 30 to 40): no cloud dropped, input to output 16 to 17 ms at the median, 12 to 13 ms
+of CPU per step.
+
+Blocker: the SDK shipped no PointCloud2 field accessor (#242): fixed in Hypha pull request #269
+(the companion headers); the port carries the header until the next pin. Evidence added to #232
+(no step-time distribution, no input-to-output tool for large messages), #255 (one copy of
+each cloud per step: the core takes a shared pointer, the cycle hands a reference), #205 (guide
+rows: the ROS 2 name route, SensorDataQoS, a third-party type such as `tl::expected`, an include
+that only supplies Eigen, `setTrigger` belongs in `setup()`).
+
+Noted: upstream reads an empty cloud through undefined behaviour in the ROS iterator
+(`data.front()` on an empty vector); `hypha topic hz` failed once with RESOURCE_LIMIT while
+other tools watched the topic (the observer slots).

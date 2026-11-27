@@ -1,0 +1,5 @@
+upstream_lines=565
+glue_removed=141
+glue_added=255
+logic_changed=11
+agent_model=claude-haiku-5-5

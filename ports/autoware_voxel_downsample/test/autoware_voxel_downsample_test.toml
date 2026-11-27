@@ -1,0 +1,13 @@
+# The parameters of the node's tests: the production values, the input on an absolute topic.
+voxel_size_x = 1.5
+voxel_size_y = 1.5
+voxel_size_z = 1.5
+max_queue_size = 3
+cloud_max_bytes = 4000000
+
+[ports.inputs.input]
+topic = "/voxel_downsample_test/input"
+silence_ms = 1000
+
+[ports.outputs.output]
+topic = "~/output"

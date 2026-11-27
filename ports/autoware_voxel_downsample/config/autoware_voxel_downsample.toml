@@ -1,0 +1,26 @@
+# The voxel grid downsample filter: the parameters of autoware_downsample_filters
+# (voxel_grid_downsample_filter_node.param.yaml), with their upstream names and values.
+voxel_size_x = 1.5
+voxel_size_y = 1.5
+voxel_size_z = 1.5
+# The depth of the input queue, 1 to 3: the depth of the service policy of the clouds (qos.h).
+max_queue_size = 3
+# The largest output cloud, in bytes: the bound of the output's shared memory (added to the
+# upstream parameters; the ROS node had no bound). 4 MB holds 250,000 points of 16 bytes.
+cloud_max_bytes = 4000000
+
+[node]
+name = "voxel_grid_downsample_filter"
+
+[log]
+level = "info"
+console = true
+
+# A cycle that runs on the samples of this input. Older than silence_ms after it was sent, the
+# input is stale and the node sends nothing. The upstream node had no such limit: 1 s is a choice.
+[ports.inputs.input]
+topic = "~/input"
+silence_ms = 1000
+
+[ports.outputs.output]
+topic = "~/output"
