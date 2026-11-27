@@ -1,0 +1,12 @@
+# The hypha launch unit of the arena_camera node: its installed TOML file is the only argument.
+# Adjust the paths to the install prefix and the domain of the system. A second camera is a second
+# unit with its own parameter file, its device_user_id and its own [node].name.
+[[units]]
+name = "arena_camera_node"
+exec = "/usr/local/bin/arena_camera_node"
+args = ["/usr/local/share/hypha-ports/arena_camera/arena_camera.toml"]
+restart = "on-failure"
+restartDelaySeconds = 1.0
+
+[units.env]
+HYPHA_DOMAIN = "robot"

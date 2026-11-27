@@ -1,0 +1,62 @@
+# The arena_camera node: the values of config/default.yaml of arena_camera_ros, and its topics
+# (the node's private namespace, as ros::NodeHandle("~") had it).
+
+camera_frame = "arena_camera"
+# The DeviceUserID of the camera to open, or the end of it. Empty opens the camera found first.
+device_user_id = ""
+# Frames a second, or -1 for the fastest the camera does.
+frame_rate = 5.0
+exposure_auto = true
+gain_auto = true
+
+# The largest image in bytes of pixels, that is width x height x bytes a pixel of the format the
+# camera sends: 5013504 for 5 MP (2448 x 2048) as mono8, three times that as rgb8. The image
+# topic reserves memory for it: (subscribers + 3) x (depth + 2) + 3 images, 23 (policy
+# arena_image). The node stops with an error when the camera sends a larger one.
+image_max_bytes = 5013504
+
+# Settings that are not set here are the camera's own:
+# image_encoding = "mono8"   # mono8, mono16, rgb8, bgr8, bayer_*, confidence16, coord3d_*
+# binning_x = 1              # 0 to 32; the camera takes what it can
+# binning_y = 1
+# exposure = 10000.0         # microseconds, above 0 and up to 1e7; sets exposure_auto to false
+# gain = 0.5                 # 0 to 1 of the camera's range; sets gain_auto to false
+# gamma = 1.0
+# grab_timeout_ms = 5000     # how long one image is waited for
+
+# The calibration of the camera, with the fields of the camera info file of ROS. Without it the
+# CameraInfo has the size of the camera's window and zero matrices (REP 104).
+# [calibration]
+# camera_name = "arena_camera"
+# image_width = 2448
+# image_height = 2048
+# distortion_model = "plumb_bob"
+# [calibration.camera_matrix]
+# rows = 3
+# cols = 3
+# data = [2300.0, 0.0, 1224.0, 0.0, 2300.0, 1024.0, 0.0, 0.0, 1.0]
+# [calibration.distortion_coefficients]
+# rows = 1
+# cols = 5
+# data = [0.0, 0.0, 0.0, 0.0, 0.0]
+# [calibration.rectification_matrix]
+# rows = 3
+# cols = 3
+# data = [1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0]
+# [calibration.projection_matrix]
+# rows = 3
+# cols = 4
+# data = [2300.0, 0.0, 1224.0, 0.0, 0.0, 2300.0, 1024.0, 0.0, 0.0, 0.0, 1.0, 0.0]
+
+[node]
+name = "arena_camera_node"
+
+[ports.outputs.image_raw]
+topic = "~/image_raw"
+
+[ports.outputs.camera_info]
+topic = "~/camera_info"
+
+[log]
+level = "info"
+console = true

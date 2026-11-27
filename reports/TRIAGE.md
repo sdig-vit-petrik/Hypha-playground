@@ -214,3 +214,22 @@ The first pin on merged Hypha since the local integration build: `develop` now h
 passed unchanged: hello_cycle 1/1, twist_mux 2/2, imu_filter_madgwick 2/2, velodyne_driver 7/7,
 diagnostic_aggregator 5/5, nmea_comms 14/14, robot_localization 12/12 (ctest entries). The two
 container ports and the ROS comparisons are not yet re-run on this pin.
+
+## `arena_camera` (Hypha `43e16a8`, Sonnet; against a test double, no SDK, no camera)
+
+The LUCID camera driver (`arena_camera_ros` v1.5) as a thread-owning `ApplicationNode`. The Arena
+SDK is proprietary and was not available: the port calls the Arena API as upstream does and builds
+against a test double written from the call sites (`ports/arena_camera/test/fake_arena/`).
+**Nothing has run against the real SDK or a camera.** 30 ctest entries pass (rebuilt and re-run by
+the triage). Blockers: 0. At 30 Hz with the simulated camera: 5 MP mono8 2.6 % of a core, 5 MP
+rgb8 (15 MB) 5.5 %, no frame lost; publish 0.44 and 1.28 ms at the median (two copies per frame).
+
+Filed: #263 (a worker has no rate, sleep or wait that ends at the stop), #264 (no exit 78 for a
+configuration fault found after start), #265 (`sensor_msgs` without `image_encodings.h` and
+`distortion_models.h`; no calibration reader). Evidence added to #241 (sizing), #255 (the copy),
+#121 (device conditions), #205 (guide rows).
+
+Dropped, for the owner: seven setter services and `set_camera_info` (#132), two actions,
+rectification, `image_transport` plugins; bad parameters refuse the file (exit 78) where upstream
+reset them. When the SDK arrives: build with `ARENA_SDK_ROOT`, write a hardware smoke test, and
+check the five assumptions the test double decided (listed in the report).

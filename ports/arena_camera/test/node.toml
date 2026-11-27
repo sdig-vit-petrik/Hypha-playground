@@ -1,0 +1,13 @@
+# A valid parameter file of the node, which each start-up case of startup_exit_code.cmake
+# changes: a case puts the key it adds in the place of the next line.
+# CASE_KEYS
+image_max_bytes = 400000
+
+[node]
+name = "arena_camera_node"
+
+[ports.outputs.image_raw]
+topic = "~/image_raw"
+
+[ports.outputs.camera_info]
+topic = "~/camera_info"
