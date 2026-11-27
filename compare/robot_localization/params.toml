@@ -1,0 +1,279 @@
+# The settings of the ROS 1 node ekf_localization_node (its private parameters) and the key of the
+# Hypha parameter file (ekf.toml beside this file) that holds the same setting. `toml` is a dotted
+# path. compare/ros_args.py refuses a row whose `toml_value` is not what the file holds; a row
+# with no `toml_value` says the key is absent.
+#
+# Where the port differs by decision (reports/robot_localization.md), the comparison avoids it:
+# - transform_timeout is 0 (upstream's lookup never waits); the port has no such key, its lookup
+#   never waits. Every message is in the frame of the filter, so no lookup happens.
+# - print_diagnostics is false: the diagnostics are not ported.
+# - smooth_lagged_data is false (the port refuses true); history_length is not set.
+# - queue_size (the ROS subscriber's queue) and per_step (what the port takes in a step) are not
+#   the same thing; both are 32, more than an input sends between two updates.
+# The matrices are lists on the parameter server, which rosparam sets (compare/ros/params-node.sh).
+
+[[param]]
+ros = "frequency"
+ros_value = 30.0
+toml = "frequency"
+toml_value = 30.0
+
+[[param]]
+ros = "sensor_timeout"
+ros_value = 0.1
+toml = "sensor_timeout"
+toml_value = 0.1
+
+[[param]]
+ros = "two_d_mode"
+ros_value = true
+toml = "two_d_mode"
+toml_value = true
+
+[[param]]
+ros = "predict_to_current_time"
+ros_value = true
+toml = "predict_to_current_time"
+toml_value = true
+
+[[param]]
+ros = "smooth_lagged_data"
+ros_value = false
+toml = "smooth_lagged_data"
+toml_value = false
+
+[[param]]
+ros = "transform_time_offset"
+ros_value = 0.0
+toml = "transform_time_offset"
+toml_value = 0.0
+
+[[param]]
+ros = "permit_corrected_publication"
+ros_value = false
+toml = "permit_corrected_publication"
+toml_value = false
+
+[[param]]
+ros = "silent_tf_failure"
+ros_value = false
+toml = "silent_tf_failure"
+toml_value = false
+
+[[param]]
+ros = "map_frame"
+ros_value = "map"
+toml = "map_frame"
+toml_value = "map"
+
+[[param]]
+ros = "odom_frame"
+ros_value = "odom"
+toml = "odom_frame"
+toml_value = "odom"
+
+[[param]]
+ros = "base_link_frame"
+ros_value = "base_link"
+toml = "base_link_frame"
+toml_value = "base_link"
+
+[[param]]
+ros = "world_frame"
+ros_value = "odom"
+toml = "world_frame"
+toml_value = "odom"
+
+[[param]]
+ros = "publish_tf"
+ros_value = true
+toml = "ports.outputs.tf.topic"
+toml_value = "/tf"
+
+[[param]]
+ros = "publish_acceleration"
+ros_value = false
+toml = "ports.outputs.accel_filtered.topic"
+toml_value = ""
+
+[[param]]
+ros = "transform_timeout"
+ros_value = 0.0
+toml = "transform_timeout"
+
+[[param]]
+ros = "print_diagnostics"
+ros_value = false
+toml = "print_diagnostics"
+
+[[param]]
+ros = "process_noise_covariance"
+ros_value = [
+  0.05, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+  0, 0.05, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+  0, 0, 0.06, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+  0, 0, 0, 0.03, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+  0, 0, 0, 0, 0.03, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+  0, 0, 0, 0, 0, 0.06, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+  0, 0, 0, 0, 0, 0, 0.025, 0, 0, 0, 0, 0, 0, 0, 0,
+  0, 0, 0, 0, 0, 0, 0, 0.025, 0, 0, 0, 0, 0, 0, 0,
+  0, 0, 0, 0, 0, 0, 0, 0, 0.04, 0, 0, 0, 0, 0, 0,
+  0, 0, 0, 0, 0, 0, 0, 0, 0, 0.01, 0, 0, 0, 0, 0,
+  0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.01, 0, 0, 0, 0,
+  0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.02, 0, 0, 0,
+  0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.01, 0, 0,
+  0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.01, 0,
+  0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.015,
+]
+toml = "process_noise_covariance"
+toml_value = [
+  0.05, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+  0, 0.05, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+  0, 0, 0.06, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+  0, 0, 0, 0.03, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+  0, 0, 0, 0, 0.03, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+  0, 0, 0, 0, 0, 0.06, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+  0, 0, 0, 0, 0, 0, 0.025, 0, 0, 0, 0, 0, 0, 0, 0,
+  0, 0, 0, 0, 0, 0, 0, 0.025, 0, 0, 0, 0, 0, 0, 0,
+  0, 0, 0, 0, 0, 0, 0, 0, 0.04, 0, 0, 0, 0, 0, 0,
+  0, 0, 0, 0, 0, 0, 0, 0, 0, 0.01, 0, 0, 0, 0, 0,
+  0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.01, 0, 0, 0, 0,
+  0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.02, 0, 0, 0,
+  0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.01, 0, 0,
+  0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.01, 0,
+  0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.015,
+]
+
+[[param]]
+ros = "initial_estimate_covariance"
+ros_value = [
+  1e-9, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+  0, 1e-9, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+  0, 0, 1e-9, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+  0, 0, 0, 1e-9, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+  0, 0, 0, 0, 1e-9, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+  0, 0, 0, 0, 0, 1e-9, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+  0, 0, 0, 0, 0, 0, 1.0, 0, 0, 0, 0, 0, 0, 0, 0,
+  0, 0, 0, 0, 0, 0, 0, 1.0, 0, 0, 0, 0, 0, 0, 0,
+  0, 0, 0, 0, 0, 0, 0, 0, 1.0, 0, 0, 0, 0, 0, 0,
+  0, 0, 0, 0, 0, 0, 0, 0, 0, 1.0, 0, 0, 0, 0, 0,
+  0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1.0, 0, 0, 0, 0,
+  0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1.0, 0, 0, 0,
+  0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.001, 0, 0,
+  0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.001, 0,
+  0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.001,
+]
+toml = "initial_estimate_covariance"
+toml_value = [
+  1e-9, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+  0, 1e-9, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+  0, 0, 1e-9, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+  0, 0, 0, 1e-9, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+  0, 0, 0, 0, 1e-9, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+  0, 0, 0, 0, 0, 1e-9, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+  0, 0, 0, 0, 0, 0, 1.0, 0, 0, 0, 0, 0, 0, 0, 0,
+  0, 0, 0, 0, 0, 0, 0, 1.0, 0, 0, 0, 0, 0, 0, 0,
+  0, 0, 0, 0, 0, 0, 0, 0, 1.0, 0, 0, 0, 0, 0, 0,
+  0, 0, 0, 0, 0, 0, 0, 0, 0, 1.0, 0, 0, 0, 0, 0,
+  0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1.0, 0, 0, 0, 0,
+  0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1.0, 0, 0, 0,
+  0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.001, 0, 0,
+  0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.001, 0,
+  0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.001,
+]
+
+[[param]]
+ros = "odom0"
+ros_value = "/wheel/odom"
+toml = "ports.inputs.odom0.topic"
+toml_value = "/wheel/odom"
+
+[[param]]
+ros = "odom0_config"
+ros_value = [false, false, false, false, false, false, true, true, false, false, false, true, false, false, false]
+toml = "ports.inputs.odom0.config"
+toml_value = [false, false, false, false, false, false, true, true, false, false, false, true, false, false, false]
+
+[[param]]
+ros = "odom0_differential"
+ros_value = false
+toml = "ports.inputs.odom0.differential"
+toml_value = false
+
+[[param]]
+ros = "odom0_relative"
+ros_value = false
+toml = "ports.inputs.odom0.relative"
+toml_value = false
+
+[[param]]
+ros = "odom0_queue_size"
+ros_value = 32
+toml = "ports.inputs.odom0.per_step"
+toml_value = 32
+
+[[param]]
+ros = "odom0_pose_rejection_threshold"
+ros_value = 10.0
+toml = "ports.inputs.odom0.pose_rejection_threshold"
+toml_value = 10.0
+
+[[param]]
+ros = "odom0_twist_rejection_threshold"
+ros_value = 10.0
+toml = "ports.inputs.odom0.twist_rejection_threshold"
+toml_value = 10.0
+
+[[param]]
+ros = "imu0"
+ros_value = "/imu/data"
+toml = "ports.inputs.imu0.topic"
+toml_value = "/imu/data"
+
+[[param]]
+ros = "imu0_config"
+ros_value = [false, false, false, false, false, true, false, false, false, false, false, true, true, false, false]
+toml = "ports.inputs.imu0.config"
+toml_value = [false, false, false, false, false, true, false, false, false, false, false, true, true, false, false]
+
+[[param]]
+ros = "imu0_differential"
+ros_value = false
+toml = "ports.inputs.imu0.differential"
+toml_value = false
+
+[[param]]
+ros = "imu0_relative"
+ros_value = false
+toml = "ports.inputs.imu0.relative"
+toml_value = false
+
+[[param]]
+ros = "imu0_queue_size"
+ros_value = 32
+toml = "ports.inputs.imu0.per_step"
+toml_value = 32
+
+[[param]]
+ros = "imu0_pose_rejection_threshold"
+ros_value = 10.0
+toml = "ports.inputs.imu0.pose_rejection_threshold"
+toml_value = 10.0
+
+[[param]]
+ros = "imu0_twist_rejection_threshold"
+ros_value = 10.0
+toml = "ports.inputs.imu0.twist_rejection_threshold"
+toml_value = 10.0
+
+[[param]]
+ros = "imu0_linear_acceleration_rejection_threshold"
+ros_value = 10.0
+toml = "ports.inputs.imu0.linear_acceleration_rejection_threshold"
+toml_value = 10.0
+
+[[param]]
+ros = "imu0_remove_gravitational_acceleration"
+ros_value = false
+toml = "ports.inputs.imu0.remove_gravitational_acceleration"
+toml_value = false

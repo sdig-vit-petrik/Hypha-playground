@@ -1,0 +1,106 @@
+# The parameter file of the Hypha node in the comparison: ports/robot_localization/config/
+# ekf_localization_node.toml with the changes below. The ROS 1 side takes the same settings
+# (params.toml, which refuses a difference). The sensors are an odometry source (the twist: vx, vy,
+# yaw rate) and an IMU (yaw, yaw rate, forward acceleration) in the frames of the filter, so no
+# transform is looked up.
+#
+# - two_d_mode is true.
+# - predict_to_current_time is true: the filter predicts to the time of its update, so every
+#   update sends a state stamped with that time.
+# - Two inputs, odom0 and imu0, as the probes send them. per_step and queue_size are both 32:
+#   the most the port takes in a step, and the most the ROS subscriber keeps.
+# - initial_estimate_covariance: the pose is known (the path starts at the origin with the
+#   heading 0), the velocities are not.
+# - No set_pose table: nothing sends a pose (an unset topic leaves the input off).
+# - [log] level is info, as in the production file.
+
+frequency = 30.0              # Hz, the rate of the node
+sensor_timeout = 0.1          # s without a measurement before the filter predicts forward
+two_d_mode = true
+predict_to_current_time = true
+smooth_lagged_data = false
+transform_time_offset = 0.0
+permit_corrected_publication = false
+silent_tf_failure = false
+
+map_frame = "map"
+odom_frame = "odom"
+base_link_frame = "base_link"
+world_frame = "odom"
+
+odom_inputs = ["odom0"]
+imu_inputs = ["imu0"]
+
+# 15 x 15, row by row: x y z roll pitch yaw vx vy vz vroll vpitch vyaw ax ay az.
+process_noise_covariance = [
+  0.05, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+  0, 0.05, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+  0, 0, 0.06, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+  0, 0, 0, 0.03, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+  0, 0, 0, 0, 0.03, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+  0, 0, 0, 0, 0, 0.06, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+  0, 0, 0, 0, 0, 0, 0.025, 0, 0, 0, 0, 0, 0, 0, 0,
+  0, 0, 0, 0, 0, 0, 0, 0.025, 0, 0, 0, 0, 0, 0, 0,
+  0, 0, 0, 0, 0, 0, 0, 0, 0.04, 0, 0, 0, 0, 0, 0,
+  0, 0, 0, 0, 0, 0, 0, 0, 0, 0.01, 0, 0, 0, 0, 0,
+  0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.01, 0, 0, 0, 0,
+  0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.02, 0, 0, 0,
+  0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.01, 0, 0,
+  0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.01, 0,
+  0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.015,
+]
+
+initial_estimate_covariance = [
+  1e-9, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+  0, 1e-9, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+  0, 0, 1e-9, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+  0, 0, 0, 1e-9, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+  0, 0, 0, 0, 1e-9, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+  0, 0, 0, 0, 0, 1e-9, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+  0, 0, 0, 0, 0, 0, 1.0, 0, 0, 0, 0, 0, 0, 0, 0,
+  0, 0, 0, 0, 0, 0, 0, 1.0, 0, 0, 0, 0, 0, 0, 0,
+  0, 0, 0, 0, 0, 0, 0, 0, 1.0, 0, 0, 0, 0, 0, 0,
+  0, 0, 0, 0, 0, 0, 0, 0, 0, 1.0, 0, 0, 0, 0, 0,
+  0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1.0, 0, 0, 0, 0,
+  0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1.0, 0, 0, 0,
+  0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.001, 0, 0,
+  0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.001, 0,
+  0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.001,
+]
+
+[ports.inputs.odom0]
+topic = "/wheel/odom"
+silence_ms = 500
+per_step = 32
+config = [false, false, false, false, false, false, true, true, false, false, false, true, false, false, false]
+differential = false
+relative = false
+pose_rejection_threshold = 10.0
+twist_rejection_threshold = 10.0
+
+[ports.inputs.imu0]
+topic = "/imu/data"
+silence_ms = 500
+per_step = 32
+config = [false, false, false, false, false, true, false, false, false, false, false, true, true, false, false]
+differential = false
+relative = false
+pose_rejection_threshold = 10.0
+twist_rejection_threshold = 10.0
+linear_acceleration_rejection_threshold = 10.0
+remove_gravitational_acceleration = false
+
+[ports.outputs.odometry_filtered]
+topic = "/odometry/filtered"
+
+# publish_tf: an empty topic sends no transform.
+[ports.outputs.tf]
+topic = "/tf"
+
+# publish_acceleration: an empty topic sends no acceleration.
+[ports.outputs.accel_filtered]
+topic = ""
+
+[log]
+level = "info"
+console = true

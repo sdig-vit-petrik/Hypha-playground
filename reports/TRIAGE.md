@@ -189,3 +189,20 @@ Next, from `reports/vet-drivers.md`:
 Waiting: `map_server`
 (native services, Hypha #132; SDL 1.2 image library not available here; buildable in the
 `ros:noetic` container), `socketcan_bridge` (Linux only; buildable in a container).
+
+## ROS 1 comparison of `robot_localization` (Hypha `e92bcf7`, host load below 4)
+
+No fault found in the port. Report: `reports/compare/robot_localization.md`.
+
+- Real time: ROS 1 against the port lies inside the band of each node against itself.
+- Lockstep on simulated time, 900 updates: the port is bit-identical to its repeat; against ROS 1
+  at most 5.7e-7 m, all of it the conversion of a time to double seconds (5e-15 with a small
+  start time).
+- Node CPU 1.7 % against 4.9 % (paced), 4.4 % against 10.4 % (full); memory about 10 MB against 13 MB.
+- Unexplained, kept in the report: the port's step starts jitter more (3.9 to 4.4 ms against
+  1.2 to 1.3 ms standard deviation), and one stall of about 1 s at host load 5 to 6 that did
+  not recur in five later runs.
+
+Filed: #252 (a clock driver's first step publishes before a participant has joined, lost
+silently), #253 (`Time::seconds()` one unit in the last place off). Also from this round: #243
+fixed in pull request #250; #249 settled by documentation and tests in #251.

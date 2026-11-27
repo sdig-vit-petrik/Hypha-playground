@@ -69,6 +69,7 @@ Finding counts come from `reports/<port>.md`; other numbers come from `ports/<po
 ```sh
 scripts/compare-ros.sh imu_filter_madgwick    # writes reports/compare/imu_filter_madgwick.md
 scripts/compare-ros.sh twist_mux              # writes reports/compare/twist_mux.md
+scripts/compare-ros.sh robot_localization     # writes reports/compare/robot_localization.md
 ```
 
 Runs the released ROS 1 Noetic node and the ported Hypha node under the same synthetic input
@@ -93,7 +94,10 @@ Containers run with `--rm`. The first run builds the SDK (tens of minutes); late
 only what changed. To add a port, write `compare/<port>/`:
 
 - `port.env`: the ROS package and node, the Hypha executable and TOML, the input, and
-  optionally `PHASES` (default `paced full`; `paced-repeat` is the paced run again).
+  optionally `PHASES` (default `paced full`; `paced-repeat` is the paced run again; any other
+  name replays the paced input, and one that starts with `lockstep` runs on simulated time:
+  the container has `SIM_TIME=1`, `/use_sim_time` is set on the ROS master, the Hypha node has
+  `HYPHA_USE_SIM_TIME=1`, and the probe drives the clock).
 - `params.toml`: each ROS parameter beside the TOML key it matches; the script refuses a row
   that disagrees with the TOML (a row with no `toml_value` says the key is absent). A list of
   structs is written `list[element].field`. A node that takes a list is started by

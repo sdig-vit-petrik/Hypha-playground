@@ -56,13 +56,16 @@ in_builder() { docker run --rm -v "$root:/repo:ro" -v "$work:/work" "$builder" "
 
 # run_side <side> <phase> <image> <docker options...> -- <NAME=value of run_side.sh...>
 # One container: <side> is ros or hypha, <phase> paced (the functional run), paced-repeat (the
-# same, again) or full (the performance run). The raw results are left in $work/<side>-<phase>.
+# same, again) or full (the performance run); a phase of a port may be any other name, which
+# replays the paced input, and one that starts with "lockstep" runs on simulated time (SIM_TIME
+# of run_side.sh). The raw results are left in $work/<side>-<phase>.
 run_side() {
-  local side="$1" phase="$2" image="$3" options=() env=() input="${2%-repeat}" rate="$RATE_HZ"
+  local side="$1" phase="$2" image="$3" options=() env=() input=paced rate="$PACED_RATE_HZ"
   shift 3
   while [ "$1" != "--" ]; do options+=("$1"); shift; done
   shift
-  [ "$input" = paced ] && rate="$PACED_RATE_HZ"
+  [ "$phase" = full ] && { input=full; rate="$RATE_HZ"; }
+  [[ "$phase" == lockstep* ]] && env+=(-e SIM_TIME=1)
   for assignment in "$@" "RUN=$side-$phase" "INPUT=/work/input-$input.csv" "RATE_HZ=$rate" \
       "DURATION_S=$DURATION_S" "NODE_CPUS=$node_cpus" "PROBE_CPUS=$probe_cpus"; do
     env+=(-e "$assignment")
