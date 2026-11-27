@@ -118,10 +118,35 @@ nothing dropped. The capture is synthetic (PandarXT-32, 1500 packets).
 
 Vendor SDK notes (not Hypha) are in `ports/hesai_lidar/UPSTREAM.md`.
 
+### The Livox HAP driver (`livox_ros_driver2`, Livox-SDK2), in the Linux container (Sonnet)
+
+Never run against a real HAP: tested against a simulated HAP that speaks the SDK2 protocol
+(discovery, commands with acknowledgements, point and IMU packets) through the unchanged
+SDK. 23 of 23 tests; at the lidar's rate (452 000 points a second) 10 Hz clouds of
+1.18 MB and 200 Hz IMU, 0.45 ms median from the last packet of a frame to its
+publication, nothing dropped in 30 s.
+
+| Finding | Decision | Hypha issue |
+|---|---|---|
+| one policy per message type: the policy headers of two lidar ports cannot be in one translation unit | accepted: limits belong to a topic | #241 |
+| the same hand-over class a second time | evidence added | #233 |
+| guide 10.2: a `ConfigError` in `started()` exits 78, not 70; "at least one optional output" by hand | accepted | #205 |
+| cloud sizing; no PointCloud2 iterator; no input-to-output tool; no place for a counter | also seen in hesai_lidar | #241, #242, #232, #121 |
+
+Vendor SDK notes (not Hypha) are in `ports/livox_hap/UPSTREAM.md`.
+
+### Replay fidelity, found while fixing
+
+| Finding | Decision | Hypha issue |
+|---|---|---|
+| a `Latest` input counts a superseded eviction as a loss | capture half in draft #246; held until the drain is decided | #222 |
+| a loss of an input's first frames in the transport is not counted, and cannot be told from a late joiner | reproduced, not fixable by a rule; options recorded | #247 |
+| both point at draining the inputs on every `/clock` under replay | design note in progress | #222, #247 |
+
 ## Hypha changes from this loop
 
 Merged: #204, #179, #198, #205 (two passes), #216, #219, #206 (the multi-trigger cycle).
-Ready for the owner's merge: #226 (a trigger step's arrivals on host time, #207), #230 (port-table keys, #220), #235 (clippy in the image, #131), #236 (a second Node, #208). #237 (the step harness and optional ports, #215), #240 (a triggered step's output stamp, #239).
+Ready for the owner's merge: #226 (a trigger step's arrivals on host time, #207), #230 (port-table keys, #220), #235 (clippy in the image, #131), #236 (a second Node, #208). #237 (the step harness and optional ports, #215), #240 (a triggered step's output stamp, #239), #244 (three messages, #209). Drafts for the owner's decision: #245 (two input types on one topic), #246 (replay evictions).
 Not planned: #224 (one clock); in its place #227 (clock domains as types), #228, #229.
 Filed and open: #132, #178, #207, #209, #210, #213, #217, #222, #227, #228, #229, #231, #232, #233, #234, #238, #241, #242, #243.
 

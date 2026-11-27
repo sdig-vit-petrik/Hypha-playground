@@ -1,0 +1,12 @@
+# The hypha launch unit of the Livox HAP driver node: its installed TOML file is the only
+# argument. Adjust the paths to the install prefix and the domain of the system. A second
+# lidar is a second unit with its own parameter file and its own [node].name.
+[[units]]
+name = "livox_lidar_publisher"
+exec = "/usr/local/bin/livox_ros_driver2_node"
+args = ["/usr/local/share/hypha-ports/livox_hap/livox_hap.toml"]
+restart = "on-failure"
+restartDelaySeconds = 1.0
+
+[units.env]
+HYPHA_DOMAIN = "robot"

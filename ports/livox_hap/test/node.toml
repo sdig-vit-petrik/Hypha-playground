@@ -1,0 +1,49 @@
+# The driver node of the tests, on the simulated HAP of test/lidar_simulator.cpp at 127.0.0.2, from
+# the address of this host that the test finds (LIVOX_TEST_HOST_IP). Every test_driver.cpp case
+# changes some of these lines.
+publish_freq = 10.0
+frame_id = "livox_frame"
+handover_depth = 4096
+max_points_per_frame = 100_000
+
+[node]
+name = "livox_lidar_publisher"
+
+[lidar_net_info]
+cmd_data_port = 56000
+push_msg_port = 0
+point_data_port = 57000
+imu_data_port = 58000
+log_data_port = 59000
+
+[host_net_info]
+cmd_data_ip = "${LIVOX_TEST_HOST_IP}"
+cmd_data_port = 56000
+push_msg_port = 0
+point_data_port = 57000
+imu_data_port = 58000
+log_data_port = 59000
+
+[lidar_config]
+ip = "127.0.0.2"
+pcl_data_type = 1
+pattern_mode = 0
+blind_spot_set = 50
+
+[lidar_config.extrinsic_parameter]
+roll = 0.0
+pitch = 0.0
+yaw = 0.0
+x = 0
+y = 0
+z = 0
+
+[ports.outputs.points]
+topic = "/livox/lidar"
+[ports.outputs.custom_points]
+topic = ""
+[ports.outputs.imu]
+topic = "/livox/imu"
+
+[log]
+level = "info"

@@ -1,0 +1,67 @@
+# The Livox HAP driver node: the launch file's parameters (launch_ROS1/msg_HAP.launch) and the JSON
+# file config/HAP_config.json of livox_ros_driver2, for one HAP (a second lidar is a second node
+# with its own file). The topics are the `[ports.outputs.<name>]` tables at the end.
+
+# The frequency of the point clouds, 0.5 to 100 Hz (launch parameter publish_freq).
+publish_freq = 10.0
+# The frame of every message (launch parameter msg_frame_id, frame_id).
+frame_id = "livox_frame"
+
+# The hand-over from the SDK's thread to the node's worker holds this many packets of each kind
+# (point packets, IMU packets); beyond it the oldest of that kind is dropped and counted. A HAP
+# sends 4,700 packets of 96 points a second: 4096 packets are 0.9 s.
+handover_depth = 4096
+# The largest frame in points. A HAP sends 452,000 points a second (the wiki of Livox-SDK2,
+# HAP protocol 2.3), so a frame of publish_freq Hz holds 452,000 / publish_freq points: 45,200 at
+# 10 Hz. A frame above this is refused by the publisher (TooLarge) and lost.
+max_points_per_frame = 100_000
+
+[node]
+name = "livox_lidar_publisher"
+
+# HAP.lidar_net_info of the JSON file: the ports of the HAP, which the protocol fixes.
+[lidar_net_info]
+cmd_data_port = 56000
+push_msg_port = 0
+point_data_port = 57000
+imu_data_port = 58000
+log_data_port = 59000
+
+# HAP.host_net_info: the address of this host on the lidar's network, and its ports. The SDK reads
+# no other address of the JSON file's host_net_info (push_msg_ip, point_data_ip, imu_data_ip,
+# log_data_ip), so they are not carried over.
+[host_net_info]
+cmd_data_ip = "192.168.1.5"
+cmd_data_port = 56000
+push_msg_port = 0
+point_data_port = 57000
+imu_data_port = 58000
+log_data_port = 59000
+
+# lidar_configs of the JSON file, one entry: the lidar this node publishes. A setting left out is
+# not sent to the lidar.
+[lidar_config]
+ip = "192.168.1.100"
+pcl_data_type = 1               # 1 Cartesian, 32 bits (mm); 2 Cartesian, 16 bits (cm)
+pattern_mode = 0                # 0 non-repetitive scan; 1 repetitive scan
+blind_spot_set = 50             # cm, 50 to 200
+
+[lidar_config.extrinsic_parameter]
+roll = 0.0                      # degrees
+pitch = 0.0
+yaw = 0.0
+x = 0                           # mm
+y = 0
+z = 0
+
+# The launch parameter xfer_format: 0 is `points` (sensor_msgs/PointCloud2), 1 is `custom_points`
+# (livox_ros_driver2/CustomMsg); a topic is on, an empty topic is off.
+[ports.outputs.points]
+topic = "/livox/lidar"
+[ports.outputs.custom_points]
+topic = ""
+[ports.outputs.imu]
+topic = "/livox/imu"
+
+[log]
+level = "info"
