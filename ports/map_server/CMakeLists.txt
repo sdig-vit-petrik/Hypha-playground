@@ -81,9 +81,10 @@ hypha_add_test(map_server_utest)
 # The re-expression of upstream test/rtest.cpp: the node runs in the test process and the
 # test talks to it over the bus.
 add_executable(map_server_rtest test/rtest_map_server.cpp test/test_constants.cpp)
-target_link_libraries(map_server_rtest PRIVATE map_server_image_loader hypha::sdk map_server_msgs GTest::gtest_main)
+target_link_libraries(map_server_rtest PRIVATE
+  map_server_image_loader hypha::sdk map_server_msgs yaml-cpp::yaml-cpp Boost::filesystem GTest::gtest_main)
 target_compile_features(map_server_rtest PRIVATE cxx_std_23)
-target_compile_definitions(map_server_rtest PRIVATE
+target_compile_definitions(map_server_rtest PRIVATE HAVE_YAMLCPP_GT_0_5_0
   MAP_SERVER_TEST_CONFIG="${CMAKE_CURRENT_SOURCE_DIR}/test/map_server_test.toml"
   MAP_SERVER_TEST_DIR="${CMAKE_CURRENT_BINARY_DIR}/test")
 hypha_add_test(map_server_rtest)

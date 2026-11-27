@@ -8,9 +8,9 @@
 # directory (the port's tests write there) and /work (build/in-container/<port> on the host) a
 # writable directory; /repo is the repository, read only.
 #
-# For a port whose dependencies do not build on macOS. The builder image is the local
-# ghcr.io/sdig-vit-petrik/hypha-builder:<tag>, or $IN_CONTAINER_IMAGE (a port's own
-# Dockerfile FROM the builder image).
+# The image is the local ghcr.io/sdig-vit-petrik/hypha-builder:<tag>; for a port with a
+# Dockerfile (FROM ARG BUILDER, adding its system libraries), the image that file builds;
+# or $IN_CONTAINER_IMAGE.
 # Environment: HYPHA_CHECKOUT (default <repo>/../Hypha; read only), CMAKE_BUILD_TYPE.
 set -euo pipefail
 
@@ -29,10 +29,14 @@ work="$root/build/in-container/$port"
 
 builder_tag="$(git -C "$checkout" rev-parse --short=12 "$commit:docker")-$(uname -m | sed 's/x86_64/amd64/;s/aarch64/arm64/')"
 builder="ghcr.io/sdig-vit-petrik/hypha-builder:$builder_tag"
-image="${IN_CONTAINER_IMAGE:-$builder}"
-if ! docker image inspect "$image" > /dev/null 2>&1; then
-  echo "in-container.sh: no image $image; build it in $checkout with docker/build.sh builder" >&2
+if ! docker image inspect "$builder" > /dev/null 2>&1; then
+  echo "in-container.sh: no image $builder; build it in $checkout with docker/build.sh builder" >&2
   exit 1
+fi
+image="${IN_CONTAINER_IMAGE:-$builder}"
+if [ -z "${IN_CONTAINER_IMAGE:-}" ] && [ -f "$root/ports/$port/Dockerfile" ]; then
+  image="hypha-playground-port:$port"
+  docker build -q --build-arg "BUILDER=$builder" -t "$image" "$root/ports/$port" > /dev/null
 fi
 
 if ! docker run --rm -v "$sdk_volume:/sdk:ro" "$builder" test -e "/sdk/$commit/done"; then
