@@ -206,3 +206,11 @@ No fault found in the port. Report: `reports/compare/robot_localization.md`.
 Filed: #252 (a clock driver's first step publishes before a participant has joined, lost
 silently), #253 (`Time::seconds()` one unit in the last place off). Also from this round: #243
 fixed in pull request #250; #249 settled by documentation and tests in #251.
+
+## Re-pin to Hypha `develop` `43e16a8` (2026-11-27)
+
+The first pin on merged Hypha since the local integration build: `develop` now holds #226, #230,
+#235, #236, #237, #240, #244, #250 (with #254), #251 and #257. The seven native ports rebuilt and
+passed unchanged: hello_cycle 1/1, twist_mux 2/2, imu_filter_madgwick 2/2, velodyne_driver 7/7,
+diagnostic_aggregator 5/5, nmea_comms 14/14, robot_localization 12/12 (ctest entries). The two
+container ports and the ROS comparisons are not yet re-run on this pin.
