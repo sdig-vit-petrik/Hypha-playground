@@ -219,9 +219,9 @@ void TrackerHost::updateTrackers(const hypha::CycleTime &time) {
 
   for (size_t i = 0; i < trackers_.size(); i++) {
     if (i == active_tracker_idx_) {
-      tracker_command = trackers_.at(i).tracker->update(uav_state_, mrs_uav_managers::ControlOutput{}, time);
+      tracker_command = trackers_.at(i).tracker->update(uav_state_, mrs_uav_managers::ControlOutput{}, mrs_uav_managers::StepContext{time});
     } else {
-      trackers_.at(i).tracker->update(uav_state_, mrs_uav_managers::ControlOutput{}, time);
+      trackers_.at(i).tracker->update(uav_state_, mrs_uav_managers::ControlOutput{}, mrs_uav_managers::StepContext{time});
     }
   }
 

@@ -62,7 +62,7 @@ public:
   /// One step: the tracker updates on the state of the UAV, and the UAV moves to the command.
   std::optional<mrs_msgs::TrackerCommand> step() {
 
-    const std::optional<mrs_msgs::TrackerCommand> cmd = tracker_.update(state_, mrs_uav_managers::ControlOutput{}, rig::stepAt(nanos_));
+    const std::optional<mrs_msgs::TrackerCommand> cmd = tracker_.update(state_, mrs_uav_managers::ControlOutput{}, mrs_uav_managers::StepContext{rig::stepAt(nanos_)});
     nanos_ += kPeriod;
 
     if (cmd) {

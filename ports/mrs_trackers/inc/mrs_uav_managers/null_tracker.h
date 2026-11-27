@@ -13,10 +13,12 @@ public:
   Result activate(const std::optional<mrs_msgs::TrackerCommand> &last_tracker_cmd) override;
   void   deactivate() override;
 
-  std::optional<mrs_msgs::TrackerCommand> update(const mrs_msgs::UavState &uav_state, const ControlOutput &last_control_output,
-                                                 const hypha::CycleTime &time) override;
-  mrs_msgs::TrackerStatus                 getStatus() const override;
-  Result                                  enableCallbacks(bool enable) override;
+  mrs_msgs::TrackerStatus getStatus() const override;
+  Result                  enableCallbacks(bool enable) override;
+
+protected:
+  std::optional<mrs_msgs::TrackerCommand> onUpdate(const mrs_msgs::UavState &uav_state, const ControlOutput &last_control_output,
+                                                   const StepContext &context) override;
 
 private:
   bool is_active         = false;

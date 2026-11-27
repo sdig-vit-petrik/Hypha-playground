@@ -29,7 +29,7 @@ Open items: the checklist boxes marked OPEN, the owner decisions at the end, nat
 
 | Part | Files | What it is |
 |---|---|---|
-| plugin interface | `inc/mrs_uav_managers/tracker.h`, `control_output.h`, `ticker.h` | the plain `Tracker` class, `Result`, the part of `ControlOutput` a tracker may read, the `Ticker` |
+| plugin interface | `inc/mrs_uav_managers/tracker.h`, `control_output.h`, `step_context.h`, `ticker.h` | the plain `Tracker` class, `Result`, `StepContext`, the part of `ControlOutput` a tracker may read, the `Ticker` |
 | `NullTracker` | `inc/mrs_uav_managers/null_tracker.h`, `src/null_tracker.cpp` | 54 lines of code |
 | `LineTracker` | `inc/mrs_uav_trackers/line_tracker.h`, `src/line_tracker.cpp` | the control logic of upstream, its typed `LineTrackerConfig` |
 | host | `inc/tracker_host/tracker_host.h`, `src/tracker_host.cpp`, `src/tracker_host_main.cpp` | a triggered `CycleNode`: `main` is one `runNode` call |
@@ -44,16 +44,22 @@ namespace mrs_uav_managers {
 
 struct Result { bool success; std::string message; };      // what upstream returned as a service response
 
+struct StepContext {                                         // what a plugin may read of its host in one step
+  hypha::CycleTime time;                                     // `now` drives the timers, `stamp` is what a command carries
+  // the controller ports add what they read here (the Transforms port): no plugin signature changes
+};
+
 class Tracker {
 public:
   virtual ~Tracker() = default;
 
   virtual Result activate(const std::optional<mrs_msgs::TrackerCommand>& last_tracker_cmd) = 0;
   virtual void   deactivate() = 0;
-  virtual std::optional<mrs_msgs::TrackerCommand> update(const mrs_msgs::UavState& uav_state,
-                                                         const ControlOutput& last_control_output,
-                                                         const hypha::CycleTime& time) = 0;
   virtual mrs_msgs::TrackerStatus getStatus() const = 0;
+
+  // the one entry of a step: runs onLoop() once for each period of the tracker's timer that has passed,
+  // then onUpdate(); throws std::logic_error when the time goes back. Called also while inactive.
+  std::optional<mrs_msgs::TrackerCommand> update(const mrs_msgs::UavState&, const ControlOutput&, const StepContext&);
 
   // every command has a default that answers "not implemented"
   virtual bool   resetStatic();                                         // false
@@ -68,9 +74,15 @@ public:
   virtual Result startTrajectoryTracking();
   virtual Result stopTrajectoryTracking();
   virtual Result resumeTrajectoryTracking();
+
+protected:
+  Tracker() = default;                                       // no timer
+  explicit Tracker(hypha::Duration loop_period);             // upstream's timer rate
+  virtual std::optional<mrs_msgs::TrackerCommand> onUpdate(const mrs_msgs::UavState&, const ControlOutput&, const StepContext&) = 0;
+  virtual void onLoop() {}                                   // the body of upstream's timer
 };
 
-class Ticker {                                               // the timer of a plugin that has no thread
+class Ticker {                                               // used by the base class; a plugin with a second rate has its own
 public:
   explicit Ticker(hypha::Duration period);
   uint32_t poll(hypha::Time now);                            // instants of the grid passed since the last poll
@@ -86,12 +98,20 @@ reasoning, by method:
 - **No `initialize`, no handlers.** Upstream's `initialize(nh, CommonHandlers_t, PrivateHandlers_t)` is a constructor with a typed
   config. Neither tracker used anything of `CommonHandlers_t` but `uav_name` (assigned, never read), `scope_timer` (profiling, dropped)
   and `parent_nh` (to read `enable_profiler`, dropped), nor `PrivateHandlers_t` beyond the `ParamLoader`. A tracker that needs the
-  transformer or the clock has the clock (below); the transformer is a step-only object, see "what the next ports need".
-- **The clock is an argument of `update()`**, the `hypha::CycleTime` of the step: `time.stamp` is `ros::Time::now()` of upstream's
-  command stamp (guide section 4), `time.now` drives the `Ticker`. A pure function of its arguments: no clock in a context, a test
-  needs no simulated time.
-- **The timer is the tracker's own concern.** `update()` is the tracker's step: the host calls it with every `uav_state`, for
-  every tracker, active or not (upstream's contract; `update` of an inactive tracker still stores the state, `activate` needs it).
+  transformer or the clock has the clock (below); the transformer is a step-only object, and will be a member of `StepContext`.
+- **The clock arrives in a `StepContext`**, an aggregate holding the `hypha::CycleTime` of the step: `time.stamp` is `ros::Time::now()` of
+  upstream's command stamp (guide section 4), `time.now` drives the loop. A pure function of its arguments: no global clock, a test
+  needs no simulated time. The struct is the place where the controller ports add what a plugin may read in a step (the `Transforms`
+  port, the manager's data): no plugin's signature changes again. The interface header includes `hypha/cycle.h` and `hypha_base/time.h`,
+  not all of `hypha/hypha.h`.
+- **One entry for the timer.** `update()` is not virtual: it runs the loop (`onLoop()`, the body of upstream's timer) once for each
+  period passed, and only then calls `onUpdate()`. A plugin gives its timer period to the base constructor and cannot get the order
+  wrong, because it does not poll; a plugin with no timer (`NullTracker`) calls the default constructor. The grid is anchored at the first call.
+- **The contract is written in the doc comment of the class and of `activate`**: `update()` is called with every state, also while the
+  tracker is not active (it keeps the newest state); `activate()` before the first `update()` has no state and answers
+  `success = false` (`LineTracker`: "odometry not set", tested); the time of `update()` never goes back. The last is enforced:
+  `update()` throws `std::logic_error` if it does (tested). The first two cannot be enforced by the base class without refusing the
+  host's activation of the `NullTracker` at construction, so they are the plugin's `Result`.
 - **Commands are typed methods that return `Result`.** Upstream's `ConstPtr` responses, where a null pointer meant "not implemented",
   became `Result`, with the default of the base class answering `"<name>() is not implemented by this tracker"`. NullTracker went from
   248 lines to 54 for it (its 10 empty `return Ptr()` bodies are the base class). The null/false distinction is lost (decision 2).
@@ -108,7 +128,7 @@ Per upstream item:
 
 | Upstream | Becomes |
 |---|---|
-| `LineTracker::mainTimer`, `ros::Timer` at `tracker_loop_rate` 100 Hz (`line_tracker.cpp:270`) | `Ticker main_timer_`; `update()` runs `mainTimer()` once for each period passed, **before** it reads the reference (finding 1, comparison) |
+| `LineTracker::mainTimer`, `ros::Timer` at `tracker_loop_rate` 100 Hz (`line_tracker.cpp:270`) | `onLoop()` (the body, renamed), the period given to the base constructor; the base class runs `onLoop()` once for each period passed, **before** `onUpdate()` reads the reference (finding 1, comparison) |
 | `ros::Time::now()` in the command | `time.stamp` |
 | `ros::Time::waitForValid()` | deleted (guide section 5) |
 | `ParamLoader` of `ControlManager` (`enable_profiler`) and of the tracker (7 `loadParam`, 2 `addYamlFile`) | `LineTrackerConfig::read`, 7 `required<double>` with ranges; the profiler and the yaml paths dropped |
@@ -161,7 +181,7 @@ replaced, "dropped" an upstream line with no counterpart.
 | `activate()` | 115 | 91 | 11 | 24 |
 | `deactivate()` | 4 | 3 | 1 | 1 |
 | `resetStatic()` | 38 | 26 | 5 | 12 |
-| `update()` | 42 | 29 | 7 | 13 |
+| `update()` (now `onUpdate()`; the loop is in the base class) | 42 | 28 | 4 | 14 |
 | `getStatus()` | 13 | 12 | 1 | 1 |
 | `enableCallbacks()` | 15 | 7 | 8 | 8 |
 | `switchOdometrySource()` | 45 | 37 | 7 | 8 |
@@ -173,13 +193,13 @@ replaced, "dropped" an upstream line with no counterpart.
 | `accelerateHorizontal`, `accelerateVertical` | 65 | 41 | 7 | 24 |
 | `decelerateHorizontal`, `decelerateVertical` | 35 | 24 | 2 | 11 |
 | `stopHorizontal`, `stopVertical` | 15 | 9 | 0 | 6 |
-| `mainTimer()` | 90 | 76 | 3 | 14 |
-| **together** | 754 | 463 | 149 | 291 |
+| `mainTimer()` (now `onLoop()`) | 90 | 76 | 4 | 14 |
+| **together** | 754 | 462 | 147 | 292 |
 | the 6 null-returning commands | 20 | 0 | 0 | 20 |
 
 The dropped lines of the motion routines are the `scoped_lock` blocks and their braces. Of the 90 lines of `mainTimer`, 76 are
-upstream's, the 14 dropped are the profiler and `ScopeTimer` pair and the locks, the 3 changed the `get_mutexed` copies. The state
-machine and the motion routines (`changeState*` to `mainTimer`) are 245 upstream lines, 182 identical, 14 changed.
+upstream's, the 14 dropped are the profiler and `ScopeTimer` pair and the locks, the 4 changed the `get_mutexed` copies and the renamed signature. The state
+machine and the motion routines (`changeState*` to `mainTimer`) are 245 upstream lines, 182 identical, 15 changed.
 
 Why lines changed (each is one of these): (1) the `mutex` and `get_mutexed` lines (guide section 5); (2) `ROS_*` to `HYPHA_LOG_*`,
 `%.2f` to `{:.2f}`; (3) `Result` for the response objects (`res.success = true; return res;` for `ConstPtr(new ...)`); (4) the
@@ -218,7 +238,7 @@ exactly). Sensitivity: the reference run with `horizontal_speed = 2.9` on the sa
 the order of the timer body and the read of the reference swapped (read, then tick) fails at step 70, the first step of the first goto
 (`heading` field). So the equality holds because the order is the same: **the shim runs its timers before the body of the step
 (`PluginHost::step`: dispatchers, hooks, timers, body), so the loop runs, and then `update()` reads the reference**; the port does
-the same in `update()`. Whether ROS would interleave them differently is not tested (there was no ROS). The order of the services
+the same in `Tracker::update()`, which runs `onLoop()` and then `onUpdate()`. Whether ROS would interleave them differently is not tested (there was no ROS). The order of the services
 (events) before the timer is also that of the shim: the host handles the commands first in the step.
 
 ## Step 7 on the bus
@@ -257,8 +277,8 @@ below 0.01 us; one step of the host through `StepHarness` (deliver, step, one co
 
 ## Checklist (guide section 9)
 
-- [ ] Logic files have no diff, except the edits of section 5. OPEN: the logic of `line_tracker.cpp` is kept (463 of 754 lines
-  identical, 149 changed by the glue rules above); 9 lines of changed behaviour (`setConstraints` validation), the timer body is driven
+- [ ] Logic files have no diff, except the edits of section 5. OPEN: the logic of `line_tracker.cpp` is kept (462 of 754 lines
+  identical, 147 changed by the glue rules above); 9 lines of changed behaviour (`setConstraints` validation), the timer body is driven
   by the `Ticker`.
 - [x] No file reformatted; the comments of kept logic are kept (the `/* //{ name */` fold markers, the section banners, the
   upstream comments of the functions). Comments that went with glue: `// copy member variables` where the copy is gone.
@@ -284,10 +304,10 @@ Grep: `grep -rnE '#include <ros/|ros::|catkin' ports/mrs_trackers --include='*.h
 
 ## Tests
 
-`ctest`, 17 tests, 56 gtest cases and 11 start-up cases:
+`ctest`, 17 tests, 60 gtest cases and 11 start-up cases:
 
-- `mrs_trackers_ticker_test` (6): the first poll anchors, one tick per step, a late step finds every missed tick and the grid does not
-  drift, an early step none, a slower rate, a period of nothing refused.
+- `mrs_trackers_tracker_base_test` (10): the `Ticker` (6): the first poll anchors, one tick per step, a late step finds every missed tick and the grid does not
+  drift, an early step none, a slower rate, a period of nothing refused; the base class (4): the loop runs before the update once per period and the first call only anchors, a tracker without a loop is only updated, the loop runs while the tracker is inactive, a step whose time went back throws.
 - `mrs_trackers_null_tracker_test` (4): no command active or not, status, the callbacks answers, no command implemented.
 - `mrs_trackers_line_tracker_test` (25): refusal before a state, no command inactive, activation from a hover holds the UAV, the
   `use_*` flags and the stamp; **goto**: accelerates within the limits, reaches the goal and stops there (every step checked
@@ -321,7 +341,7 @@ Not ported: `line_tracker_goto` (above). The tests of `TrajectoryReference` and 
 Node:        `LineTracker::mainTimer`, upstream line_tracker.cpp:270 (`createTimer(ros::Rate(tracker_loop_rate))`); `inc/mrs_uav_managers/ticker.h`
 ROS 1 use:   a 100 Hz timer inside a plugin, independent of the thread that calls `update()`
 hypha today: `cpp-api.md` section 5.4 "a rate and a trigger exclude each other"; guide Step 2 "a second rate is a composed `hypha::Cycle`"; issue #267 proposes `every(period)`. Nothing is installed
-Impact:      the port wrote `Ticker` (39 lines with its comment, 6 tests) and calls `poll(time.now)` from `update()`. What it needed, in order: (1) a grid anchored at the first call, drift-free, that is not re-anchored by a late step; (2) the **number** of periods passed, not a flag: a step that comes late (a fallback step, a 100 ms stall) must run the body that many times, as the thread of a `ros::Timer` would have, and a flag would lose them; (3) a first call that gives none (the shim's timer starts counting at the first step; the comparison depends on it); (4) it must run inside the step, before the code that reads its result, so that the result equals the shim's (the order is the whole difference between equality and a failure at step 70). Not needed here, needed next: a divider that is slower than the step (Se3 gains 10 Hz in a 100 Hz step), a one-shot timeout. Under host time the step's time is jittered, so a 100 Hz tracker called at 100 Hz sometimes finds 0 ticks and then 2: the reference is then right on average and uneven by step. Not measured
+Impact:      the port wrote `Ticker` (39 lines with its comment, 6 tests) and the base class calls `poll(time.now)` from `Tracker::update()`. What it needed, in order: (1) a grid anchored at the first call, drift-free, that is not re-anchored by a late step; (2) the **number** of periods passed, not a flag: a step that comes late (a fallback step, a 100 ms stall) must run the body that many times, as the thread of a `ros::Timer` would have, and a flag would lose them; (3) a first call that gives none (the shim's timer starts counting at the first step; the comparison depends on it); (4) it must run inside the step, before the code that reads its result, so that the result equals the shim's (the order is the whole difference between equality and a failure at step 70). Not needed here, needed next: a divider that is slower than the step (Se3 gains 10 Hz in a 100 Hz step), a one-shot timeout. Under host time the step's time is jittered, so a 100 Hz tracker called at 100 Hz sometimes finds 0 ticks and then 2: the reference is then right on average and uneven by step. Not measured
 Evidence:    `test/test_ticker.cpp`; `ReferenceComparison` equal in 3,140 steps; the same code with the read before the tick fails at step 70
 Proposal:    `hypha::Every` / `time.every(period)` with the contract (1) to (3) as a count; document that a body that must follow a clock is polled with the step's `time.now`
 
@@ -391,13 +411,11 @@ Proposal:    a sentence in section 4 that a plugin called from a step takes the 
 
 ## Open items and decisions for the owner
 
-1. **The interface shape.** Approve or change: `update(state, last_control_output, CycleTime)`; `Result` for every command, with the
+1. **The interface shape.** Approve or change: `update(state, last_control_output, StepContext)` (non-virtual, runs the loop; plugins implement `onUpdate` and `onLoop`); `Result` for every command, with the
    base class answering "not implemented" (the null/false distinction of upstream is gone: a host cannot tell "refused" from "not
    implemented" except by the text); constructor with a typed config instead of `initialize`; the host's `makeTracker` as the table.
-2. **Third argument of `update`.** A bare `CycleTime` is enough for these two trackers. `Se3Controller` needs a `Transforms` port
-   (step-only), `FailsafeController` needs `hw_api/orientation`: I recommend that the interface change **now** to one small struct,
-   `StepContext { const hypha::CycleTime& time; ... }`, so that adding the transformer touches no plugin signature. Not done: it is
-   mechanical, and the controller port is the place that knows what goes in it.
+2. **Third argument of `update`.** Done in the follow-up: `StepContext` (an aggregate, today the step's time); the controller ports add
+   the `Transforms` port and what else a plugin reads in a step.
 3. **`ControlOutput`.** Only its three optional fields exist (`control_output.h`); the controller port must add the `HwApi*` variant and
    the diagnostics. No tracker of this port reads it; `LandoffTracker` does not either.
 4. **Not approved responses**: no update and no command without a `uav_state`; a command that is not finite is dropped and forgotten
@@ -425,20 +443,21 @@ Proposal:    a sentence in section 4 that a plugin called from a step takes the 
   variant of 9 `HwApi*` messages), the `hw_api/orientation` sample passed in (the manager owns the port; guide DOCS finding "a plugin
   builds topic names from its own parameters"), the `Transforms` port inside a step (6 `transformSingle` in `Se3Controller`; #248:
   a step test cannot feed it), the 10 Hz gains `Ticker`, and `dynamic_reconfigure` dropped (an owner decision of the vetting).
-- **What a second plugin author will find awkward** (and I would change if the owner agrees): (1) every plugin must call
-  `main_timer_.poll(time.now)` and run its body in a loop, in the right order, and nothing checks it; (2) the contract that `update`
-  runs also while the tracker is inactive, and that `activate` fails until it ran once, is in a comment only (the tests need
-  `flight.settle()` first); (3) `Result`'s message is a bare string, and "not implemented" is a default nobody sees; (4) the config
-  struct, its `read()` and the line in `makeTracker` are three edits for one tracker; (5) the mutable limits (`_horizontal_speed_`
-  after `setConstraints`) are copies of the config, so the config struct is read once and then partly stale: a `Constraints` object the
-  tracker holds would say it; (6) the plugin includes `<hypha/hypha.h>` in the interface header for `CycleTime` (a heavy header for
-  one struct); (7) `HYPHA_LOG_MODULE_INIT` is per translation unit, so a header-only helper cannot log.
+- **What a second plugin author will still find awkward** (the follow-up fixed three of the seven items I listed): (1) the order of the
+  timer and the update is now the base class's, not the plugin's; (2) "`update` runs also while inactive" and "`activate` needs one
+  update first" are in the doc comments, the time order is enforced, the other two stay the plugin's `Result` (tests need
+  `flight.settle()` first); (6) the interface headers no longer include `<hypha/hypha.h>` (they include `hypha/cycle.h`;
+  `line_tracker.h` includes `hypha/config.h` for its reader). Left, as agreed: `Result`'s message is a bare string and "not implemented"
+  is a default nobody sees; the config struct, its `read()` and the line in `makeTracker` are three edits for one tracker; the mutable
+  limits (`_horizontal_speed_` after `setConstraints`) are copies of the config, so the config is read once and then partly stale;
+  `HYPHA_LOG_MODULE_INIT` is per translation unit, so a header-only helper cannot log; a plugin with two timers (`Se3Controller`:
+  every step and 10 Hz) has the base loop for one and its own `Ticker` for the other.
 
 ## METRICS
 
 `ports/mrs_trackers/METRICS`: `upstream_lines=1740` (`wc -l` of `line_tracker.cpp` 1280, `null_tracker.cpp` 248, `tracker.h` 212; the
-copied `mrs_lib` files, 2,235 lines, and the tf2 headers are not counted), `glue_removed=489` (upstream non-blank lines of those three files that occur
-nowhere in the port's `src/` and `inc/`, compared as a multiset of stripped lines), `glue_added=658` (the non-blank lines of the
-port's `src/` and `inc/` that occur nowhere in those upstream files, 545: the host (258), `ticker.h`, `control_output.h`, the new
+copied `mrs_lib` files, 2,235 lines, and the tf2 headers are not counted), `glue_removed=486` (upstream non-blank lines of those three files that occur
+nowhere in the port's `src/` and `inc/`, compared as a multiset of stripped lines), `glue_added=714` (the non-blank lines of the
+port's `src/` and `inc/` that occur nowhere in those upstream files, 601: the host (258), `ticker.h`, `step_context.h`, `control_output.h`, the new
 parts of `tracker.h` and the constructor and the config reader; plus 53 lines of CMake up to `enable_testing()`, 50 lines of TOML, 10
 lines of `HostStatus.msg`), `logic_changed=9`, `agent_model=sonnet`. Tests (about 2,100 lines) are in none of the counts.

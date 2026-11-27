@@ -65,7 +65,7 @@ install(DIRECTORY config/ DESTINATION "${CMAKE_INSTALL_DATADIR}/hypha-ports/mrs_
 enable_testing()
 
 # The trackers as plain classes: the Ticker, NullTracker and LineTracker. No node, no bus.
-foreach(unit ticker null_tracker line_tracker)
+foreach(unit tracker_base null_tracker line_tracker)
   add_executable(mrs_trackers_${unit}_test test/test_${unit}.cpp)
   target_link_libraries(mrs_trackers_${unit}_test PRIVATE mrs_trackers GTest::gtest_main)
   target_compile_options(mrs_trackers_${unit}_test PRIVATE -Wall -Wextra -Wpedantic)

@@ -22,7 +22,7 @@ sources agree.
 
 | Upstream file | Lines | In the port |
 |---|---|---|
-| `mrs_uav_trackers/src/line_tracker/line_tracker.cpp` | 1280 | `src/line_tracker.cpp` (the functions, same names and order; the class declaration moved to `inc/mrs_uav_trackers/line_tracker.h`). The edits are the report's "kept, changed, dropped" table |
+| `mrs_uav_trackers/src/line_tracker/line_tracker.cpp` | 1280 | `src/line_tracker.cpp` (the functions, same names and order except `update()` -> `onUpdate()` and `mainTimer()` -> `onLoop()`, which the new base class `Tracker::update()` calls; the class declaration moved to `inc/mrs_uav_trackers/line_tracker.h`). The edits are the report's "kept, changed, dropped" table |
 | `mrs_uav_managers/src/null_tracker.cpp` | 248 | `src/null_tracker.cpp`, `inc/mrs_uav_managers/null_tracker.h` |
 | `mrs_uav_managers/include/mrs_uav_managers/tracker.h` | 212 | `inc/mrs_uav_managers/tracker.h`: rewritten as the plain interface of the report; the doc comments of the methods are kept |
 | `mrs_uav_managers/include/mrs_uav_managers/controller.h` | 151 | only the three optional fields of `Controller::ControlOutput` that a tracker may read, `inc/mrs_uav_managers/control_output.h` |

@@ -62,7 +62,7 @@ LineTrackerConfig LineTrackerConfig::read(const hypha::ConfigView &config) {
 /* //{ LineTracker() */
 
 LineTracker::LineTracker(const LineTrackerConfig &config)
-    : main_timer_(hypha::Duration::fromSeconds(1.0 / config.tracker_loop_rate)),
+    : Tracker(hypha::Duration::fromSeconds(1.0 / config.tracker_loop_rate)),
       _horizontal_speed_(config.horizontal_speed),
       _vertical_speed_(config.vertical_speed),
       _horizontal_acceleration_(config.horizontal_acceleration),
@@ -282,18 +282,13 @@ bool LineTracker::resetStatic(void) {
 
 /* //{ update() */
 
-std::optional<mrs_msgs::TrackerCommand> LineTracker::update(const mrs_msgs::UavState &uav_state,
-                                                            [[maybe_unused]] const mrs_uav_managers::ControlOutput &last_control_output,
-                                                            const hypha::CycleTime                                 &time) {
+std::optional<mrs_msgs::TrackerCommand> LineTracker::onUpdate(const mrs_msgs::UavState                                    &uav_state,
+                                                              [[maybe_unused]] const mrs_uav_managers::ControlOutput &last_control_output,
+                                                              const mrs_uav_managers::StepContext                    &context) {
 
   uav_state_ = uav_state;
 
   got_uav_state_ = true;
-
-  // the timer of upstream: its body runs once for each period of tracker_loop_rate that has passed
-  for (uint32_t ticks = main_timer_.poll(time.now); ticks > 0; ticks--) {
-    mainTimer();
-  }
 
   // up to this part the update() method is evaluated even when the tracker is not active
   if (!is_active_) {
@@ -302,7 +297,7 @@ std::optional<mrs_msgs::TrackerCommand> LineTracker::update(const mrs_msgs::UavS
 
   mrs_msgs::TrackerCommand tracker_cmd;
 
-  tracker_cmd.header.stamp    = time.stamp;
+  tracker_cmd.header.stamp    = context.time.stamp;
   tracker_cmd.header.frame_id = uav_state.header.frame_id;
 
   tracker_cmd.position.x = state_x_;
@@ -777,7 +772,8 @@ void LineTracker::stopVertical(void) {
 
 /* //{ mainTimer() */
 
-void LineTracker::mainTimer() {
+// the body of upstream's timer
+void LineTracker::onLoop() {
 
   if (!is_active_) {
     return;

@@ -38,9 +38,9 @@ void NullTracker::deactivate() {
 
 /* //{ update() */
 
-std::optional<mrs_msgs::TrackerCommand> NullTracker::update([[maybe_unused]] const mrs_msgs::UavState &uav_state,
-                                                            [[maybe_unused]] const ControlOutput      &last_control_output,
-                                                            [[maybe_unused]] const hypha::CycleTime   &time) {
+std::optional<mrs_msgs::TrackerCommand> NullTracker::onUpdate([[maybe_unused]] const mrs_msgs::UavState &uav_state,
+                                                              [[maybe_unused]] const ControlOutput      &last_control_output,
+                                                              [[maybe_unused]] const StepContext        &context) {
 
   return {};
 }

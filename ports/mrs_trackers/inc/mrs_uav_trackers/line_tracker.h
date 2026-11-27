@@ -1,7 +1,8 @@
 #ifndef MRS_UAV_TRACKERS_LINE_TRACKER_H
 #define MRS_UAV_TRACKERS_LINE_TRACKER_H
 
-#include <mrs_uav_managers/ticker.h>
+#include <hypha/config.h>
+
 #include <mrs_uav_managers/tracker.h>
 
 namespace mrs_uav_trackers
@@ -45,8 +46,8 @@ typedef enum
 /// Flies the reference in a straight line to the goal, within the speed and acceleration limits,
 /// stopping first when the goal changes.
 ///
-/// Upstream ran its loop from a ROS timer at `tracker_loop_rate`; here update() runs it once for
-/// each period of that rate that has passed, before it reads the reference.
+/// Upstream ran its loop from a ROS timer at `tracker_loop_rate`; here the base class runs it
+/// (onLoop()) once for each period of that rate that has passed, before onUpdate() reads the reference.
 class LineTracker : public mrs_uav_managers::Tracker {
 public:
   explicit LineTracker(const LineTrackerConfig &config);
@@ -55,11 +56,9 @@ public:
   void                     deactivate() override;
   bool                     resetStatic() override;
 
-  std::optional<mrs_msgs::TrackerCommand> update(const mrs_msgs::UavState &uav_state, const mrs_uav_managers::ControlOutput &last_control_output,
-                                                 const hypha::CycleTime &time) override;
-  mrs_msgs::TrackerStatus                 getStatus() const override;
-  mrs_uav_managers::Result                enableCallbacks(bool enable) override;
-  mrs_uav_managers::Result                switchOdometrySource(const mrs_msgs::UavState &new_uav_state) override;
+  mrs_msgs::TrackerStatus  getStatus() const override;
+  mrs_uav_managers::Result enableCallbacks(bool enable) override;
+  mrs_uav_managers::Result switchOdometrySource(const mrs_msgs::UavState &new_uav_state) override;
 
   mrs_uav_managers::Result setReference(const mrs_msgs::Reference &reference) override;
 
@@ -67,11 +66,13 @@ public:
 
   mrs_uav_managers::Result hover() override;
 
+protected:
+  std::optional<mrs_msgs::TrackerCommand> onUpdate(const mrs_msgs::UavState &uav_state, const mrs_uav_managers::ControlOutput &last_control_output,
+                                                   const mrs_uav_managers::StepContext &context) override;
+  void                                    onLoop() override;
+
 private:
   bool callbacks_enabled_ = true;
-
-  void                     mainTimer();
-  mrs_uav_managers::Ticker main_timer_;
 
   // | ------------------------ uav state ----------------------- |
 
