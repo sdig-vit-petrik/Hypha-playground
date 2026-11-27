@@ -34,6 +34,12 @@
 #include <sensor_msgs/Imu.h>
 #include <sensor_msgs/PointCloud2.h>
 
+#include <hypha/hypha.h>
+
+#include <cstddef>
+#include <optional>
+#include <span>
+
 #include <string>
 
 namespace livox_hap {
@@ -58,6 +64,13 @@ constexpr uint64_t PointCloud2Bytes(uint64_t points) { return kMessageHeaderByte
 constexpr uint64_t CustomMsgBytes(uint64_t points) { return kMessageHeaderBytes + points * 19; }
 
 sensor_msgs::PointCloud2 ToPointCloud2(const PointFrame& frame, const std::string& frame_id);
+
+/** hypha port: a cloud's fields; its points written into a cloud's data (width * point_step bytes);
+ *  and both straight into a loan of @p publisher, to publish. None when it lends no slot. */
+sensor_msgs::PointCloud2 PointCloud2Head(const PointFrame& frame, const std::string& frame_id);
+void WritePointCloud2Points(const PointFrame& frame, std::span<std::byte> data);
+std::optional<hypha::Loan<sensor_msgs::PointCloud2>> LoanPointCloud2(
+    hypha::Publisher<sensor_msgs::PointCloud2>& publisher, const PointFrame& frame, const std::string& frame_id);
 
 livox_ros_driver2::CustomMsg ToCustomMsg(const PointFrame& frame, uint32_t handle,
                                          const std::string& frame_id);

@@ -202,8 +202,16 @@ class LivoxLidarPublisher final : public hypha::ApplicationNode
 
     void publish(const PointFrame& frame)
     {
+        // hypha port: the cloud is written once, into the slot of the publisher; a slot refused
+        // sends it as a message.
         if (this->points_.enabled()) {
-            this->send(this->points_, ToPointCloud2(frame, this->config_.frame_id));
+            std::optional<hypha::Loan<sensor_msgs::PointCloud2>> loan =
+                LoanPointCloud2(this->points_, frame, this->config_.frame_id);
+            if (loan.has_value()) {
+                this->send(this->points_, std::move(*loan));
+            } else {
+                this->send(this->points_, ToPointCloud2(frame, this->config_.frame_id));
+            }
         }
         if (this->custom_points_.enabled()) {
             this->send(
@@ -213,10 +221,10 @@ class LivoxLidarPublisher final : public hypha::ApplicationNode
         }
     }
 
-    template <typename Message>
-    void send(hypha::Publisher<Message>& publisher, const Message& message)
+    template <typename Message, typename Sent>
+    void send(hypha::Publisher<Message>& publisher, Sent&& message)
     {
-        if (!publisher.publish(message)) {
+        if (!publisher.publish(std::forward<Sent>(message))) {
             HYPHA_LOG_WARN_THROTTLE(
                 1.0, "{} not sent: {}", publisher.topic(), publisher.lastPublishStatus().name()
             );

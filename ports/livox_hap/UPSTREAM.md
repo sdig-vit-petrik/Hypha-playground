@@ -51,6 +51,8 @@ logic; the glue is replaced). The lines are `wc -l` of the upstream file:
 | `src/call_back/livox_lidar_callback.cpp` (337), `.h` (69), `lidar_common_callback.cpp` (73), `.h` (40): the commands that bring the lidar up | `src/lidar_bring_up.cpp`, `inc/livox_hap/lidar_bring_up.h` |
 | `src/parse_cfg_file/parse_cfg_file.cpp` (67), `.h` (52), `parse_livox_lidar_cfg.cpp` (156), `.h` (57), `config/HAP_config.json` | `src/driver_config.cpp`, `inc/livox_hap/driver_config.h`, `config/livox_hap.toml` |
 
+The `PointCloud2` conversion is split, marked `hypha port:`, into `PointCloud2Head` and `WritePointCloud2Points`, so that `PublishPointCloud2` writes the points once, into the slot of the publisher (`Publisher::loan`, Hypha #255); `ToPointCloud2` is the two over a message, as before, and a refused loan publishes it. The bytes on the bus are the same.
+
 The upstream files in scope are these 29, 4,317 lines.
 
 What the port leaves out of the logic files, and why (the HAP only):
