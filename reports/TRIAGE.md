@@ -299,3 +299,18 @@ that starts and stops and gets the elapsed time), #232.
 Upstream bug kept and worth reporting to the MRS group: a `hw_api/orientation` quaternion of
 zeros gives a NaN heading and the next `updateActive` throws (`getHeadingSafely` catches
 exceptions, `getHeading()` of a zero quaternion throws none).
+
+## Re-pin to Hypha `develop` `851455d` (2026-11-27)
+
+`develop` now also holds #259 (the timed wait), #260 (drain on every turn) and #269 (the
+`sensor_msgs` companion headers). All eleven native ports rebuilt clean and pass unchanged
+(hello_cycle 1, twist_mux 2, imu_filter_madgwick 2, velodyne_driver 7, diagnostic_aggregator 5,
+nmea_comms 14, robot_localization 12, arena_camera 30, autoware_voxel_downsample 12,
+mrs_trackers 16, mrs_controllers 22 ctest entries; the two MRS counts are without the reference
+comparison, which is built only with `-DMRS_EXAMPLE_DIR`). One MRS bus test missed its sample
+count once under load and passed alone.
+
+`autoware_voxel_downsample` dropped its carried point cloud iterator: the SDK's header serves
+(12 of 12, upstream's unit test 6 of 6). `arena_camera` keeps its `image_encodings.h`: it is
+LUCID's extended copy (`CONFIDENCE16`, `COORD3D_ABC16`, `COORD3D_ABCY16`, with `isMono`,
+`bitDepth` and `numChannels` extended for them), not the ROS header.

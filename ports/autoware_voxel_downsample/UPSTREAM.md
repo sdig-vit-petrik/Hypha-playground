@@ -58,29 +58,18 @@ Upstream line numbers are those of the `.hpp` and `.cpp` in `sensing/autoware_do
 Edits 1 and 2 change 11 lines of logic files (`METRICS` `logic_changed`), all of them names and
 includes; no statement changes.
 
-## Vendored from another upstream: the PointCloud2 iterator
+## The PointCloud2 iterator: from the SDK
 
 The core reads and writes fields through the ROS 2 `sensor_msgs` iterators
-(`sensor_msgs::PointCloud2ConstIterator`, `PointCloud2Iterator`, `PointCloud2Modifier`). The Hypha SDK
-ships no PointCloud2 field accessor (Hypha issue #242, open). The port carries the header meanwhile,
-copied unchanged into `third_party/sensor_msgs/` (the include root of the core's build).
-
-| | |
-|---|---|
-| URL | https://github.com/ros2/common_interfaces.git |
-| Branch | `jazzy` |
-| Commit | `a941f14bb318d8d904505ed935ccbb97f24a70a4` |
-| Files | `sensor_msgs/include/sensor_msgs/point_cloud2_iterator.hpp`, `sensor_msgs/include/sensor_msgs/impl/point_cloud2_iterator.hpp` |
-| Copies | `third_party/sensor_msgs/include/sensor_msgs/point_cloud2_iterator.hpp`, `.../impl/point_cloud2_iterator.hpp`, `third_party/sensor_msgs/LICENSE` |
-| Source | `examples/autoware/upstream/common_interfaces/` (read-only; vendor record `vendor.toml` there) |
-
-SHA-256 of each copy equals the value in the vendor record (`point_cloud2_iterator.hpp`
-`d886e8d7...`, `impl/point_cloud2_iterator.hpp` `01c422b4...`, `LICENSE` `cfc7749b...`; the record maps
-the root `LICENSE` to `sensor_msgs/LICENSE`).
-
-Licence (as fact): the repository's `LICENSE` is Apache 2.0, and it is copied. The iterator's own file
-header is the BSD 3-clause licence ("Copyright (c) 2013, Open Source Robotics Foundation, Inc.") and
-it is kept intact. Both apply to the copied files; they agree in substance (permissive, notice kept).
+(`sensor_msgs::PointCloud2ConstIterator`, `PointCloud2Iterator`, `PointCloud2Modifier`). They come from
+the installed SDK: `<sensor_msgs/point_cloud2_iterator.hpp>` is the SDK's forwarding header to the ROS 1
+`<sensor_msgs/point_cloud2_iterator.h>`, which carries the same classes on the one `PointCloud2` type.
+The core's build has no `third_party` include directory; the port carries no copy of the iterator.
+This replaces the vendored copy of the ROS 2 `common_interfaces` header (Hypha pull request #269; the
+SDK had no PointCloud2 iterator before it, issue #242). The vendored files were removed in this change:
+`third_party/sensor_msgs/` (the two iterator headers and the Apache 2.0 `LICENSE` copy), which the core's
+build no longer names. The former copy came from `https://github.com/ros2/common_interfaces.git`, branch
+`jazzy`, commit `a941f14bb318d8d904505ed935ccbb97f24a70a4`, and is in the git history of this file.
 
 The iterator includes `<sensor_msgs/msg/point_cloud2.hpp>`, which the port generates from the SDK's
 `sensor_msgs` types with `hypha_generate_ros2_headers(voxel_ros2_headers PACKAGES sensor_msgs std_msgs)`

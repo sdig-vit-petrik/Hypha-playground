@@ -17,11 +17,11 @@ find_package(GTest REQUIRED)
 # generated as aliases of the SDK's sensor_msgs types.
 hypha_generate_ros2_headers(voxel_ros2_headers PACKAGES sensor_msgs std_msgs)
 
-# The filter. third_party holds the ROS 2 PointCloud2 iterator (see UPSTREAM.md).
+# The filter. The ROS 2 PointCloud2 iterator comes from the SDK (sensor_msgs/point_cloud2_iterator.hpp).
 add_library(voxel_grid_downsample_filter STATIC
   src/voxel_grid_downsample_filter/faster_voxel_grid_downsample_filter.cpp
   src/voxel_grid_downsample_filter/voxel_grid_downsample_filter.cpp)
-target_include_directories(voxel_grid_downsample_filter PUBLIC src third_party/sensor_msgs/include)
+target_include_directories(voxel_grid_downsample_filter PUBLIC src)
 target_link_libraries(voxel_grid_downsample_filter PUBLIC
   voxel_ros2_headers hypha::sdk Eigen3::Eigen)
 target_compile_features(voxel_grid_downsample_filter PUBLIC cxx_std_23)
