@@ -1,0 +1,106 @@
+# The parameters of the step and bus tests: the node of test_ekf_localization_node_interfaces.test
+# (odom0 to odom2, pose0 and pose1, twist0, imu0 to imu3). The topics are the test's own, and
+# every silence_ms is short, so that a test can let an input go stale.
+
+frequency = 30.0
+sensor_timeout = 0.1
+odom_frame = "odom"
+base_link_frame = "base_link"
+
+odom_inputs = ["odom0", "odom1", "odom2"]
+pose_inputs = ["pose0", "pose1"]
+twist_inputs = ["twist0"]
+imu_inputs = ["imu0", "imu1", "imu2", "imu3"]
+
+process_noise_covariance = [
+    0.03, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0.03, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0.4, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0.03, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0.03, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0.06, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0.025, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0.025, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0.05, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0.002, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.002, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.004, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.01, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.01, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.01,
+]
+
+[ports.inputs.odom0]
+topic = "/odom_input0"
+silence_ms = 200
+per_step = 4
+config = [true, false, true, false, false, false, false, false, false, false, false, false, false, false, false]
+
+[ports.inputs.odom1]
+topic = "/odom_input1"
+silence_ms = 200
+per_step = 4
+config = [true, true, true, true, true, true, false, false, false, false, false, false, false, false, false]
+differential = true
+
+[ports.inputs.odom2]
+topic = "/odom_input2"
+silence_ms = 200
+per_step = 4
+config = [false, false, false, false, false, false, true, true, true, true, true, true, false, false, false]
+
+[ports.inputs.pose0]
+topic = "/pose_input0"
+silence_ms = 200
+per_step = 4
+config = [true, false, true, false, false, false, false, false, false, false, false, false, false, false, false]
+
+[ports.inputs.pose1]
+topic = "/pose_input1"
+silence_ms = 200
+per_step = 4
+config = [true, true, true, true, true, true, false, false, false, false, false, false, false, false, false]
+differential = true
+
+[ports.inputs.twist0]
+topic = "/twist_input0"
+silence_ms = 200
+per_step = 4
+config = [false, false, false, false, false, false, true, true, true, true, true, true, false, false, false]
+
+[ports.inputs.imu0]
+topic = "/imu_input0"
+silence_ms = 200
+per_step = 4
+config = [false, false, false, true, true, true, false, false, false, false, false, false, false, false, false]
+
+[ports.inputs.imu1]
+topic = "/imu_input1"
+silence_ms = 200
+per_step = 4
+config = [false, false, false, false, false, false, false, false, false, true, true, true, false, false, false]
+
+[ports.inputs.imu2]
+topic = "/imu_input2"
+silence_ms = 200
+per_step = 4
+config = [false, false, false, false, false, false, false, false, false, false, false, false, true, true, true]
+
+[ports.inputs.imu3]
+topic = "/imu_input3"
+silence_ms = 200
+per_step = 4
+config = [false, false, false, true, true, true, false, false, false, false, false, false, false, false, false]
+differential = true
+
+[ports.inputs.set_pose]
+topic = "/set_pose"
+
+[ports.outputs.odometry_filtered]
+topic = "/odometry/filtered"
+
+[ports.outputs.tf]
+topic = "/tf"
+
+[ports.outputs.accel_filtered]
+topic = ""

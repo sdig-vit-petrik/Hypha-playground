@@ -135,6 +135,27 @@ publication, nothing dropped in 30 s.
 
 Vendor SDK notes (not Hypha) are in `ports/livox_hap/UPSTREAM.md`.
 
+### robot_localization, the EKF node (Haiku for the core, Sonnet for the node)
+
+A rate cycle with N queued inputs from configuration, the transform output, 2D mode and
+both 225-number matrices: 12 of 12 ctest entries (upstream's `test_filter_base` and
+`test_ekf` unchanged, 10 interface tests as step tests, 23 step cases, 9 bus tests, 7
+start-up cases). Of 1667 upstream logic lines in the node, 1113 are unchanged, 234 changed
+mechanically and 320 dropped. The Haiku agent stopped at the 3354-line glue file.
+
+| Finding | Decision | Hypha issue |
+|---|---|---|
+| StepHarness cannot feed a cycle's Transforms port; a step cannot clear its buffer | accepted | #248, #213 |
+| a `perStep` above the limit exits 70, not 78 | accepted, to be confirmed by a test | #249 |
+| port tables cannot be enumerated (four lists of input names) | third port | #234 |
+| no rule for a timer plus queued inputs; no expiry for a transform hold; `angles`, tf2 beyond LinearMath, `_nodelay`, `queue_size`, `setup()` in a bus test | accepted | #205 |
+| no input-to-output tool | sixth port | #232 |
+| StepHarness leaves optional ports disabled | fixed in pull request #237 | #215 |
+
+Owner decisions asked by the port: the start is refused (78) for non-unique frame names,
+an input with no update variable, and a matrix of the wrong length, where upstream logged
+and went on; the response to a stale input (upstream's: the filter predicts on).
+
 ### Replay fidelity, found while fixing
 
 | Finding | Decision | Hypha issue |

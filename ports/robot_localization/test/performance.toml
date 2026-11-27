@@ -1,0 +1,31 @@
+# The parameter file of the performance run (test/performance.sh): odom0 at 50 Hz and imu0 at 100 Hz from
+# test/synthetic_inputs.cpp, the node at 30 Hz. per_step is the samples an input hands over in a step:
+# 50 / 30 and 100 / 30 rounded up, and one more.
+
+frequency = 30.0
+sensor_timeout = 0.1
+two_d_mode = true
+
+odom_inputs = ["odom0"]
+imu_inputs = ["imu0"]
+
+[ports.inputs.odom0]
+topic = "/perf/odom"
+silence_ms = 200
+per_step = 4
+config = [true, true, false, false, false, false, true, false, false, false, false, true, false, false, false]
+
+[ports.inputs.imu0]
+topic = "/perf/imu"
+silence_ms = 100
+per_step = 8
+config = [false, false, false, false, false, true, false, false, false, false, false, true, false, false, false]
+
+[ports.outputs.odometry_filtered]
+topic = "/odometry/filtered"
+
+[ports.outputs.tf]
+topic = "/tf"
+
+[ports.outputs.accel_filtered]
+topic = ""
