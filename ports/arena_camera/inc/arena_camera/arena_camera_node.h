@@ -43,7 +43,10 @@ class ArenaCameraNode final : public hypha::ApplicationNode
     bool spin(ArenaDevice& device, std::stop_token stop);
 
     bool nobodyListens() const;
-    void publish();
+    // Grabs an image into the image publisher's slot and publishes it with its CameraInfo.
+    // @return False when the camera gave no image.
+    bool grabAndPublish(ArenaDevice& device);
+    void publishInfo(const hypha_msgs::RosTime& stamp);
 
     CameraParameter                        parameter_;
     std::optional<sensor_msgs::CameraInfo> calibration_;
@@ -52,7 +55,8 @@ class ArenaCameraNode final : public hypha::ApplicationNode
     hypha::Publisher<sensor_msgs::Image>      image_raw_;
     hypha::Publisher<sensor_msgs::CameraInfo> camera_info_;
 
-    // What the worker publishes: the image and its CameraInfo, kept between frames.
+    // What the worker publishes: the image's fields without its pixels, and its CameraInfo,
+    // kept between frames.
     sensor_msgs::Image      image_;
     sensor_msgs::CameraInfo info_;
 

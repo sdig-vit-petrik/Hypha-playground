@@ -193,12 +193,8 @@ bool ArenaCameraNode::spin(ArenaDevice& device, std::stop_token stop)
         return this->init(device, stop);
     }
 
-    if (!this->nobodyListens()) {
-        if (!device.grabImage(this->image_)) {
-            HYPHA_LOG_INFO("did not get image");
-            return true;
-        }
-        this->publish();
+    if (!this->nobodyListens() && !this->grabAndPublish(device)) {
+        HYPHA_LOG_INFO("did not get image");
     }
     return true;
 }
@@ -209,12 +205,38 @@ bool ArenaCameraNode::nobodyListens() const
     return this->image_raw_.subscriberCount() == 0U && this->camera_info_.subscriberCount() == 0U;
 }
 
-void ArenaCameraNode::publish()
+// hypha port: the image is copied once, from the camera's buffer into the publisher's slot
+// (a loan, Hypha #255); a loan refused copies it into a message as before, and loses no frame.
+bool ArenaCameraNode::grabAndPublish(ArenaDevice& device)
+{
+    const size_t bytes = static_cast<size_t>(this->image_.height) * this->image_.step;
+    auto         loan = this->image_raw_.loan(this->image_, bytes);
+    if (!loan) {
+        sensor_msgs::Image image = this->image_;
+        if (!device.grabImage(image)) {
+            return false;
+        }
+        send(this->image_raw_, image);
+        this->publishInfo(image.header.stamp);
+        return true;
+    }
+    if (!device.grabImage(loan->message(), loan->data())) {
+        return false;
+    }
+    const hypha_msgs::RosTime stamp = loan->message().header.stamp;
+    if (!this->image_raw_.publish(std::move(*loan))) {
+        HYPHA_LOG_WARN_THROTTLE(
+            1.0, "{} not sent: {}", this->image_raw_.topic(), this->image_raw_.lastPublishStatus().name()
+        );
+    }
+    this->publishInfo(stamp);
+    return true;
+}
+
+void ArenaCameraNode::publishInfo(const hypha_msgs::RosTime& stamp)
 {
     // the stamp of the camera info is the stamp of the image
-    this->info_.header.stamp = this->image_.header.stamp;
-
-    send(this->image_raw_, this->image_);
+    this->info_.header.stamp = stamp;
     send(this->camera_info_, this->info_);
 }
 

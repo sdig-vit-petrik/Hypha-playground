@@ -57,8 +57,7 @@ namespace {
 // The longest that the camera is waited for in one call, so that a stop is seen within it.
 constexpr std::chrono::milliseconds kWaitSlice{100};
 
-// The first of the two copies of a frame, the SDK's buffer into the message; the publish is the
-// second. A loan of the publisher's slot (Hypha #255) would be the target here.
+// The SDK's buffer into the message, for a caller that keeps its frame in a message.
 void copyPixels(const uint8_t* pixels, sensor_msgs::Image& image)
 {
     image.data.resize(image.height * image.step);
@@ -406,6 +405,20 @@ std::optional<Stream> ArenaDevice::startGrabbing(CameraParameter& parameter)
 
 bool ArenaDevice::grabImage(sensor_msgs::Image& image)
 {
+    return this->grabImage(image, [&image](const uint8_t* pixels) { copyPixels(pixels, image); });
+}
+
+bool ArenaDevice::grabImage(sensor_msgs::Image& image, std::span<std::byte> slot)
+{
+    const size_t bytes = static_cast<size_t>(image.height) * image.step;
+    if (slot.size() != bytes) {
+        return false;
+    }
+    return this->grabImage(image, [slot, bytes](const uint8_t* pixels) { memcpy(slot.data(), pixels, bytes); });
+}
+
+bool ArenaDevice::grabImage(sensor_msgs::Image& image, const std::function<void(const uint8_t*)>& store)
+{
     try {
         GenApi::CStringPtr pTriggerMode = pDevice_->GetNodeMap()->GetNode("TriggerMode");
         if (GenApi::IsWritable(pTriggerMode)) {
@@ -416,7 +429,7 @@ bool ArenaDevice::grabImage(sensor_msgs::Image& image)
         }
         pImage_ = getImage();
 
-        copyPixels(pImage_->GetData(), image);
+        store(pImage_->GetData());
 
         image.header.stamp = hypha::toRosTime(hypha::now());
 

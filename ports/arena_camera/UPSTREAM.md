@@ -77,3 +77,4 @@ Each is a change to a kept line or a kept function beyond the token edits of the
 13. The warning after the binning no longer says the width of the CameraInfo "will be adapted" (it never was); the text of `currentBinningX` says binningX where it said binningY.
 14. New: an image larger than `image_max_bytes` ends the node as failed; a frame of a fixed size that every publish would refuse is no case for a log line each frame.
 15. `setupInitialCameraInfo` does not set `header.stamp` (every frame overwrites it), and the commented-out `binning_x` lines are gone.
+16. New: the image is copied once, from the camera's buffer into the slot of the image publisher (`Publisher::loan`, Hypha #255; `ArenaDevice::grabImage(image, slot)`), and published from there; upstream copied it into the message and the publish copied it again. A refused loan grabs into a message and publishes it as before. The bytes on the bus are the same.
