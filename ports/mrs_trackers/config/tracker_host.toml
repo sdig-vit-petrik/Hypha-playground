@@ -1,0 +1,50 @@
+# tracker_host: NullTracker and LineTracker of the MRS UAV system, hosted by a triggered cycle.
+# The tracker tables are those of the upstream YAML (mrs_uav_trackers/config/*/line_tracker.yaml),
+# ROS names `a/b/c` read `[a.b] c`.
+
+# The trackers, by class name; one object of each is built. The first step activates `null_tracker`.
+trackers = ["NullTracker", "LineTracker"]
+null_tracker = "NullTracker"
+
+[mrs_uav_trackers.line_tracker]
+tracker_loop_rate = 100  # [Hz]
+
+[mrs_uav_trackers.line_tracker.horizontal_tracker]
+horizontal_speed = 3.0
+horizontal_acceleration = 1.0
+
+[mrs_uav_trackers.line_tracker.vertical_tracker]
+vertical_speed = 1.0
+vertical_acceleration = 1.0
+
+[mrs_uav_trackers.line_tracker.heading_tracker]
+heading_gain = 1.0
+heading_rate = 0.5
+
+[node]
+name = "uav1_tracker_host"
+
+# The trigger: one step for each uav_state, and a fallback step after 100 ms without one.
+[ports.inputs.uav_state]
+topic = "/uav1/estimation_manager/uav_state"
+silence_ms = 100
+
+# The commands (services of ControlManager upstream): mrs_msgs/Reference, std_msgs/String with the
+# name of a tracker, std_msgs/Empty, mrs_msgs/DynamicsConstraints.
+[ports.inputs.goto_reference]
+topic = "/uav1/tracker_host/goto_reference"
+[ports.inputs.switch_tracker]
+topic = "/uav1/tracker_host/switch_tracker"
+[ports.inputs.hover]
+topic = "/uav1/tracker_host/hover"
+[ports.inputs.constraints]
+topic = "/uav1/tracker_host/constraints"
+
+[ports.outputs.tracker_cmd]
+topic = "/uav1/control_manager/tracker_cmd"
+[ports.outputs.status]
+topic = "/uav1/tracker_host/status"
+
+[log]
+level = "info"
+console = true

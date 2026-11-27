@@ -253,3 +253,24 @@ that only supplies Eigen, `setTrigger` belongs in `setup()`).
 Noted: upstream reads an empty cloud through undefined behaviour in the ROS iterator
 (`data.front()` on an empty vector); `hypha topic hz` failed once with RESOURCE_LIMIT while
 other tools watched the topic (the observer slots).
+
+## `mrs_trackers` (Hypha `43e16a8`, Sonnet; the first native MRS plugins)
+
+`NullTracker` and `LineTracker` as plain classes behind a small `Tracker` interface, hosted by a
+minimal triggered `CycleNode` (not a port of `ControlManager`). 17 ctest entries pass (re-run by
+the triage). **Reference comparison:** upstream's `line_tracker.cpp`, built unchanged on the
+example's shim for the test only, and the port give the same `TrackerCommand` over 3,140 steps
+with 13 events: largest difference 0 (and the test is sensitive: one changed parameter differs
+in 1,539 rows; ticking after the read instead of before fails at the first goto).
+
+Decided for the MRS ports: plugins are plain classes in one process, built from a typed config
+struct, chosen by name in the TOML; `update()` gets a small step context (time now, transforms
+later) so that signatures do not change when controllers arrive; a plugin's own timer is a
+`Ticker` polled at the start of `update()` (anchored grid, a count of periods, none on the first
+call) until Hypha has a second rate (#267).
+
+Evidence added: #267 (what `Ticker` needed), #132 (what the real interface needs: answers,
+deferred answers), #205 (`advisory` against `unsupervised` for an input that may never arrive,
+`ros::Time::now()` in a plugin is the step's time, a manager-hosted plugin, `mrs_msgs` in 19
+groups against one flat directory), #232 (latency by hand again), #248 (`StepHarness` does not
+run `setup()`; from reading).

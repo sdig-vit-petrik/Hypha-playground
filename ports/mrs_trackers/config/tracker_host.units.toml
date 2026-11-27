@@ -1,0 +1,11 @@
+# The hypha launch unit of tracker_host: the installed binary, with its installed parameter file as
+# the only argument. The paths are those of a deployment; change them there.
+[[units]]
+name = "tracker_host"
+exec = "/opt/hypha/bin/tracker_host"
+args = ["/etc/hypha/tracker_host.toml"]
+restart = "on-failure"
+restartDelaySeconds = 1.0
+
+[units.env]
+HYPHA_DOMAIN = "robot"
