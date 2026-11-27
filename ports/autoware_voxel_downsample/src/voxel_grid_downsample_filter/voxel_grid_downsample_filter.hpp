@@ -22,7 +22,11 @@
 
 #include <sensor_msgs/msg/point_cloud2.hpp>
 
+#include <hypha/view.h>
+
+#include <cstddef>
 #include <mutex>
+#include <span>
 #include <string>
 
 namespace autoware::downsample_filters
@@ -31,7 +35,8 @@ class VoxelGridDownsampleFilter
 {
 public:
   using PointCloud2 = sensor_msgs::msg::PointCloud2;
-  using PointCloud2ConstPtr = sensor_msgs::msg::PointCloud2::ConstSharedPtr;
+  // hypha port: a view of the received cloud, read in place; a ConstSharedPtr converts to it.
+  using PointCloud2ConstPtr = hypha::ViewPtr<sensor_msgs::msg::PointCloud2>;
 
   struct Parameters
   {
@@ -44,6 +49,10 @@ public:
 
   // hypha port: std::expected for tl::expected.
   std::expected<PointCloud2, std::string> filter(const PointCloud2ConstPtr & input);
+  // hypha port: the filtered cloud into `output`, its points into `data` (a loan's bytes, at
+  // least the input's) when it is given.
+  std::expected<void, std::string> filter(
+    const PointCloud2ConstPtr & input, PointCloud2 & output, std::span<std::byte> data);
 
 private:
   FasterVoxelGridDownsampleFilter faster_voxel_filter_;

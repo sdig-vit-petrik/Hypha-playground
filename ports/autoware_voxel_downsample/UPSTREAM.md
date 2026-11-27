@@ -26,10 +26,10 @@ The core and its test, copied byte for byte. Each SHA-256 equals the value in `v
 
 | Upstream file (under `sensing/autoware_downsample_filters/`) | Port file |
 |---|---|
-| `src/voxel_grid_downsample_filter/voxel_grid_downsample_filter.hpp` | same path |
-| `src/voxel_grid_downsample_filter/voxel_grid_downsample_filter.cpp` | same path |
-| `src/voxel_grid_downsample_filter/faster_voxel_grid_downsample_filter.hpp` | same path (edits 3) |
-| `src/voxel_grid_downsample_filter/faster_voxel_grid_downsample_filter.cpp` | same path |
+| `src/voxel_grid_downsample_filter/voxel_grid_downsample_filter.hpp` | same path (edits 4) |
+| `src/voxel_grid_downsample_filter/voxel_grid_downsample_filter.cpp` | same path (edits 4) |
+| `src/voxel_grid_downsample_filter/faster_voxel_grid_downsample_filter.hpp` | same path (edits 3, 4) |
+| `src/voxel_grid_downsample_filter/faster_voxel_grid_downsample_filter.cpp` | same path (edits 4) |
 | `test/test_voxel_grid_downsample_filter.cpp` | `test/test_voxel_grid_downsample_filter.cpp`, unchanged (6 tests) |
 
 The port takes the core (424 lines) and the node (141 lines: `.hpp` 68, `.cpp` 73).
@@ -55,8 +55,20 @@ Upstream line numbers are those of the `.hpp` and `.cpp` in `sensing/autoware_do
    to `EIGEN_MAKE_ALIGNED_OPERATOR_NEW`). The node is not copied, and the port's node holds no
    Eigen-aligned member.
 
+4. The input is read in place and the output written into a loan (Hypha #255):
+   - `PointCloud2ConstPtr` is `hypha::ViewPtr<sensor_msgs::msg::PointCloud2>` in both headers and in
+     `voxel_grid_downsample_filter.cpp`: a view of the received cloud, which `->`, `*` and the
+     iterators read as the message; the upstream test's `make_shared<const PointCloud2>` converts to it.
+     `find_field_index` takes the view. The three `output = *input;` of the failure paths become
+     `output = hypha::toMessage(*input);`.
+   - `VoxelGridDownsampleFilter::filter(input, output, data)` is the old body, writing into `output`, and
+     `filter(input)` calls it with a message, as before. `FasterVoxelGridDownsampleFilter::filter` and
+     `copy_centroids_to_output` take `data`: when it is given (the loan's bytes) the centroids are written
+     there, at the offsets of the output's fields, instead of through `PointCloud2Iterator` into
+     `output.data`, which stays empty; a buffer smaller than the filtered cloud is a refusal.
+
 Edits 1 and 2 change 11 lines of logic files, all of them names and
-includes; no statement changes.
+includes; no statement changes. Edit 4 adds the `data` path (about 30 lines) beside the unchanged one.
 
 ## The PointCloud2 iterator: from the SDK
 

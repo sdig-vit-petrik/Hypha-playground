@@ -4,8 +4,10 @@
 /// VoxelGridDownsampleNode: the voxel grid downsample filter of Autoware (autoware_downsample_filters)
 /// as a triggered cycle. Every cloud of `input` is filtered by the upstream core and the result
 /// is sent on `output`; its header (stamp and frame) is the input's, as upstream sets it.
-/// - input: Arrivals, a trigger. A queue of max_queue_size clouds (the upstream subscription depth).
-/// - output: the filtered cloud. A cloud the core refuses is logged and nothing is sent.
+/// - input: Arrivals, a trigger. A queue of max_queue_size clouds (the upstream subscription depth),
+///   each read in place, where it arrived (a view, Hypha #255).
+/// - output: the filtered cloud, written by the core into a loan of the output and sent shrunk.
+///   A cloud the core refuses is logged and nothing is sent.
 
 #include <hypha/hypha.h>
 
@@ -22,9 +24,9 @@ class VoxelGridDownsampleNode final : public hypha::CycleNode
 {
   public:
     using PointCloud2 = sensor_msgs::PointCloud2;
-    using PointCloud2ConstPtr = std::shared_ptr<const PointCloud2>;
+    using PointCloud2ConstPtr = hypha::ViewPtr<PointCloud2>;
 
-    Arrivals<PointCloud2> input{
+    Arrivals<hypha::View<PointCloud2>> input{
         *this, "input",
         perStep(hypha::config().required<uint32_t>("max_queue_size", hypha::constraints::range(1, 3)))};
     Output<PointCloud2> output{

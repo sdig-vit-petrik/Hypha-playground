@@ -18,6 +18,10 @@
 // hypha port: the filter uses only Eigen; the PCL headers it included brought Eigen in.
 #include <Eigen/Core>
 #include <sensor_msgs/msg/point_cloud2.hpp>
+#include <hypha/view.h>
+
+#include <cstddef>
+#include <span>
 
 #include <string>
 #include <unordered_map>
@@ -35,12 +39,15 @@ struct ValidationResult
 class FasterVoxelGridDownsampleFilter
 {
   using PointCloud2 = sensor_msgs::msg::PointCloud2;
-  using PointCloud2ConstPtr = sensor_msgs::msg::PointCloud2::ConstSharedPtr;
+  // hypha port: a view of the received cloud, read in place.
+  using PointCloud2ConstPtr = hypha::ViewPtr<sensor_msgs::msg::PointCloud2>;
 
 public:
   FasterVoxelGridDownsampleFilter();
   void set_voxel_size(float voxel_size_x, float voxel_size_y, float voxel_size_z);
-  ValidationResult filter(const PointCloud2ConstPtr & input, PointCloud2 & output);
+  // hypha port: the points into `data`, a loan's bytes, when it is given.
+  ValidationResult filter(
+    const PointCloud2ConstPtr & input, PointCloud2 & output, std::span<std::byte> data = {});
 
 private:
   struct Centroid
@@ -85,8 +92,10 @@ private:
     const PointCloud2ConstPtr & input, const Eigen::Vector3i & max_voxel,
     const Eigen::Vector3i & min_voxel);
 
+  // hypha port: and into `data`, when it is given.
   static void copy_centroids_to_output(
-    const std::unordered_map<uint32_t, Centroid> & voxel_centroid_map, PointCloud2 & output);
+    const std::unordered_map<uint32_t, Centroid> & voxel_centroid_map, PointCloud2 & output,
+    std::span<std::byte> data);
 };
 
 }  // namespace autoware::downsample_filters

@@ -13,20 +13,36 @@ void VoxelGridDownsampleNode::setup(hypha::Node&)
 
 void VoxelGridDownsampleNode::step(const hypha::CycleTime&)
 {
-    for (const PointCloud2& sample : this->input.samples()) {
-        // The core takes a shared pointer to the cloud, so the sample is copied once here.
-        this->inputCallback(std::make_shared<const PointCloud2>(sample));
+    // Each cloud is read where it arrived: the core takes the view as its shared pointer.
+    for (const PointCloud2ConstPtr& cloud : this->input.samples()) {
+        this->inputCallback(cloud);
     }
 }
 
 void VoxelGridDownsampleNode::inputCallback(const PointCloud2ConstPtr& cloud)
 {
-    auto result = this->filter_core_.filter(cloud);
+    // The core writes the filtered cloud into a loan of the output: its points are at most the
+    // input's, and the send shrinks it to those it wrote. Without a loan, a message as before.
+    PointCloud2 head;
+    head.header = cloud->header;
+    head.fields = cloud->fields;
+    auto loan = this->output.loan(std::move(head), cloud->data.size());
+    if (!loan) {
+        auto result = this->filter_core_.filter(cloud);
+        if (!result) {
+            HYPHA_LOG_ERROR("[input_callback] {}", result.error());
+            return;
+        }
+        this->output.send(result.value());
+        return;
+    }
+    auto result = this->filter_core_.filter(cloud, loan->message(), loan->data());
     if (!result) {
         HYPHA_LOG_ERROR("[input_callback] {}", result.error());
         return;
     }
-    this->output.send(result.value());
+    const size_t used = loan->message().row_step;
+    this->output.send(std::move(*loan), used);
 }
 
 }  // namespace autoware_voxel_downsample
