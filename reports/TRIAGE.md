@@ -274,3 +274,28 @@ deferred answers), #205 (`advisory` against `unsupervised` for an input that may
 `ros::Time::now()` in a plugin is the step's time, a manager-hosted plugin, `mrs_msgs` in 19
 groups against one flat directory), #232 (latency by hand again), #248 (`StepHarness` does not
 run `setup()`; from reading).
+
+## `mrs_controllers` (Hypha `43e16a8`, Sonnet; the FailsafeController and the `Controller` interface)
+
+`FailsafeController` as a plain class behind `Controller`, the twin of `Tracker`; the complete
+`ControlOutput` in one shared header. 23 ctest entries pass (re-run by the triage); the tracker
+port still passes 17. **Reference comparison** against upstream's source on the example's shim:
+194,400 steps over 3 headings and 9 output modalities, 857,310 numbers: largest difference
+8.67e-19, traced to the last bit of `Duration::seconds()` (nanos/1e9) against the shim's
+`toSec()` (nanos*1e-9); with the shim's formula the difference is 0.
+
+Decided: `Controller` keeps upstream's two entries (`updateActive`, `updateInactive`); the next
+MRS step is ONE `control_manager` node hosting trackers and controllers (a `ControlOutput` is a
+C++ value and cannot cross the bus without loss and a step of lag); the shared headers
+(`Result`, `StepContext`, `Ticker`, `ControlOutput`, the `mrs_lib` and tf2 pieces, the
+`mrs_msgs` subset) move to one `ports/mrs_common` then.
+
+Filed: a `StepHarness` defect (a `Latest` input's `received()` and `deliveredCount()` never
+advance). Evidence added: #234 (no typed reader for matrix parameters), #205 (`toSec()` to
+`seconds()` can differ in the last bit; a command port nobody used logs "no publisher" in a
+healthy node; `HYPHA_LOG_MODULE_INIT` per translation unit), #267 (Se3Controller needs a loop
+that starts and stops and gets the elapsed time), #232.
+
+Upstream bug kept and worth reporting to the MRS group: a `hw_api/orientation` quaternion of
+zeros gives a NaN heading and the next `updateActive` throws (`getHeadingSafely` catches
+exceptions, `getHeading()` of a zero quaternion throws none).

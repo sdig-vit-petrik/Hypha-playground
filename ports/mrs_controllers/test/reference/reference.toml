@@ -1,0 +1,4 @@
+# The parameter file of the shim-hosted FailsafeController: the production file of the port, and the one key that
+# upstream's initialize() loads from the control manager's namespace.
+include = ["../../config/control_host.toml"]
+enable_profiler = false

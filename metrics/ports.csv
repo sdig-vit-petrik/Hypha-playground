@@ -16,3 +16,4 @@ robot_localization,6295,1918,3330,11,0,5,0,8,haiku+sonnet,47,e92bcf76a34509c4d28
 arena_camera,3550,2674,971,91,0,6,0,4,sonnet,139,43e16a86d4d2785d8f1eb3567d2491bce52aeb2b
 autoware_voxel_downsample,565,141,255,11,1,2,0,7,haiku,,43e16a86d4d2785d8f1eb3567d2491bce52aeb2b
 mrs_trackers,1740,486,714,9,0,4,0,5,sonnet,,43e16a86d4d2785d8f1eb3567d2491bce52aeb2b
+mrs_controllers,1312,264,958,13,0,3,1,4,sonnet,,43e16a86d4d2785d8f1eb3567d2491bce52aeb2b

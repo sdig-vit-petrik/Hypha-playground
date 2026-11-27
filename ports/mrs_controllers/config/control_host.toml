@@ -1,0 +1,102 @@
+# control_host: the FailsafeController of the MRS UAV system, hosted by a triggered cycle.
+# The tables are those of the example's control_manager.toml (converted from the upstream YAML,
+# ROS names `a/b/c` read `[a.b] c`), the keys the host and the controller read.
+
+# The controllers, by class name; one object of each is built, none is active at the start.
+controllers = ["FailsafeController"]
+
+# The UAV: the platform layer of control_manager.toml (mass and throttle model of the simulated X500).
+uav_mass = 2.0
+g = 9.81
+
+[motor_params]
+a = 0.248316
+b = 0.0
+n_motors = 4
+
+# The modalities the hardware API accepts. The host sends the attitude rate.
+[hw_api_inputs]
+attitude_rate = true
+
+[mrs_uav_managers.control_manager.safety]
+min_throttle_null_tracker = 0.1
+
+[mrs_uav_managers.control_manager.default_constraints]
+tilt = 60.0
+
+[mrs_uav_managers.control_manager.default_constraints.angular_speed]
+pitch = 20.0
+roll = 20.0
+yaw = 10.0
+
+[mrs_uav_managers.control_manager.default_constraints.heading]
+acceleration = 1.0
+jerk = 10.0
+snap = 10.0
+speed = 1.0
+
+[mrs_uav_managers.control_manager.default_constraints.horizontal]
+acceleration = 1.0
+jerk = 20.0
+snap = 20.0
+speed = 1.0
+
+[mrs_uav_managers.control_manager.default_constraints.vertical.ascending]
+acceleration = 1.0
+jerk = 20.0
+snap = 20.0
+speed = 1.0
+
+[mrs_uav_managers.control_manager.default_constraints.vertical.descending]
+acceleration = 1.0
+jerk = 20.0
+snap = 20.0
+speed = 1.0
+
+[mrs_uav_controllers.failsafe_controller.acceleration_output]
+descend_acceleration = 0.2
+
+[mrs_uav_controllers.failsafe_controller.attitude_controller.gains]
+kp = 3.0
+
+[mrs_uav_controllers.failsafe_controller.rate_controller.gains]
+kp = 3.0
+
+[mrs_uav_controllers.failsafe_controller.throttle_output]
+initial_throttle_percentage = 0.98
+throttle_decrease_rate = 0.015
+
+[mrs_uav_controllers.failsafe_controller.velocity_output]
+descend_speed = 1.0
+
+[node]
+name = "uav1_control_host"
+
+# The trigger: one step for each uav_state, and a fallback step after 100 ms without one.
+[ports.inputs.uav_state]
+topic = "/uav1/estimation_manager/uav_state"
+silence_ms = 100
+
+# The command of the active tracker (the tracker_host publishes it) and the orientation of the hardware API.
+[ports.inputs.tracker_cmd]
+topic = "/uav1/control_manager/tracker_cmd"
+[ports.inputs.hw_api_orientation]
+topic = "/uav1/hw_api/orientation"
+
+# The commands (services of ControlManager upstream): std_msgs/String with the name of a
+# controller, mrs_msgs/DynamicsConstraints.
+[ports.inputs.switch_controller]
+topic = "/uav1/control_host/switch_controller"
+[ports.inputs.constraints]
+topic = "/uav1/control_host/constraints"
+
+[ports.outputs.attitude_rate_cmd]
+topic = "/uav1/hw_api/attitude_rate_cmd"
+[ports.outputs.controller_diagnostics]
+topic = "/uav1/control_manager/controller_diagnostics"
+[ports.outputs.status]
+topic = "/uav1/control_host/status"
+
+[log]
+level = "info"
+console = true

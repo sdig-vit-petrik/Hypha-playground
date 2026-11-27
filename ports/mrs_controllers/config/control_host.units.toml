@@ -1,0 +1,11 @@
+# The hypha launch unit of control_host: the installed binary, with its installed parameter file as
+# the only argument. The paths are those of a deployment; change them there.
+[[units]]
+name = "control_host"
+exec = "/opt/hypha/bin/control_host"
+args = ["/etc/hypha/control_host.toml"]
+restart = "on-failure"
+restartDelaySeconds = 1.0
+
+[units.env]
+HYPHA_DOMAIN = "robot"
