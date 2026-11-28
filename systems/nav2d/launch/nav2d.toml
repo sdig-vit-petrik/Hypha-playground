@@ -35,6 +35,15 @@ after = ["nav2d_sim"]
 HYPHA_USE_SIM_TIME = "1"
 
 [[units]]
+name = "nav2d_model"
+exec = "/bin/sh"
+restart = "on-failure"
+args = ["-c", 'cd "$NAV2D_DIR" && exec nav2d_model config/nav2d_model.toml']
+after = ["nav2d_sim"]
+[units.env]
+HYPHA_USE_SIM_TIME = "1"
+
+[[units]]
 name = "ekf_localization_node"
 exec = "/bin/sh"
 restart = "on-failure"

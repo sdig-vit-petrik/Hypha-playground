@@ -32,12 +32,14 @@ systems/nav2d/launch/launch.sh down
 
 `launch.sh up` also starts `hypha foxglove` on **port 8766** (the UR5e demo's is on 8765, in the default domain, so the two run
 side by side). In Foxglove Studio: Open connection, Foxglove WebSocket, `ws://localhost:8766`; then Layouts, Import,
-`launch/foxglove_layout.json`. The layout has a top-down 3D view (the map, the laser, the plan and the local plan,
-the local costmap, amcl's particles and pose, the footprint), the commands before and after twist_mux, the safety
-lock, `/move_base/status` and the diagnostics. The 3D panel's publish tool sends a **goal** (`/move_base_simple/goal`)
-and, with the other mode, a pose estimate for amcl (`/initialpose`): click in the map to send the robot there.
-`launch.sh` runs the mission of `config/nav2d_mission_demo.toml`, which starts its two goals again when it has
-reached them (`loop = true`); `record.sh` runs the one that ends. The layout was written without a Studio
+`launch/foxglove_layout.json`. The layout has two 3D views: a camera that follows the robot (its model, drawn from
+`/robot_description`, which `nav2d_model` publishes; the laser, the local costmap as a red haze, the plan in green, the
+local plan in white), and the whole room from above (the map, the global plan, amcl's particles and pose, the goal).
+Beside them: a speed gauge, an indicator for the safety lock (green free, red locked), the goal's state over time
+(`/move_base/status`), the diagnostics, and the commands before and after twist_mux. The publish tool of the 3D panels
+sends a **goal** (`/move_base_simple/goal`) and, with the other mode, a pose estimate for amcl (`/initialpose`): click in
+the room view to send the robot there. `launch.sh` runs the mission of `config/nav2d_mission_demo.toml`, which starts its
+two goals again when it has reached them (`loop = true`); `record.sh` runs the one that ends. The layout was written without a Studio
 at hand to try it on: if a panel is empty, its topic name is the thing to check against `hypha topic list`.
 
 It runs in its own bus domain (`HYPHA_DOMAIN`, default `nav2d`). `hypha topic echo /ground_truth`,
