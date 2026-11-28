@@ -1,0 +1,233 @@
+{
+  "configById": {
+    "3D!nav2d": {
+      "cameraState": {
+        "perspective": false,
+        "distance": 14,
+        "phi": 0,
+        "thetaOffset": 0,
+        "targetOffset": [
+          0,
+          0,
+          0
+        ],
+        "target": [
+          5,
+          4,
+          0
+        ],
+        "targetOrientation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "fovy": 45,
+        "near": 0.01,
+        "far": 5000
+      },
+      "followTf": "map",
+      "followMode": "follow-none",
+      "scene": {
+        "backgroundColor": "#20242c",
+        "meshUpAxis": "z_up",
+        "transforms": {
+          "showLabel": false,
+          "axisScale": 0.25,
+          "enablePreloading": false
+        }
+      },
+      "transforms": {},
+      "topics": {
+        "/map": {
+          "visible": true,
+          "colorMode": "custom",
+          "minColor": "#e8ecf2",
+          "maxColor": "#1b1f27",
+          "unknownColor": "#0000"
+        },
+        "/move_base/global_costmap/costmap": {
+          "visible": false,
+          "colorMode": "costmap"
+        },
+        "/move_base/local_costmap/costmap": {
+          "visible": true,
+          "colorMode": "costmap"
+        },
+        "/scan": {
+          "visible": true,
+          "pointSize": 4,
+          "colorMode": "flat",
+          "flatColor": "#ff5a5a"
+        },
+        "/particlecloud": {
+          "visible": true,
+          "type": "arrow",
+          "arrowSize": [
+            0.25,
+            0.04,
+            0.04
+          ],
+          "color": "#4cc9f0"
+        },
+        "/move_base/NavfnROS/plan": {
+          "visible": true,
+          "lineWidth": 0.05,
+          "gradient": [
+            "#2fdc82",
+            "#2fdc82"
+          ]
+        },
+        "/move_base/TrajectoryPlannerROS/local_plan": {
+          "visible": true,
+          "lineWidth": 0.04,
+          "gradient": [
+            "#ffd166",
+            "#ffd166"
+          ]
+        },
+        "/move_base/local_costmap/published_footprint": {
+          "visible": true,
+          "color": "#ffffff",
+          "lineWidth": 0.03
+        },
+        "/amcl_pose": {
+          "visible": true,
+          "type": "arrow",
+          "color": "#f72585"
+        },
+        "/move_base/current_goal": {
+          "visible": true,
+          "type": "arrow",
+          "color": "#06d6a0"
+        },
+        "/ground_truth": {
+          "visible": false
+        }
+      },
+      "layers": {
+        "nav2d-grid": {
+          "visible": true,
+          "frameLocked": true,
+          "label": "Grid",
+          "instanceId": "nav2d-grid",
+          "layerId": "foxglove.Grid",
+          "frameId": "map",
+          "size": 10,
+          "divisions": 10,
+          "lineWidth": 1,
+          "color": "#3a4352",
+          "position": [
+            5,
+            4,
+            -0.01
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "order": 1
+        }
+      },
+      "publish": {
+        "type": "pose",
+        "poseTopic": "/move_base_simple/goal",
+        "pointTopic": "/clicked_point",
+        "poseEstimateTopic": "/initialpose",
+        "poseEstimateXDeviation": 0.25,
+        "poseEstimateYDeviation": 0.25,
+        "poseEstimateThetaDeviation": 0.26179939
+      }
+    },
+    "Plot!velocity": {
+      "title": "Commands (m/s, rad/s): move_base's and the ones twist_mux passes",
+      "paths": [
+        {
+          "value": "/nav_vel.linear.x",
+          "enabled": true,
+          "timestampMethod": "receiveTime",
+          "label": "nav linear"
+        },
+        {
+          "value": "/nav_vel.angular.z",
+          "enabled": true,
+          "timestampMethod": "receiveTime",
+          "label": "nav angular"
+        },
+        {
+          "value": "/cmd_vel.linear.x",
+          "enabled": true,
+          "timestampMethod": "receiveTime",
+          "label": "cmd linear"
+        },
+        {
+          "value": "/cmd_vel.angular.z",
+          "enabled": true,
+          "timestampMethod": "receiveTime",
+          "label": "cmd angular"
+        }
+      ],
+      "showLegend": true,
+      "xAxisVal": "timestamp",
+      "followingViewWidth": 30
+    },
+    "Plot!lock": {
+      "title": "safety_watchdog's lock (1: locked)",
+      "paths": [
+        {
+          "value": "/safety_lock.data",
+          "enabled": true,
+          "timestampMethod": "receiveTime",
+          "label": "lock"
+        }
+      ],
+      "showLegend": true,
+      "xAxisVal": "timestamp",
+      "followingViewWidth": 30,
+      "minYValue": -0.1,
+      "maxYValue": 1.1
+    },
+    "RawMessages!status": {
+      "topicPath": "/move_base/status",
+      "diffEnabled": false,
+      "diffMethod": "custom",
+      "diffTopicPath": "",
+      "showFullMessageForDiff": false,
+      "expansion": "all"
+    },
+    "DiagnosticSummary!nav2d": {
+      "minLevel": 0,
+      "pinnedIds": [],
+      "topicToRender": "/diagnostics_agg",
+      "sortByLevel": true,
+      "hardwareIdFilter": ""
+    }
+  },
+  "globalVariables": {},
+  "userNodes": {},
+  "playbackConfig": {
+    "speed": 1
+  },
+  "layout": {
+    "first": "3D!nav2d",
+    "second": {
+      "first": {
+        "first": "Plot!velocity",
+        "second": "Plot!lock",
+        "direction": "column",
+        "splitPercentage": 65
+      },
+      "second": {
+        "first": "RawMessages!status",
+        "second": "DiagnosticSummary!nav2d",
+        "direction": "column",
+        "splitPercentage": 60
+      },
+      "direction": "column",
+      "splitPercentage": 50
+    },
+    "direction": "row",
+    "splitPercentage": 62
+  }
+}

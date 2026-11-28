@@ -88,11 +88,20 @@ after = ["nav2d_sim"]
 [units.env]
 HYPHA_USE_SIM_TIME = "1"
 
+# Foxglove Studio: connect to ws://localhost:8766 and import launch/foxglove_layout.json. The bridge is on
+# 8766 so that it can run beside another system's (the UR5e demo's is on 8765); it sees the bus domain of
+# this system (HYPHA_DOMAIN, set by launch.sh), and runs on host time.
+[[units]]
+name = "foxglove_bridge"
+exec = "hypha"
+args = ["foxglove", "--port", "8766"]
+restart = "on-failure"
+
 [[units]]
 name = "nav2d_mission"
 exec = "/bin/sh"
 restart = "no"
-args = ["-c", 'cd "$NAV2D_DIR" && exec nav2d_mission config/nav2d_mission.toml']
+args = ["-c", 'cd "$NAV2D_DIR" && exec nav2d_mission "${NAV2D_MISSION_CONFIG:-config/nav2d_mission.toml}"']
 after = ["safety_watchdog"]
 [units.env]
 HYPHA_USE_SIM_TIME = "1"

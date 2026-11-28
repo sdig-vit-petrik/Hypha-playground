@@ -28,6 +28,18 @@ systems/nav2d/launch/launch.sh up --attach        # one tmux window each; Ctrl-b
 systems/nav2d/launch/launch.sh down
 ```
 
+## Watch it in Foxglove
+
+`launch.sh up` also starts `hypha foxglove` on **port 8766** (the UR5e demo's is on 8765, in the default domain, so the two run
+side by side). In Foxglove Studio: Open connection, Foxglove WebSocket, `ws://localhost:8766`; then Layouts, Import,
+`launch/foxglove_layout.json`. The layout has a top-down 3D view (the map, the laser, the plan and the local plan,
+the local costmap, amcl's particles and pose, the footprint), the commands before and after twist_mux, the safety
+lock, `/move_base/status` and the diagnostics. The 3D panel's publish tool sends a **goal** (`/move_base_simple/goal`)
+and, with the other mode, a pose estimate for amcl (`/initialpose`): click in the map to send the robot there.
+`launch.sh` runs the mission of `config/nav2d_mission_demo.toml`, which starts its two goals again when it has
+reached them (`loop = true`); `record.sh` runs the one that ends. The layout was written without a Studio
+at hand to try it on: if a panel is empty, its topic name is the thing to check against `hypha topic list`.
+
 It runs in its own bus domain (`HYPHA_DOMAIN`, default `nav2d`). `hypha topic echo /ground_truth`,
 `/move_base/status`, `/nav2d_mission/done` show it; `hypha foxglove` draws it. The clock is paced to the wall
 clock (`config/nav2d_sim.toml`), so the mission takes as long as it says.

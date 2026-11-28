@@ -15,6 +15,7 @@ dir=$(cd -- "$here/.." && pwd -P)
 root=$dir/../..
 out=${1:-$dir/fixtures/mission.mcap}
 export HYPHA_DOMAIN="${HYPHA_DOMAIN:-nav2d}"
+export NAV2D_MISSION_CONFIG=config/nav2d_mission.toml   # the mission that ends: the recorder stops when it does
 export PATH="${HYPHA_PREFIX:-$root/.sdk}/bin:$PATH"
 
 topics=(

@@ -19,6 +19,9 @@ export PATH="$path:${HYPHA_PREFIX:-$root/.sdk}/bin:$PATH"
 # a bus domain of its own: another system on this machine (a second /clock driver) is not this one
 export HYPHA_DOMAIN="${HYPHA_DOMAIN:-nav2d}"
 
+# the mission of a demo goes on (config/nav2d_mission_demo.toml); record.sh sets the one that ends
+export NAV2D_MISSION_CONFIG="${NAV2D_MISSION_CONFIG:-config/nav2d_mission_demo.toml}"
+
 export NAV2D_DIR=$(cd -- "$here/.." && pwd -P)
 if ! command -v map_server > /dev/null 2>&1; then
   echo "launch.sh: no map_server built: running the stand-in nav2d_map" >&2

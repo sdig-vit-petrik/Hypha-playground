@@ -25,6 +25,7 @@ Mission::Mission()
   start_delay_s_ = p.optional<double>("start_delay_s", 5.0, constraints::range(0.0, 3600.0));
   resend_s_ = p.optional<double>("resend_s", 3.0, constraints::range(0.1, 3600.0));
   timeout_s_ = p.optional<double>("timeout_s", 300.0, constraints::range(1.0, 86400.0));
+  loop_ = p.optional<bool>("loop", false);
   this->setRate(hypha::Hz(p.optional<double>("rate_hz", 10.0, constraints::range(0.1, 1000.0))));
 }
 
@@ -76,6 +77,15 @@ void Mission::step(const hypha::CycleTime& time)
     }
   }
 
+  if (reached_ == goals_.size() && loop_) {
+    HYPHA_LOG_INFO("Lap {} complete: {} goals in {:.1f} s; again", laps_ + 1, goals_.size(), elapsed);
+    ++laps_;
+    reached_ = 0;
+    active_seen_ = false;
+    last_sent_.reset();
+    started_ = time.now;
+    return;
+  }
   if (reached_ == goals_.size()) {
     HYPHA_LOG_INFO("Mission complete: {} goals in {:.1f} s", goals_.size(), elapsed);
     done_ = true;

@@ -131,6 +131,38 @@ TEST_F(MissionStep, AMissionThatTakesLongerThanItsTimeoutFails)
     EXPECT_TRUE(node->hasFailed());
 }
 
+TEST(MissionLoop, ItStartsTheGoalsAgainWhenTheLastIsReachedAndNeverSaysDone)
+{
+    const std::string path = (std::filesystem::temp_directory_path() / ("nav2d_mission_loop_" + std::to_string(::getpid()) + ".toml")).string();
+    std::ofstream(path) << "include = [\"" << nav2d_test::config("nav2d_mission.toml") << "\"]\nloop = true\n";
+    hypha::Node session("nav2d_mission", path);
+    Mission node;
+    hypha::testing::StepHarness harness(node);
+    auto step = [&](double seconds, std::optional<MoveBaseStatus> status = std::nullopt) {
+        if (status) {
+            harness.deliver(node.status, {*status}, hypha::Time::fromNanos(static_cast<int64_t>(seconds * 1e9)));
+        }
+        harness.step(node, at(seconds));
+        return harness.sent(node.goal);
+    };
+    step(0.0);
+    step(8.0);
+    step(8.5, statusOf(MoveBaseStatus::ACTIVE, 8.5, 3.5));
+    step(40.0, statusOf(MoveBaseStatus::SUCCEEDED, 8.5, 3.5));
+    step(41.0, statusOf(MoveBaseStatus::ACTIVE, 1.5, 6.5));
+    step(80.0, statusOf(MoveBaseStatus::SUCCEEDED, 1.5, 6.5));
+    EXPECT_EQ(node.laps(), 1U);
+    EXPECT_FALSE(node.isDone());
+    EXPECT_EQ(node.goalsReached(), 0U);
+    // a lap starts with the delay again, and the first goal
+    EXPECT_TRUE(step(85.0).empty());
+    const auto again = step(88.0);
+    ASSERT_EQ(again.size(), 1U);
+    EXPECT_DOUBLE_EQ(again[0].pose.position.x, 8.5);
+    std::error_code ignored;
+    std::filesystem::remove(path, ignored);
+}
+
 TEST(MissionConfig, ItRefusesGoalListsOfDifferentLengths)
 {
     // the file with one goal_yaw where it has two goals

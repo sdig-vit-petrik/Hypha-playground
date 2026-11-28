@@ -1,0 +1,4 @@
+# The mission of a demo that goes on: the same goals, again and again (launch.sh uses this; record.sh the other).
+include = ["nav2d_mission.toml"]
+
+loop = true

@@ -10,6 +10,9 @@
 ///   out  /nav2d_mission/failed    std_msgs/Bool, latched: true when a goal is ABORTED or PREEMPTED, or the
 ///                                 mission is not done in `timeout_s`
 ///
+/// With `loop`, the goals start again when the last is reached (for a demo that goes on): `done` is not set, and
+/// `timeout_s` counts from the start of each lap.
+///
 /// A goal is sent `start_delay_s` after the first step, and again every `resend_s` until move_base says it
 /// is ACTIVE (a goal sent before move_base has started is lost). Times are those of the cycle: simulated
 /// time under /clock.
@@ -43,6 +46,11 @@ public:
   {
     return reached_;
   }
+  /// The laps of the goals that are complete, with `loop`.
+  size_t laps() const
+  {
+    return laps_;
+  }
   bool isDone() const
   {
     return done_;
@@ -62,6 +70,8 @@ private:
 
   std::vector<Goal> goals_;
   double start_delay_s_, resend_s_, timeout_s_;
+  bool loop_;
+  size_t laps_{0};
   std::optional<hypha::Time> started_;
   std::optional<hypha::Time> last_sent_;
   size_t reached_{0};
