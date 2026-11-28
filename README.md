@@ -61,6 +61,7 @@ build against an installed SDK only, pinned to the Hypha commit in [`HYPHA_COMMI
 | A physics engine (MuJoCo) behind a cycle that drives `/clock` at 1 kHz | `ur5e_demo` (`ur5e_sim`) |
 | Online trajectories (Ruckig) and inverse kinematics (KDL) in a triggered cycle | `ur5e_demo` (`ur5e_control`) |
 | A test with the node as its own process and the other side a cycle on simulated time | `ur5e_demo` (`test_ur5e_closed_loop.cpp`) |
+| Services answered in the step (`Requests<>`), a lock input that halts a cycle, a trail as `nav_msgs/Path`, and diagnostics, in a 1 kHz cycle | `ur5e_demo` (`ur5e_control`), `systems/arm6dof` |
 | A `McapReplay` regression test of a closed loop: each node on the recorded inputs, its output against the recording | `ur5e_demo` (`test_ur5e_replay.cpp`, `launch/record.sh`) |
 | Libraries built from pinned source (`FetchContent`) beside a system one (pkg-config), and a model fetched by `scripts/fetch-vendor.sh` | `ur5e_demo` |
 | Several nodes under `hypha launch`, with a Foxglove layout | `ur5e_demo` (`launch/`) |
