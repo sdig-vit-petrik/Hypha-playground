@@ -1,0 +1,5 @@
+# ur5e_sim: the shipped file; the watchdog is a participant of the clock too (it judges the silence of the nodes in simulated time).
+include = ["../../../ports/ur5e_demo/config/ur5e_sim.toml"]
+
+[clock]
+participants = ["ur5e_control", "robot_state_publisher", "safety_watchdog"]

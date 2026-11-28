@@ -1,0 +1,22 @@
+# diagnostic_aggregator: the diagnostics of the controller (tracking error, step time) and of the watchdog, in one group.
+base_path = ""
+other_as_errors = false
+analyzer_names = ["arm"]
+
+[cycle]
+rate_hz = 1.0
+
+[analyzers.arm]
+type = "GenericAnalyzer"
+path = "Arm"
+contains = ["ur5e_control", "safety_watchdog"]
+
+[ports.inputs.diagnostics]
+topic = "/diagnostics"
+silence_ms = 5000
+
+[ports.outputs.diagnostics_agg]
+topic = "/diagnostics_agg"
+
+[ports.outputs.diagnostics_toplevel_state]
+topic = "/diagnostics_toplevel_state"

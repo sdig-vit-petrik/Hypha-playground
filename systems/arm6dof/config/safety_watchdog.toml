@@ -1,0 +1,6 @@
+# safety_watchdog: the shipped file, watching the plant and the controller of the arm.
+include = ["../../../ports/safety_watchdog/config/safety_watchdog.toml"]
+
+watch = ["ur5e_sim", "ur5e_control"]
+startup_grace_s = 10.0            # the nodes of the system start one after another
+registry_period_s = 0.0

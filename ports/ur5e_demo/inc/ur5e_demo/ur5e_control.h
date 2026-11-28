@@ -15,16 +15,40 @@
 ///   in   /joint_states   sensor_msgs/JointState: the arm. It is the trigger; the first one
 ///                        starts the trajectory from where the arm is.
 ///   in   /goal           geometry_msgs/PoseStamped: a pose of the tool in the base frame. Optional.
+///   in   /safety_lock    std_msgs/Bool: the lock of safety_watchdog. Optional (the table [ports.inputs.safety_lock]).
+///                        True halts the arm as a pause does, and false lets it go on. With `silence_ms` in the
+///                        table a lock that goes silent is locked, as twist_mux does: a watchdog that dies stops
+///                        the arm.
 ///   out  /joint_command  sensor_msgs/JointState: the position and velocity of the trajectory.
 ///   out  /target_pose    geometry_msgs/PoseStamped, latched: the pose it is moving to.
+///   out  /tool_path      nav_msgs/Path: the trail of the tool (forward kinematics of the measured arm), the last
+///                        `trail_points` of them, one each `trail_period_s`.
+///   out  /diagnostics    the tracking error of the arm, the step time and the missed steps, once a second.
+///
+/// Four services, each answered in the step that reads it:
+///   home         std_srvs/Trigger    the arm goes to the joint positions `home` of the parameter file.
+///   pause        std_srvs/SetBool    true: the arm brakes within its limits and stands; false: it goes on to
+///                                    where it was going.
+///   demo_mode    std_srvs/SetBool    true: the waypoints go on after a pose of /goal; false: the arm stands
+///                                    at the end of each motion until it is given another (a goal, home).
+///   set_target   ur5e_demo_msgs/SetTarget  a pose of the tool, as a pose on /goal, but answered (refused when
+///                                    the pose is out of reach).
 
+#include <hypha/diagnostic_updater.h>
 #include <hypha/hypha.h>
 
+#include <diagnostic_msgs/DiagnosticArray.h>
 #include <geometry_msgs/PoseStamped.h>
+#include <nav_msgs/Path.h>
 #include <sensor_msgs/JointState.h>
+#include <std_msgs/Bool.h>
+#include <std_srvs/SetBool.h>
+#include <std_srvs/Trigger.h>
+#include <ur5e_demo_msgs/SetTarget.h>
 
 #include <ruckig/ruckig.hpp>
 
+#include <chrono>
 #include <optional>
 #include <string>
 #include <vector>
@@ -48,8 +72,17 @@ public:
 
   hypha::Arrivals<sensor_msgs::JointState>  joint_states{*this, "joint_states", hypha::newestOnly};
   hypha::Latest<geometry_msgs::PoseStamped> goal{*this, "goal", optionalTopic, unsupervised};
+  hypha::Latest<std_msgs::Bool>             safety_lock;
   hypha::Output<sensor_msgs::JointState>    joint_command{*this, "joint_command"};
   hypha::Output<geometry_msgs::PoseStamped> target_pose{*this, "target_pose", latched};
+  hypha::Output<nav_msgs::Path>             tool_path;
+  hypha::Output<diagnostic_msgs::DiagnosticArray> diagnostics{*this, "diagnostics"};
+  hypha::DiagnosticUpdater                  diagnostic_updater_;
+
+  hypha::Requests<std_srvs::Trigger>              home{*this, "home"};
+  hypha::Requests<std_srvs::SetBool>              pause{*this, "pause"};
+  hypha::Requests<std_srvs::SetBool>              demo_mode{*this, "demo_mode"};
+  hypha::Requests<ur5e_demo_msgs::SetTarget>      set_target{*this, "set_target"};
 
   void step(const hypha::CycleTime& time) override;
 
@@ -74,6 +107,20 @@ public:
   {
     return visits_;
   }
+  /// Paused by the service pause.
+  bool paused() const
+  {
+    return paused_;
+  }
+  /// Locked by safety_watchdog (or by the silence of it).
+  bool locked() const
+  {
+    return locked_;
+  }
+  bool demoMode() const
+  {
+    return demo_mode_;
+  }
   /// The positions of the trajectory at the last step.
   const Joints& command() const
   {
@@ -93,6 +140,17 @@ private:
   bool moveTo(const Pose& pose, const hypha::CycleTime& time);
   void visitNext(const hypha::CycleTime& time);
   void send(const hypha::CycleTime& time);
+  void serve(const hypha::CycleTime& time, bool have_state);
+  /// A pose of the tool as the next target: empty when the arm goes there, else the reason it does not.
+  std::string goTo(const geometry_msgs::PoseStamped& message, const hypha::CycleTime& time);
+  void goHome(const hypha::CycleTime& time);
+  bool halted() const
+  {
+    return paused_ || locked_;
+  }
+  void resume();
+  void trail(const hypha::CycleTime& time);
+  void trackingDiagnostics(hypha::DiagnosticStatusWrapper& status);
 
   Kinematics                     kinematics_;
   std::vector<Waypoint>          waypoints_;
@@ -116,6 +174,28 @@ private:
   hypha::Duration        dwell_{};
   bool                   to_waypoint_{false};   ///< the trajectory goes to a waypoint, not a goal
   bool                   target_changed_{false};
+
+  Joints                 home_{};
+  bool                   paused_{false};
+  bool                   locked_{false};
+  bool                   was_halted_{false};
+  bool                   demo_mode_{true};
+  bool                   resume_pending_{false};  ///< a pause stopped the arm before its target
+
+  // the trail of the tool, and what the diagnostics report of the last second
+  nav_msgs::Path         path_;
+  size_t                 trail_points_;
+  hypha::Duration        trail_period_;
+  hypha::Time            trail_next_;
+  hypha::CycleTimer      trail_publish_;
+  bool                   trail_dirty_{false};
+  double                 tracking_warn_rad_;
+  bool                   safety_lock_expires_;
+  double                 tracking_error_{0.0};      ///< the largest since the last report, rad
+  double                 step_max_us_{0.0};
+  double                 step_total_us_{0.0};
+  uint64_t               steps_{0};
+  uint64_t               window_missed_{0};
 };
 
 }  // namespace ur5e_demo

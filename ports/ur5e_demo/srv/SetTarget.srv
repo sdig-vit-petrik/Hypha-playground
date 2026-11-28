@@ -1,0 +1,6 @@
+# The arm goes to a pose of the tool at once, from where it is: the service form of a pose on /goal.
+# The frame of the pose is the base of the arm (empty: the base). Refused (success false) for a pose out of reach.
+geometry_msgs/PoseStamped target
+---
+bool success
+string message

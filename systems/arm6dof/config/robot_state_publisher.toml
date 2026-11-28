@@ -1,0 +1,2 @@
+# robot_state_publisher: the shipped file of the UR5e demo.
+include = ["../../../ports/ur5e_demo/config/robot_state_publisher.toml"]

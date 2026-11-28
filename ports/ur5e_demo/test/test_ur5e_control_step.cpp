@@ -7,6 +7,12 @@
 #include <hypha/hypha.h>
 #include <hypha/testing.h>
 
+#include <diagnostic_msgs/DiagnosticArray.h>
+#include <nav_msgs/Path.h>
+#include <std_msgs/Bool.h>
+#include <std_srvs/SetBool.h>
+#include <ur5e_demo_msgs/SetTarget.h>
+
 #include "parameter_file.h"
 #include "ur5e_demo/ur5e_control.h"
 
@@ -441,4 +447,305 @@ TEST_F(Ur5eControlStep, ParametersOutOfRangeAreRefused)
     EXPECT_THROW(this->build("[limits]\nvelocity = [1.2, 1.2, 1.2, 1.5, 1.5, 0.0]"), hypha::ConfigError);
     EXPECT_THROW(this->build("[limits]\njerk = [1.0]"), hypha::ConfigError);
     EXPECT_THROW(this->build("frame_id = \"\""), hypha::ConfigError);
+}
+
+// ---- the services, the trail and the diagnostics -------------------------------------------------------------
+
+namespace {
+
+/// How far the joints @p a are from @p b: the largest difference.
+double apart(const Joints& a, const Joints& b)
+{
+    double largest = 0.0;
+    for (size_t i = 0; i < kJoints; ++i) {
+        largest = std::max(largest, std::abs(a[i] - b[i]));
+    }
+    return largest;
+}
+
+std_srvs::SetBool::Request flag(bool on)
+{
+    std_srvs::SetBool::Request request;
+    request.data = on;
+    return request;
+}
+
+geometry_msgs::PoseStamped toolPose(double x, double y, double z, const std::string& frame = "base_link")
+{
+    geometry_msgs::PoseStamped pose;
+    pose.header.frame_id = frame;
+    pose.pose.position.x = x;
+    pose.pose.position.y = y;
+    pose.pose.position.z = z;
+    pose.pose.orientation.x = 1.0;  // roll pi: the tool points down
+    pose.pose.orientation.w = 0.0;
+    return pose;
+}
+
+}  // namespace
+
+TEST_F(Ur5eControlStep, HomeSendsTheArmToTheJointPositionsOfTheParameterFile)
+{
+    this->run(5000);  // away from home: on its way to the second waypoint
+    ASSERT_GT(apart(this->measured, kHome), 0.3);
+    auto probe = this->harness->request(this->node->home, {});
+    this->step();
+    ASSERT_TRUE(probe.replied()) << probe.describe();
+    EXPECT_TRUE(probe.response().success);
+    EXPECT_TRUE(this->runUntil(6000, [&] { return apart(this->measured, kHome) < 1e-3; })) << "the arm did not get home";
+}
+
+TEST_F(Ur5eControlStep, HomeBeforeAnyJointStateIsRefusedWithAReason)
+{
+    auto probe = this->harness->request(this->node->home, {});
+    this->harness->step(*this->node, stepAt(0));  // a fallback step: no state
+    ASSERT_TRUE(probe.replied()) << probe.describe();
+    EXPECT_FALSE(probe.response().success);
+    EXPECT_EQ(probe.response().message, "no joint state yet");
+}
+
+TEST_F(Ur5eControlStep, PauseBrakesWithinTheLimitsAndTheArmStandsUntilItIsResumed)
+{
+    this->run(5000);
+    const size_t before = this->commands.size();
+    auto         probe = this->harness->request(this->node->pause, flag(true));
+    this->step();
+    ASSERT_TRUE(probe.replied()) << probe.describe();
+    EXPECT_EQ(probe.response().message, "paused");
+    EXPECT_TRUE(this->node->paused());
+
+    this->run(1500);
+    const Joints stopped = this->commands.back();
+    this->run(3000);   // longer than any dwell: the program does not go on
+    EXPECT_LT(apart(this->commands.back(), stopped), 1e-9) << "the arm moved while paused";
+
+    // the braking is a trajectory like any other: inside the limits of every joint
+    const double jerk[] = {15.0, 15.0, 15.0, 20.0, 20.0, 20.0};
+    const double acceleration[] = {3.0, 3.0, 3.0, 4.0, 4.0, 4.0};
+    for (size_t k = before; k + 3 < before + 1500; ++k) {
+        for (size_t joint = 0; joint < kJoints; ++joint) {
+            EXPECT_LE(std::abs(this->difference(joint, k, 2)), acceleration[joint] * 1.02) << "step " << k << " joint " << joint;
+            EXPECT_LE(std::abs(this->difference(joint, k, 3)), jerk[joint] * 1.05) << "step " << k << " joint " << joint;
+        }
+    }
+
+    // the end of the pause goes on to where the arm was going: the visit that the pause cut short is counted
+    const size_t visits = this->node->visits();
+    probe = this->harness->request(this->node->pause, flag(false));
+    this->step();
+    ASSERT_TRUE(probe.replied()) << probe.describe();
+    EXPECT_EQ(probe.response().message, "resumed");
+    EXPECT_FALSE(this->node->paused());
+    EXPECT_TRUE(this->runUntil(8000, [&] { return this->node->visits() > visits; })) << "the program did not go on";
+}
+
+TEST_F(Ur5eControlStep, DemoModeOffLeavesTheArmStandingAtTheEndOfTheMotionAndOnGoesOn)
+{
+    this->run(3000);
+    auto probe = this->harness->request(this->node->demo_mode, flag(false));
+    this->step();
+    ASSERT_TRUE(probe.replied()) << probe.describe();
+    EXPECT_FALSE(this->node->demoMode());
+
+    this->run(4000);  // the motion in progress ends
+    const size_t visits = this->node->visits();
+    const Joints stands = this->commands.back();
+    this->run(12'000);
+    EXPECT_EQ(this->node->visits(), visits);
+    EXPECT_LT(apart(this->commands.back(), stands), 1e-9);
+
+    probe = this->harness->request(this->node->demo_mode, flag(true));
+    this->step();
+    ASSERT_TRUE(probe.replied()) << probe.describe();
+    EXPECT_TRUE(this->runUntil(8000, [&] { return this->node->visits() > visits; })) << "the waypoints did not go on";
+}
+
+TEST_F(Ur5eControlStep, SetTargetSendsTheToolThereAndRefusesWhatCannotBeDone)
+{
+    this->build("demo_mode = false");
+    this->run(5);
+    const geometry_msgs::PoseStamped target = toolPose(0.15, 0.50, 0.30);
+    ur5e_demo_msgs::SetTarget::Request request;
+    request.target = target;
+    auto probe = this->harness->request(this->node->set_target, request);
+    this->step();
+    ASSERT_TRUE(probe.replied()) << probe.describe();
+    EXPECT_TRUE(probe.response().success) << probe.response().message;
+    ASSERT_TRUE(this->runUntil(8000, [&] { return this->node->phase() == Ur5eControl::Phase::Dwelling; }));
+    const KDL::Frame reached = this->node->kinematics().forward(this->measured);
+    EXPECT_NEAR(reached.p.x(), 0.15, 2e-3);
+    EXPECT_NEAR(reached.p.y(), 0.50, 2e-3);
+    EXPECT_NEAR(reached.p.z(), 0.30, 2e-3);
+
+    request.target = toolPose(5.0, 5.0, 5.0);
+    probe = this->harness->request(this->node->set_target, request);
+    this->step();
+    ASSERT_TRUE(probe.replied()) << probe.describe();
+    EXPECT_FALSE(probe.response().success);
+    EXPECT_NE(probe.response().message.find("cannot be reached"), std::string::npos) << probe.response().message;
+
+    request.target = toolPose(0.15, 0.50, 0.30, "map");
+    probe = this->harness->request(this->node->set_target, request);
+    this->step();
+    ASSERT_TRUE(probe.replied()) << probe.describe();
+    EXPECT_FALSE(probe.response().success);
+    EXPECT_NE(probe.response().message.find("frame 'map'"), std::string::npos) << probe.response().message;
+}
+
+TEST_F(Ur5eControlStep, TheTrailIsThePosesOfTheToolOneEachPeriodAndStopsAtTheBound)
+{
+    this->build("trail_points = 20\ntrail_period_s = 0.05\ntrail_publish_s = 0.1");
+    nav_msgs::Path last;
+    size_t         sends = 0;
+    for (int i = 0; i < 3000; ++i) {
+        this->step();
+        const auto& sent = this->harness->sent(this->node->tool_path);
+        if (!sent.empty()) {
+            last = sent.back();
+            ++sends;
+        }
+    }
+    EXPECT_EQ(last.poses.size(), 20U);
+    EXPECT_EQ(last.header.frame_id, "base_link");
+    EXPECT_GT(sends, 20U);
+    EXPECT_LT(sends, 40U);   // about ten a second, not a thousand
+    // the poses are the tool of the measured arm, 50 ms apart
+    for (size_t i = 1; i < last.poses.size(); ++i) {
+        const int64_t gap = (static_cast<int64_t>(last.poses[i].header.stamp.secs) - static_cast<int64_t>(last.poses[i - 1].header.stamp.secs)) * 1'000'000'000
+                            + (static_cast<int64_t>(last.poses[i].header.stamp.nsecs) - static_cast<int64_t>(last.poses[i - 1].header.stamp.nsecs));
+        EXPECT_EQ(gap, 50'000'000) << i;
+    }
+    const KDL::Frame tool = this->node->kinematics().forward(this->measured);
+    EXPECT_NEAR(last.poses.back().pose.position.z, tool.p.z(), 0.05);
+}
+
+TEST_F(Ur5eControlStep, NoTrailWhenTheParameterFileAsksForNone)
+{
+    this->build("trail_points = 0");
+    this->run(1000);
+    EXPECT_TRUE(this->harness->sent(this->node->tool_path).empty());
+}
+
+TEST_F(Ur5eControlStep, TheDiagnosticsReportTheTrackingErrorOnceASecondAndWarnWhenTheArmLags)
+{
+    auto level = [&](const diagnostic_msgs::DiagnosticArray& array) {
+        for (const diagnostic_msgs::DiagnosticStatus& status : array.status) {
+            if (status.name.find("Tracking") != std::string::npos) {
+                return static_cast<int>(status.level);
+            }
+        }
+        return -1;
+    };
+    std::vector<int> levels;
+    for (int i = 0; i < 4500; ++i) {
+        this->step();
+        for (const auto& array : this->harness->sent(this->node->diagnostics)) {
+            levels.push_back(level(array));
+        }
+    }
+    ASSERT_GE(levels.size(), 3U);
+    EXPECT_LE(levels.size(), 6U);     // about one a second over 4.5 s
+    EXPECT_EQ(levels.back(), diagnostic_msgs::DiagnosticStatus::OK);
+
+    // an arm 0.6 rad away from its command: the plant is not following
+    levels.clear();
+    for (int i = 0; i < 2500; ++i) {
+        this->step();
+        this->measured[0] += 0.6;
+        for (const auto& array : this->harness->sent(this->node->diagnostics)) {
+            levels.push_back(level(array));
+        }
+    }
+    ASSERT_FALSE(levels.empty());
+    EXPECT_EQ(levels.back(), diagnostic_msgs::DiagnosticStatus::WARN);
+}
+
+// ---- the lock of safety_watchdog -----------------------------------------------------------------------------
+
+namespace {
+
+const char* const kLockTable = "[ports.inputs.safety_lock]\ntopic = \"/safety_lock\"\nsilence_ms = 500\n";
+
+}  // namespace
+
+TEST_F(Ur5eControlStep, AnArmWithNoLockTableIsNeverLocked)
+{
+    this->run(3000);
+    EXPECT_FALSE(this->node->locked());
+}
+
+TEST_F(Ur5eControlStep, ALockHaltsTheArmWithinTheLimitsAndTheEndOfTheLockLetsItGoOn)
+{
+    this->build(kLockTable);
+    // the watchdog sends its lock in every step of its own, 10 times a second
+    auto runLocked = [&](int steps, bool on) {
+        for (int i = 0; i < steps; ++i) {
+            if (i % 100 == 0) {
+                std_msgs::Bool message;
+                message.data = on;
+                this->harness->deliver(this->node->safety_lock, {message}, stepAt(this->index).now);
+            }
+            this->step();
+        }
+    };
+    runLocked(4000, false);   // moving
+    ASSERT_FALSE(this->node->locked());
+    const size_t before = this->commands.size();
+
+    runLocked(1500, true);
+    EXPECT_TRUE(this->node->locked());
+    const Joints stopped = this->commands.back();
+    runLocked(3000, true);
+    EXPECT_LT(apart(this->commands.back(), stopped), 1e-9) << "the arm moved under the lock";
+
+    const double acceleration[] = {3.0, 3.0, 3.0, 4.0, 4.0, 4.0};
+    for (size_t k = before; k + 3 < before + 1500; ++k) {
+        for (size_t joint = 0; joint < kJoints; ++joint) {
+            EXPECT_LE(std::abs(this->difference(joint, k, 2)), acceleration[joint] * 1.02) << "step " << k << " joint " << joint;
+        }
+    }
+
+    const size_t visits = this->node->visits();
+    for (int round = 0; round < 80 && this->node->visits() <= visits; ++round) {
+        runLocked(100, false);
+    }
+    EXPECT_FALSE(this->node->locked());
+    EXPECT_GT(this->node->visits(), visits) << "the program did not go on";
+}
+
+TEST_F(Ur5eControlStep, ALockThatGoesSilentIsALockedOneSoADeadWatchdogStopsTheArm)
+{
+    this->build(kLockTable);
+    this->run(2000);   // no message ever: expired
+    EXPECT_TRUE(this->node->locked());
+    const Joints stands = this->commands.back();
+    this->run(3000);
+    EXPECT_LT(apart(this->commands.back(), stands), 1e-9);
+
+    // the watchdog comes up and says all is well: the arm goes
+    for (int i = 0; i < 3000; ++i) {
+        if (i % 100 == 0) {
+            std_msgs::Bool message;
+            message.data = false;
+            this->harness->deliver(this->node->safety_lock, {message}, stepAt(this->index).now);
+        }
+        this->step();
+    }
+    EXPECT_FALSE(this->node->locked());
+    EXPECT_GT(apart(this->commands.back(), stands), 1e-2);
+}
+
+TEST_F(Ur5eControlStep, TheLockIsInTheDiagnosticsAsAWarning)
+{
+    this->build(kLockTable);
+    int level = -1;
+    for (int i = 0; i < 2500; ++i) {
+        this->step();
+        for (const auto& array : this->harness->sent(this->node->diagnostics)) {
+            for (const diagnostic_msgs::DiagnosticStatus& status : array.status) {
+                level = status.level;
+            }
+        }
+    }
+    EXPECT_EQ(level, diagnostic_msgs::DiagnosticStatus::WARN);   // no message: locked
 }
