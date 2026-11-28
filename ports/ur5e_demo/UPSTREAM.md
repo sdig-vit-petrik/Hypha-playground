@@ -54,4 +54,4 @@ of the clock at 1 kHz (the arm through its first waypoints). It is data, made wi
 `config/` as they are; record it again, and nothing else, when a parameter file or a library changes the
 trajectory on purpose. `test/test_ur5e_replay.cpp` replays it into each node with `hypha::testing::McapReplay`
 and compares what the node sends with what the loop recorded (1e-9 rad for the controller, 1e-6 rad for
-the plant; on the machine that recorded it the differences are zero).
+the plant; on the machine that recorded it the controller matches exactly and the plant to 8e-16 rad).
