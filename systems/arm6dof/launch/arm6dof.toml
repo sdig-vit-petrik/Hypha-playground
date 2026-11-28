@@ -1,0 +1,61 @@
+# The UR5e at 1 kHz under hypha launch: the plant that drives /clock (MuJoCo), the controller (KDL and Ruckig) whose
+# arm halts when safety_watchdog says so, the transforms, the diagnostics, and Foxglove. One tmux window each.
+# Start it with launch/launch.sh:
+#
+#   systems/arm6dof/launch/launch.sh up --attach
+#   systems/arm6dof/launch/launch.sh down
+#
+# Executables are found on PATH, and ARM6DOF_DIR (set by launch.sh) is systems/arm6dof, where each unit changes to.
+# The units that follow /clock set HYPHA_USE_SIM_TIME in their own env; the plant, which drives it, runs on host
+# time, paced to the wall clock (ports/ur5e_demo/config/ur5e_sim.toml). Do not restart one node of a running system:
+# the clock waits for the participants, and the plant ends when one is gone. Use `down` and `up`.
+
+[[units]]
+name = "ur5e_sim"
+exec = "/bin/sh"
+restart = "no"
+args = ["-c", 'cd "$ARM6DOF_DIR" && exec ur5e_sim config/ur5e_sim.toml']
+
+[[units]]
+name = "ur5e_control"
+exec = "/bin/sh"
+restart = "no"
+args = ["-c", 'cd "$ARM6DOF_DIR" && exec ur5e_control config/ur5e_control.toml']
+after = ["ur5e_sim"]
+[units.env]
+HYPHA_USE_SIM_TIME = "1"
+
+[[units]]
+name = "robot_state_publisher"
+exec = "/bin/sh"
+restart = "no"
+args = ["-c", 'cd "$ARM6DOF_DIR" && exec robot_state_publisher config/robot_state_publisher.toml']
+after = ["ur5e_sim"]
+[units.env]
+HYPHA_USE_SIM_TIME = "1"
+
+[[units]]
+name = "safety_watchdog"
+exec = "/bin/sh"
+restart = "no"
+args = ["-c", 'cd "$ARM6DOF_DIR" && exec safety_watchdog config/safety_watchdog.toml']
+after = ["ur5e_control"]
+[units.env]
+HYPHA_USE_SIM_TIME = "1"
+
+[[units]]
+name = "diagnostic_aggregator"
+exec = "/bin/sh"
+restart = "on-failure"
+args = ["-c", 'cd "$ARM6DOF_DIR" && exec aggregator_node config/diagnostic_aggregator.toml']
+after = ["ur5e_sim"]
+
+# Foxglove Studio: connect to ws://localhost:8767 and import launch/foxglove_layout.json. The bridge is on 8767 and
+# this system has a bus domain of its own (HYPHA_DOMAIN, set by launch.sh), so that it runs beside the UR5e demo
+# (8765, the default domain) and the 2D navigation system (8766). It is no participant of the clock, so it runs at a
+# lower priority: under a busy machine the view lags before the simulation does.
+[[units]]
+name = "foxglove_bridge"
+exec = "/bin/sh"
+args = ["-c", 'if command -v taskpolicy >/dev/null 2>&1; then exec taskpolicy -c utility hypha foxglove --port 8767; else exec nice -n 5 hypha foxglove --port 8767; fi']
+restart = "on-failure"

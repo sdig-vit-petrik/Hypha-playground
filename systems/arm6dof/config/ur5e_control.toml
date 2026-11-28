@@ -1,0 +1,7 @@
+# ur5e_control: the shipped file, with the lock of safety_watchdog on: the arm halts while the watchdog says so,
+# and while it says nothing (a watchdog that dies stops the arm).
+include = ["../../../ports/ur5e_demo/config/ur5e_control.toml"]
+
+[ports.inputs.safety_lock]
+topic = "/safety_lock"
+silence_ms = 500

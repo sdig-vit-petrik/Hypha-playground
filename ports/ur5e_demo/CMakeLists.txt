@@ -45,6 +45,12 @@ FetchContent_Declare(ruckig
   GIT_REPOSITORY https://github.com/pantor/ruckig.git GIT_TAG v0.9.2 GIT_SHALLOW TRUE)
 FetchContent_MakeAvailable(mujoco ruckig)
 
+# The service of the controller that no standard package has: a pose of the tool, answered.
+hypha_generate_messages(
+  PACKAGE ur5e_demo_msgs
+  SRV_DIR "${CMAKE_CURRENT_SOURCE_DIR}/srv"
+  DEPENDS geometry_msgs)
+
 # The kinematics, over KDL: forward and inverse, from the chain of the parameter file.
 add_library(ur5e_kinematics STATIC src/kinematics.cpp)
 target_include_directories(ur5e_kinematics PUBLIC inc)
@@ -53,7 +59,7 @@ target_compile_features(ur5e_kinematics PUBLIC cxx_std_23)
 target_compile_options(ur5e_kinematics PRIVATE -Wall -Wextra -Wpedantic)
 
 add_library(ur5e_control_core STATIC src/ur5e_control.cpp)
-target_link_libraries(ur5e_control_core PUBLIC ur5e_kinematics ruckig::ruckig)
+target_link_libraries(ur5e_control_core PUBLIC ur5e_kinematics ruckig::ruckig ur5e_demo_msgs)
 target_compile_options(ur5e_control_core PRIVATE -Wall -Wextra -Wpedantic)
 
 add_library(ur5e_sim_core STATIC src/ur5e_sim.cpp)

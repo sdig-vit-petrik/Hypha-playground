@@ -1,0 +1,227 @@
+{
+  "configById": {
+    "3D!ur5e": {
+      "cameraState": {
+        "perspective": true,
+        "distance": 2.2,
+        "phi": 60,
+        "thetaOffset": 135,
+        "targetOffset": [
+          0,
+          0,
+          0.3
+        ],
+        "target": [
+          0,
+          0,
+          0
+        ],
+        "targetOrientation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "fovy": 45,
+        "near": 0.01,
+        "far": 5000
+      },
+      "followTf": "base_link",
+      "followMode": "follow-position",
+      "scene": {
+        "backgroundColor": "#20242c",
+        "meshUpAxis": "z_up",
+        "transforms": {
+          "showLabel": false,
+          "axisScale": 0.12,
+          "enablePreloading": false
+        }
+      },
+      "transforms": {},
+      "topics": {
+        "/robot_description": {
+          "visible": true
+        },
+        "/tcp_pose": {
+          "visible": true
+        },
+        "/target_pose": {
+          "visible": true
+        },
+        "/tool_path": {
+          "visible": true,
+          "lineWidth": 0.006,
+          "color": "#ffd166"
+        }
+      },
+      "layers": {
+        "ur5e-ground-grid": {
+          "visible": true,
+          "frameLocked": true,
+          "label": "Ground",
+          "instanceId": "ur5e-ground-grid",
+          "layerId": "foxglove.Grid",
+          "frameId": "base_link",
+          "size": 2,
+          "divisions": 20,
+          "lineWidth": 1,
+          "color": "#5a6578",
+          "position": [
+            0,
+            0,
+            0
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "order": 1
+        }
+      },
+      "publish": {
+        "type": "pose",
+        "poseTopic": "/goal",
+        "pointTopic": "/clicked_point",
+        "poseEstimateTopic": "/initialpose",
+        "poseEstimateXDeviation": 0.5,
+        "poseEstimateYDeviation": 0.5,
+        "poseEstimateThetaDeviation": 0.26179939
+      }
+    },
+    "Plot!ur5e-position": {
+      "title": "Joint positions (rad)",
+      "paths": [
+        {
+          "value": "/joint_states.position[0]",
+          "enabled": true,
+          "timestampMethod": "receiveTime",
+          "label": "shoulder_pan"
+        },
+        {
+          "value": "/joint_states.position[1]",
+          "enabled": true,
+          "timestampMethod": "receiveTime",
+          "label": "shoulder_lift"
+        },
+        {
+          "value": "/joint_states.position[2]",
+          "enabled": true,
+          "timestampMethod": "receiveTime",
+          "label": "elbow"
+        },
+        {
+          "value": "/joint_states.position[3]",
+          "enabled": true,
+          "timestampMethod": "receiveTime",
+          "label": "wrist_1"
+        },
+        {
+          "value": "/joint_states.position[4]",
+          "enabled": true,
+          "timestampMethod": "receiveTime",
+          "label": "wrist_2"
+        },
+        {
+          "value": "/joint_states.position[5]",
+          "enabled": true,
+          "timestampMethod": "receiveTime",
+          "label": "wrist_3"
+        }
+      ],
+      "showLegend": true,
+      "xAxisVal": "timestamp",
+      "followingViewWidth": 10
+    },
+    "Plot!ur5e-velocity": {
+      "title": "Joint velocities of the trajectory (rad/s)",
+      "paths": [
+        {
+          "value": "/joint_command.velocity[0]",
+          "enabled": true,
+          "timestampMethod": "receiveTime",
+          "label": "shoulder_pan"
+        },
+        {
+          "value": "/joint_command.velocity[1]",
+          "enabled": true,
+          "timestampMethod": "receiveTime",
+          "label": "shoulder_lift"
+        },
+        {
+          "value": "/joint_command.velocity[2]",
+          "enabled": true,
+          "timestampMethod": "receiveTime",
+          "label": "elbow"
+        },
+        {
+          "value": "/joint_command.velocity[3]",
+          "enabled": true,
+          "timestampMethod": "receiveTime",
+          "label": "wrist_1"
+        },
+        {
+          "value": "/joint_command.velocity[4]",
+          "enabled": true,
+          "timestampMethod": "receiveTime",
+          "label": "wrist_2"
+        },
+        {
+          "value": "/joint_command.velocity[5]",
+          "enabled": true,
+          "timestampMethod": "receiveTime",
+          "label": "wrist_3"
+        }
+      ],
+      "showLegend": true,
+      "xAxisVal": "timestamp",
+      "followingViewWidth": 10
+    },
+    "Indicator!arm-lock": {
+      "path": "/safety_lock.data",
+      "style": "background",
+      "fallbackColor": "#2fdc82",
+      "fallbackLabel": "FREE: safety_watchdog is satisfied",
+      "rules": [
+        {
+          "operator": "=",
+          "rawValue": "true",
+          "color": "#ff4d6d",
+          "label": "LOCKED: the arm is halted"
+        }
+      ]
+    },
+    "DiagnosticSummary!arm-diag": {
+      "minLevel": 0,
+      "pinnedIds": [],
+      "topicToRender": "/diagnostics_agg",
+      "sortByLevel": true,
+      "hardwareIdFilter": ""
+    }
+  },
+  "globalVariables": {},
+  "userNodes": {},
+  "playbackConfig": {
+    "speed": 1
+  },
+  "layout": {
+    "first": "3D!ur5e",
+    "second": {
+      "first": {
+        "first": "Indicator!arm-lock",
+        "second": "DiagnosticSummary!arm-diag",
+        "direction": "column",
+        "splitPercentage": 22
+      },
+      "second": {
+        "first": "Plot!ur5e-position",
+        "second": "Plot!ur5e-velocity",
+        "direction": "column"
+      },
+      "direction": "column",
+      "splitPercentage": 40
+    },
+    "direction": "row",
+    "splitPercentage": 58
+  }
+}

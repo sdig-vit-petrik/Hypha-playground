@@ -10,6 +10,13 @@ frame_id = "base_link"      # the frame of the waypoints and of /goal: the base 
 period_ms = 1               # the step of the trajectory: the clock step of ur5e_sim
 loop = true                 # false: the arm stops at the last waypoint
 goal_hold_s = 2.0           # how long the arm stands at a pose of /goal before the waypoints go on
+demo_mode = true            # the waypoints are visited; false: the arm stands until a goal, a set_target or home (service demo_mode)
+home = [-1.5708, -1.5708, 1.5708, -1.5708, -1.5708, 0.0]   # the joint positions of the service home: the upright pose of ur5e_sim
+
+trail_points = 600          # the poses of the tool that /tool_path keeps (0: no trail)
+trail_period_s = 0.05       # one pose of the trail each
+trail_publish_s = 0.1       # /tool_path goes out this often, while it changes
+tracking_warn_rad = 0.4     # the arm lags its command by more than this: the diagnostics warn (the servos lag by about 0.25 at full speed)
 
 [node]
 name = "ur5e_control"
@@ -59,11 +66,35 @@ silence_ms = 100            # the fallback step: the arm went quiet
 [ports.inputs.goal]
 topic = "/goal"             # a pose of the tool: the arm goes there at once (leave the table out to turn it off)
 
+# The lock of safety_watchdog (ports/safety_watchdog): remove the comments to use it (systems/arm6dof does). True halts the
+# arm, and with silence_ms a lock that goes silent counts as locked: a watchdog that dies stops the arm.
+# [ports.inputs.safety_lock]
+# topic = "/safety_lock"
+# silence_ms = 500
+
 [ports.outputs.joint_command]
 topic = "/joint_command"
 
 [ports.outputs.target_pose]
 topic = "/target_pose"
+
+[ports.outputs.tool_path]
+topic = "/tool_path"
+
+[ports.outputs.diagnostics]
+topic = "/diagnostics"
+
+[ports.servers.home]
+service = "/ur5e_control/home"
+
+[ports.servers.pause]
+service = "/ur5e_control/pause"
+
+[ports.servers.demo_mode]
+service = "/ur5e_control/demo_mode"
+
+[ports.servers.set_target]
+service = "/ur5e_control/set_target"
 
 [log]
 level = "info"
