@@ -76,7 +76,9 @@ hypha_msgs::RosTime ToRosStamp(uint64_t timestamp) {
 
 }  // namespace
 
-sensor_msgs::PointCloud2 ToPointCloud2(const PointFrame& frame, const std::string& frame_id) {
+// hypha port: the cloud's fields (PointCloud2Head) and its points (WritePointCloud2Points) apart, so
+// that the points are written once, into the slot of the publisher (PublishPointCloud2).
+sensor_msgs::PointCloud2 PointCloud2Head(const PointFrame& frame, const std::string& frame_id) {
   sensor_msgs::PointCloud2 cloud;
   InitPointcloud2MsgHeader(cloud, frame_id);
 
@@ -89,8 +91,10 @@ sensor_msgs::PointCloud2 ToPointCloud2(const PointFrame& frame, const std::strin
   cloud.is_dense     = true;
 
   cloud.header.stamp = ToRosStamp(frame.base_time);
+  return cloud;
+}
 
-  cloud.data.resize(frame.points.size() * sizeof(LivoxPointXyzrtlt));
+void WritePointCloud2Points(const PointFrame& frame, std::span<std::byte> data) {
   for (size_t i = 0; i < frame.points.size(); ++i) {
     LivoxPointXyzrtlt point;
     point.x = frame.points[i].x;
@@ -100,9 +104,25 @@ sensor_msgs::PointCloud2 ToPointCloud2(const PointFrame& frame, const std::strin
     point.tag = frame.points[i].tag;
     point.line = frame.points[i].line;
     point.timestamp = static_cast<double>(frame.points[i].offset_time);
-    memcpy(&cloud.data[i * sizeof(LivoxPointXyzrtlt)], &point, sizeof(LivoxPointXyzrtlt));
+    memcpy(&data[i * sizeof(LivoxPointXyzrtlt)], &point, sizeof(LivoxPointXyzrtlt));
   }
+}
+
+sensor_msgs::PointCloud2 ToPointCloud2(const PointFrame& frame, const std::string& frame_id) {
+  sensor_msgs::PointCloud2 cloud = PointCloud2Head(frame, frame_id);
+  cloud.data.resize(frame.points.size() * sizeof(LivoxPointXyzrtlt));
+  WritePointCloud2Points(frame, std::as_writable_bytes(std::span(cloud.data)));
   return cloud;
+}
+
+std::optional<hypha::Loan<sensor_msgs::PointCloud2>> LoanPointCloud2(
+    hypha::Publisher<sensor_msgs::PointCloud2>& publisher, const PointFrame& frame, const std::string& frame_id) {
+  auto loan = publisher.loan(PointCloud2Head(frame, frame_id), frame.points.size() * sizeof(LivoxPointXyzrtlt));
+  if (!loan) {
+    return std::nullopt;
+  }
+  WritePointCloud2Points(frame, loan->data());
+  return std::move(*loan);
 }
 
 livox_ros_driver2::CustomMsg ToCustomMsg(const PointFrame& frame, uint32_t handle,

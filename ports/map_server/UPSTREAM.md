@@ -20,9 +20,17 @@
 - Service definitions: the upstream package uses `nav_msgs/GetMap` and `nav_msgs/LoadMap`, which
   are defined in ros/common_msgs (not in this repository). The definitions were taken from
   `ros/common_msgs` branch `noetic-devel`, files `nav_msgs/srv/GetMap.srv` and
-  `nav_msgs/srv/LoadMap.srv`, and changed only by the `request_id` identifier (see the
-  reports). The port's copies are `srv/GetMap.srv` and `srv/LoadMap.srv`, in package
-  `map_server_msgs`.
+  `nav_msgs/srv/LoadMap.srv` (`noetic-devel` at 092bc23, fetched again for this change; copied byte for byte, `cmp` equal; the port had
+  added a `request_id` to each while it had no services, and it is gone). The port's copies are
+  `srv/GetMap.srv` and `srv/LoadMap.srv`, in package `map_server_msgs`: Hypha cannot generate a service
+  into the standard package `nav_msgs` (a standard package is never copied or regenerated) and the SDK
+  ships no `nav_msgs` service, so the type names are `map_server_msgs/GetMap` and `LoadMap`, not ROS's;
+  the definitions, and the answers, are the same.
+- The services: `static_map` and `change_map` are Hypha services (cpp-api.md section 8.1) at `/static_map`
+  and `/change_map`, the global names of upstream, whose handlers are `mapCallback` and
+  `changeMapCallback` unchanged. The answer of `static_map` is bounded by its service policy
+  (`include/map_server/service_policy.h`: 4 MiB, three clients; the default of a service is 4 KiB), so a map
+  of more than 4 MiB is refused with its size by `static_map` and is on the latched `/map` as before.
 - Licence, as fact:
   - No `LICENSE` file in the repository root or in `map_server/`.
   - `package.xml`: `<license>BSD</license>`.

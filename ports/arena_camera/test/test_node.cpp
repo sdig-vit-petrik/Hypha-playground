@@ -17,6 +17,7 @@
 #include "arena_camera/qos.h"
 #include "config_file.h"
 #include "fake_arena.h"
+#include "server_tables.h"
 
 namespace {
 
@@ -58,7 +59,7 @@ class NodeTest : public ::testing::Test
             "frame_rate = 20.0\nimage_max_bytes = 400000\n" + extra
                 + "\n[node]\nname = \"arena_camera_node\"\n"
                   "[ports.outputs.image_raw]\ntopic = \"~/image_raw\"\n"
-                  "[ports.outputs.camera_info]\ntopic = \"~/camera_info\"\n" + tables
+                  "[ports.outputs.camera_info]\ntopic = \"~/camera_info\"\n" + kServerTables + tables
         );
         this->bus = std::make_unique<hypha::Node>("arena_camera_test", path);
     }
@@ -177,31 +178,16 @@ TEST_F(NodeTest, NothingIsGrabbedWhileNobodyListens)
 
 TEST_F(NodeTest, TheCalibrationIsTheCameraInfo)
 {
-    this->join(
-        "camera_frame = \"front\"\n",
-        R"([calibration]
-camera_name = "front"
-image_width = 800
+    writeFile("front_camera.toml", R"(image_width = 800
 image_height = 600
+camera_name = "front"
 distortion_model = "plumb_bob"
-[calibration.camera_matrix]
-rows = 3
-cols = 3
-data = [500.0, 0.0, 320.0, 0.0, 501.0, 240.0, 0.0, 0.0, 1.0]
-[calibration.distortion_coefficients]
-rows = 1
-cols = 5
-data = [0.1, -0.2, 0.001, 0.002, 0.3]
-[calibration.rectification_matrix]
-rows = 3
-cols = 3
-data = [1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0]
-[calibration.projection_matrix]
-rows = 3
-cols = 4
-data = [500.0, 0.0, 320.0, 0.0, 0.0, 501.0, 240.0, 0.0, 0.0, 0.0, 1.0, 0.0]
-)"
-    );
+distortion_coefficients = [0.1, -0.2, 0.001, 0.002, 0.3]
+camera_matrix = [500.0, 0.0, 320.0, 0.0, 501.0, 240.0, 0.0, 0.0, 1.0]
+rectification_matrix = [1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0]
+projection_matrix = [500.0, 0.0, 320.0, 0.0, 0.0, 501.0, 240.0, 0.0, 0.0, 0.0, 1.0, 0.0]
+)");
+    this->join("camera_frame = \"front\"\ncamera_info_url = \"front_camera.toml\"\n");
     this->listen();
     this->start();
     ASSERT_TRUE(this->pumpUntil(3.0, [this] { return this->received.infos.size() >= 3; }));

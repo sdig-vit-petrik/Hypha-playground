@@ -25,25 +25,15 @@ target_link_libraries(nmea_comms_lib PUBLIC hypha::sdk nmea_msgs)
 target_compile_features(nmea_comms_lib PRIVATE cxx_std_23)
 target_compile_options(nmea_comms_lib PRIVATE -Wall -Wextra -Wpedantic)
 
-add_executable(nmea_serial_node src/serial_node.cpp)
+hypha_add_node(nmea_serial_node src/serial_node.cpp)
 target_link_libraries(nmea_serial_node PRIVATE nmea_comms_lib)
 target_compile_features(nmea_serial_node PRIVATE cxx_std_23)
 target_compile_options(nmea_serial_node PRIVATE -Wall -Wextra -Wpedantic)
 
-add_executable(nmea_socket_node src/socket_node.cpp)
+hypha_add_node(nmea_socket_node src/socket_node.cpp)
 target_link_libraries(nmea_socket_node PRIVATE nmea_comms_lib)
 target_compile_features(nmea_socket_node PRIVATE cxx_std_23)
 target_compile_options(nmea_socket_node PRIVATE -Wall -Wextra -Wpedantic)
-
-# The SDK is a shared library, so an installed binary has to find it.
-if(TARGET hypha::ffi)
-  get_target_property(HYPHA_FFI_LIBRARY hypha::ffi IMPORTED_LOCATION)
-  if(HYPHA_FFI_LIBRARY)
-    get_filename_component(HYPHA_FFI_LIBRARY_DIR "${HYPHA_FFI_LIBRARY}" DIRECTORY)
-    set_target_properties(nmea_serial_node nmea_socket_node PROPERTIES
-      INSTALL_RPATH "${HYPHA_FFI_LIBRARY_DIR}")
-  endif()
-endif()
 
 install(TARGETS nmea_serial_node nmea_socket_node RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}")
 install(DIRECTORY config/ DESTINATION "${CMAKE_INSTALL_DATADIR}/hypha-ports/nmea_comms")

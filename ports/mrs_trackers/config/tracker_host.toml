@@ -30,15 +30,20 @@ topic = "/uav1/estimation_manager/uav_state"
 silence_ms = 100
 
 # The commands (services of ControlManager upstream): mrs_msgs/Reference, std_msgs/String with the
-# name of a tracker, std_msgs/Empty, mrs_msgs/DynamicsConstraints.
+# name of a tracker, std_msgs/Empty, mrs_msgs/DynamicsConstraints. They are advisory and have no age
+# limit: silence_ms = 0 (Hypha 0.4.0 needs a limit, 0 for none, on every input that is not unsupervised).
 [ports.inputs.goto_reference]
 topic = "/uav1/tracker_host/goto_reference"
+silence_ms = 0
 [ports.inputs.switch_tracker]
 topic = "/uav1/tracker_host/switch_tracker"
+silence_ms = 0
 [ports.inputs.hover]
 topic = "/uav1/tracker_host/hover"
+silence_ms = 0
 [ports.inputs.constraints]
 topic = "/uav1/tracker_host/constraints"
+silence_ms = 0
 
 [ports.outputs.tracker_cmd]
 topic = "/uav1/control_manager/tracker_cmd"

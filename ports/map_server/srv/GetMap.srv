@@ -1,8 +1,3 @@
 # Get the map as a nav_msgs/OccupancyGrid
-#
-# hypha: the ROS 1 definition has no identifier. Hypha's request and reply pair (cpp-api.md
-# section 8) matches the reply to its request by request_id; the reply repeats it.
-uint32 request_id
 ---
-uint32 request_id
 nav_msgs/OccupancyGrid map

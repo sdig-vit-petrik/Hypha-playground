@@ -19,15 +19,17 @@
 #include <string>
 
 using PointCloud2 = sensor_msgs::msg::PointCloud2;
-using PointCloud2ConstPtr = sensor_msgs::msg::PointCloud2::ConstSharedPtr;
+// hypha port: a view of the received cloud, read in place.
+using PointCloud2ConstPtr = hypha::ViewPtr<sensor_msgs::msg::PointCloud2>;
 
 namespace autoware::downsample_filters
 {
 
 namespace
 {
+// hypha port: of a view.
 std::optional<int> find_field_index(
-  const sensor_msgs::msg::PointCloud2 & cloud, const std::string & field_name)
+  const hypha::View<sensor_msgs::msg::PointCloud2> & cloud, const std::string & field_name)
 {
   for (size_t i = 0; i < cloud.fields.size(); ++i) {
     if (cloud.fields[i].name == field_name) {
@@ -48,6 +50,19 @@ VoxelGridDownsampleFilter::VoxelGridDownsampleFilter(const Parameters & paramete
 // hypha port: std::expected for tl::expected.
 std::expected<PointCloud2, std::string> VoxelGridDownsampleFilter::filter(
   const PointCloud2ConstPtr & input)
+{
+  // hypha port: the filter below, into a message.
+  PointCloud2 output;
+  const auto filtered = filter(input, output, {});
+  if (!filtered) {
+    return std::unexpected(filtered.error());
+  }
+  return output;
+}
+
+// hypha port: the filter into `output`, its points into `data` when it is given.
+std::expected<void, std::string> VoxelGridDownsampleFilter::filter(
+  const PointCloud2ConstPtr & input, PointCloud2 & output, std::span<std::byte> data)
 {
   // Validate input
   if (
@@ -82,10 +97,10 @@ std::expected<PointCloud2, std::string> VoxelGridDownsampleFilter::filter(
 
   // Apply filter
   std::scoped_lock lock(mutex_);
-  PointCloud2 output;
   faster_voxel_filter_.set_voxel_size(
     parameters_.voxel_size_x, parameters_.voxel_size_y, parameters_.voxel_size_z);
-  const auto filter_result = faster_voxel_filter_.filter(input, output);
+  // hypha port: and its points into `data`.
+  const auto filter_result = faster_voxel_filter_.filter(input, output, data);
 
   if (!filter_result.is_valid) {
     // hypha port: std::unexpected for tl::unexpected.
@@ -94,7 +109,8 @@ std::expected<PointCloud2, std::string> VoxelGridDownsampleFilter::filter(
 
   output.header.stamp = input->header.stamp;
 
-  return output;
+  // hypha port: the output is the caller's.
+  return {};
 }
 
 }  // namespace autoware::downsample_filters

@@ -37,12 +37,22 @@
 #include "hesai_ros_driver/UdpPacket.h"
 #include "lidar_types.h"
 
+#include <hypha/hypha.h>
+
+#include <cstddef>
+#include <span>
 #include <string>
 
 namespace hesai_lidar {
 
 // Convert point clouds into messages
 sensor_msgs::PointCloud2 ToRosMsg(const hesai::lidar::LidarDecodedFrame<hesai::lidar::LidarPointXYZIRT>& frame, const std::string& frame_id);
+// hypha port: a cloud's fields, its points written into a cloud's data (width * point_step bytes),
+// and both straight into a loan of @p publisher, sent; false when it lends none (nothing sent).
+sensor_msgs::PointCloud2 CloudHead(const hesai::lidar::LidarDecodedFrame<hesai::lidar::LidarPointXYZIRT>& frame, const std::string& frame_id);
+void WriteCloudPoints(const hesai::lidar::LidarDecodedFrame<hesai::lidar::LidarPointXYZIRT>& frame, std::span<std::byte> data);
+bool PublishRosMsg(hypha::Publisher<sensor_msgs::PointCloud2>& publisher,
+                   const hesai::lidar::LidarDecodedFrame<hesai::lidar::LidarPointXYZIRT>& frame, const std::string& frame_id);
 // Convert packets into messages
 hesai_ros_driver::UdpFrame ToRosMsg(const hesai::lidar::UdpFrame_t& ros_msg, double timestamp, const std::string& frame_id);
 hesai_ros_driver::UdpPacket ToRosMsg(const hesai::lidar::UdpPacket& ros_msg, double timestamp);

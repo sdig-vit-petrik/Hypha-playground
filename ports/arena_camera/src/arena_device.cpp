@@ -42,6 +42,8 @@
 #include <algorithm>
 #include <cmath>
 #include <cstring>
+#include <limits>
+#include <numeric>
 #include <sstream>
 #include <stdexcept>
 
@@ -57,12 +59,22 @@ namespace {
 // The longest that the camera is waited for in one call, so that a stop is seen within it.
 constexpr std::chrono::milliseconds kWaitSlice{100};
 
-// The first of the two copies of a frame, the SDK's buffer into the message; the publish is the
-// second. A loan of the publisher's slot (Hypha #255) would be the target here.
+// The SDK's buffer into the message, for a caller that keeps its frame in a message.
 void copyPixels(const uint8_t* pixels, sensor_msgs::Image& image)
 {
     image.data.resize(image.height * image.step);
     memcpy(&image.data[0], pixels, image.height * image.step);
+}
+
+// calcCurrentBrightness of upstream: the mean over every byte of the image. Upstream took a mono
+// image's mean over sampling_indices_, which nothing ever fills, so that it measured 0.
+float meanBrightness(const sensor_msgs::Image& image)
+{
+    if (image.data.empty()) {
+        return 0.0F;
+    }
+    const uint64_t sum = std::accumulate(image.data.begin(), image.data.end(), uint64_t{0});
+    return static_cast<float>(static_cast<double>(sum) / static_cast<double>(image.data.size()));
 }
 
 }  // namespace
@@ -406,6 +418,20 @@ std::optional<Stream> ArenaDevice::startGrabbing(CameraParameter& parameter)
 
 bool ArenaDevice::grabImage(sensor_msgs::Image& image)
 {
+    return this->grabImage(image, [&image](const uint8_t* pixels) { copyPixels(pixels, image); });
+}
+
+bool ArenaDevice::grabImage(sensor_msgs::Image& image, std::span<std::byte> slot)
+{
+    const size_t bytes = static_cast<size_t>(image.height) * image.step;
+    if (slot.size() != bytes) {
+        return false;
+    }
+    return this->grabImage(image, [slot, bytes](const uint8_t* pixels) { memcpy(slot.data(), pixels, bytes); });
+}
+
+bool ArenaDevice::grabImage(sensor_msgs::Image& image, const std::function<void(const uint8_t*)>& store)
+{
     try {
         GenApi::CStringPtr pTriggerMode = pDevice_->GetNodeMap()->GetNode("TriggerMode");
         if (GenApi::IsWritable(pTriggerMode)) {
@@ -416,7 +442,7 @@ bool ArenaDevice::grabImage(sensor_msgs::Image& image)
         }
         pImage_ = getImage();
 
-        copyPixels(pImage_->GetData(), image);
+        store(pImage_->GetData());
 
         image.header.stamp = hypha::toRosTime(hypha::now());
 
@@ -673,6 +699,112 @@ bool ArenaDevice::setGamma(const float& target_gamma, float& reached_gamma)
         return false;
     }
     return true;
+}
+
+// upstream's disableAllRunningAutoBrightessFunctions read the node map of a global that nothing set;
+// this is the node map of the device.
+void ArenaDevice::disableAllRunningAutoBrightessFunctions()
+{
+    try {
+        GenApi::CStringPtr pExposureAuto = pDevice_->GetNodeMap()->GetNode("ExposureAuto");
+        GenApi::CStringPtr pGainAuto = pDevice_->GetNodeMap()->GetNode("GainAuto");
+        if (!pExposureAuto || !GenApi::IsWritable(pExposureAuto) || !pGainAuto || !GenApi::IsWritable(pGainAuto)) {
+            HYPHA_LOG_WARN("Unable to disable auto brightness");
+            return;
+        }
+        Arena::SetNodeValue<GenICam::gcstring>(pDevice_->GetNodeMap(), "ExposureAuto", "Off");
+        Arena::SetNodeValue<GenICam::gcstring>(pDevice_->GetNodeMap(), "GainAuto", "Off");
+    } catch (const GenICam::GenericException& e) {
+        HYPHA_LOG_ERROR("An exception while disabling auto brightness occurred: {}", e.GetDescription());
+    }
+}
+
+bool ArenaDevice::setBrightness(int target_brightness, int& reached_brightness, bool exposure_auto, bool gain_auto,
+                                std::chrono::duration<double> exposure_search_timeout, const sensor_msgs::Image& frame)
+{
+    reached_brightness = 0;
+    const auto begin = std::chrono::steady_clock::now();
+
+    // brightness service can only work, if an image has already been grabbed, because it
+    // calculates the mean on the current image.
+    const int target_brightness_co = std::min(255, target_brightness);
+
+    // get actual image
+    sensor_msgs::Image image = frame;
+    if (!grabImage(image)) {
+        HYPHA_LOG_ERROR("Failed to grab image, can't calculate current brightness!");
+        return false;
+    }
+
+    // calculates current brightness by generating the mean over all pixels
+    float current_brightness = meanBrightness(image);
+    HYPHA_LOG_DEBUG("New brightness request for target brightness {}, current brightness = {}", target_brightness_co,
+                    current_brightness);
+
+    if (std::fabs(current_brightness - static_cast<float>(target_brightness_co)) <= 1.0) {
+        reached_brightness = static_cast<int>(current_brightness);
+        HYPHA_LOG_DEBUG("Brightness reached without exposure search");
+        return true;  // target brightness already reached
+    }
+    reached_brightness = static_cast<int>(current_brightness);
+
+    // initially cancel all running exposure search by deactivating ExposureAuto & AutoGain
+    disableAllRunningAutoBrightessFunctions();
+
+    if (!exposure_auto && !gain_auto) {
+        HYPHA_LOG_WARN(
+            "Neither Auto Exposure Time ('exposure_auto') nor Auto Gain ('gain_auto') are enabled! Hence gain and "
+            "exposure time are assumed to be fix and the target brightness ({}) can not be reached!",
+            target_brightness_co);
+        return false;
+    }
+
+    bool is_brightness_reached = false;
+    size_t fail_safe_ctr = 0;
+    const size_t fail_safe_ctr_limit = 10;
+
+    float last_brightness = std::numeric_limits<float>::max();
+
+    // timeout for the exposure search -> need more time for great exposure values
+    const auto timeout = begin + std::chrono::duration_cast<std::chrono::steady_clock::duration>(
+                                     target_brightness_co < 205 ? exposure_search_timeout
+                                                                : exposure_search_timeout + std::chrono::seconds(10));
+
+    while (!stop_.stop_requested()) {
+        if (!grabImage(image)) {
+            return false;
+        }
+
+        current_brightness = meanBrightness(image);
+
+        if (std::fabs(last_brightness - current_brightness) <= 1.0) {
+            fail_safe_ctr++;
+        } else {
+            fail_safe_ctr = 0;
+        }
+
+        last_brightness = current_brightness;
+        reached_brightness = static_cast<int>(current_brightness);
+
+        if ((fail_safe_ctr > fail_safe_ctr_limit) && !is_brightness_reached) {
+            HYPHA_LOG_WARN("Seems like the desired brightness ({}) is not reachable! Stuck at brightness {} and "
+                           "exposure {}us",
+                           target_brightness_co, current_brightness, currentExposure());
+            disableAllRunningAutoBrightessFunctions();
+            return false;
+        }
+
+        if (std::chrono::steady_clock::now() > timeout) {
+            // cancel all running brightness search by deactivating ExposureAuto
+            disableAllRunningAutoBrightessFunctions();
+            HYPHA_LOG_WARN("Did not reach the target brightness before timeout of {} sec! Stuck at brightness {} and "
+                           "exposure {}us",
+                           std::chrono::duration<double>(timeout - begin).count(), current_brightness,
+                           currentExposure());
+            return false;
+        }
+    }
+    return false;
 }
 
 }  // namespace arena_camera

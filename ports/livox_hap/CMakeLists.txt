@@ -42,14 +42,9 @@ target_compile_features(livox_hap_lib PUBLIC cxx_std_23)
 target_compile_options(livox_hap_lib PRIVATE -Wall -Wextra -Wpedantic)
 target_compile_definitions(livox_hap_lib PUBLIC LIVOX_HAP_VERSION="${PROJECT_VERSION}")
 
-add_executable(livox_ros_driver2_node src/livox_hap_node.cpp)
+hypha_add_node(livox_ros_driver2_node src/livox_hap_node.cpp)
 target_link_libraries(livox_ros_driver2_node PRIVATE livox_hap_lib)
 target_compile_options(livox_ros_driver2_node PRIVATE -Wall -Wextra -Wpedantic)
-
-# The SDK is a shared library, so an installed binary has to find it.
-get_target_property(HYPHA_FFI_LIBRARY hypha::ffi IMPORTED_LOCATION)
-get_filename_component(HYPHA_FFI_LIBRARY_DIR "${HYPHA_FFI_LIBRARY}" DIRECTORY)
-set_target_properties(livox_ros_driver2_node PROPERTIES INSTALL_RPATH "${HYPHA_FFI_LIBRARY_DIR}")
 
 install(TARGETS livox_ros_driver2_node RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}")
 install(DIRECTORY config/ DESTINATION "${CMAKE_INSTALL_DATADIR}/hypha-ports/livox_hap")

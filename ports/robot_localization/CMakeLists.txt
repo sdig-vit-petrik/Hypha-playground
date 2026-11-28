@@ -36,18 +36,9 @@ target_link_libraries(robot_localization_node PUBLIC robot_localization_core hyp
 target_compile_features(robot_localization_node PUBLIC cxx_std_23)
 target_compile_options(robot_localization_node PRIVATE -Wall -Wextra -Wpedantic)
 
-add_executable(ekf_localization_node src/ekf_localization_node.cpp)
+hypha_add_node(ekf_localization_node src/ekf_localization_node.cpp)
 target_link_libraries(ekf_localization_node PRIVATE robot_localization_node)
 target_compile_options(ekf_localization_node PRIVATE -Wall -Wextra -Wpedantic)
-
-# The SDK is a shared library, so an installed binary has to find it.
-if(TARGET hypha::ffi)
-  get_target_property(HYPHA_FFI_LIBRARY hypha::ffi IMPORTED_LOCATION)
-  if(HYPHA_FFI_LIBRARY)
-    get_filename_component(HYPHA_FFI_LIBRARY_DIR "${HYPHA_FFI_LIBRARY}" DIRECTORY)
-    set_target_properties(ekf_localization_node PROPERTIES INSTALL_RPATH "${HYPHA_FFI_LIBRARY_DIR}")
-  endif()
-endif()
 
 install(TARGETS ekf_localization_node RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}")
 install(DIRECTORY config/ DESTINATION "${CMAKE_INSTALL_DATADIR}/hypha-ports/robot_localization")

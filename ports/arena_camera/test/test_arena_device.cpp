@@ -22,7 +22,7 @@ using fake_arena::Settings;
 // The parameters of a file with no keys: upstream's defaults.
 arena_camera::CameraParameter defaults()
 {
-    return {"arena_camera", "", 5.0, "", {}, {}, {}, {}, {}, true, true, 1000ms};
+    return {"arena_camera", "", 5.0, "", {}, {}, {}, {}, {}, true, true, 1000ms, 5s};
 }
 
 double secondsSince(std::chrono::steady_clock::time_point start)

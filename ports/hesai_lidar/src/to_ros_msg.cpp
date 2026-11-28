@@ -34,6 +34,7 @@
 #include <cstddef>
 #include <cstring>
 #include <limits>
+#include <span>
 
 HYPHA_LOG_MODULE_INIT("hesai_ros_driver_node")
 
@@ -60,12 +61,13 @@ static_assert(sizeof(CloudPoint) == 26);
 
 namespace hesai_lidar {
 
-sensor_msgs::PointCloud2 ToRosMsg(const LidarDecodedFrame<LidarPointXYZIRT>& frame, const std::string& frame_id)
+// hypha port: the cloud's fields (CloudHead) and its points (WriteCloudPoints) apart, so that the
+// points are written once, into the slot of the publisher (PublishRosMsg).
+sensor_msgs::PointCloud2 CloudHead(const LidarDecodedFrame<LidarPointXYZIRT>& frame, const std::string& frame_id)
 {
   sensor_msgs::PointCloud2 ros_msg;
   uint32_t points_number = (frame.fParam.IsMultiFrameFrequency() == 0) ? frame.points_num : frame.multi_points_num;
   uint32_t packet_number = (frame.fParam.IsMultiFrameFrequency() == 0) ? frame.packet_num : frame.multi_packet_num;
-  LidarPointXYZIRT *pPoints = (frame.fParam.IsMultiFrameFrequency() == 0) ? frame.points : frame.multi_points;
   int frame_index = (frame.fParam.IsMultiFrameFrequency() == 0) ? frame.frame_index : frame.multi_frame_index;
   double frame_start_timestamp = (frame.fParam.IsMultiFrameFrequency() == 0) ? frame.frame_start_timestamp : frame.multi_frame_start_timestamp;
   double frame_end_timestamp = (frame.fParam.IsMultiFrameFrequency() == 0) ? frame.frame_end_timestamp : frame.multi_frame_end_timestamp;
@@ -85,8 +87,21 @@ sensor_msgs::PointCloud2 ToRosMsg(const LidarDecodedFrame<LidarPointXYZIRT>& fra
   ros_msg.point_step = sizeof(CloudPoint);
   ros_msg.row_step = ros_msg.width * ros_msg.point_step;
   ros_msg.is_dense = false;
-  ros_msg.data.resize(points_number * ros_msg.point_step);
+  HYPHA_LOG_INFO("{} frame:{} points:{} packet:{} start time:{:f} end time:{:f}", prefix, frame_index, points_number, packet_number, frame_start_timestamp, frame_end_timestamp);
+  int64_t sec = static_cast<int64_t>(frame_start_timestamp);  
+  if (sec <= std::numeric_limits<int32_t>::max()) {
+    ros_msg.header.stamp = hypha::toRosTime(hypha::Time::fromSeconds(frame_start_timestamp));
+  } else {
+    HYPHA_LOG_WARN("ros1 does not support timestamps greater than 19 January 2038 03:14:07 (now {:f})", frame_start_timestamp);
+  }
+  ros_msg.header.frame_id = frame_id;
+  return ros_msg;
+}
 
+void WriteCloudPoints(const LidarDecodedFrame<LidarPointXYZIRT>& frame, std::span<std::byte> data)
+{
+  uint32_t points_number = (frame.fParam.IsMultiFrameFrequency() == 0) ? frame.points_num : frame.multi_points_num;
+  LidarPointXYZIRT *pPoints = (frame.fParam.IsMultiFrameFrequency() == 0) ? frame.points : frame.multi_points;
   for (size_t i = 0; i < points_number; i++)
   {
     LidarPointXYZIRT point = pPoints[i];
@@ -97,17 +112,32 @@ sensor_msgs::PointCloud2 ToRosMsg(const LidarDecodedFrame<LidarPointXYZIRT>& fra
     ros_point.intensity = point.intensity;
     ros_point.ring = point.ring;
     ros_point.timestamp = point.timestamp;
-    std::memcpy(&ros_msg.data[i * ros_msg.point_step], &ros_point, sizeof(CloudPoint));
+    std::memcpy(&data[i * sizeof(CloudPoint)], &ros_point, sizeof(CloudPoint));
   }
-  HYPHA_LOG_INFO("{} frame:{} points:{} packet:{} start time:{:f} end time:{:f}", prefix, frame_index, points_number, packet_number, frame_start_timestamp, frame_end_timestamp);
-  int64_t sec = static_cast<int64_t>(frame_start_timestamp);  
-  if (sec <= std::numeric_limits<int32_t>::max()) {
-    ros_msg.header.stamp = hypha::toRosTime(hypha::Time::fromSeconds(frame_start_timestamp));
-  } else {
-    HYPHA_LOG_WARN("ros1 does not support timestamps greater than 19 January 2038 03:14:07 (now {:f})", frame_start_timestamp);
-  }
-  ros_msg.header.frame_id = frame_id;
+}
+
+sensor_msgs::PointCloud2 ToRosMsg(const LidarDecodedFrame<LidarPointXYZIRT>& frame, const std::string& frame_id)
+{
+  sensor_msgs::PointCloud2 ros_msg = CloudHead(frame, frame_id);
+  ros_msg.data.resize(ros_msg.width * ros_msg.point_step);
+  WriteCloudPoints(frame, std::as_writable_bytes(std::span(ros_msg.data)));
   return ros_msg;
+}
+
+bool PublishRosMsg(hypha::Publisher<sensor_msgs::PointCloud2>& publisher,
+                   const LidarDecodedFrame<LidarPointXYZIRT>& frame, const std::string& frame_id)
+{
+  sensor_msgs::PointCloud2 head = CloudHead(frame, frame_id);
+  const size_t bytes = static_cast<size_t>(head.width) * head.point_step;
+  auto loan = publisher.loan(std::move(head), bytes);
+  if (!loan) {
+    return false;
+  }
+  WriteCloudPoints(frame, loan->data());
+  if (!publisher.publish(std::move(*loan))) {
+    HYPHA_LOG_WARN_THROTTLE(1.0, "{} not sent: {}", publisher.topic(), publisher.lastPublishStatus().name());
+  }
+  return true;
 }
 
 hesai_ros_driver::UdpPacket ToRosMsg(const UdpPacket& ros_msg, double timestamp) {

@@ -26,6 +26,8 @@ struct CameraParameter
     bool exposure_auto, gain_auto;
     // How long one image is waited for before the grab counts as failed.
     std::chrono::milliseconds grab_timeout;
+    // How long the service set_brightness searches (exposure_search_timeout of upstream, 5 s).
+    std::chrono::duration<double> exposure_search_timeout;
 };
 
 /// Reads and checks the parameters.

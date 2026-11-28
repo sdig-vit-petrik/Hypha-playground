@@ -17,6 +17,8 @@
 #include <sensor_msgs/point_cloud2_iterator.hpp>
 
 #include <cfloat>
+#include <cstring>
+#include <stdexcept>
 #include <cstdint>
 #include <limits>
 #include <string>
@@ -37,12 +39,12 @@ void FasterVoxelGridDownsampleFilter::set_voxel_size(
 }
 
 ValidationResult FasterVoxelGridDownsampleFilter::filter(
-  const PointCloud2ConstPtr & input, PointCloud2 & output)
+  const PointCloud2ConstPtr & input, PointCloud2 & output, std::span<std::byte> data)
 {
   // Compute the voxel-space bounds of all valid points.
   Eigen::Vector3i min_voxel, max_voxel;
   if (!get_min_max_voxel(input, min_voxel, max_voxel)) {
-    output = *input;
+    output = hypha::toMessage(*input);  // hypha port: the copy of a view
     return {
       false,
       "Voxel size is too small for the input dataset. Integer indices would overflow.",
@@ -54,13 +56,19 @@ ValidationResult FasterVoxelGridDownsampleFilter::filter(
   try {
     voxel_centroid_map = calc_centroids_each_voxel(input, max_voxel, min_voxel);
   } catch (const std::exception & e) {
-    output = *input;
+    output = hypha::toMessage(*input);  // hypha port: the copy of a view
     return {false, std::string("Failed to calculate centroids. Exception: ") + e.what()};
   }
 
   // Prepare output metadata and storage.
   output.row_step = voxel_centroid_map.size() * input->point_step;
-  output.data.resize(output.row_step);
+  // hypha port: a loan's bytes hold the points; else the message does.
+  if (!data.empty() && data.size() < output.row_step) {
+    return {false, "The output buffer is smaller than the filtered cloud."};
+  }
+  if (data.empty()) {
+    output.data.resize(output.row_step);
+  }
   output.width = voxel_centroid_map.size();
   output.fields = input->fields;
   output.is_dense = true;  // we filter out invalid points
@@ -71,10 +79,10 @@ ValidationResult FasterVoxelGridDownsampleFilter::filter(
 
   // Serialize centroids into the output PointCloud2 buffer.
   try {
-    copy_centroids_to_output(voxel_centroid_map, output);
+    copy_centroids_to_output(voxel_centroid_map, output, data);
     return {true, ""};
   } catch (const std::exception & e) {
-    output = *input;
+    output = hypha::toMessage(*input);  // hypha port: the copy of a view
     return {false, std::string("Failed to copy centroids to output. Exception: ") + e.what()};
   }
 }
@@ -159,8 +167,36 @@ FasterVoxelGridDownsampleFilter::calc_centroids_each_voxel(
 }
 
 void FasterVoxelGridDownsampleFilter::copy_centroids_to_output(
-  const std::unordered_map<uint32_t, Centroid> & voxel_centroid_map, PointCloud2 & output)
+  const std::unordered_map<uint32_t, Centroid> & voxel_centroid_map, PointCloud2 & output,
+  std::span<std::byte> data)
 {
+  // hypha port: into a loan's bytes, at the offsets the iterators below would write.
+  if (!data.empty()) {
+    const auto offset_of = [&output](const std::string & name) {
+      for (const auto & field : output.fields) {
+        if (field.name == name) {
+          return static_cast<size_t>(field.offset);
+        }
+      }
+      throw std::runtime_error("Field " + name + " does not exist");
+    };
+    const size_t x = offset_of("x");
+    const size_t y = offset_of("y");
+    const size_t z = offset_of("z");
+    const size_t intensity = offset_of("intensity");
+    size_t point = 0;
+    for (const auto & pair : voxel_centroid_map) {
+      Eigen::Vector4f centroid = pair.second.calc_centroid();
+      const uint8_t value = static_cast<uint8_t>(centroid[3]);
+      std::memcpy(&data[point + x], &centroid[0], sizeof(float));
+      std::memcpy(&data[point + y], &centroid[1], sizeof(float));
+      std::memcpy(&data[point + z], &centroid[2], sizeof(float));
+      std::memcpy(&data[point + intensity], &value, sizeof(value));
+      point += output.point_step;
+    }
+    return;
+  }
+
   sensor_msgs::PointCloud2Iterator<float> output_x(output, "x");
   sensor_msgs::PointCloud2Iterator<float> output_y(output, "y");
   sensor_msgs::PointCloud2Iterator<float> output_z(output, "z");

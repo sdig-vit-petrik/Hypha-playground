@@ -1,7 +1,7 @@
 # map_server: a hypha port of ros-planning/navigation map_server (noetic-devel, package
 # version 1.17.3). The node loads a map (yaml + image) named by the TOML key map_file and
-# publishes it latched on /map and /map_metadata; static_map and change_map are request and
-# reply topic pairs. Built against an installed Hypha SDK:
+# publishes it latched on /map and /map_metadata; static_map and change_map are
+# services. Built against an installed Hypha SDK:
 #
 #   cmake -S ports/map_server -B build/map_server -DCMAKE_PREFIX_PATH=<prefix>
 #   cmake --build build/map_server && ctest --test-dir build/map_server
@@ -34,21 +34,12 @@ target_link_libraries(map_server_image_loader PUBLIC
   hypha::sdk map_server_msgs ${BULLET_LIBRARIES} ${SDL_LIBRARY} ${SDL_IMAGE_LIBRARIES})
 target_compile_features(map_server_image_loader PRIVATE cxx_std_23)
 
-add_executable(map_server src/main.cpp)
+hypha_add_node(map_server src/main.cpp)
 target_link_libraries(map_server PRIVATE
   map_server_image_loader hypha::sdk map_server_msgs yaml-cpp::yaml-cpp Boost::filesystem)
 target_compile_definitions(map_server PRIVATE HAVE_YAMLCPP_GT_0_5_0)
 target_compile_features(map_server PRIVATE cxx_std_23)
 target_compile_options(map_server PRIVATE -Wall -Wextra -Wpedantic)
-
-# The SDK is a shared library, so an installed binary has to find it.
-if(TARGET hypha::ffi)
-  get_target_property(HYPHA_FFI_LIBRARY hypha::ffi IMPORTED_LOCATION)
-  if(HYPHA_FFI_LIBRARY)
-    get_filename_component(HYPHA_FFI_LIBRARY_DIR "${HYPHA_FFI_LIBRARY}" DIRECTORY)
-    set_target_properties(map_server PROPERTIES INSTALL_RPATH "${HYPHA_FFI_LIBRARY_DIR}")
-  endif()
-endif()
 
 install(TARGETS map_server RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}")
 install(DIRECTORY config/ DESTINATION "${CMAKE_INSTALL_DATADIR}/hypha-ports/map_server")
@@ -86,5 +77,6 @@ target_link_libraries(map_server_rtest PRIVATE
 target_compile_features(map_server_rtest PRIVATE cxx_std_23)
 target_compile_definitions(map_server_rtest PRIVATE HAVE_YAMLCPP_GT_0_5_0
   MAP_SERVER_TEST_CONFIG="${CMAKE_CURRENT_SOURCE_DIR}/test/map_server_test.toml"
-  MAP_SERVER_TEST_DIR="${CMAKE_CURRENT_BINARY_DIR}/test")
+  MAP_SERVER_TEST_DIR="${CMAKE_CURRENT_BINARY_DIR}/test"
+  MAP_SERVER_HYPHA_TOOL="$<TARGET_FILE:hypha::hypha>")
 hypha_add_test(map_server_rtest)

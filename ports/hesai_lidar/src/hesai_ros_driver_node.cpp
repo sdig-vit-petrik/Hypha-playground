@@ -172,9 +172,14 @@ class HesaiDriverNode final : public hypha::ApplicationNode
     }
 
     // Used to publish point clouds through 'points'
+    // hypha port: the cloud is written once, into the slot of the publisher, and published from
+    // the SDK's thread, which alone publishes clouds; a slot refused sends it as a message.
     void onPointCloud(const LidarDecodedFrame<LidarPointXYZIRT>& msg)
     {
-        this->handOver(hesai_lidar::ToRosMsg(msg, this->frame_id_));
+        hypha::Publisher<sensor_msgs::PointCloud2>& publisher = this->output<sensor_msgs::PointCloud2>();
+        if (!hesai_lidar::PublishRosMsg(publisher, msg, this->frame_id_)) {
+            this->send(hesai_lidar::ToRosMsg(msg, this->frame_id_));
+        }
     }
 
     // Used to publish the imu packet through 'imu'
