@@ -178,28 +178,16 @@ TEST_F(NodeTest, NothingIsGrabbedWhileNobodyListens)
 
 TEST_F(NodeTest, TheCalibrationIsTheCameraInfo)
 {
-    writeFile("front_camera.yaml", R"(image_width: 800
-image_height: 600
-camera_name: front
-camera_matrix:
-  rows: 3
-  cols: 3
-  data: [500.0, 0.0, 320.0, 0.0, 501.0, 240.0, 0.0, 0.0, 1.0]
-distortion_model: plumb_bob
-distortion_coefficients:
-  rows: 1
-  cols: 5
-  data: [0.1, -0.2, 0.001, 0.002, 0.3]
-rectification_matrix:
-  rows: 3
-  cols: 3
-  data: [1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0]
-projection_matrix:
-  rows: 3
-  cols: 4
-  data: [500.0, 0.0, 320.0, 0.0, 0.0, 501.0, 240.0, 0.0, 0.0, 0.0, 1.0, 0.0]
+    writeFile("front_camera.toml", R"(image_width = 800
+image_height = 600
+camera_name = "front"
+distortion_model = "plumb_bob"
+distortion_coefficients = [0.1, -0.2, 0.001, 0.002, 0.3]
+camera_matrix = [500.0, 0.0, 320.0, 0.0, 501.0, 240.0, 0.0, 0.0, 1.0]
+rectification_matrix = [1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0]
+projection_matrix = [500.0, 0.0, 320.0, 0.0, 0.0, 501.0, 240.0, 0.0, 0.0, 0.0, 1.0, 0.0]
 )");
-    this->join("camera_frame = \"front\"\ncamera_info_url = \"front_camera.yaml\"\n");
+    this->join("camera_frame = \"front\"\ncamera_info_url = \"front_camera.toml\"\n");
     this->listen();
     this->start();
     ASSERT_TRUE(this->pumpUntil(3.0, [this] { return this->received.infos.size() >= 3; }));

@@ -31,19 +31,10 @@ target_compile_features(velodyne_input PRIVATE cxx_std_23)
 target_compile_options(velodyne_input PRIVATE -Wall -Wextra -Wpedantic)
 
 # build the driver node
-add_executable(velodyne_node src/driver/velodyne_node.cc src/driver/driver.cc)
+hypha_add_node(velodyne_node src/driver/velodyne_node.cc src/driver/driver.cc)
 target_link_libraries(velodyne_node PRIVATE velodyne_input)
 target_compile_features(velodyne_node PRIVATE cxx_std_23)
 target_compile_options(velodyne_node PRIVATE -Wall -Wextra -Wpedantic)
-
-# The SDK is a shared library, so an installed binary has to find it.
-if(TARGET hypha::ffi)
-  get_target_property(HYPHA_FFI_LIBRARY hypha::ffi IMPORTED_LOCATION)
-  if(HYPHA_FFI_LIBRARY)
-    get_filename_component(HYPHA_FFI_LIBRARY_DIR "${HYPHA_FFI_LIBRARY}" DIRECTORY)
-    set_target_properties(velodyne_node PROPERTIES INSTALL_RPATH "${HYPHA_FFI_LIBRARY_DIR}")
-  endif()
-endif()
 
 install(TARGETS velodyne_node RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}")
 install(DIRECTORY config/ DESTINATION "${CMAKE_INSTALL_DATADIR}/hypha-ports/velodyne_driver")

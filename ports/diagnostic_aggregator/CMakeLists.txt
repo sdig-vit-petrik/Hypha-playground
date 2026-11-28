@@ -26,19 +26,10 @@ target_link_libraries(diagnostic_aggregator PUBLIC hypha::sdk Boost::regex)
 target_compile_features(diagnostic_aggregator PUBLIC cxx_std_23)
 target_compile_options(diagnostic_aggregator PRIVATE -Wall -Wextra -Wpedantic)
 
-add_executable(aggregator_node src/aggregator_node.cpp)
+hypha_add_node(aggregator_node src/aggregator_node.cpp)
 target_link_libraries(aggregator_node PRIVATE diagnostic_aggregator)
 target_compile_features(aggregator_node PRIVATE cxx_std_23)
 target_compile_options(aggregator_node PRIVATE -Wall -Wextra -Wpedantic)
-
-# The SDK is a shared library, so an installed binary has to find it.
-if(TARGET hypha::ffi)
-  get_target_property(HYPHA_FFI_LIBRARY hypha::ffi IMPORTED_LOCATION)
-  if(HYPHA_FFI_LIBRARY)
-    get_filename_component(HYPHA_FFI_LIBRARY_DIR "${HYPHA_FFI_LIBRARY}" DIRECTORY)
-    set_target_properties(aggregator_node PROPERTIES INSTALL_RPATH "${HYPHA_FFI_LIBRARY_DIR}")
-  endif()
-endif()
 
 install(TARGETS aggregator_node RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}")
 install(DIRECTORY config/ DESTINATION "${CMAKE_INSTALL_DATADIR}/hypha-ports/diagnostic_aggregator")

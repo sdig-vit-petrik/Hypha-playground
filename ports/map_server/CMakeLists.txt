@@ -34,21 +34,12 @@ target_link_libraries(map_server_image_loader PUBLIC
   hypha::sdk map_server_msgs ${BULLET_LIBRARIES} ${SDL_LIBRARY} ${SDL_IMAGE_LIBRARIES})
 target_compile_features(map_server_image_loader PRIVATE cxx_std_23)
 
-add_executable(map_server src/main.cpp)
+hypha_add_node(map_server src/main.cpp)
 target_link_libraries(map_server PRIVATE
   map_server_image_loader hypha::sdk map_server_msgs yaml-cpp::yaml-cpp Boost::filesystem)
 target_compile_definitions(map_server PRIVATE HAVE_YAMLCPP_GT_0_5_0)
 target_compile_features(map_server PRIVATE cxx_std_23)
 target_compile_options(map_server PRIVATE -Wall -Wextra -Wpedantic)
-
-# The SDK is a shared library, so an installed binary has to find it.
-if(TARGET hypha::ffi)
-  get_target_property(HYPHA_FFI_LIBRARY hypha::ffi IMPORTED_LOCATION)
-  if(HYPHA_FFI_LIBRARY)
-    get_filename_component(HYPHA_FFI_LIBRARY_DIR "${HYPHA_FFI_LIBRARY}" DIRECTORY)
-    set_target_properties(map_server PROPERTIES INSTALL_RPATH "${HYPHA_FFI_LIBRARY_DIR}")
-  endif()
-endif()
 
 install(TARGETS map_server RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}")
 install(DIRECTORY config/ DESTINATION "${CMAKE_INSTALL_DATADIR}/hypha-ports/map_server")

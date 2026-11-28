@@ -48,18 +48,9 @@ add_library(control_host_lib STATIC src/control_host.cpp)
 target_link_libraries(control_host_lib PUBLIC mrs_controllers control_host_msgs)
 target_compile_options(control_host_lib PRIVATE -Wall -Wextra -Wpedantic)
 
-add_executable(control_host src/control_host_main.cpp)
+hypha_add_node(control_host src/control_host_main.cpp)
 target_link_libraries(control_host PRIVATE control_host_lib)
 target_compile_options(control_host PRIVATE -Wall -Wextra -Wpedantic)
-
-# The SDK is a shared library, so an installed binary has to find it.
-if(TARGET hypha::ffi)
-  get_target_property(HYPHA_FFI_LIBRARY hypha::ffi IMPORTED_LOCATION)
-  if(HYPHA_FFI_LIBRARY)
-    get_filename_component(HYPHA_FFI_LIBRARY_DIR "${HYPHA_FFI_LIBRARY}" DIRECTORY)
-    set_target_properties(control_host PROPERTIES INSTALL_RPATH "${HYPHA_FFI_LIBRARY_DIR}")
-  endif()
-endif()
 
 install(TARGETS control_host RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}")
 install(DIRECTORY config/ DESTINATION "${CMAKE_INSTALL_DATADIR}/hypha-ports/mrs_controllers")

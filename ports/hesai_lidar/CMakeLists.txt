@@ -44,15 +44,10 @@ target_include_directories(hesai_driver_lib PUBLIC inc)
 target_link_libraries(hesai_driver_lib PUBLIC hypha::sdk hesai_ros_driver hesai_sdk_lib)
 target_compile_features(hesai_driver_lib PUBLIC cxx_std_23)
 
-add_executable(hesai_ros_driver_node src/hesai_ros_driver_node.cpp)
+hypha_add_node(hesai_ros_driver_node src/hesai_ros_driver_node.cpp)
 target_include_directories(hesai_ros_driver_node PRIVATE "${CMAKE_CURRENT_BINARY_DIR}")
 target_link_libraries(hesai_ros_driver_node PRIVATE hesai_driver_lib Threads::Threads)
 target_compile_options(hesai_ros_driver_node PRIVATE -Wall -Wextra -Wpedantic)
-
-# The SDK is a shared library, so an installed binary has to find it.
-get_target_property(HYPHA_FFI_LIBRARY hypha::ffi IMPORTED_LOCATION)
-get_filename_component(HYPHA_FFI_LIBRARY_DIR "${HYPHA_FFI_LIBRARY}" DIRECTORY)
-set_target_properties(hesai_ros_driver_node PROPERTIES INSTALL_RPATH "${HYPHA_FFI_LIBRARY_DIR}")
 
 install(TARGETS hesai_ros_driver_node RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}")
 install(DIRECTORY config/ DESTINATION "${CMAKE_INSTALL_DATADIR}/hypha-ports/hesai_lidar")

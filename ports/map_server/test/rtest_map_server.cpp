@@ -251,9 +251,9 @@ TEST_F(MapClientTest, change_map_from_the_shell)
     ASSERT_TRUE(this->pumpUntil([this] { return this->map != nullptr; }));
     this->map.reset();
     const ToolRun change =
-        this->tool("call /change_map 'map_url: \"" + std::string(MAP_SERVER_TEST_DIR) + "/testmap2.yaml\"'");
+        this->tool("call /change_map 'map_url = \"" + std::string(MAP_SERVER_TEST_DIR) + "/testmap2.yaml\"'");
     EXPECT_EQ(change.code, 0) << change.out;
-    EXPECT_NE(change.out.find("result: 0"), std::string::npos) << change.out;
+    EXPECT_NE(change.out.find("result = 0"), std::string::npos) << change.out;
     ASSERT_TRUE(this->pumpUntil([this] { return this->map != nullptr; }));
     EXPECT_EQ(tmap2::g_valid_image_width, this->map->info.width);
 

@@ -11,20 +11,11 @@ include(GNUInstallDirs)
 find_package(hypha CONFIG REQUIRED)
 find_package(GTest REQUIRED)
 
-add_executable(hello_cycle src/hello_cycle.cpp)
+hypha_add_node(hello_cycle src/hello_cycle.cpp)
 target_include_directories(hello_cycle PRIVATE inc)
 target_link_libraries(hello_cycle PRIVATE hypha::sdk)
 target_compile_features(hello_cycle PRIVATE cxx_std_23)
 target_compile_options(hello_cycle PRIVATE -Wall -Wextra -Wpedantic)
-
-# The SDK is a shared library, so an installed binary has to find it.
-if(TARGET hypha::ffi)
-  get_target_property(HYPHA_FFI_LIBRARY hypha::ffi IMPORTED_LOCATION)
-  if(HYPHA_FFI_LIBRARY)
-    get_filename_component(HYPHA_FFI_LIBRARY_DIR "${HYPHA_FFI_LIBRARY}" DIRECTORY)
-    set_target_properties(hello_cycle PROPERTIES INSTALL_RPATH "${HYPHA_FFI_LIBRARY_DIR}")
-  endif()
-endif()
 
 install(TARGETS hello_cycle RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}")
 install(DIRECTORY config/ DESTINATION "${CMAKE_INSTALL_DATADIR}/hypha-ports/hello_cycle")

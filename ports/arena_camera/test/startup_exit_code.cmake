@@ -27,12 +27,12 @@ file(REMOVE "${parameter_file}")
 file(READ "${CONFIG}" parameters)
 
 # A complete calibration file, but for a camera matrix of 8 numbers.
-set(calibration_file "${WORK_DIR}/${node_name}_${CASE}_calibration.yaml")
-file(WRITE "${calibration_file}" "image_width: 8\nimage_height: 8\ndistortion_model: plumb_bob\n")
-file(APPEND "${calibration_file}" "camera_matrix:\n  rows: 3\n  cols: 3\n  data: [1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 1.0]\n")
-file(APPEND "${calibration_file}" "distortion_coefficients:\n  rows: 1\n  cols: 5\n  data: [0.0, 0.0, 0.0, 0.0, 0.0]\n")
-file(APPEND "${calibration_file}" "rectification_matrix:\n  rows: 3\n  cols: 3\n  data: [1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0]\n")
-file(APPEND "${calibration_file}" "projection_matrix:\n  rows: 3\n  cols: 4\n  data: [1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0]\n")
+set(calibration_file "${WORK_DIR}/${node_name}_${CASE}_calibration.toml")
+file(WRITE "${calibration_file}" "image_width = 8\nimage_height = 8\ndistortion_model = \"plumb_bob\"\n")
+file(APPEND "${calibration_file}" "camera_matrix = [1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 1.0]\n")
+file(APPEND "${calibration_file}" "distortion_coefficients = [0.0, 0.0, 0.0, 0.0, 0.0]\n")
+file(APPEND "${calibration_file}" "rectification_matrix = [1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0]\n")
+file(APPEND "${calibration_file}" "projection_matrix = [1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0]\n")
 
 set(extra "")
 set(arguments "${parameter_file}")

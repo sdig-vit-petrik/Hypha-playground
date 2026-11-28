@@ -46,18 +46,9 @@ add_library(tracker_host_lib STATIC src/tracker_host.cpp)
 target_link_libraries(tracker_host_lib PUBLIC mrs_trackers tracker_host_msgs)
 target_compile_options(tracker_host_lib PRIVATE -Wall -Wextra -Wpedantic)
 
-add_executable(tracker_host src/tracker_host_main.cpp)
+hypha_add_node(tracker_host src/tracker_host_main.cpp)
 target_link_libraries(tracker_host PRIVATE tracker_host_lib)
 target_compile_options(tracker_host PRIVATE -Wall -Wextra -Wpedantic)
-
-# The SDK is a shared library, so an installed binary has to find it.
-if(TARGET hypha::ffi)
-  get_target_property(HYPHA_FFI_LIBRARY hypha::ffi IMPORTED_LOCATION)
-  if(HYPHA_FFI_LIBRARY)
-    get_filename_component(HYPHA_FFI_LIBRARY_DIR "${HYPHA_FFI_LIBRARY}" DIRECTORY)
-    set_target_properties(tracker_host PROPERTIES INSTALL_RPATH "${HYPHA_FFI_LIBRARY_DIR}")
-  endif()
-endif()
 
 install(TARGETS tracker_host RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}")
 install(DIRECTORY config/ DESTINATION "${CMAKE_INSTALL_DATADIR}/hypha-ports/mrs_trackers")

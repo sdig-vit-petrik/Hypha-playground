@@ -146,35 +146,23 @@ TEST(CameraParameter, AValueOutOfItsRangeIsRefused)
 
 namespace {
 
-// What camera_calibration writes (ROS 1 and ROS 2): the camera info file that camera_info_url names.
-const char* const kCalibration = R"(image_width: 640
-image_height: 480
-camera_name: front
-camera_matrix:
-  rows: 3
-  cols: 3
-  data: [500.0, 0.0, 320.0, 0.0, 501.0, 240.0, 0.0, 0.0, 1.0]
-distortion_model: plumb_bob
-distortion_coefficients:
-  rows: 1
-  cols: 5
-  data: [0.1, -0.2, 0.001, 0.002, 0.3]
-rectification_matrix:
-  rows: 3
-  cols: 3
-  data: [1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0]
-projection_matrix:
-  rows: 3
-  cols: 4
-  data: [500.0, 0.0, 320.0, 0.0, 0.0, 501.0, 240.0, 0.0, 0.0, 0.0, 1.0, 0.0]
+// The camera info file that camera_info_url names (TOML, read by hypha::readCameraInfo).
+const char* const kCalibration = R"(image_width = 640
+image_height = 480
+camera_name = "front"
+distortion_model = "plumb_bob"
+distortion_coefficients = [0.1, -0.2, 0.001, 0.002, 0.3]
+camera_matrix = [500.0, 0.0, 320.0, 0.0, 501.0, 240.0, 0.0, 0.0, 1.0]
+rectification_matrix = [1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0]
+projection_matrix = [500.0, 0.0, 320.0, 0.0, 0.0, 501.0, 240.0, 0.0, 0.0, 0.0, 1.0, 0.0]
 )";
 
-// The calibration that a parameter file with camera_info_url = "front.yaml" gives, the file being @p yaml
+// The calibration that a parameter file with camera_info_url = "front.toml" gives, the file being @p toml
 // beside it (a relative name is read from the directory of the parameter file).
-std::optional<arena_camera::Calibration> calibrationOf(const std::string& yaml)
+std::optional<arena_camera::Calibration> calibrationOf(const std::string& toml)
 {
-    writeFile("front.yaml", yaml);
-    const hypha::ConfigContext context(writeConfig("calibration", "camera_info_url = \"front.yaml\"\n"));
+    writeFile("front.toml", toml);
+    const hypha::ConfigContext context(writeConfig("calibration", "camera_info_url = \"front.toml\"\n"));
     return readCalibration();
 }
 
@@ -216,19 +204,16 @@ TEST(Calibration, TheFileIsTheCameraInfoOfRos)
 TEST(Calibration, AMatrixOfTheWrongSizeIsRefused)
 {
     const std::string text = kCalibration;
-    EXPECT_THROW(calibrationOf(withReplaced(text, "rows: 3\n  cols: 3\n  data: [500.0", "rows: 4\n  cols: 3\n  data: [500.0")),
-                 hypha::ConfigError);
     EXPECT_THROW(calibrationOf(withReplaced(text, "[500.0, 0.0, 320.0, 0.0, 501.0", "[500.0, 0.0, 320.0, 501.0")),
                  hypha::ConfigError);
-    EXPECT_THROW(calibrationOf(withReplaced(text, "cols: 5", "cols: 8")), hypha::ConfigError);
-    EXPECT_THROW(calibrationOf(withReplaced(text, "image_width: 640", "image_width: 0")), hypha::ConfigError);
+    EXPECT_THROW(calibrationOf(withReplaced(text, "image_width = 640", "image_width = 0")), hypha::ConfigError);
 }
 
 TEST(Calibration, AMissingFieldIsRefused)
 {
     const std::string text = kCalibration;
-    EXPECT_THROW(calibrationOf(withReplaced(text, "distortion_model: plumb_bob\n", "")), hypha::ConfigError);
-    EXPECT_THROW(calibrationOf(withReplaced(text, "image_height: 480\n", "")), hypha::ConfigError);
+    EXPECT_THROW(calibrationOf(withReplaced(text, "distortion_model = \"plumb_bob\"\n", "")), hypha::ConfigError);
+    EXPECT_THROW(calibrationOf(withReplaced(text, "image_height = 480\n", "")), hypha::ConfigError);
 }
 
 // camera_info_manager goes on uncalibrated when the file is not there yet: set_camera_info creates it.

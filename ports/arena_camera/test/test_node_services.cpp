@@ -423,22 +423,22 @@ TEST_F(ServicesTest, TheOperatorCallsTheSettersFromTheShell)
     this->listen();
     ASSERT_TRUE(this->pumpUntil(3.0, [this] { return this->images >= 3; }));
 
-    const ToolRun exposure = this->tool(std::string("call ") + kNode + "/set_exposure '{target_exposure: 20000}'");
+    const ToolRun exposure = this->tool(std::string("call ") + kNode + "/set_exposure 'target_exposure = 20000'");
     EXPECT_EQ(exposure.code, 0) << exposure.out;
-    EXPECT_NE(exposure.out.find("reached_exposure: 20000"), std::string::npos) << exposure.out;
-    EXPECT_NE(exposure.out.find("success: true"), std::string::npos) << exposure.out;
+    EXPECT_NE(exposure.out.find("reached_exposure = 20000"), std::string::npos) << exposure.out;
+    EXPECT_NE(exposure.out.find("success = true"), std::string::npos) << exposure.out;
     EXPECT_TRUE(contains(Camera::instance().writes(), "ExposureTime=20000"));
 
-    const ToolRun gain = this->tool(std::string("call ") + kNode + "/set_gain 'target_gain: 0.5'");
+    const ToolRun gain = this->tool(std::string("call ") + kNode + "/set_gain 'target_gain = 0.5'");
     EXPECT_EQ(gain.code, 0) << gain.out;
-    EXPECT_NE(gain.out.find("reached_gain: 24"), std::string::npos) << gain.out;
+    EXPECT_NE(gain.out.find("reached_gain = 24"), std::string::npos) << gain.out;
 
-    const ToolRun asleep = this->tool(std::string("call ") + kNode + "/set_sleeping 'set_sleeping: true'");
+    const ToolRun asleep = this->tool(std::string("call ") + kNode + "/set_sleeping 'set_sleeping = true'");
     EXPECT_EQ(asleep.code, 0) << asleep.out;
-    EXPECT_NE(asleep.out.find("success: true"), std::string::npos) << asleep.out;
+    EXPECT_NE(asleep.out.find("success = true"), std::string::npos) << asleep.out;
 
     // A request that does not fit the type is the tool's failure and names the field.
-    const ToolRun refused = this->tool(std::string("call ") + kNode + "/set_exposure 'target_exposure: fast'");
+    const ToolRun refused = this->tool(std::string("call ") + kNode + "/set_exposure 'target_exposure = \"fast\"'");
     EXPECT_EQ(refused.code, 1) << refused.out;
     EXPECT_NE(refused.out.find("target_exposure"), std::string::npos) << refused.out;
 }
@@ -448,7 +448,7 @@ TEST_F(ServicesTest, TheOperatorIsRefusedWhileTheCameraIsNotThere)
     Camera::instance().unplug();
     this->start();
     this->pump(0.3);
-    const ToolRun exposure = this->tool(std::string("call ") + kNode + "/set_exposure '{target_exposure: 20000}'");
+    const ToolRun exposure = this->tool(std::string("call ") + kNode + "/set_exposure 'target_exposure = 20000'");
     EXPECT_EQ(exposure.code, 2) << exposure.out;  // refused
     EXPECT_NE(exposure.out.find("not ready"), std::string::npos) << exposure.out;
 }

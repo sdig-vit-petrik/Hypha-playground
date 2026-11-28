@@ -34,19 +34,10 @@ target_link_libraries(voxel_grid_downsample_node PUBLIC voxel_grid_downsample_fi
 target_compile_features(voxel_grid_downsample_node PUBLIC cxx_std_23)
 target_compile_options(voxel_grid_downsample_node PRIVATE -Wall -Wextra -Wpedantic)
 
-add_executable(autoware_voxel_downsample src/autoware_voxel_downsample.cpp)
+hypha_add_node(autoware_voxel_downsample src/autoware_voxel_downsample.cpp)
 target_link_libraries(autoware_voxel_downsample PRIVATE voxel_grid_downsample_node)
 target_compile_features(autoware_voxel_downsample PRIVATE cxx_std_23)
 target_compile_options(autoware_voxel_downsample PRIVATE -Wall -Wextra -Wpedantic)
-
-# The SDK is a shared library, so an installed binary has to find it.
-if(TARGET hypha::ffi)
-  get_target_property(HYPHA_FFI_LIBRARY hypha::ffi IMPORTED_LOCATION)
-  if(HYPHA_FFI_LIBRARY)
-    get_filename_component(HYPHA_FFI_LIBRARY_DIR "${HYPHA_FFI_LIBRARY}" DIRECTORY)
-    set_target_properties(autoware_voxel_downsample PROPERTIES INSTALL_RPATH "${HYPHA_FFI_LIBRARY_DIR}")
-  endif()
-endif()
 
 install(TARGETS autoware_voxel_downsample RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}")
 install(DIRECTORY config/ DESTINATION "${CMAKE_INSTALL_DATADIR}/hypha-ports/autoware_voxel_downsample")

@@ -92,28 +92,6 @@ sensor_msgs::CameraInfo uncalibratedCameraInfo(const std::string& frame_id, uint
     return cam_info_msg;
 }
 
-namespace {
-
-// The numbers of a matrix as a flow sequence on one line; a double is written as the shortest text that
-// reads back as the same double.
-template <typename Range>
-std::string sequence(const Range& values)
-{
-    std::string text = "[";
-    for (const double value : values) {
-        text += (text.size() > 1 ? ", " : "") + std::format("{}", value);
-    }
-    return text + "]";
-}
-
-template <typename Range>
-void matrix(std::string& out, const char* name, size_t rows, size_t columns, const Range& values)
-{
-    out += std::format("{}:\n  rows: {}\n  cols: {}\n  data: {}\n", name, rows, columns, sequence(values));
-}
-
-}  // namespace
-
 std::string cameraInfoPath()
 {
     const hypha::ConfigView settings = hypha::config();
@@ -126,56 +104,24 @@ std::optional<Calibration> readCalibration()
     if (path.empty()) {
         return std::nullopt;
     }
-    // camera_info_manager runs on without a calibration when its file is not there yet (set_camera_info
-    // creates it); a file that is there and is no calibration stops the node.
-    if (!std::filesystem::exists(path)) {
+    Calibration calibration;
+    const std::optional<sensor_msgs::CameraInfo> info =
+        hypha::readCameraInfoIfPresent(path, &calibration.camera_name);
+    if (!info) {
         HYPHA_LOG_WARN("Camera calibration file {} not found: the camera is not calibrated", path);
         return std::nullopt;
     }
-    Calibration calibration;
-    calibration.info = hypha::readCameraInfo(path, &calibration.camera_name);
+    calibration.info = *info;
     HYPHA_LOG_INFO("Calibration of camera '{}' from {}", calibration.camera_name, path);
     return calibration;
 }
 
 std::string writeCameraInfo(const std::string& path, const sensor_msgs::CameraInfo& info, const std::string& camera_name)
 {
-    std::string text = std::format("image_width: {}\nimage_height: {}\ncamera_name: {}\n", info.width, info.height,
-                                   camera_name.empty() ? "camera" : camera_name);
-    matrix(text, "camera_matrix", 3, 3, info.K);
-    text += std::format("distortion_model: {}\n", info.distortion_model);
-    matrix(text, "distortion_coefficients", 1, info.D.size(), info.D);
-    matrix(text, "rectification_matrix", 3, 3, info.R);
-    matrix(text, "projection_matrix", 3, 4, info.P);
-    if (info.binning_x != 0 || info.binning_y != 0) {
-        text += std::format("binning_x: {}\nbinning_y: {}\n", info.binning_x, info.binning_y);
-    }
-    if (info.roi.width != 0 || info.roi.height != 0 || info.roi.x_offset != 0 || info.roi.y_offset != 0) {
-        text += std::format("roi:\n  x_offset: {}\n  y_offset: {}\n  height: {}\n  width: {}\n  do_rectify: {}\n",
-                            info.roi.x_offset, info.roi.y_offset, info.roi.height, info.roi.width,
-                            info.roi.do_rectify ? "true" : "false");
-    }
-
-    // What is written must read back, or the file would stop the node at its next start.
     try {
-        hypha::parseCameraInfo(text, path);
-    } catch (const hypha::ConfigError& error) {
+        hypha::writeCameraInfo(path, info, camera_name.empty() ? "camera" : camera_name);
+    } catch (const std::exception& error) {
         return error.what();
-    }
-    const std::string temporary = path + ".tmp";
-    {
-        std::ofstream file(temporary, std::ios::trunc);
-        file << text;
-        file.flush();
-        if (!file) {
-            return "cannot write " + temporary;
-        }
-    }
-    std::error_code error;
-    std::filesystem::rename(temporary, path, error);
-    if (error) {
-        std::filesystem::remove(temporary, error);
-        return "cannot replace " + path;
     }
     return {};
 }

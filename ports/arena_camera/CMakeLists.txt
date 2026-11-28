@@ -47,14 +47,9 @@ target_compile_features(arena_camera_lib PUBLIC cxx_std_23)
 # arena_device.cpp keeps comparisons of upstream between size_t and the int64_t of the camera.
 target_compile_options(arena_camera_lib PRIVATE -Wall -Wextra -Wpedantic -Wno-sign-compare)
 
-add_executable(arena_camera_node src/main.cpp)
+hypha_add_node(arena_camera_node src/main.cpp)
 target_link_libraries(arena_camera_node PRIVATE arena_camera_lib)
 target_compile_options(arena_camera_node PRIVATE -Wall -Wextra -Wpedantic)
-
-# The SDK is a shared library, so an installed binary has to find it.
-get_target_property(HYPHA_FFI_LIBRARY hypha::ffi IMPORTED_LOCATION)
-get_filename_component(HYPHA_FFI_LIBRARY_DIR "${HYPHA_FFI_LIBRARY}" DIRECTORY)
-set_target_properties(arena_camera_node PROPERTIES INSTALL_RPATH "${HYPHA_FFI_LIBRARY_DIR}")
 
 install(DIRECTORY config/ DESTINATION "${CMAKE_INSTALL_DATADIR}/hypha-ports/arena_camera")
 install(DIRECTORY launch/ DESTINATION "${CMAKE_INSTALL_DATADIR}/hypha-ports/arena_camera")
