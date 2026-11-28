@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
-# usage: build.sh <port>
+# usage: build.sh <port|system>
 #
-# Configures ports/<port> into build/<port> against the installed Hypha SDK
-# (HYPHA_PREFIX, default <repo>/.sdk), builds it and runs its tests with ctest.
+# Configures ports/<port> (or systems/<system>) into build/<name> against the installed Hypha SDK
+# (HYPHA_PREFIX, default <repo>/.sdk), builds it and runs its tests with ctest. A system builds the
+# libraries of the ports it tests (their own tests are not run): its tests are the ones named <system>_*.
 set -euo pipefail
 
 if [ "$#" -ne 1 ]; then
@@ -13,15 +14,20 @@ fi
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 port="$1"
 source_dir="$root/ports/$port"
+tests=()
+if [ ! -f "$source_dir/CMakeLists.txt" ] && [ -f "$root/systems/$port/CMakeLists.txt" ]; then
+  source_dir="$root/systems/$port"
+  tests=(-R "^${port}_")
+fi
 build_dir="$root/build/$port"
 prefix="${HYPHA_PREFIX:-$root/.sdk}"
 
 if [ ! -f "$source_dir/CMakeLists.txt" ]; then
-  echo "build.sh: no port '$port' (expected $source_dir/CMakeLists.txt)" >&2
+  echo "build.sh: no port or system '$port' (expected $source_dir/CMakeLists.txt)" >&2
   exit 2
 fi
 
 cmake -S "$source_dir" -B "$build_dir" -DCMAKE_PREFIX_PATH="$prefix" \
   -DCMAKE_BUILD_TYPE="${CMAKE_BUILD_TYPE:-Release}"
 cmake --build "$build_dir" --parallel
-ctest --test-dir "$build_dir" --output-on-failure
+ctest --test-dir "$build_dir" --output-on-failure ${tests[@]+"${tests[@]}"}

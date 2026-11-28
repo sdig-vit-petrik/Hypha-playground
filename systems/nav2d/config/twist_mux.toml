@@ -1,0 +1,10 @@
+# twist_mux: the shipped file, with its output on the plant's /cmd_vel and the lock of safety_watchdog on.
+include = ["../../../ports/twist_mux/config/twist_mux.toml"]
+
+[ports.inputs.safety]
+topic = "/safety_lock"
+priority = 255
+silence_ms = 500                  # a lock that goes silent is locked: a dead watchdog stops the robot
+
+[ports.outputs.cmd_vel_out]
+topic = "/cmd_vel"

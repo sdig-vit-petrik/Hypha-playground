@@ -31,6 +31,15 @@ build against an installed SDK only, pinned to the Hypha commit in [`HYPHA_COMMI
 
 `ports/<port>/UPSTREAM.md` records the upstream commit, the files taken and their licence.
 
+## Systems
+
+A system is nodes of the ports run together, with a recorded run that replays into each node as a regression
+test. `scripts/build.sh <system>` builds and tests it.
+
+| System | What |
+|---|---|
+| [`nav2d`](systems/nav2d/README.md) | the 2D navigation stack in closed loop: `nav2d_sim`, `robot_state_publisher`, `robot_localization`, `map_server`, `amcl`, `move_base`, `twist_mux` locked by `safety_watchdog`, `diagnostic_aggregator`, and a mission that sends two goals |
+
 ## How to do X: look at Y
 
 | To do | Look at |
@@ -63,6 +72,14 @@ build against an installed SDK only, pinned to the Hypha commit in [`HYPHA_COMMI
 | A test with the node as its own process and the other side a cycle on simulated time | `ur5e_demo` (`test_ur5e_closed_loop.cpp`) |
 | Libraries built from pinned source (`FetchContent`) beside a system one (pkg-config), and a model fetched by `scripts/fetch-vendor.sh` | `ur5e_demo` |
 | Several nodes under `hypha launch`, with a Foxglove layout | `ur5e_demo` (`launch/`) |
+| Ten nodes under `hypha launch`, in a bus domain of their own, started in order, on simulated time | `systems/nav2d` (`launch/nav2d.toml`, `launch.sh`) |
+| A node's file made of the port's shipped file and what a system changes (`include`) | `systems/nav2d/config/` |
+| Recording a closed-loop run with `hypha record` (the recorder first, named topics, stopped by the run) | `systems/nav2d/launch/record.sh` |
+| Replaying a recorded run into one node with `McapReplay`, and comparing its outputs with the recorded ones | `systems/nav2d/test/` |
+| Replaying TF (`/tf`, `/tf_static`) into a `Transforms` port | `systems/nav2d/test/replay_support.h` (`RecordedTransforms`) |
+| A node that drives a mission: goals sent until accepted, done and failed outputs | `systems/nav2d` (`nav2d_mission`) |
+| A stand-in for a node that cannot be built on a machine, with the same topic | `systems/nav2d` (`nav2d_map` for `map_server`) |
+| A system project that builds the libraries of several ports (a directory for each `find_package(hypha)`) | `systems/nav2d/CMakeLists.txt` |
 
 ## A UR5e in Foxglove
 

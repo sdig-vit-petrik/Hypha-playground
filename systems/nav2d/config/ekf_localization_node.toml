@@ -1,0 +1,113 @@
+# The EKF of the system: the wheel odometry and the IMU of nav2d_sim, odom -> base_link on /tf.
+# (The shipped file of ports/robot_localization, with its example inputs replaced.)
+# ekf_localization_node: the values of params/ekf_template.yaml and launch/ekf_template.launch of
+# robot_localization, with the topics of the template (example/odom, ...) in the ports tables.
+#
+# One table per input, [ports.inputs.<name>], holds the topic, silence_ms, per_step and the settings that
+# upstream wrote as odom0_config, odom0_differential, ... The names of the inputs are listed in
+# odom_inputs, imu_inputs, pose_inputs and twist_inputs (a table cannot be enumerated).
+
+frequency = 30.0              # Hz, the rate of the node
+sensor_timeout = 0.2          # s without a measurement before the filter predicts forward
+two_d_mode = true
+transform_time_offset = 0.0
+permit_corrected_publication = false
+silent_tf_failure = false
+
+map_frame = "map"
+odom_frame = "odom"
+base_link_frame = "base_link"
+world_frame = "odom"          # "odom": odom -> base_link is sent; "map": map -> odom (needs base_link -> odom)
+
+# Not ported: print_diagnostics and debug (issue #217, the [log] table instead), publish_tf and
+# publish_acceleration (an output with an empty topic sends nothing), use_control and its keys
+# (out of scope), the *_nodelay keys of the inputs (no counterpart), transform_timeout (a lookup
+# of a step never waits).
+
+odom_inputs = ["odom0"]
+pose_inputs = []
+twist_inputs = []
+imu_inputs = ["imu0"]
+
+# 15 x 15, row by row: x y z roll pitch yaw vx vy vz vroll vpitch vyaw ax ay az.
+process_noise_covariance = [
+  0.05, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+  0, 0.05, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+  0, 0, 0.06, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+  0, 0, 0, 0.03, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+  0, 0, 0, 0, 0.03, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+  0, 0, 0, 0, 0, 0.06, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+  0, 0, 0, 0, 0, 0, 0.025, 0, 0, 0, 0, 0, 0, 0, 0,
+  0, 0, 0, 0, 0, 0, 0, 0.025, 0, 0, 0, 0, 0, 0, 0,
+  0, 0, 0, 0, 0, 0, 0, 0, 0.04, 0, 0, 0, 0, 0, 0,
+  0, 0, 0, 0, 0, 0, 0, 0, 0, 0.01, 0, 0, 0, 0, 0,
+  0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.01, 0, 0, 0, 0,
+  0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.02, 0, 0, 0,
+  0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.01, 0, 0,
+  0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.01, 0,
+  0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.015,
+]
+
+initial_estimate_covariance = [
+  1e-9, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+  0, 1e-9, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+  0, 0, 1e-9, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+  0, 0, 0, 1e-9, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+  0, 0, 0, 0, 1e-9, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+  0, 0, 0, 0, 0, 1e-9, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+  0, 0, 0, 0, 0, 0, 1e-9, 0, 0, 0, 0, 0, 0, 0, 0,
+  0, 0, 0, 0, 0, 0, 0, 1e-9, 0, 0, 0, 0, 0, 0, 0,
+  0, 0, 0, 0, 0, 0, 0, 0, 1e-9, 0, 0, 0, 0, 0, 0,
+  0, 0, 0, 0, 0, 0, 0, 0, 0, 1e-9, 0, 0, 0, 0, 0,
+  0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1e-9, 0, 0, 0, 0,
+  0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1e-9, 0, 0, 0,
+  0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1e-9, 0, 0,
+  0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1e-9, 0,
+  0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1e-9,
+]
+
+# silence_ms is a choice, ten periods of a 20 Hz sensor: the template names no rate. Upstream had no
+# limit for an input. per_step is the queue_size of the template.
+[ports.inputs.odom0]
+topic = "/odom"
+silence_ms = 500
+per_step = 3
+# x, y, yaw of the wheel odometry; its velocities are the plant's own integral of them
+config = [true, true, false, false, false, true, false, false, false, false, false, false, false, false, false]
+differential = false
+relative = false
+pose_rejection_threshold = 5.0
+twist_rejection_threshold = 1.0
+
+[ports.inputs.imu0]
+topic = "/imu"
+silence_ms = 500
+per_step = 6
+# the yaw rate of the IMU
+config = [false, false, false, false, false, false, false, false, false, false, false, true, false, false, false]
+differential = false
+relative = false
+pose_rejection_threshold = 0.8
+twist_rejection_threshold = 0.8
+linear_acceleration_rejection_threshold = 0.8
+remove_gravitational_acceleration = false
+
+# The pose a user sets by hand (rviz): an empty topic leaves the input off.
+[ports.inputs.set_pose]
+topic = "/set_pose"
+silence_ms = 0
+
+[ports.outputs.odometry_filtered]
+topic = "/odometry/filtered"
+
+# publish_tf: an empty topic sends no transform.
+[ports.outputs.tf]
+topic = "/tf"
+
+# publish_acceleration: an empty topic sends no acceleration.
+[ports.outputs.accel_filtered]
+topic = ""
+
+[log]
+level = "info"
+console = true

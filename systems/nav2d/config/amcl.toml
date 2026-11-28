@@ -1,0 +1,15 @@
+# amcl: the shipped file, told where the robot starts (nav2d_sim's initial pose), with a small spread, and the
+# map from /map (the topic of map_server, also the one nav2d_sim and move_base read).
+include = ["../../../ports/amcl/config/amcl.toml"]
+
+use_map_topic = true
+initial_pose_x = 1.0
+initial_pose_y = 1.0
+initial_pose_a = 0.0
+initial_cov_xx = 0.05
+initial_cov_yy = 0.05
+initial_cov_aa = 0.02
+random_seed = 1
+
+[ports.inputs.map]
+topic = "/map"
