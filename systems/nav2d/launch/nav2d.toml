@@ -100,10 +100,13 @@ HYPHA_USE_SIM_TIME = "1"
 # Foxglove Studio: connect to ws://localhost:8766 and import launch/foxglove_layout.json. The bridge is on
 # 8766 so that it can run beside another system's (the UR5e demo's is on 8765); it sees the bus domain of
 # this system (HYPHA_DOMAIN, set by launch.sh), and runs on host time.
+# The bridge is the one unit that is no participant of the clock, so it can be slow without holding the simulation
+# up: it runs at a lower priority (macOS: QoS clamp utility; elsewhere: nice 5), and under a busy machine the view
+# lags before the simulation does. A unit cannot be raised from here (a negative nice needs root).
 [[units]]
 name = "foxglove_bridge"
-exec = "hypha"
-args = ["foxglove", "--port", "8766"]
+exec = "/bin/sh"
+args = ["-c", 'if command -v taskpolicy >/dev/null 2>&1; then exec taskpolicy -c utility hypha foxglove --port 8766; else exec nice -n 5 hypha foxglove --port 8766; fi']
 restart = "on-failure"
 
 [[units]]
