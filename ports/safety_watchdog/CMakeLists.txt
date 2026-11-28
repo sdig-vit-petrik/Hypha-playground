@@ -40,8 +40,8 @@ endfunction()
 safety_watchdog_test(safety_watchdog_step_test test/test_safety_watchdog_step.cpp)
 safety_watchdog_test(safety_watchdog_bus_test test/test_safety_watchdog_bus.cpp)
 # the bus test hosts twist_mux (its source, from the port beside this one) and runs the watchdog binary as a process
-target_sources(safety_watchdog_bus_test PRIVATE ../twist_mux/src/twist_mux.cpp)
-target_include_directories(safety_watchdog_bus_test PRIVATE ../twist_mux/inc)
+target_sources(safety_watchdog_bus_test PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/../twist_mux/src/twist_mux.cpp")
+target_include_directories(safety_watchdog_bus_test PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/../twist_mux/inc")
 target_compile_definitions(safety_watchdog_bus_test PRIVATE
   SAFETY_WATCHDOG_BUS_CONFIG="${CMAKE_CURRENT_SOURCE_DIR}/test/safety_watchdog_bus.toml"
   SAFETY_WATCHDOG_PROCESS_CONFIG="${CMAKE_CURRENT_SOURCE_DIR}/test/safety_watchdog_process.toml"
