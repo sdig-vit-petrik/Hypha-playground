@@ -3,7 +3,7 @@
 #
 # Builds ports/<port> and the probe of compare/<port> against the SDK installed by
 # build-sdk.sh. The repository is mounted read-only at /repo, so the port is built from a copy
-# of scripts/ and ports/<port> in /sdk/<commit>/playground (cp -a keeps the time stamps, so an
+# of scripts/ and ports/ in /sdk/<commit>/playground (cp -a keeps the time stamps, so an
 # unchanged file does not rebuild) by that copy's scripts/build.sh, with HYPHA_PREFIX set. A
 # copy of .upstream/<port> (a port that builds a vendor library from it) is made too. A port
 # with no compare/<port>/hypha_probe.cpp (see scripts/in-container.sh) gets no probe.
@@ -15,7 +15,9 @@ playground="$sdk/playground"
 
 mkdir -p "$playground/ports"
 cp -a /repo/scripts "$playground/"
-cp -a "/repo/ports/$port" "$playground/ports/"
+# every port, not only this one: a port may build a sibling's source (the bus test of safety_watchdog compiles
+# twist_mux); cp -a keeps the time stamps, so an unchanged file does not rebuild
+cp -a /repo/ports/. "$playground/ports/"
 # The upstream clone of a port that builds a vendor library from it (no git data), at the same
 # relative place as in the repository.
 if [ -d "/repo/.upstream/$port" ]; then
