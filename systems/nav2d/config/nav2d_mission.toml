@@ -1,0 +1,28 @@
+# The mission: two goals in the room of maps/room.pgm. The robot starts at (1, 1); the wall across the room
+# has its gap at the top, so the way to the first goal goes round it.
+goal_x = [8.5, 1.5]
+goal_y = [3.5, 6.5]
+goal_yaw = [1.5707963, 3.1415926]
+start_delay_s = 8.0               # sim time: the stack is up, and amcl has its first scans
+resend_s = 3.0                    # a goal sent before move_base has started is lost: sent again until it is ACTIVE
+timeout_s = 240.0
+rate_hz = 10.0
+
+[node]
+name = "nav2d_mission"
+
+[ports.inputs.status]
+topic = "/move_base/status"
+
+[ports.outputs.goal]
+topic = "/move_base_simple/goal"
+
+[ports.outputs.done]
+topic = "/nav2d_mission/done"
+
+[ports.outputs.failed]
+topic = "/nav2d_mission/failed"
+
+[log]
+level = "info"
+console = true

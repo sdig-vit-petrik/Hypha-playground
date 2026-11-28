@@ -1,0 +1,12 @@
+# nav2d_model: the robot's URDF as the latched /robot_description, for a viewer.
+urdf_file = "model/burger.urdf"   # relative to the directory the unit runs in (systems/nav2d)
+
+[node]
+name = "nav2d_model"
+
+[ports.outputs.robot_description]
+topic = "/robot_description"
+
+[log]
+level = "info"
+console = true

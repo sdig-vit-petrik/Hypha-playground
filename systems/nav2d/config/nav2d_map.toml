@@ -1,0 +1,13 @@
+# nav2d_map (the stand-in for map_server where it cannot be built): the same map, as the latched /map.
+map_file = "maps/room.yaml"
+frame_id = "map"
+
+[node]
+name = "map_server"
+
+[ports.outputs.map]
+topic = "/map"
+
+[log]
+level = "info"
+console = true

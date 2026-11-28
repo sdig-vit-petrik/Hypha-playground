@@ -1,0 +1,21 @@
+# The TF of the robot: base_link to the wheels (from /joint_states), to the laser and to the IMU (fixed).
+urdf_file = "../model/burger.urdf"
+publish_frequency = 50.0
+use_tf_static = true
+
+[node]
+name = "robot_state_publisher"
+
+[ports.inputs.joint_states]
+topic = "/joint_states"
+silence_ms = 500
+
+[ports.outputs.tf]
+topic = "/tf"
+
+[ports.outputs.tf_static]
+topic = "/tf_static"
+
+[log]
+level = "info"
+console = true

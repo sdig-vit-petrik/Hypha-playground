@@ -1,0 +1,22 @@
+# map_server: the room, as the latched /map and the service static_map.
+map_file = "maps/room.yaml"       # relative to the directory the unit runs in (systems/nav2d)
+frame_id = "map"
+
+[node]
+name = "map_server"
+
+[ports.outputs.map]
+topic = "/map"
+
+[ports.outputs.map_metadata]
+topic = "/map_metadata"
+
+[ports.servers.static_map]
+service = "/static_map"
+
+[ports.servers.change_map]
+service = "/change_map"
+
+[log]
+level = "info"
+console = true

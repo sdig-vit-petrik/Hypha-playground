@@ -1,0 +1,6 @@
+# safety_watchdog: the shipped file, watching the three nodes that localize and drive the robot.
+include = ["../../../ports/safety_watchdog/config/safety_watchdog.toml"]
+
+watch = ["amcl", "move_base", "ekf_localization_node"]
+startup_grace_s = 20.0            # the nodes of the system start one after another
+registry_period_s = 0.0

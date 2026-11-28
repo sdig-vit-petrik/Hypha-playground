@@ -1,0 +1,12 @@
+# The mission of a demo that goes on for ever (launch.sh uses this; record.sh the one that ends): eight places on
+# both sides of the wall, visited in a new random order each lap (the same orders in every run: `seed`). A goal
+# that cannot be reached is skipped, and the next replaces it: nothing ends the mission.
+include = ["nav2d_mission.toml"]
+
+goal_x   = [8.5,       1.5,       8.5,       1.5,       6.5,       3.8,       6.5,       4.0]
+goal_y   = [3.5,       6.5,       7.0,       1.5,       1.0,       3.0,       4.2,       7.0]
+goal_yaw = [1.5707963, 3.1415926, 0.0,       -1.5707963, 0.0,      3.1415926, 1.0,       -2.0]
+loop = true
+shuffle = true
+seed = 7
+goal_timeout_s = 120.0

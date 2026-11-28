@@ -1,0 +1,75 @@
+<?xml version="1.0"?>
+<!-- The robot of nav2d_sim, in the shape of a TurtleBot3 Burger: two plates on standoffs, two wheels, a caster, the
+     laser on top and a marker at the front. The frames and joints are the ones of ports/nav2d_sim/config/nav2d_sim.toml
+     (frames, joint_states, laser): base_link is the middle of the wheels' axis, x forward. -->
+<robot name="burger">
+  <material name="plate"><color rgba="0.17 0.19 0.24 1"/></material>
+  <material name="post"><color rgba="0.75 0.78 0.84 1"/></material>
+  <material name="tyre"><color rgba="0.05 0.05 0.06 1"/></material>
+  <material name="lidar"><color rgba="0.95 0.25 0.30 1"/></material>
+  <material name="nose"><color rgba="0.20 0.85 0.75 1"/></material>
+  <material name="steel"><color rgba="0.55 0.57 0.62 1"/></material>
+
+  <link name="base_link">
+    <visual>  <!-- the lower plate -->
+      <origin xyz="-0.032 0 0.040" rpy="0 0 0"/>
+      <geometry><cylinder radius="0.105" length="0.012"/></geometry>
+      <material name="plate"/>
+    </visual>
+    <visual>  <!-- the upper plate -->
+      <origin xyz="-0.032 0 0.125" rpy="0 0 0"/>
+      <geometry><cylinder radius="0.105" length="0.012"/></geometry>
+      <material name="plate"/>
+    </visual>
+    <visual><origin xyz="0.040 0.060 0.083" rpy="0 0 0"/><geometry><cylinder radius="0.006" length="0.085"/></geometry><material name="post"/></visual>
+    <visual><origin xyz="0.040 -0.060 0.083" rpy="0 0 0"/><geometry><cylinder radius="0.006" length="0.085"/></geometry><material name="post"/></visual>
+    <visual><origin xyz="-0.104 0.060 0.083" rpy="0 0 0"/><geometry><cylinder radius="0.006" length="0.085"/></geometry><material name="post"/></visual>
+    <visual><origin xyz="-0.104 -0.060 0.083" rpy="0 0 0"/><geometry><cylinder radius="0.006" length="0.085"/></geometry><material name="post"/></visual>
+    <visual>  <!-- the marker at the front: which way the robot faces -->
+      <origin xyz="0.062 0 0.052" rpy="0 0 0"/>
+      <geometry><box size="0.030 0.070 0.018"/></geometry>
+      <material name="nose"/>
+    </visual>
+    <visual>  <!-- the ball caster at the back -->
+      <origin xyz="-0.100 0 0.016" rpy="0 0 0"/>
+      <geometry><sphere radius="0.016"/></geometry>
+      <material name="steel"/>
+    </visual>
+  </link>
+
+  <joint name="wheel_left_joint" type="continuous">
+    <parent link="base_link"/>
+    <child link="wheel_left_link"/>
+    <origin xyz="0.0 0.08 0.033" rpy="-1.5708 0 0"/>
+    <axis xyz="0 0 1"/>
+  </joint>
+  <link name="wheel_left_link">
+    <visual><geometry><cylinder radius="0.033" length="0.018"/></geometry><material name="tyre"/></visual>
+  </link>
+
+  <joint name="wheel_right_joint" type="continuous">
+    <parent link="base_link"/>
+    <child link="wheel_right_link"/>
+    <origin xyz="0.0 -0.08 0.033" rpy="-1.5708 0 0"/>
+    <axis xyz="0 0 1"/>
+  </joint>
+  <link name="wheel_right_link">
+    <visual><geometry><cylinder radius="0.033" length="0.018"/></geometry><material name="tyre"/></visual>
+  </link>
+
+  <joint name="laser_joint" type="fixed">
+    <parent link="base_link"/>
+    <child link="laser"/>
+    <origin xyz="-0.032 0 0.172" rpy="0 0 0"/>
+  </joint>
+  <link name="laser">
+    <visual><geometry><cylinder radius="0.035" length="0.040"/></geometry><material name="lidar"/></visual>
+  </link>
+
+  <joint name="imu_joint" type="fixed">
+    <parent link="base_link"/>
+    <child link="imu_link"/>
+    <origin xyz="-0.032 0 0.068" rpy="0 0 0"/>
+  </joint>
+  <link name="imu_link"/>
+</robot>

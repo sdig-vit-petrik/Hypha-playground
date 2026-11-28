@@ -1,0 +1,10 @@
+# move_base: the shipped file (the robot of nav2d_sim), with the filtered odometry of the EKF in, and its
+# commands out to twist_mux (/nav_vel) instead of the base.
+include = ["../../../ports/move_base/config/move_base.toml"]
+
+[ports.inputs.odom]
+topic = "/odometry/filtered"
+silence_ms = 1000
+
+[ports.outputs.cmd_vel]
+topic = "/nav_vel"

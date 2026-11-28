@@ -1,0 +1,119 @@
+# The 2D navigation stack under hypha launch: the plant that drives /clock, the transforms, the localization
+# (EKF for odom -> base_link, amcl for map -> odom), the planner and controller, twist_mux locked by
+# safety_watchdog, the diagnostics, and the mission. One tmux window each. Start it with launch/launch.sh:
+#
+#   systems/nav2d/launch/launch.sh up --attach
+#   systems/nav2d/launch/launch.sh down
+#
+# Executables are found on PATH, and NAV2D_DIR (set by launch.sh) is systems/nav2d, where each unit changes
+# to. The units that follow /clock set HYPHA_USE_SIM_TIME in their own env; the plant, which drives it,
+# runs on host time, paced to the wall clock (config/nav2d_sim.toml). The map unit is map_server, or the
+# stand-in nav2d_map where map_server cannot be built (launch.sh chooses: NAV2D_MAP_EXE, NAV2D_MAP_CONFIG).
+
+[[units]]
+name = "nav2d_sim"
+exec = "/bin/sh"
+restart = "no"
+args = ["-c", 'cd "$NAV2D_DIR" && exec nav2d_sim config/nav2d_sim.toml']
+
+[[units]]
+name = "map_server"
+exec = "/bin/sh"
+restart = "on-failure"
+args = ["-c", 'cd "$NAV2D_DIR" && exec "${NAV2D_MAP_EXE:-map_server}" "${NAV2D_MAP_CONFIG:-config/map_server.toml}"']
+after = ["nav2d_sim"]
+[units.env]
+HYPHA_USE_SIM_TIME = "1"
+
+[[units]]
+name = "robot_state_publisher"
+exec = "/bin/sh"
+restart = "on-failure"
+args = ["-c", 'cd "$NAV2D_DIR" && exec robot_state_publisher config/robot_state_publisher.toml']
+after = ["nav2d_sim"]
+[units.env]
+HYPHA_USE_SIM_TIME = "1"
+
+[[units]]
+name = "nav2d_model"
+exec = "/bin/sh"
+restart = "on-failure"
+args = ["-c", 'cd "$NAV2D_DIR" && exec nav2d_model config/nav2d_model.toml']
+after = ["nav2d_sim"]
+[units.env]
+HYPHA_USE_SIM_TIME = "1"
+
+[[units]]
+name = "ekf_localization_node"
+exec = "/bin/sh"
+restart = "on-failure"
+args = ["-c", 'cd "$NAV2D_DIR" && exec ekf_localization_node config/ekf_localization_node.toml']
+after = ["nav2d_sim"]
+[units.env]
+HYPHA_USE_SIM_TIME = "1"
+
+[[units]]
+name = "amcl"
+exec = "/bin/sh"
+restart = "on-failure"
+args = ["-c", 'cd "$NAV2D_DIR" && exec amcl config/amcl.toml']
+after = ["map_server", "ekf_localization_node", "robot_state_publisher"]
+[units.env]
+HYPHA_USE_SIM_TIME = "1"
+
+[[units]]
+name = "move_base"
+exec = "/bin/sh"
+restart = "on-failure"
+args = ["-c", 'cd "$NAV2D_DIR" && exec move_base config/move_base.toml']
+after = ["amcl"]
+[units.env]
+HYPHA_USE_SIM_TIME = "1"
+
+[[units]]
+name = "twist_mux"
+exec = "/bin/sh"
+restart = "on-failure"
+args = ["-c", 'cd "$NAV2D_DIR" && exec twist_mux config/twist_mux.toml']
+after = ["nav2d_sim"]
+[units.env]
+HYPHA_USE_SIM_TIME = "1"
+
+[[units]]
+name = "safety_watchdog"
+exec = "/bin/sh"
+restart = "on-failure"
+args = ["-c", 'cd "$NAV2D_DIR" && exec safety_watchdog config/safety_watchdog.toml']
+after = ["move_base", "twist_mux"]
+[units.env]
+HYPHA_USE_SIM_TIME = "1"
+
+[[units]]
+name = "diagnostic_aggregator"
+exec = "/bin/sh"
+restart = "on-failure"
+args = ["-c", 'cd "$NAV2D_DIR" && exec aggregator_node config/diagnostic_aggregator.toml']
+after = ["nav2d_sim"]
+[units.env]
+HYPHA_USE_SIM_TIME = "1"
+
+# Foxglove Studio: connect to ws://localhost:8766 and import launch/foxglove_layout.json. The bridge is on
+# 8766 so that it can run beside another system's (the UR5e demo's is on 8765); it sees the bus domain of
+# this system (HYPHA_DOMAIN, set by launch.sh), and runs on host time.
+# The bridge is the one unit that is no participant of the clock, so it can be slow without holding the simulation
+# up: it runs at a lower priority (macOS: QoS clamp utility; elsewhere: nice 5), and under a busy machine the view
+# lags before the simulation does. A unit cannot be raised from here (a negative nice needs root).
+[[units]]
+name = "foxglove_bridge"
+exec = "/bin/sh"
+args = ["-c", 'if command -v taskpolicy >/dev/null 2>&1; then exec taskpolicy -c utility hypha foxglove --port 8766; else exec nice -n 5 hypha foxglove --port 8766; fi']
+restart = "on-failure"
+
+[[units]]
+name = "nav2d_mission"
+exec = "/bin/sh"
+restart = "no"
+args = ["-c", 'cd "$NAV2D_DIR" && exec nav2d_mission "${NAV2D_MISSION_CONFIG:-config/nav2d_mission.toml}"']
+after = ["safety_watchdog"]
+[units.env]
+HYPHA_USE_SIM_TIME = "1"

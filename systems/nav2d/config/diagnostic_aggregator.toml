@@ -1,0 +1,22 @@
+# diagnostic_aggregator: the diagnostics of amcl and of safety_watchdog, under one group.
+base_path = ""
+other_as_errors = false
+analyzer_names = ["navigation"]
+
+[cycle]
+rate_hz = 1.0
+
+[analyzers.navigation]
+type = "GenericAnalyzer"
+path = "Navigation"
+contains = ["amcl", "safety_watchdog"]
+
+[ports.inputs.diagnostics]
+topic = "/diagnostics"
+silence_ms = 5000
+
+[ports.outputs.diagnostics_agg]
+topic = "/diagnostics_agg"
+
+[ports.outputs.diagnostics_toplevel_state]
+topic = "/diagnostics_toplevel_state"

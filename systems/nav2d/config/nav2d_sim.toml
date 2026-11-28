@@ -1,0 +1,14 @@
+# The plant of the system: the shipped file, with the robot where the mission starts, a clock paced to the
+# wall clock (a recording of a fast topic is lossless only when the run is not faster than the recorder), and
+# the nodes that must follow it from its first step.
+include = ["../../../ports/nav2d_sim/config/nav2d_sim.toml"]
+
+[clock]
+timeout_s = 30.0                  # a participant silent for this long fails the run; nodes take seconds to start
+real_time_factor = 1.0
+participants = ["robot_state_publisher", "ekf_localization_node", "amcl", "move_base"]
+
+[initial_pose]
+x = 1.0
+y = 1.0
+yaw = 0.0
