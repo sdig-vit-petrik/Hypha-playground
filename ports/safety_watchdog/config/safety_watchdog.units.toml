@@ -1,0 +1,11 @@
+# The hypha launch unit of safety_watchdog: the installed binary, with its installed parameter file
+# as the only argument. The paths are those of a deployment; change them there.
+[[units]]
+name = "safety_watchdog"
+exec = "/opt/hypha/bin/safety_watchdog"
+args = ["/etc/hypha/safety_watchdog.toml"]
+restart = "on-failure"
+restartDelaySeconds = 1.0
+
+[units.env]
+HYPHA_DOMAIN = "robot"

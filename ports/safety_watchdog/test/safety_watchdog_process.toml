@@ -1,0 +1,16 @@
+# The watchdog process of the bus test: the keys of the shipped file with shorter times.
+watch = ["alpha", "beta"]
+state_timeout_s = 0.6
+startup_grace_s = 5.0
+release_after_s = 0.5
+registry_period_s = 0.0           # the fake nodes of the test are not nodes of the registry
+rate_hz = 20.0
+
+[node]
+name = "safety_watchdog"
+
+[ports.outputs.lock]
+topic = "/safety_lock"
+
+[ports.outputs.diagnostics]
+topic = "/diagnostics"
