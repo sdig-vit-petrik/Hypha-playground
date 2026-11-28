@@ -1,0 +1,55 @@
+# The parameters of the tests: a small filter, a start that is a little off, and the ports of config/.
+# The truth: the robot starts at (2, 2) facing +y in the map (world.h's route()); the filter is told
+# (2.25, 1.85) and 0.12 rad more than that.
+
+min_particles = 200
+max_particles = 2000
+update_min_d = 0.09
+update_min_a = 0.09
+laser_max_beams = 60
+laser_max_range = 10.0
+random_seed = 1
+initial_pose_x = 2.25
+initial_pose_y = 1.85
+initial_pose_a = 1.6908
+initial_cov_xx = 0.0225
+initial_cov_yy = 0.0225
+initial_cov_aa = 0.04
+odom_alpha1 = 0.05
+odom_alpha2 = 0.05
+odom_alpha3 = 0.05
+odom_alpha4 = 0.05
+
+[node]
+name = "amcl"
+
+[ports.inputs.scan]
+topic = "/scan"
+silence_ms = 1000
+
+[ports.inputs.initialpose]
+topic = "/initialpose"
+
+[ports.outputs.tf]
+topic = "/tf"
+
+[ports.outputs.amcl_pose]
+topic = "/amcl_pose"
+
+[ports.outputs.particlecloud]
+topic = "/particlecloud"
+
+[ports.outputs.diagnostics]
+topic = "/diagnostics"
+
+[ports.servers.global_localization]
+service = "/global_localization"
+
+[ports.servers.request_nomotion_update]
+service = "/request_nomotion_update"
+
+[ports.servers.set_map]
+service = "/set_map"
+
+[ports.clients.static_map]
+service = "/static_map"

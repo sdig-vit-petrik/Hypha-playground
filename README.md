@@ -8,6 +8,7 @@ build against an installed SDK only, pinned to the Hypha commit in [`HYPHA_COMMI
 
 | Port | Upstream |
 |---|---|
+| `amcl` | [ros-planning/navigation](https://github.com/ros-planning/navigation) |
 | `arena_camera` | [lucidvisionlabs/arena_camera_ros](https://github.com/lucidvisionlabs/arena_camera_ros) |
 | `autoware_voxel_downsample` | [autowarefoundation/autoware_core](https://github.com/autowarefoundation/autoware_core) |
 | `diagnostic_aggregator` | [ros/diagnostics](https://github.com/ros/diagnostics) |
@@ -45,6 +46,11 @@ build against an installed SDK only, pinned to the Hypha commit in [`HYPHA_COMMI
 | A blocking behavior (a recovery) as a state that returns, a command a step | `move_base` (`RotateRecovery`) |
 | A plugin chain from the parameter file (layers by name, in order) and an input for each source named there | `move_base` (`Costmap2DRos`, the `observation_sources`) |
 | A large message of one publisher (`imageQos`, `maxPayloadDynamic`) | `move_base` (the plans and the grids) |
+| Services answered by a node | `map_server`, `arena_camera` |
+| Services answered and called inside a cycle (`Requests<>`, `Calls<>`) | `amcl` |
+| Looking up TF at the stamp of a message, and waiting for it (`Transforms`) | `amcl` |
+| A seeded particle filter, so that a run repeats | `amcl` (`random_seed`) |
+| Standard-deviation diagnostics (`DiagnosticUpdater`) from a cycle | `amcl` |
 | A system library in a port (a `Dockerfile` beside the `CMakeLists.txt`) | `map_server`, `robot_state_publisher` |
 | A test of the step, of the node on the bus, and of the logic alone | `twist_mux`, `robot_state_publisher` |
 | A physics engine (MuJoCo) behind a cycle that drives `/clock` at 1 kHz | `ur5e_demo` (`ur5e_sim`) |
