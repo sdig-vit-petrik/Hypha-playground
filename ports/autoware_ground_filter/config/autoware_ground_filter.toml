@@ -1,0 +1,44 @@
+# The ground filter: the parameters of autoware_ground_filter (config/ground_filter.param.yaml), with their upstream
+# names and values.
+global_slope_max_angle_deg = 10.0
+local_slope_max_angle_deg = 13.0     # recommended 30.0 for non elevation_grid_mode
+split_points_distance_tolerance = 0.2
+use_virtual_ground_point = true
+split_height_distance = 0.2
+non_ground_height_threshold = 0.20
+grid_size_m = 0.5
+grid_mode_switch_radius = 20.0
+ground_grid_buffer_size = 4
+detection_range_z_max = 2.5
+elevation_grid_mode = true
+low_priority_region_x = -20.0
+center_pcl_shift = 0.0
+radial_divider_angle_deg = 1.0
+use_recheck_ground_cluster = true
+use_lowest_point = true
+
+# The vehicle: autoware_vehicle_info_utils' vehicle_info.param.yaml (wheel_base, vehicle_height), which upstream read
+# from the vehicle description.
+wheel_base_m = 2.74
+vehicle_height_m = 2.5
+
+# The depth of the input queue, 1 to 3: the depth of the service policy of the clouds (qos.h).
+max_queue_size = 3
+# The largest output cloud, in bytes: the bound of the output's shared memory (added to the upstream parameters).
+cloud_max_bytes = 4000000
+
+[node]
+name = "ground_filter"
+
+[log]
+level = "info"
+console = true
+
+# Older than silence_ms after it was sent, the input is stale and the node sends nothing. The upstream node had no
+# such limit: 1 s is a choice.
+[ports.inputs.input]
+topic = "~/input"
+silence_ms = 1000
+
+[ports.outputs.output]
+topic = "~/output"

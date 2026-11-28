@@ -39,3 +39,5 @@ fetch autoware_core \
   https://github.com/autowarefoundation/autoware_core.git 384bcd47e6d2fd21e5954a915153aa5303b34a53
 fetch autoware_utils \
   https://github.com/autowarefoundation/autoware_utils.git 9cb6f102ab4fce01a1ba1b847c9a57e822184268
+fetch point_cloud_msg_wrapper \
+  https://gitlab.com/ApexAI/point_cloud_msg_wrapper.git 0a62affd736fc39744467ff3a68d7e1f6c3d1bb5
