@@ -1,0 +1,36 @@
+# The crop box filter: the parameters of autoware_crop_box_filter (config/crop_box_filter_node.param.yaml and the
+# declare_parameter defaults of the node), with their upstream names and values.
+min_x = -5.0
+min_y = -5.0
+min_z = -5.0
+max_x = 5.0
+max_y = 5.0
+max_z = 5.0
+negative = true                       # true: the points outside the box are kept (upstream `negative`)
+input_pointcloud_frame = "base_link"  # the frame of the clouds on `input`
+input_frame = "base_link"             # the frame the box is in: the clouds are transformed into it first
+output_frame = "base_link"            # the frame of the output: the cropped cloud is transformed into it last
+# The depth of the input queue, 1 to 3: the depth of the service policy of the clouds (qos.h).
+max_queue_size = 3
+# The largest output cloud, in bytes: the bound of the output's shared memory (added to the upstream parameters).
+cloud_max_bytes = 4000000
+
+[node]
+name = "crop_box_filter"
+
+[log]
+level = "info"
+console = true
+
+# Older than silence_ms after it was sent, the input is stale and the node sends nothing. The upstream node had no
+# such limit: 1 s is a choice.
+[ports.inputs.input]
+topic = "~/input"
+silence_ms = 1000
+
+[ports.outputs.output]
+topic = "~/output"
+
+# The box as a polygon, for a display (upstream: sent when it has subscribers; here whenever a cloud is cropped).
+[ports.outputs.crop_box_polygon]
+topic = "~/crop_box_polygon"

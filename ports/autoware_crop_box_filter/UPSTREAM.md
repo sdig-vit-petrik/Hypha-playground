@@ -1,0 +1,67 @@
+# Upstream: autoware_crop_box_filter
+
+| | |
+|---|---|
+| URL | https://github.com/autowarefoundation/autoware_core |
+| Tag | `1.10.0` |
+| Commit | `384bcd47e6d2fd21e5954a915153aa5303b34a53` (384bcd4) |
+| Package | `sensing/autoware_crop_box_filter` |
+| Source | `.upstream/autoware_core`, cloned from the URL by `scripts/fetch-vendor.sh` at the commit above |
+
+Not taken from any earlier copy or port of the package: the files below are the ones of that clone.
+
+## Licence (as fact)
+
+- `LICENSE` of this directory is the `LICENSE` of `autoware_core`: Apache License, Version 2.0. `NOTICE` is not copied.
+- File headers of the taken files: "Licensed under the Apache License, Version 2.0", "Copyright 2026 TIER IV, Inc.".
+
+## Files taken from upstream
+
+The core and its unit test. The edits listed below are the only changes; each edited line is preceded by a
+`// hypha port:` comment.
+
+| Upstream file (under `sensing/autoware_crop_box_filter/`) | Port file | Edits |
+|---|---|---|
+| `src/crop_box_filter.hpp` | same path | 1 |
+| `src/crop_box_filter.cpp` | same path | 1, 2, 3 |
+| `test/test_crop_box_filter.cpp` | same path | 3 |
+
+SHA-256 of the upstream files: `crop_box_filter.hpp` `1a8defa7...`, `crop_box_filter.cpp` `150645e5...`,
+`test_crop_box_filter.cpp` `4b350e04...`.
+
+## Edits
+
+1. The core is a template over the type that holds a cloud, so that a cloud is read in place, as a view
+   (`hypha::View<PointCloud2>`, Hypha #255), without a copy into a message: `validate_pointcloud2` and
+   `CropBoxFilter::filter` are templates, instantiated at the end of `crop_box_filter.cpp` for `PointCloud2` and for
+   `hypha::View<PointCloud2>`. The upstream test calls them with a message, as before.
+2. `<tf2_eigen/tf2_eigen.hpp>` is not in the SDK: `tf2::transformToEigen` is a static `transform_to_eigen` in the same
+   file (translation and the normalised quaternion as a rotation matrix; the two calls in the constructor use it).
+3. The time stamp of the SDK is the ROS 1 one: `secs` and `nsecs` for `sec` and `nanosec` (one use in the core's
+   message, three in the test).
+
+## Not taken
+
+The node (`crop_box_filter_node.{hpp,cpp}`) and the integration test (`test_crop_box_filter_integration.cpp`, which
+runs the node under rclcpp with a TF broadcaster): they are the ROS node. `launch/` and `package.xml` neither.
+`config/crop_box_filter_node.param.yaml` is `config/autoware_crop_box_filter.toml`, with its names and values.
+
+## Files the port writes (not upstream)
+
+- `inc/autoware_crop_box_filter/qos.h`: the service policy of the clouds (publishers 1, subscribers 2, maxDepth 3).
+- `inc/autoware_crop_box_filter/crop_box_filter_node.h`, `src/crop_box_filter_node.cpp`: the triggered cycle node.
+- `src/autoware_crop_box_filter.cpp`: `main`, one call of `hypha::runNode`.
+- `config/autoware_crop_box_filter.toml`: the upstream parameters, and `max_queue_size`, `cloud_max_bytes`.
+- `test/`: the step test, the start-up refusal script and the test TOMLs.
+
+## What still differs from upstream: only what Hypha forces
+
+- The two transforms (`input_pointcloud_frame` to `input_frame`, `input_frame` to `output_frame`) are looked up from the
+  cycle's `Transforms` port when a cloud arrives, until found; upstream waited one second for them in its constructor and
+  then ran without. A cloud that arrives while a needed transform is missing is logged as an error and not cropped (it
+  would be in the wrong frame); upstream cropped it as if the frames were equal.
+- No dynamic parameters: the box and `negative` are read when the node starts (no `on_set_parameters_callback`).
+- The crop box polygon is sent on every cloud when its topic is configured, as the bus has no subscriber count here
+  (upstream sent it when there were subscribers).
+- Not taken: the processing-time and pipeline-latency debug topics and the published-time topic of `autoware_utils_debug`.
+- The output is the core's result, copied into the output; the loan path of `autoware_voxel_downsample` is not used.
