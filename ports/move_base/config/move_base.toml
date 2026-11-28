@@ -1,0 +1,232 @@
+# move_base: the deployment's parameter file (the one argument of the node).
+#
+#   build/move_base/move_base ports/move_base/config/move_base.toml
+#
+# The parameters of upstream's move_base, costmap_2d, navfn and base_local_planner, with the names
+# and the defaults they had (cfg/MoveBase.cfg, cfg/Costmap2D.cfg, cfg/BaseLocalPlanner.cfg), set
+# here for the robot of nav2d_sim: a differential drive disk of 0.105 m radius and 0.22 m/s.
+# A key you do not change may be left out. Not taken: plugins other than the ones ported (the
+# voxel layer, point clouds, other planners), and the parameters that only dynamic_reconfigure,
+# the footprint topic and the old pre-Hydro costmap parameters had.
+
+# --- the executive (cfg/MoveBase.cfg)
+controller_frequency = 20.0      # Hz: the rate of the cycle
+planner_frequency = 0.0          # Hz: 0 plans once for a goal, and again when the controller fails
+planner_patience = 5.0           # s without a plan before the recovery behaviors
+controller_patience = 15.0       # s without a valid control before the recovery behaviors
+max_planning_retries = -1        # -1: only the patience
+oscillation_timeout = 0.0        # s: 0 does not look for oscillation
+oscillation_distance = 0.5       # m the robot has to move to reset the timeout
+recovery_behavior_enabled = true
+clearing_rotation_allowed = true
+conservative_reset_dist = 3.0
+local_costmap_circumscribed_radius = 0.105   # upstream: local_costmap/circumscribed_radius
+shutdown_costmaps = false
+make_plan_clear_costmap = true
+make_plan_add_unreachable_goal = true
+
+# The recovery behaviors, in order, each with a table of its own (a `type` of clear_costmap or
+# rotate). With this key left out: upstream's default list, conservative_reset, rotate_recovery,
+# aggressive_reset (4 x the circumscribed radius), rotate_recovery.
+recovery_behaviors = ["conservative_reset", "rotate_recovery", "aggressive_reset", "rotate_recovery"]
+
+[node]
+name = "move_base"
+
+[conservative_reset]
+type = "clear_costmap"
+reset_distance = 3.0
+layer_names = ["obstacles"]
+
+[rotate_recovery]
+type = "rotate"
+sim_granularity = 0.017
+
+[aggressive_reset]
+type = "clear_costmap"
+reset_distance = 0.42
+layer_names = ["obstacles"]
+
+# --- the global costmap: the static map, inflated
+[global_costmap]
+global_frame = "map"
+robot_base_frame = "base_link"
+update_frequency = 5.0
+publish_frequency = 1.0
+always_send_full_costmap = true   # false: a window of changes on costmap_updates; Hypha has no on-subscription hook, so a late viewer needs the whole grid
+transform_tolerance = 0.5        # s a pose of the robot may lag behind the time of the step
+rolling_window = false
+robot_radius = 0.105
+footprint_padding = 0.01
+plugins = ["static_map", "inflation"]
+
+[global_costmap.static_map]
+type = "static"
+unknown_cost_value = -1
+lethal_cost_threshold = 100
+track_unknown_space = true
+
+[global_costmap.inflation]
+type = "inflation"
+inflation_radius = 0.55
+cost_scaling_factor = 10.0
+
+# --- the local costmap: a rolling window around the robot, marked and cleared by the laser
+[local_costmap]
+global_frame = "odom"
+robot_base_frame = "base_link"
+update_frequency = 10.0
+publish_frequency = 2.0
+transform_tolerance = 0.5
+rolling_window = true
+width = 3.0
+height = 3.0
+resolution = 0.05
+robot_radius = 0.105
+footprint_padding = 0.01
+plugins = ["obstacles", "inflation"]
+
+[local_costmap.obstacles]
+type = "obstacle"
+observation_sources = ["scan"]
+max_obstacle_height = 2.0
+footprint_clearing_enabled = true
+
+[local_costmap.obstacles.scan]
+data_type = "LaserScan"
+sensor_frame = "laser"
+marking = true
+clearing = true
+obstacle_range = 3.0
+raytrace_range = 3.5
+inf_is_valid = true
+expected_update_rate = 0.5       # s: a laser silent for longer makes the costmap not current, and the robot stops
+
+[local_costmap.inflation]
+type = "inflation"
+inflation_radius = 0.55
+cost_scaling_factor = 10.0
+
+# --- navfn (the global planner)
+[NavfnROS]
+allow_unknown = true
+default_tolerance = 0.0
+
+# --- the rollout planner (the local planner)
+[TrajectoryPlannerROS]
+max_vel_x = 0.22
+min_vel_x = 0.05
+max_vel_theta = 2.0
+min_vel_theta = -2.0
+min_in_place_vel_theta = 0.6
+escape_vel = -0.1
+acc_lim_x = 2.5
+acc_lim_y = 0.0
+acc_lim_theta = 12.0
+holonomic_robot = false
+yaw_goal_tolerance = 0.1
+xy_goal_tolerance = 0.1
+latch_xy_goal_tolerance = false
+sim_time = 1.7
+sim_granularity = 0.025
+angular_sim_granularity = 0.1
+vx_samples = 6
+vtheta_samples = 20
+meter_scoring = false             # true: the biases below are per meter, not per cell
+path_distance_bias = 0.6
+goal_distance_bias = 0.8
+occdist_scale = 0.01
+heading_lookahead = 0.325
+heading_scoring = false
+heading_scoring_timestep = 0.8
+dwa = true
+simple_attractor = false
+oscillation_reset_dist = 0.05
+escape_reset_dist = 0.1
+escape_reset_theta = 1.5707963
+prune_plan = true
+
+# --- the ports
+[ports.inputs.goal]
+topic = "/move_base_simple/goal"
+
+[ports.inputs.cancel]
+topic = "/move_base/cancel"
+
+[ports.inputs.odom]
+topic = "/odom"
+# Silent this long, the node is DEGRADED: the rollout planner drives on the velocity it last knew.
+silence_ms = 1000
+
+# one input for each observation source of the obstacle layers, named as the source: its topic
+[ports.inputs.scan]
+topic = "/scan"
+
+[ports.inputs.map]
+topic = "/map"
+
+[ports.outputs.cmd_vel]
+topic = "/cmd_vel"
+
+[ports.outputs.current_goal]
+topic = "/move_base/current_goal"
+
+[ports.outputs.status]
+topic = "/move_base/status"
+
+[ports.outputs.recovery_status]
+topic = "/move_base/recovery_status"
+
+[ports.outputs.plan]
+topic = "/move_base/NavfnROS/plan"
+
+[ports.outputs.global_plan]
+topic = "/move_base/TrajectoryPlannerROS/global_plan"
+
+[ports.outputs.local_plan]
+topic = "/move_base/TrajectoryPlannerROS/local_plan"
+
+[ports.outputs.global_costmap]
+topic = "/move_base/global_costmap/costmap"
+
+[ports.outputs.local_costmap]
+topic = "/move_base/local_costmap/costmap"
+
+# A viewer's topics: leave a table out to turn the output off. (The voxel layers' too:
+# global_voxel_grid, local_voxel_grid with publish_voxel_map = true in the layer's table, and
+# global_clearing_endpoints, local_clearing_endpoints, a PointCloud2.)
+# [ports.outputs.potential]       # navfn: with visualize_potential = true in [NavfnROS]
+# topic = "/move_base/NavfnROS/potential"
+# [ports.outputs.cost_cloud]      # the rollout planner's costs of the cells
+# topic = "/move_base/TrajectoryPlannerROS/cost_cloud"
+
+[ports.inputs.global_footprint]
+topic = "/move_base/global_costmap/footprint"
+
+[ports.inputs.local_footprint]
+topic = "/move_base/local_costmap/footprint"
+
+[ports.outputs.global_costmap_updates]
+topic = "/move_base/global_costmap/costmap_updates"
+
+[ports.outputs.local_costmap_updates]
+topic = "/move_base/local_costmap/costmap_updates"
+
+[ports.outputs.global_published_footprint]
+topic = "/move_base/global_costmap/published_footprint"
+
+[ports.outputs.local_published_footprint]
+topic = "/move_base/local_costmap/published_footprint"
+
+[ports.servers.navfn_make_plan]
+service = "/move_base/NavfnROS/make_plan"
+
+[ports.servers.make_plan]
+service = "/move_base/make_plan"
+
+[ports.servers.clear_costmaps]
+service = "/move_base/clear_costmaps"
+
+[log]
+level = "info"
+console = true
