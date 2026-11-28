@@ -16,6 +16,7 @@ build against an installed SDK only, pinned to the Hypha commit in [`HYPHA_COMMI
 | `imu_filter_madgwick` | [CCNYRoboticsLab/imu_tools](https://github.com/CCNYRoboticsLab/imu_tools) |
 | `livox_hap` | [Livox-SDK/livox_ros_driver2](https://github.com/Livox-SDK/livox_ros_driver2) |
 | `map_server` | [ros-planning/navigation](https://github.com/ros-planning/navigation) |
+| `move_base` | [ros-planning/navigation](https://github.com/ros-planning/navigation): `move_base`, `costmap_2d`, `navfn`, `base_local_planner`, `voxel_grid`, the two recovery behaviors; [ros/angles](https://github.com/ros/angles) |
 | `mrs_controllers` | [ctu-mrs/mrs_uav_controllers](https://github.com/ctu-mrs/mrs_uav_controllers) |
 | `mrs_trackers` | [ctu-mrs/mrs_uav_trackers](https://github.com/ctu-mrs/mrs_uav_trackers) |
 | `nav2d_sim` | none: the plant of the 2D navigation stack, written here (`ports/nav2d_sim/UPSTREAM.md`) |
@@ -40,6 +41,11 @@ build against an installed SDK only, pinned to the Hypha commit in [`HYPHA_COMMI
 | Publishing TF, static and dynamic, from a cycle | `robot_state_publisher` |
 | Bounding the pool of a message that varies in size (`maxPayloadDynamic`) | `robot_state_publisher` (`/tf`) |
 | Reading a robot model, a file named in the parameter file | `robot_state_publisher` (`urdf_file`, `UrdfModel`) |
+| Services answered by a node | `map_server`, `arena_camera`, `move_base` (`make_plan`, `clear_costmaps`) |
+| An action (goal, cancel, feedback, result) on topics, one goal at a time, preempted by the next | `move_base` (`/move_base_simple/goal`, `/move_base/cancel`, `/move_base/status`) |
+| A blocking behavior (a recovery) as a state that returns, a command a step | `move_base` (`RotateRecovery`) |
+| A plugin chain from the parameter file (layers by name, in order) and an input for each source named there | `move_base` (`Costmap2DRos`, the `observation_sources`) |
+| A large message of one publisher (`imageQos`, `maxPayloadDynamic`) | `move_base` (the plans and the grids) |
 | Services answered by a node | `map_server`, `arena_camera` |
 | Services answered and called inside a cycle (`Requests<>`, `Calls<>`) | `amcl` |
 | Looking up TF at the stamp of a message, and waiting for it (`Transforms`) | `amcl` |
