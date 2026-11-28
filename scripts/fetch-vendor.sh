@@ -37,3 +37,5 @@ fetch_sparse ur5e_demo/mujoco_menagerie \
 # Autoware: the packages are copied from here into their ports, byte for byte, edits marked (UPSTREAM.md of each).
 fetch autoware_core \
   https://github.com/autowarefoundation/autoware_core.git 384bcd47e6d2fd21e5954a915153aa5303b34a53
+fetch autoware_utils \
+  https://github.com/autowarefoundation/autoware_utils.git 9cb6f102ab4fce01a1ba1b847c9a57e822184268
