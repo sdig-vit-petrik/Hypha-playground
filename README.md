@@ -22,6 +22,7 @@ build against an installed SDK only, pinned to the Hypha commit in [`HYPHA_COMMI
 | `robot_localization` | [cra-ros-pkg/robot_localization](https://github.com/cra-ros-pkg/robot_localization) |
 | `robot_state_publisher` | [ros/robot_state_publisher](https://github.com/ros/robot_state_publisher) |
 | `twist_mux` | [ros-teleop/twist_mux](https://github.com/ros-teleop/twist_mux) |
+| `ur5e_demo` | none: [MuJoCo](https://github.com/google-deepmind/mujoco), [Ruckig](https://github.com/pantor/ruckig), [KDL](https://github.com/orocos/orocos_kinematics_dynamics) and the UR5e of [mujoco_menagerie](https://github.com/google-deepmind/mujoco_menagerie) (`ports/ur5e_demo/UPSTREAM.md`) |
 | `velodyne_driver` | [ros-drivers/velodyne](https://github.com/ros-drivers/velodyne) |
 | `hello_cycle` | none: the smallest port, the template for new ones |
 
@@ -41,6 +42,33 @@ build against an installed SDK only, pinned to the Hypha commit in [`HYPHA_COMMI
 | Services answered by a node | `map_server`, `arena_camera` |
 | A system library in a port (a `Dockerfile` beside the `CMakeLists.txt`) | `map_server`, `robot_state_publisher` |
 | A test of the step, of the node on the bus, and of the logic alone | `twist_mux`, `robot_state_publisher` |
+| A physics engine (MuJoCo) behind a cycle that drives `/clock` at 1 kHz | `ur5e_demo` (`ur5e_sim`) |
+| Online trajectories (Ruckig) and inverse kinematics (KDL) in a triggered cycle | `ur5e_demo` (`ur5e_control`) |
+| A test with the node as its own process and the other side a cycle on simulated time | `ur5e_demo` (`test_ur5e_closed_loop.cpp`) |
+| Libraries built from pinned source (`FetchContent`) beside a system one (pkg-config), and a model fetched by `scripts/fetch-vendor.sh` | `ur5e_demo` |
+| Several nodes under `hypha launch`, with a Foxglove layout | `ur5e_demo` (`launch/`) |
+
+## A UR5e in Foxglove
+
+`ports/ur5e_demo`: a UR5e in MuJoCo at 1 kHz (`ur5e_sim`, which drives `/clock`), a controller that
+visits Cartesian waypoints (`ur5e_control`: KDL inverse kinematics, Ruckig jerk-limited
+trajectories), and `robot_state_publisher` for the TF of the arm. Two small nodes, three libraries,
+no Gazebo or MoveIt.
+
+```sh
+scripts/fetch-vendor.sh                    # the UR5e model of mujoco_menagerie
+scripts/build.sh robot_state_publisher     # its TF
+scripts/build.sh ur5e_demo                 # builds MuJoCo and Ruckig from source the first time
+ports/ur5e_demo/launch/launch.sh up        # needs tmux; `down` stops it
+```
+
+Open Foxglove Studio, connect to `ws://localhost:8765` and import
+`ports/ur5e_demo/launch/foxglove_layout.json`: the arm in 3D from `/robot_description` and `/tf`,
+with the pose it moves to (`/target_pose`) and the one MuJoCo says the tool is at (`/tcp_pose`), and the
+joint positions and trajectory velocities as plots. The waypoints are in
+`ports/ur5e_demo/config/ur5e_control.toml`; a `geometry_msgs/PoseStamped` on `/goal` (in
+`base_link`, the tool pointing down) sends the arm there at once, from wherever it is, and the waypoints
+go on after 2 s. The meshes are `file://` paths: Foxglove must run on the same machine.
 
 ## Build and test
 

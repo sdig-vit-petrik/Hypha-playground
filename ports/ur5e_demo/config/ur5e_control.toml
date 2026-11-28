@@ -1,0 +1,70 @@
+# ur5e_control: the controller of the arm (the one argument of the node).
+#
+#   ur5e_control ports/ur5e_demo/config/ur5e_control.toml
+#
+# KDL turns each waypoint into joint positions; Ruckig plans the motion there online, at every step,
+# inside the limits below. The kinematic chain of the arm is the file included here.
+include = ["ur5e_chain.toml"]
+
+frame_id = "base_link"      # the frame of the waypoints and of /goal: the base of the arm
+period_ms = 1               # the step of the trajectory: the clock step of ur5e_sim
+loop = true                 # false: the arm stops at the last waypoint
+goal_hold_s = 2.0           # how long the arm stands at a pose of /goal before the waypoints go on
+
+[node]
+name = "ur5e_control"
+
+# Per joint, from the base: the limits of the trajectory (the UR5e itself allows 3.14 rad/s).
+[limits]
+velocity = [1.2, 1.2, 1.2, 1.5, 1.5, 1.5]          # rad/s
+acceleration = [3.0, 3.0, 3.0, 4.0, 4.0, 4.0]      # rad/s^2
+jerk = [15.0, 15.0, 15.0, 20.0, 20.0, 20.0]        # rad/s^3
+
+# The program: poses of the tool (the site of the model) in the base frame, in metres and fixed-axis
+# roll, pitch and yaw in radians, visited in order, and again. The tool points down: roll = pi.
+[[waypoints]]
+position = [-0.134, 0.492, 0.488]
+rpy = [3.14159265, 0.0, 0.0]
+dwell_s = 0.5
+
+[[waypoints]]
+position = [0.15, 0.50, 0.30]
+rpy = [3.14159265, 0.0, 0.0]
+dwell_s = 0.5
+
+[[waypoints]]
+position = [0.30, 0.30, 0.30]
+rpy = [3.14159265, 0.0, 0.0]
+dwell_s = 0.5
+
+[[waypoints]]
+position = [0.30, 0.30, 0.55]
+rpy = [3.14159265, 0.0, 0.0]
+dwell_s = 0.5
+
+[[waypoints]]
+position = [-0.30, 0.45, 0.55]
+rpy = [3.14159265, 0.0, 0.0]
+dwell_s = 0.5
+
+[[waypoints]]
+position = [-0.30, 0.45, 0.25]
+rpy = [3.14159265, 0.0, 0.0]
+dwell_s = 0.5
+
+[ports.inputs.joint_states]
+topic = "/joint_states"
+silence_ms = 100            # the fallback step: the arm went quiet
+
+[ports.inputs.goal]
+topic = "/goal"             # a pose of the tool: the arm goes there at once (leave the table out to turn it off)
+
+[ports.outputs.joint_command]
+topic = "/joint_command"
+
+[ports.outputs.target_pose]
+topic = "/target_pose"
+
+[log]
+level = "info"
+console = true

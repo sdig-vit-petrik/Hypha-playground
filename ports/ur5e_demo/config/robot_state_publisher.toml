@@ -1,0 +1,24 @@
+# robot_state_publisher for the arm: ports/robot_state_publisher with the URDF of this port. The
+# joint states of ur5e_sim become the TF of the arm (a Foxglove 3D panel draws it from this).
+#
+#   robot_state_publisher ports/ur5e_demo/config/robot_state_publisher.toml
+urdf_file = "../model/ur5e.urdf"
+publish_frequency = 60.0     # Hz of TF: what a display needs of a 1 kHz arm
+use_tf_static = true
+
+[node]
+name = "robot_state_publisher"
+
+[ports.inputs.joint_states]
+topic = "/joint_states"
+silence_ms = 100
+
+[ports.outputs.tf]
+topic = "/tf"
+
+[ports.outputs.tf_static]
+topic = "/tf_static"
+
+[log]
+level = "info"
+console = true
