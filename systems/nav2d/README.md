@@ -38,8 +38,9 @@ local plan in white), and the whole room from above (the map, the global plan, a
 Beside them: a speed gauge, an indicator for the safety lock (green free, red locked), the goal's state over time
 (`/move_base/status`), the diagnostics, and the commands before and after twist_mux. The publish tool of the 3D panels
 sends a **goal** (`/move_base_simple/goal`) and, with the other mode, a pose estimate for amcl (`/initialpose`): click in
-the room view to send the robot there. `launch.sh` runs the mission of `config/nav2d_mission_demo.toml`, which starts its
-two goals again when it has reached them (`loop = true`); `record.sh` runs the one that ends. The layout was written without a Studio
+the room view to send the robot there. `launch.sh` runs the mission of `config/nav2d_mission_demo.toml`, which never ends: eight places on both sides
+of the wall, visited in a new random order each lap, and a goal that cannot be reached is skipped
+(`loop`, `shuffle`, `goal_timeout_s`); `record.sh` runs the one that ends. The layout was written without a Studio
 at hand to try it on: if a panel is empty, its topic name is the thing to check against `hypha topic list`.
 
 It runs in its own bus domain (`HYPHA_DOMAIN`, default `nav2d`). `hypha topic echo /ground_truth`,
@@ -50,6 +51,10 @@ Where `map_server` cannot be built (macOS: it needs SDL_image 1.2) `launch.sh` r
 publishes the same latched `/map` from the same `maps/room.yaml`; there is no `static_map` service then, and
 `config/amcl.toml` reads the topic (`use_map_topic`) either way. The stand-in is what this was recorded and
 developed with; `map_server` itself is checked by the CI of `ports/map_server`, not by this system.
+
+Do not restart one node of a running system. The plant waits for every node that follows `/clock` (any node that
+reports joins) and fails the run when one is silent for `timeout_s` (30 s in `config/nav2d_sim.toml`): `launch.sh down`
+and `up` again.
 
 ## The tests
 

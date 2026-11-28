@@ -92,7 +92,7 @@ HYPHA_USE_SIM_TIME = "1"
 name = "diagnostic_aggregator"
 exec = "/bin/sh"
 restart = "on-failure"
-args = ["-c", 'cd "$NAV2D_DIR" && exec diagnostic_aggregator config/diagnostic_aggregator.toml']
+args = ["-c", 'cd "$NAV2D_DIR" && exec aggregator_node config/diagnostic_aggregator.toml']
 after = ["nav2d_sim"]
 [units.env]
 HYPHA_USE_SIM_TIME = "1"

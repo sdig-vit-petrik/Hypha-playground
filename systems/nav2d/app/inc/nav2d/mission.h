@@ -10,8 +10,10 @@
 ///   out  /nav2d_mission/failed    std_msgs/Bool, latched: true when a goal is ABORTED or PREEMPTED, or the
 ///                                 mission is not done in `timeout_s`
 ///
-/// With `loop`, the goals start again when the last is reached (for a demo that goes on): `done` is not set, and
-/// `timeout_s` counts from the start of each lap.
+/// With `loop`, the mission goes on for ever (a demo): the goals start again when the last is reached, `done` is
+/// never set, and nothing fails: a goal that is ABORTED or PREEMPTED, or not reached in `goal_timeout_s`, is
+/// skipped (the next goal replaces it in move_base). With `shuffle` each lap visits the goals in a new random
+/// order (`seed` makes the orders the same in every run); no goal is first twice in a row.
 ///
 /// A goal is sent `start_delay_s` after the first step, and again every `resend_s` until move_base says it
 /// is ACTIVE (a goal sent before move_base has started is lost). Times are those of the cycle: simulated
@@ -23,6 +25,7 @@
 #include <std_msgs/Bool.h>
 
 #include <optional>
+#include <random>
 #include <vector>
 
 #include "move_base_msgs/MoveBaseStatus.h"
@@ -51,6 +54,16 @@ public:
   {
     return laps_;
   }
+  /// The goals given up on, with `loop`.
+  size_t skipped() const
+  {
+    return skipped_;
+  }
+  /// The index in the file of the goal the mission is on.
+  size_t currentGoal() const
+  {
+    return order_[reached_ < order_.size() ? reached_ : 0];
+  }
   bool isDone() const
   {
     return done_;
@@ -70,8 +83,15 @@ private:
 
   std::vector<Goal> goals_;
   double start_delay_s_, resend_s_, timeout_s_;
-  bool loop_;
+  bool loop_, shuffle_;
+  double goal_timeout_s_;
   size_t laps_{0};
+  size_t skipped_{0};
+  std::vector<size_t> order_;           ///< the goals of the file, in the order of this lap
+  std::mt19937 random_;
+  std::optional<hypha::Time> goal_started_;
+  void newLap();
+  void nextGoal(const hypha::CycleTime& time);
   std::optional<hypha::Time> started_;
   std::optional<hypha::Time> last_sent_;
   size_t reached_{0};
