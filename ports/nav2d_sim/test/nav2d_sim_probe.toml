@@ -1,0 +1,16 @@
+# The downstream node of test_nav2d_sim_downstream.cpp: a cycle that follows the plant's clock.
+# Its name is the participant that nav2d_sim_test.toml's clock waits for, as the test writes it.
+
+[ports.inputs.odom]
+topic = "/odom"
+silence_ms = 500
+
+[ports.inputs.scan]
+topic = "/scan"
+silence_ms = 1000
+
+[ports.outputs.cmd_vel]
+topic = "/cmd_vel"
+
+[ports.outputs.map]
+topic = "/map"

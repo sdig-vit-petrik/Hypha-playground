@@ -17,6 +17,7 @@ build against an installed SDK only, pinned to the Hypha commit in [`HYPHA_COMMI
 | `map_server` | [ros-planning/navigation](https://github.com/ros-planning/navigation) |
 | `mrs_controllers` | [ctu-mrs/mrs_uav_controllers](https://github.com/ctu-mrs/mrs_uav_controllers) |
 | `mrs_trackers` | [ctu-mrs/mrs_uav_trackers](https://github.com/ctu-mrs/mrs_uav_trackers) |
+| `nav2d_sim` | none: the plant of the 2D navigation stack, written here (`ports/nav2d_sim/UPSTREAM.md`) |
 | `nmea_comms` | [ros-drivers/nmea_comms](https://github.com/ros-drivers/nmea_comms) |
 | `robot_localization` | [cra-ros-pkg/robot_localization](https://github.com/cra-ros-pkg/robot_localization) |
 | `twist_mux` | [ros-teleop/twist_mux](https://github.com/ros-teleop/twist_mux) |
