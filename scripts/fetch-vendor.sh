@@ -17,11 +17,11 @@ fetch() { # <directory under .upstream> <url> <commit>
   echo "fetch-vendor.sh: $1 at $3"
 }
 
-fetch_sparse() { # <directory under .upstream> <url> <commit> <directory of the repository to keep>
+fetch_sparse() { # <directory under .upstream> <url> <commit> <directories of the repository to keep, blank separated>
   local dir="$root/.upstream/$1"
   [ -d "$dir" ] && return
   git init -q "$dir"
-  git -C "$dir" sparse-checkout set "$4"
+  git -C "$dir" sparse-checkout set $4
   git -C "$dir" fetch -q --depth 1 --filter=blob:none "$2" "$3"
   git -C "$dir" -c advice.detachedHead=false checkout -q FETCH_HEAD
   echo "fetch-vendor.sh: $1 at $3 ($4 only)"
@@ -41,3 +41,7 @@ fetch autoware_utils \
   https://github.com/autowarefoundation/autoware_utils.git 9cb6f102ab4fce01a1ba1b847c9a57e822184268
 fetch point_cloud_msg_wrapper \
   https://gitlab.com/ApexAI/point_cloud_msg_wrapper.git 0a62affd736fc39744467ff3a68d7e1f6c3d1bb5
+# Only the packages of the Autoware stack that the ports are taken from (the repository is large).
+fetch_sparse autoware_universe \
+  https://github.com/autowarefoundation/autoware_universe.git 62a5739d4d5a34f27f6aa15702c8ff59fa4d862c \
+  "sensing/autoware_pointcloud_preprocessor perception/autoware_euclidean_cluster perception/autoware_shape_estimation perception/autoware_detected_object_feature_remover perception/autoware_multi_object_tracker localization"
