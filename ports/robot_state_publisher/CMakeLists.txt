@@ -45,7 +45,9 @@ function(rsp_test name source)
   add_executable(${name} ${source})
   target_link_libraries(${name} PRIVATE robot_state_publisher_core GTest::gtest_main)
   target_compile_options(${name} PRIVATE -Wall -Wextra -Wpedantic)
-  target_compile_definitions(${name} PRIVATE RSP_TEST_DIR="${CMAKE_CURRENT_SOURCE_DIR}/test")
+  target_compile_definitions(${name} PRIVATE
+    RSP_TEST_DIR="${CMAKE_CURRENT_SOURCE_DIR}/test"
+    RSP_SHIPPED_CONFIG="${CMAKE_CURRENT_SOURCE_DIR}/config/robot_state_publisher.toml")
   hypha_add_test(${name})
 endfunction()
 

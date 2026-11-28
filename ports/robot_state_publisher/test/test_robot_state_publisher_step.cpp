@@ -385,6 +385,14 @@ TEST_F(RobotStatePublisherStep, ARobotThatIsNoUrdfIsRefused)
     EXPECT_THROW(this->build("parameter_file.h"), hypha::ConfigError);
 }
 
+// The parameter file of config/ is the one a deployment starts from: it must give a node.
+TEST_F(RobotStatePublisherStep, TheShippedParameterFileGivesAPublisher)
+{
+    this->clear();
+    this->configuration = std::make_unique<hypha::ConfigContext>(RSP_SHIPPED_CONFIG);
+    EXPECT_NO_THROW(this->node = std::make_unique<JointStateListener>());
+}
+
 TEST_F(RobotStatePublisherStep, AParameterOutOfItsRangeIsRefused)
 {
     EXPECT_THROW(this->build("one_link.urdf", "listener_queue_size = 0"), hypha::ConfigError);
