@@ -1,0 +1,85 @@
+# The parameters of the step tests: round numbers, so that a test can state its result.
+# 100 Hz step; the odom at every step, the IMU at every 2nd, the joint states at every 5th and
+# the laser at every 4th; the velocity follows the command at once.
+
+[clock]
+period_ms = 10
+start_s = 0.0
+timeout_s = 5.0
+participants = ["nav2d_sim_peer"]
+
+[frames]
+odom = "odom"
+base = "base_link"
+laser = "laser"
+imu = "imu_link"
+map = "map"
+
+[robot]
+wheel_radius = 0.05
+wheel_separation = 0.3
+collision_radius = 0.2
+max_linear_velocity = 1.0
+max_angular_velocity = 2.0
+max_linear_acceleration = 0.0
+max_angular_acceleration = 0.0
+
+[initial_pose]
+x = 0.0
+y = 0.0
+yaw = 0.0
+
+[map]
+occupied_threshold = 65
+
+[odom]
+rate_hz = 100.0
+linear_scale = 1.0
+angular_scale = 1.0
+pose_covariance_diagonal = [0.1, 0.2, 0.3, 0.4, 0.5, 0.6]
+twist_covariance_diagonal = [0.7, 0.8, 0.9, 1.0, 1.1, 1.2]
+
+[imu]
+rate_hz = 50.0
+orientation_covariance_diagonal = [0.01, 0.02, 0.03]
+angular_velocity_covariance_diagonal = [0.04, 0.05, 0.06]
+linear_acceleration_covariance_diagonal = [0.07, 0.08, 0.09]
+
+[joint_states]
+rate_hz = 20.0
+left_wheel_joint = "left_wheel"
+right_wheel_joint = "right_wheel"
+
+# Five beams, every 45 degrees from -90 to +90, on the base 0.5 m ahead of its center.
+[laser]
+x = 0.5
+y = 0.0
+yaw = 0.0
+angle_min = -1.5707963267948966
+angle_max = 1.5707963267948966
+beams = 5
+range_min = 0.1
+range_max = 8.0
+rate_hz = 25.0
+
+[ports.inputs.cmd_vel]
+topic = "/cmd_vel"
+silence_ms = 500
+
+[ports.inputs.map]
+topic = "/map"
+
+[ports.outputs.odom]
+topic = "/odom"
+
+[ports.outputs.scan]
+topic = "/scan"
+
+[ports.outputs.imu]
+topic = "/imu"
+
+[ports.outputs.joint_states]
+topic = "/joint_states"
+
+[ports.outputs.ground_truth]
+topic = "/ground_truth"

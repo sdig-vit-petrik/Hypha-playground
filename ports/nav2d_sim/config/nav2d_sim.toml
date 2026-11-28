@@ -1,0 +1,106 @@
+# nav2d_sim: the deployment's parameter file (the one argument of the node).
+#
+#   build/nav2d_sim/nav2d_sim ports/nav2d_sim/config/nav2d_sim.toml
+#
+# A differential-drive robot (the size of a TurtleBot3 Burger) on the /map of map_server. The
+# node is the clock of the run: `[clock]` below, and the nodes that follow it are its participants.
+
+[node]
+name = "nav2d_sim"
+
+# /clock: the step of the plant is the step of the clock.
+[clock]
+period_ms = 10                 # 100 Hz
+start_s = 0.0                  # the first /clock value; the first step runs one period later
+timeout_s = 5.0                # a participant silent for this long fails the run
+# real_time_factor = 1.0       # unset: as fast as the participants allow; 1.0: paced to the wall clock
+# The nodes that must acknowledge the start before the first step, by their node names (at least
+# one). Any other node that follows /clock joins by itself when it reports.
+participants = ["robot_state_publisher"]
+
+[frames]
+odom = "odom"
+base = "base_link"
+laser = "laser"
+imu = "imu_link"
+map = "map"                    # the frame of /ground_truth, and of the map's origin
+
+[robot]
+wheel_radius = 0.033           # m
+wheel_separation = 0.160       # m
+collision_radius = 0.105       # m: the base is a disk; it stops against an occupied cell
+max_linear_velocity = 0.22     # m/s; /cmd_vel is clamped to this
+max_angular_velocity = 2.84    # rad/s
+max_linear_acceleration = 2.5  # m/s^2; 0: the velocity follows the command at once
+max_angular_acceleration = 12.0  # rad/s^2; 0: likewise
+
+# Where the robot starts, in the map frame. The odom frame starts there.
+[initial_pose]
+x = 0.0
+y = 0.0
+yaw = 0.0
+
+[map]
+occupied_threshold = 65        # a cell at or above this is an obstacle; free and unknown are open
+
+[odom]
+rate_hz = 50.0
+# The wheel odometry's distance and turn are the true ones times these. 1.0 is exact: the knobs
+# for an odometry that drifts, which a localization has to correct.
+linear_scale = 1.0
+angular_scale = 1.0
+# x, y, z, roll, pitch, yaw: the axes that a planar robot does not observe are large
+pose_covariance_diagonal = [0.001, 0.001, 1000000.0, 1000000.0, 1000000.0, 0.001]
+twist_covariance_diagonal = [0.001, 0.001, 1000000.0, 1000000.0, 1000000.0, 0.001]
+
+[imu]
+rate_hz = 100.0
+# x, y, z of the orientation (roll, pitch, yaw), the angular velocity, the linear acceleration
+orientation_covariance_diagonal = [0.0001, 0.0001, 0.0001]
+angular_velocity_covariance_diagonal = [0.0001, 0.0001, 0.0001]
+linear_acceleration_covariance_diagonal = [0.001, 0.001, 0.001]
+
+[joint_states]
+rate_hz = 50.0
+left_wheel_joint = "wheel_left_joint"
+right_wheel_joint = "wheel_right_joint"
+
+# A 360 degree laser of 360 beams, the LDS-01 of the Burger, on the base.
+[laser]
+x = -0.032                     # in the base frame
+y = 0.0
+yaw = 0.0
+angle_min = -3.14159265358979
+angle_max = 3.12413936106985   # 359 beams of 1 degree after the first: the last is 1 degree short of a turn
+beams = 360
+range_min = 0.12
+range_max = 3.5
+rate_hz = 10.0
+
+[ports.inputs.cmd_vel]
+topic = "/cmd_vel"
+# Silent for this long, the robot stops: the command of a node that died is not obeyed.
+silence_ms = 500
+
+[ports.inputs.map]
+topic = "/map"
+
+[ports.outputs.odom]
+topic = "/odom"
+
+[ports.outputs.scan]
+topic = "/scan"
+
+[ports.outputs.imu]
+topic = "/imu"
+
+[ports.outputs.joint_states]
+topic = "/joint_states"
+
+# The truth, for a test or a scorer: leave the table out to turn it off.
+[ports.outputs.ground_truth]
+topic = "/ground_truth"
+
+[log]
+level = "info"
+console = true

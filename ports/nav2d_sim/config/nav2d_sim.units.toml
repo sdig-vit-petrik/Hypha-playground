@@ -1,0 +1,14 @@
+# The hypha launch unit of nav2d_sim: the installed binary, with its installed parameter file as
+# the only argument. The paths are those of a deployment; change them there.
+#
+# The nodes that follow its clock (every other node of the launch, with HYPHA_USE_SIM_TIME=1) are
+# started with it, and the ones named in `participants` of the parameter file are waited for.
+[[units]]
+name = "nav2d_sim"
+exec = "/opt/hypha/bin/nav2d_sim"
+args = ["/etc/hypha/nav2d_sim.toml"]
+restart = "on-failure"
+restartDelaySeconds = 1.0
+
+[units.env]
+HYPHA_DOMAIN = "robot"
