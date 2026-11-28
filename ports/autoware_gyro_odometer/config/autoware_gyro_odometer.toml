@@ -1,0 +1,36 @@
+# The gyro odometer: the parameters of autoware_gyro_odometer (config/gyro_odometer.param.yaml), with their upstream
+# names and values.
+output_frame = "base_link"
+message_timeout_sec = 0.2
+
+[node]
+name = "gyro_odometer"
+
+[log]
+level = "info"
+console = true
+
+# Older than silence_ms after it was sent, an input is stale and the node steps without it (the diagnostics say
+# which is missing). The upstream node had no such limit: 1 s is a choice.
+[ports.inputs.vehicle_twist_with_covariance]
+topic = "~/vehicle/twist_with_covariance"
+silence_ms = 1000
+
+[ports.inputs.imu]
+topic = "~/imu"
+silence_ms = 1000
+
+[ports.outputs.twist_raw]
+topic = "~/twist_raw"
+
+[ports.outputs.twist_with_covariance_raw]
+topic = "~/twist_with_covariance_raw"
+
+[ports.outputs.twist]
+topic = "~/twist"
+
+[ports.outputs.twist_with_covariance]
+topic = "~/twist_with_covariance"
+
+[ports.outputs.diagnostics]
+topic = "/diagnostics"
