@@ -36,15 +36,50 @@
 
 #include "arena_camera/camera_info.h"
 #include "arena_camera/qos.h"
+#include "arena_camera/service_policy.h"
 #include "arena_camera/stop_sleep.h"
 
 HYPHA_LOG_MODULE_INIT("arena_camera")
 
 namespace arena_camera {
 
+// One request of a service, which the worker answers: run() on the camera, or refuse() when the
+// camera is gone. Each answers its request once (a Deferred destroyed unanswered refuses it too).
+class Command
+{
+  public:
+    virtual ~Command() = default;
+    virtual void run(ArenaDevice& device) = 0;
+    virtual void refuse(std::string_view reason) = 0;
+};
+
 namespace {
 
 using namespace std::chrono_literals;
+
+template <typename Srv, typename Work>
+class SetterCommand final : public Command
+{
+  public:
+    SetterCommand(typename Srv::Request message, hypha::Deferred<Srv> reply, Work work)
+        : message_(std::move(message)), reply_(std::move(reply)), work_(std::move(work))
+    {
+    }
+
+    void run(ArenaDevice& device) override
+    {
+        typename Srv::Response response;
+        this->work_(device, this->message_, response);
+        static_cast<void>(this->reply_.reply(response));
+    }
+
+    void refuse(std::string_view reason) override { static_cast<void>(this->reply_.refuse(reason)); }
+
+  private:
+    typename Srv::Request message_;
+    hypha::Deferred<Srv>  reply_;
+    Work                  work_;
+};
 
 // What an Image takes besides its pixels: the header, the encoding and the sizes.
 constexpr uint64_t kImageOverheadBytes = 4096;
@@ -62,6 +97,7 @@ void send(hypha::Publisher<Message>& publisher, const Message& message)
 ArenaCameraNode::ArenaCameraNode()
     : parameter_(readCameraParameter())
     , calibration_(readCalibration())
+    , camera_info_path_(cameraInfoPath())
     , image_max_bytes_(hypha::config().required<uint64_t>("image_max_bytes", hypha::constraints::range(1, 1'000'000'000)))
 {
 }
@@ -72,6 +108,69 @@ ArenaCameraNode::~ArenaCameraNode()
     if (this->worker_.joinable()) {
         this->worker_.join();
     }
+    // The requests that wait are refused while their servers are alive.
+    this->refuseCommands("the node is stopping");
+}
+
+template <typename Srv, typename Work>
+hypha::ServiceServer ArenaCameraNode::serve(hypha::Node& node, const char* port, Work work)
+{
+    return node.advertiseService<Srv>(port, [this, work](hypha::Request<Srv>& request) {
+        if (!this->ready_.load()) {
+            static_cast<void>(request.refuse("the camera is not ready"));
+            return;
+        }
+        this->push(std::make_unique<SetterCommand<Srv, Work>>(*request, request.defer(), work));
+    });
+}
+
+void ArenaCameraNode::push(std::unique_ptr<Command> command)
+{
+    {
+        const std::lock_guard lock(this->commands_mutex_);
+        this->commands_.push_back(std::move(command));
+    }
+    this->commands_wake_.notify_one();
+}
+
+void ArenaCameraNode::answerCommands(ArenaDevice& device)
+{
+    for (;;) {
+        std::unique_ptr<Command> command;
+        {
+            const std::lock_guard lock(this->commands_mutex_);
+            if (this->commands_.empty()) {
+                return;
+            }
+            command = std::move(this->commands_.front());
+            this->commands_.pop_front();
+        }
+        command->run(device);
+    }
+}
+
+void ArenaCameraNode::refuseCommands(std::string_view reason)
+{
+    std::deque<std::unique_ptr<Command>> waiting;
+    {
+        const std::lock_guard lock(this->commands_mutex_);
+        waiting.swap(this->commands_);
+    }
+    for (const std::unique_ptr<Command>& command : waiting) {
+        command->refuse(reason);
+    }
+}
+
+bool ArenaCameraNode::idle(ArenaDevice& device, std::stop_token stop, std::chrono::nanoseconds duration)
+{
+    const auto deadline = std::chrono::steady_clock::now() + duration;
+    for (;;) {
+        this->answerCommands(device);
+        std::unique_lock lock(this->commands_mutex_);
+        if (!this->commands_wake_.wait_until(lock, stop, deadline, [this] { return !this->commands_.empty(); })) {
+            return !stop.stop_requested();
+        }
+    }
 }
 
 void ArenaCameraNode::setup(hypha::Node& node)
@@ -80,6 +179,101 @@ void ArenaCameraNode::setup(hypha::Node& node)
         "image_raw", hypha::maxPayloadDynamic(this->image_max_bytes_ + kImageOverheadBytes)
     );
     this->camera_info_ = node.advertise<sensor_msgs::CameraInfo>("camera_info");
+
+    // The services of upstream, each answered by what the callback of upstream did.
+    this->set_binning_ = this->serve<camera_control_msgs::SetBinning>(
+        node, "set_binning",
+        [](ArenaDevice& device, const camera_control_msgs::SetBinning::Request& request,
+           camera_control_msgs::SetBinning::Response& response) {
+            size_t reached_binning_x = 0;
+            size_t reached_binning_y = 0;
+            const bool success_x = device.setBinningX(request.target_binning_x, reached_binning_x);
+            const bool success_y = device.setBinningY(request.target_binning_y, reached_binning_y);
+            response.reached_binning_x = static_cast<uint32_t>(reached_binning_x);
+            response.reached_binning_y = static_cast<uint32_t>(reached_binning_y);
+            response.success = success_x && success_y;
+        });
+    // upstream's setROI is "TODO: set ROI" and returns true, and reached_roi stays empty.
+    this->set_roi_ = this->serve<camera_control_msgs::SetROI>(
+        node, "set_roi",
+        [](ArenaDevice&, const camera_control_msgs::SetROI::Request&, camera_control_msgs::SetROI::Response& response) {
+            response.success = true;
+        });
+    this->set_exposure_ = this->serve<camera_control_msgs::SetExposure>(
+        node, "set_exposure",
+        [](ArenaDevice& device, const camera_control_msgs::SetExposure::Request& request,
+           camera_control_msgs::SetExposure::Response& response) {
+            response.success = device.setExposure(request.target_exposure, response.reached_exposure);
+        });
+    this->set_gain_ = this->serve<camera_control_msgs::SetGain>(
+        node, "set_gain",
+        [](ArenaDevice& device, const camera_control_msgs::SetGain::Request& request,
+           camera_control_msgs::SetGain::Response& response) {
+            response.success = device.setGain(request.target_gain, response.reached_gain);
+        });
+    this->set_gamma_ = this->serve<camera_control_msgs::SetGamma>(
+        node, "set_gamma",
+        [](ArenaDevice& device, const camera_control_msgs::SetGamma::Request& request,
+           camera_control_msgs::SetGamma::Response& response) {
+            response.success = device.setGamma(request.target_gamma, response.reached_gamma);
+        });
+    this->set_brightness_ = this->serve<camera_control_msgs::SetBrightness>(
+        node, "set_brightness",
+        [this](ArenaDevice& device, const camera_control_msgs::SetBrightness::Request& request,
+               camera_control_msgs::SetBrightness::Response& response) {
+            int reached_brightness = 0;
+            response.success = device.setBrightness(
+                request.target_brightness, reached_brightness, request.exposure_auto, request.gain_auto,
+                this->parameter_.exposure_search_timeout, this->image_);
+            response.reached_brightness = reached_brightness;
+            // upstream's brightness_continuous branches are comments: nothing is enabled.
+            response.reached_exposure_time = device.currentExposure();
+            response.reached_gain_value = device.currentGain();
+        });
+    this->set_sleeping_ = this->serve<camera_control_msgs::SetSleeping>(
+        node, "set_sleeping",
+        [this](ArenaDevice&, const camera_control_msgs::SetSleeping::Request& request,
+               camera_control_msgs::SetSleeping::Response& response) {
+            this->sleeping_ = request.set_sleeping;
+            if (this->sleeping_) {
+                HYPHA_LOG_INFO("Setting Arena Camera Node to sleep...");
+            } else {
+                HYPHA_LOG_INFO("Arena Camera Node continues grabbing");
+            }
+            response.success = true;
+        });
+    // The service of camera_info_manager, which stores the calibration of the camera.
+    this->set_camera_info_ = this->serve<arena_camera_msgs::SetCameraInfo>(
+        node, "set_camera_info",
+        [this](ArenaDevice&, const arena_camera_msgs::SetCameraInfo::Request& request,
+               arena_camera_msgs::SetCameraInfo::Response& response) { this->applyCameraInfo(request.camera_info, response); });
+}
+
+// setCameraInfoService of camera_info_manager: the camera info is the one that was sent, and it is
+// stored in the file of camera_info_url, where the next start reads it. A camera info that is taken
+// and not stored is a success = false that says why.
+void ArenaCameraNode::applyCameraInfo(const sensor_msgs::CameraInfo& info, arena_camera_msgs::SetCameraInfo::Response& response)
+{
+    std::string name = this->calibration_ ? this->calibration_->camera_name : std::string{};
+    if (name.empty()) {
+        name = this->parameter_.camera_frame;
+    }
+    this->calibration_ = Calibration{info, name};
+    this->info_ = info;
+    this->info_.header.frame_id = this->parameter_.camera_frame;
+
+    if (this->camera_info_path_.empty()) {
+        response.success = false;
+        response.status_message = "Error storing camera calibration: the parameter file has no camera_info_url";
+        return;
+    }
+    const std::string error = writeCameraInfo(this->camera_info_path_, info, name);
+    response.success = error.empty();
+    response.status_message = error.empty() ? "Camera calibration stored in " + this->camera_info_path_
+                                            : "Error storing camera calibration: " + error;
+    if (!response.success) {
+        HYPHA_LOG_WARN("{}", response.status_message);
+    }
 }
 
 void ArenaCameraNode::started(hypha::Node& /*node*/)
@@ -95,33 +289,42 @@ void ArenaCameraNode::started(hypha::Node& /*node*/)
 void ArenaCameraNode::run(std::stop_token stop)
 {
     try {
-        ArenaDevice device(stop, this->parameter_.grab_timeout);
-        if (!this->init(device, stop)) {
-            return;
-        }
-
-        const std::chrono::duration<double> period(1.0 / this->parameter_.frame_rate);
-        HYPHA_LOG_INFO(
-            "Start image grabbing if node connects to topic with a frame_rate of: {} Hz", this->parameter_.frame_rate
-        );
-
-        // As the rate of upstream's main loop: a turn that took longer than a period does not make up
-        // the time it lost.
-        auto next = std::chrono::steady_clock::now();
-        while (!stop.stop_requested()) {
-            if (!this->spin(device, stop)) {
-                return;
-            }
-            next += std::chrono::duration_cast<std::chrono::steady_clock::duration>(period);
-            const auto now = std::chrono::steady_clock::now();
-            if (now > next + period) {
-                next = now;
-            } else if (!sleepFor(stop, next - now)) {
-                break;
-            }
-        }
+        this->loop(stop);
     } catch (const std::exception& error) {
         this->failRun(error.what());
+    }
+    // However the loop ended, the services answer no more: what waits is refused.
+    this->ready_ = false;
+    this->refuseCommands("the camera is gone");
+}
+
+void ArenaCameraNode::loop(std::stop_token stop)
+{
+    ArenaDevice device(stop, this->parameter_.grab_timeout);
+    if (!this->init(device, stop)) {
+        return;
+    }
+    this->ready_ = true;
+
+    const std::chrono::duration<double> period(1.0 / this->parameter_.frame_rate);
+    HYPHA_LOG_INFO(
+        "Start image grabbing if node connects to topic with a frame_rate of: {} Hz", this->parameter_.frame_rate
+    );
+
+    // As the rate of upstream's main loop: a turn that took longer than a period does not make up
+    // the time it lost.
+    auto next = std::chrono::steady_clock::now();
+    while (!stop.stop_requested()) {
+        if (!this->spin(device, stop)) {
+            return;
+        }
+        next += std::chrono::duration_cast<std::chrono::steady_clock::duration>(period);
+        const auto now = std::chrono::steady_clock::now();
+        if (now > next + period) {
+            next = now;
+        } else if (!this->idle(device, stop, next - now)) {
+            break;
+        }
     }
 }
 
@@ -152,9 +355,9 @@ bool ArenaCameraNode::init(ArenaDevice& device, std::stop_token stop)
     }
 
     // The calibration overrides the initial camera info, as the file at camera_info_url did.
-    this->info_ = this->calibration_.value_or(
-        uncalibratedCameraInfo(this->parameter_.camera_frame, stream->info_width, stream->info_height)
-    );
+    this->info_ = this->calibration_
+        ? this->calibration_->info
+        : uncalibratedCameraInfo(this->parameter_.camera_frame, stream->info_width, stream->info_height);
     this->info_.header.frame_id = this->parameter_.camera_frame;
     return true;
 }
@@ -188,12 +391,18 @@ bool ArenaCameraNode::spin(ArenaDevice& device, std::stop_token stop)
 {
     if (device.isConnected() == false) {
         HYPHA_LOG_ERROR("Arena camera has been removed, trying to reset");
+        this->ready_ = false;
+        this->refuseCommands("the camera has been removed");
         device.close();
         sleepFor(stop, 500ms);  // sleep for half a second
-        return this->init(device, stop);
+        if (!this->init(device, stop)) {
+            return false;
+        }
+        this->ready_ = true;
+        return true;
     }
 
-    if (!this->nobodyListens() && !this->grabAndPublish(device)) {
+    if (!this->sleeping_ && !this->nobodyListens() && !this->grabAndPublish(device)) {
         HYPHA_LOG_INFO("did not get image");
     }
     return true;

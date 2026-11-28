@@ -14,6 +14,7 @@
 
 #include "arena_camera/qos.h"
 #include "config_file.h"
+#include "server_tables.h"
 #include "fake_arena.h"
 #include "node_process.h"
 
@@ -60,6 +61,7 @@ class ProcessTest : public ::testing::Test
                 + "\n[node]\nname = \"arena_camera_node\"\n"
                   "[ports.outputs.image_raw]\ntopic = \"~/image_raw\"\n"
                   "[ports.outputs.camera_info]\ntopic = \"~/camera_info\"\n"
+                + kServerTables
         );
     }
 

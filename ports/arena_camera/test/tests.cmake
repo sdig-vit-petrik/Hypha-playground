@@ -44,6 +44,25 @@ arena_add_test(arena_camera_node_test test_node.cpp CASES
   TheNodeStopsPromptlyWhileItWaitsForACamera
   ACameraThatAppearsAfterTheStartIsServed)
 
+arena_add_test(arena_camera_services_test test_node_services.cpp
+  DEFINITIONS ARENA_HYPHA_TOOL="$<TARGET_FILE:hypha::hypha>"
+    ARENA_INSTALLED_CONFIG="${CMAKE_CURRENT_LIST_DIR}/../config/arena_camera.toml"
+  CASES
+  TheSettersAreAnsweredByTheWorkerWhileItGrabs
+  ATargetOutOfRangeIsMovedToTheLimit
+  TheBinningOfAStreamingCameraStaysAndTheAnswerSaysSo
+  SetRoiIsTheStubOfUpstream
+  SleepingStopsTheGrabbingAndAwakeningStartsIt
+  ABrightnessThatTheImageHasIsReachedAtOnce
+  ABrightnessThatCannotBeReachedIsFalse
+  TheCameraInfoThatIsSetIsPublishedAndStored
+  WithoutACameraInfoUrlTheCameraInfoIsTakenAndNotStored
+  ACameraThatIsNotThereRefusesTheSetters
+  ARemovedCameraRefusesTheSettersAndAnswersThemAgainWhenItComesBack
+  TheInstalledParameterFileServesEverySetter
+  TheOperatorCallsTheSettersFromTheShell
+  TheOperatorIsRefusedWhileTheCameraIsNotThere)
+
 arena_add_test(arena_camera_bus_test test_node_process.cpp
   DEFINITIONS ARENA_NODE="$<TARGET_FILE:arena_camera_node>"
   CASES
@@ -56,7 +75,7 @@ add_dependencies(arena_camera_bus_test arena_camera_node)
 # A node refuses a configuration it cannot run: exit 78, never restarted. The cases of
 # test/startup_exit_code.cmake change test/node.toml.
 foreach(case IN ITEMS missing malformed unread nobound zerobound badframerate badexposure badgain badbinning
-    badencoding badtimeout badcalibration noport)
+    badencoding badtimeout badcalibration noserver noport)
   hypha_add_test(arena_camera_node_startup_${case} COMMAND ${CMAKE_COMMAND}
     -DNODE=$<TARGET_FILE:arena_camera_node>
     -DCASE=${case}

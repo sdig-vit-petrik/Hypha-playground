@@ -30,6 +30,7 @@ name = "arena_camera_node"
 topic = "~/image_raw"
 [ports.outputs.camera_info]
 topic = "~/camera_info"
+$(sed -n '/^\[ports.servers/,$p' "$(dirname "$0")/../config/arena_camera.toml" | sed '/^\[log\]/,$d')
 EOF
   echo "== $name: ${width}x${height} $format, $bytes bytes a frame, $rate Hz for ${seconds} s; load $(uptime | sed 's/.*load averages*: //')"
   ARENA_FAKE_WIDTH=$width ARENA_FAKE_HEIGHT=$height ARENA_FAKE_PIXEL_FORMAT=$format \

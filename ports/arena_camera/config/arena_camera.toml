@@ -24,29 +24,16 @@ image_max_bytes = 5013504
 # gamma = 1.0
 # grab_timeout_ms = 5000     # how long one image is waited for
 
-# The calibration of the camera, with the fields of the camera info file of ROS. Without it the
-# CameraInfo has the size of the camera's window and zero matrices (REP 104).
-# [calibration]
-# camera_name = "arena_camera"
-# image_width = 2448
-# image_height = 2048
-# distortion_model = "plumb_bob"
-# [calibration.camera_matrix]
-# rows = 3
-# cols = 3
-# data = [2300.0, 0.0, 1224.0, 0.0, 2300.0, 1024.0, 0.0, 0.0, 1.0]
-# [calibration.distortion_coefficients]
-# rows = 1
-# cols = 5
-# data = [0.0, 0.0, 0.0, 0.0, 0.0]
-# [calibration.rectification_matrix]
-# rows = 3
-# cols = 3
-# data = [1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0]
-# [calibration.projection_matrix]
-# rows = 3
-# cols = 4
-# data = [2300.0, 0.0, 1224.0, 0.0, 0.0, 2300.0, 1024.0, 0.0, 0.0, 0.0, 1.0, 0.0]
+# The calibration of the camera: the YAML file that camera_calibration writes, as the camera_info_url
+# of the ROS node named it. A path, relative to the directory of this file (not a file:// or
+# package:// URL). Without it the CameraInfo has the size of the camera's window and zero matrices
+# (REP 104). The service set_camera_info stores the calibration it is given in this file, which need
+# not exist yet; without the key it answers success = false, and the CameraInfo that is published is
+# the one it was given.
+# camera_info_url = "calibration/arena_camera.yaml"
+
+# How long the service set_brightness searches before it gives up, seconds (5 in upstream).
+# exposure_search_timeout = 5.0
 
 [node]
 name = "arena_camera_node"
@@ -56,6 +43,25 @@ topic = "~/image_raw"
 
 [ports.outputs.camera_info]
 topic = "~/camera_info"
+
+# The services of arena_camera_ros (the node's private names) and of camera_info_manager. The setters
+# are answered by the worker that owns the camera, between two grabs.
+[ports.servers.set_binning]
+service = "~/set_binning"
+[ports.servers.set_roi]
+service = "~/set_roi"
+[ports.servers.set_exposure]
+service = "~/set_exposure"
+[ports.servers.set_gain]
+service = "~/set_gain"
+[ports.servers.set_gamma]
+service = "~/set_gamma"
+[ports.servers.set_brightness]
+service = "~/set_brightness"
+[ports.servers.set_sleeping]
+service = "~/set_sleeping"
+[ports.servers.set_camera_info]
+service = "~/set_camera_info"
 
 [log]
 level = "info"

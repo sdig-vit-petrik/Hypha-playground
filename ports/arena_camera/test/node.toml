@@ -11,3 +11,20 @@ topic = "~/image_raw"
 
 [ports.outputs.camera_info]
 topic = "~/camera_info"
+
+[ports.servers.set_binning]
+service = "~/set_binning"
+[ports.servers.set_roi]
+service = "~/set_roi"
+[ports.servers.set_exposure]
+service = "~/set_exposure"
+[ports.servers.set_gain]
+service = "~/set_gain"
+[ports.servers.set_gamma]
+service = "~/set_gamma"
+[ports.servers.set_brightness]
+service = "~/set_brightness"
+[ports.servers.set_sleeping]
+service = "~/set_sleeping"
+[ports.servers.set_camera_info]
+service = "~/set_camera_info"

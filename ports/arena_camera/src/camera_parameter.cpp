@@ -83,6 +83,8 @@ CameraParameter readCameraParameter()
     parameter.gain_auto = readAuto(settings, "gain", parameter.gain.has_value());
     parameter.grab_timeout =
         std::chrono::milliseconds(settings.optional<int64_t>("grab_timeout_ms", 5000, hypha::constraints::range(1, 600000)));
+    parameter.exposure_search_timeout = std::chrono::duration<double>(
+        settings.optional<double>("exposure_search_timeout", 5.0, hypha::constraints::range(0.01, 600.0)));
 
     if (!parameter.device_user_id.empty()) {
         HYPHA_LOG_INFO("Trying to open the following camera: {}", parameter.device_user_id);

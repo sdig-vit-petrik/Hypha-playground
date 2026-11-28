@@ -1,6 +1,11 @@
 #include "arena_camera/camera_info.h"
 
+#include <hypha/camera_info.h>
 #include <hypha/hypha.h>
+
+#include <filesystem>
+#include <format>
+#include <fstream>
 
 HYPHA_LOG_MODULE_INIT("arena_camera")
 
@@ -89,51 +94,90 @@ sensor_msgs::CameraInfo uncalibratedCameraInfo(const std::string& frame_id, uint
 
 namespace {
 
-constexpr int kMaxImageSide = 1 << 20;
-
-// A matrix of the camera info file: its rows and columns, and its data in row-major order.
-template <size_t Rows, size_t Columns>
-std::array<double, Rows * Columns> readMatrix(const std::string& name)
+// The numbers of a matrix as a flow sequence on one line; a double is written as the shortest text that
+// reads back as the same double.
+template <typename Range>
+std::string sequence(const Range& values)
 {
-    const hypha::ConfigView table = hypha::config("calibration." + name);
-    table.required<int64_t>("rows", hypha::constraints::range(Rows, Rows));
-    table.required<int64_t>("cols", hypha::constraints::range(Columns, Columns));
-    return table.requiredArray<double, Rows * Columns>("data");
+    std::string text = "[";
+    for (const double value : values) {
+        text += (text.size() > 1 ? ", " : "") + std::format("{}", value);
+    }
+    return text + "]";
 }
 
-std::vector<double> readDistortionCoefficients()
+template <typename Range>
+void matrix(std::string& out, const char* name, size_t rows, size_t columns, const Range& values)
 {
-    const hypha::ConfigView table = hypha::config("calibration.distortion_coefficients");
-    table.required<int64_t>("rows", hypha::constraints::range(1, 1));
-    const int64_t columns = table.required<int64_t>("cols", hypha::constraints::range(1, 32));
-    std::vector<double> coefficients = table.requiredArray<double>("data");
-    if (static_cast<int64_t>(coefficients.size()) != columns) {
-        throw hypha::ParameterError(
-            "hypha: parameter 'calibration.distortion_coefficients.data': expected " + std::to_string(columns) +
-            " elements, found " + std::to_string(coefficients.size()));
-    }
-    return coefficients;
+    out += std::format("{}:\n  rows: {}\n  cols: {}\n  data: {}\n", name, rows, columns, sequence(values));
 }
 
 }  // namespace
 
-std::optional<sensor_msgs::CameraInfo> readCalibration()
+std::string cameraInfoPath()
 {
-    const hypha::ConfigView calibration = hypha::config("calibration");
-    const std::optional<uint32_t> width = calibration.optional<uint32_t>("image_width", hypha::constraints::range(1, kMaxImageSide));
-    if (!width) {
+    const hypha::ConfigView settings = hypha::config();
+    return settings.optional<std::string>("camera_info_url", "").empty() ? std::string{} : settings.path("camera_info_url");
+}
+
+std::optional<Calibration> readCalibration()
+{
+    const std::string path = cameraInfoPath();
+    if (path.empty()) {
         return std::nullopt;
     }
-    sensor_msgs::CameraInfo info;
-    info.width = *width;
-    info.height = calibration.required<uint32_t>("image_height", hypha::constraints::range(1, kMaxImageSide));
-    info.distortion_model = calibration.required<std::string>("distortion_model", hypha::constraints::nonempty());
-    info.D = readDistortionCoefficients();
-    info.K = readMatrix<3, 3>("camera_matrix");
-    info.R = readMatrix<3, 3>("rectification_matrix");
-    info.P = readMatrix<3, 4>("projection_matrix");
-    HYPHA_LOG_INFO("Calibration of camera '{}'", calibration.optional<std::string>("camera_name", ""));
-    return info;
+    // camera_info_manager runs on without a calibration when its file is not there yet (set_camera_info
+    // creates it); a file that is there and is no calibration stops the node.
+    if (!std::filesystem::exists(path)) {
+        HYPHA_LOG_WARN("Camera calibration file {} not found: the camera is not calibrated", path);
+        return std::nullopt;
+    }
+    Calibration calibration;
+    calibration.info = hypha::readCameraInfo(path, &calibration.camera_name);
+    HYPHA_LOG_INFO("Calibration of camera '{}' from {}", calibration.camera_name, path);
+    return calibration;
+}
+
+std::string writeCameraInfo(const std::string& path, const sensor_msgs::CameraInfo& info, const std::string& camera_name)
+{
+    std::string text = std::format("image_width: {}\nimage_height: {}\ncamera_name: {}\n", info.width, info.height,
+                                   camera_name.empty() ? "camera" : camera_name);
+    matrix(text, "camera_matrix", 3, 3, info.K);
+    text += std::format("distortion_model: {}\n", info.distortion_model);
+    matrix(text, "distortion_coefficients", 1, info.D.size(), info.D);
+    matrix(text, "rectification_matrix", 3, 3, info.R);
+    matrix(text, "projection_matrix", 3, 4, info.P);
+    if (info.binning_x != 0 || info.binning_y != 0) {
+        text += std::format("binning_x: {}\nbinning_y: {}\n", info.binning_x, info.binning_y);
+    }
+    if (info.roi.width != 0 || info.roi.height != 0 || info.roi.x_offset != 0 || info.roi.y_offset != 0) {
+        text += std::format("roi:\n  x_offset: {}\n  y_offset: {}\n  height: {}\n  width: {}\n  do_rectify: {}\n",
+                            info.roi.x_offset, info.roi.y_offset, info.roi.height, info.roi.width,
+                            info.roi.do_rectify ? "true" : "false");
+    }
+
+    // What is written must read back, or the file would stop the node at its next start.
+    try {
+        hypha::parseCameraInfo(text, path);
+    } catch (const hypha::ConfigError& error) {
+        return error.what();
+    }
+    const std::string temporary = path + ".tmp";
+    {
+        std::ofstream file(temporary, std::ios::trunc);
+        file << text;
+        file.flush();
+        if (!file) {
+            return "cannot write " + temporary;
+        }
+    }
+    std::error_code error;
+    std::filesystem::rename(temporary, path, error);
+    if (error) {
+        std::filesystem::remove(temporary, error);
+        return "cannot replace " + path;
+    }
+    return {};
 }
 
 }  // namespace arena_camera

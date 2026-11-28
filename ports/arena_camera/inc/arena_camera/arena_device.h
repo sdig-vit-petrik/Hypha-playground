@@ -72,6 +72,17 @@ class ArenaDevice
     bool setGain(const float& target_gain, float& reached_gain);
     bool setGamma(const float& target_gamma, float& reached_gamma);
 
+    /// setBrightness of upstream (the service set_brightness): grabs images of the shape of
+    /// @p frame (its encoding, height and step; the pixels are not used) and measures their mean.
+    /// @return True when the brightness is within 1 of @p target_brightness; false when neither
+    /// auto function is asked for, the brightness stopped changing or @p exposure_search_timeout
+    /// is over. @p reached_brightness is the last brightness measured, or 0 with no image.
+    bool setBrightness(int target_brightness, int& reached_brightness, bool exposure_auto, bool gain_auto,
+                       std::chrono::duration<double> exposure_search_timeout, const sensor_msgs::Image& frame);
+
+    float currentGain();
+    float currentExposure();
+
   private:
     // Grabs one image, hands its pixels to @p store, and stamps @p image.
     bool grabImage(sensor_msgs::Image& image, const std::function<void(const uint8_t*)>& store);
@@ -79,8 +90,6 @@ class ArenaDevice
     float       currentGamma();
     int64_t     currentBinningX();
     int64_t     currentBinningY();
-    float       currentGain();
-    float       currentExposure();
     std::string currentROSEncoding();
 
     bool setImageEncoding(const std::string& ros_encoding);
@@ -90,6 +99,7 @@ class ArenaDevice
     bool setGainValue(const float& target_gain, float& reached_gain);
     bool setGammaValue(const float& target_gamma, float& reached_gamma);
 
+    void           disableAllRunningAutoBrightessFunctions();
     bool           retry(std::chrono::seconds timeout, const std::function<bool()>& attempt);
     bool           waitUntilTriggerArmed();
     Arena::IImage* getImage();

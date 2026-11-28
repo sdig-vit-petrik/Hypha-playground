@@ -13,7 +13,8 @@
 #   badbinning       binning_x = 33
 #   badencoding      an image_encoding with no pixel format
 #   badtimeout       grab_timeout_ms = 0
-#   badcalibration   a calibration whose camera matrix has 8 numbers
+#   badcalibration   a camera_info_url file whose camera matrix has 8 numbers
+#   noserver         a file without its [ports.servers.set_exposure] table
 #   noport           a file without its [ports.outputs.image_raw] table
 #   secondargument   a second argument: exit 2
 #
@@ -25,12 +26,13 @@ set(parameter_file "${WORK_DIR}/${node_name}_${CASE}.toml")
 file(REMOVE "${parameter_file}")
 file(READ "${CONFIG}" parameters)
 
-# A complete calibration, but for a camera matrix of 8 numbers.
-set(calibration "\n[calibration]\nimage_width = 8\nimage_height = 8\ndistortion_model = \"plumb_bob\"\n")
-string(APPEND calibration "[calibration.camera_matrix]\nrows = 3\ncols = 3\ndata = [1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 1.0]\n")
-string(APPEND calibration "[calibration.distortion_coefficients]\nrows = 1\ncols = 5\ndata = [0.0, 0.0, 0.0, 0.0, 0.0]\n")
-string(APPEND calibration "[calibration.rectification_matrix]\nrows = 3\ncols = 3\ndata = [1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0]\n")
-string(APPEND calibration "[calibration.projection_matrix]\nrows = 3\ncols = 4\ndata = [1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0]\n")
+# A complete calibration file, but for a camera matrix of 8 numbers.
+set(calibration_file "${WORK_DIR}/${node_name}_${CASE}_calibration.yaml")
+file(WRITE "${calibration_file}" "image_width: 8\nimage_height: 8\ndistortion_model: plumb_bob\n")
+file(APPEND "${calibration_file}" "camera_matrix:\n  rows: 3\n  cols: 3\n  data: [1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 1.0]\n")
+file(APPEND "${calibration_file}" "distortion_coefficients:\n  rows: 1\n  cols: 5\n  data: [0.0, 0.0, 0.0, 0.0, 0.0]\n")
+file(APPEND "${calibration_file}" "rectification_matrix:\n  rows: 3\n  cols: 3\n  data: [1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0]\n")
+file(APPEND "${calibration_file}" "projection_matrix:\n  rows: 3\n  cols: 4\n  data: [1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0]\n")
 
 set(extra "")
 set(arguments "${parameter_file}")
@@ -57,7 +59,10 @@ elseif(CASE STREQUAL "badencoding")
 elseif(CASE STREQUAL "badtimeout")
   set(extra "grab_timeout_ms = 0\n")
 elseif(CASE STREQUAL "badcalibration")
-  string(APPEND parameters "${calibration}")
+  set(extra "camera_info_url = \"${calibration_file}\"\n")
+
+elseif(CASE STREQUAL "noserver")
+  string(REPLACE "[ports.servers.set_exposure]\nservice = \"~/set_exposure\"\n" "" parameters "${parameters}")
 elseif(CASE STREQUAL "noport")
   string(REPLACE "[ports.outputs.image_raw]\ntopic = \"~/image_raw\"\n" "" parameters "${parameters}")
 elseif(CASE STREQUAL "secondargument")
