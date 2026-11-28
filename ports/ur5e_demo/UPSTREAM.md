@@ -45,3 +45,13 @@ is MuJoCo's, and the URDF is for TF and the 3D view.
 ## Licence of this port's own code
 
 No upstream file: the licence is that of this repository, which has none of its own at present.
+
+## The recorded closed loop
+
+`fixtures/closed_loop.mcap` (1.9 MB, zstd) is the loop recorded once by `launch/record.sh`: `ur5e_control`,
+`ur5e_sim` and `robot_state_publisher` on a domain of their own, `/joint_command` and `/joint_states` for 8.9 s
+of the clock at 1 kHz (the arm through its first waypoints). It is data, made with the parameter files of
+`config/` as they are; record it again, and nothing else, when a parameter file or a library changes the
+trajectory on purpose. `test/test_ur5e_replay.cpp` replays it into each node with `hypha::testing::McapReplay`
+and compares what the node sends with what the loop recorded (1e-9 rad for the controller, 1e-6 rad for
+the plant; on the machine that recorded it the controller matches exactly and the plant to 8e-16 rad).

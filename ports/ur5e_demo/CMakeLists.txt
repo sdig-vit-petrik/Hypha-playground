@@ -93,3 +93,10 @@ ur5e_test(kinematics_test test/test_kinematics.cpp)
 ur5e_test(ur5e_control_step_test test/test_ur5e_control_step.cpp)
 ur5e_test(ur5e_sim_step_test test/test_ur5e_sim_step.cpp)
 ur5e_test(ur5e_closed_loop_test test/test_ur5e_closed_loop.cpp)
+
+# The McapReplay regression test: each node on the recorded inputs of the closed loop (fixtures/closed_loop.mcap,
+# made by launch/record.sh), what it sends compared with what the loop recorded.
+ur5e_test(ur5e_replay_test test/test_ur5e_replay.cpp)
+target_link_libraries(ur5e_replay_test PRIVATE hypha::testing_mcap)
+target_compile_definitions(ur5e_replay_test PRIVATE
+  UR5E_FIXTURE="${CMAKE_CURRENT_SOURCE_DIR}/fixtures/closed_loop.mcap")
