@@ -1,0 +1,115 @@
+# amcl: the deployment's parameter file (the one argument of the node).
+#
+#   build/amcl/amcl ports/amcl/config/amcl.toml
+#
+# The parameters of upstream's node and of its dynamic_reconfigure server (cfg/AMCL.cfg), with its
+# defaults. A key you do not change may be left out. Not taken: gui_publish_rate and save_pose_rate
+# (the first is not used by upstream, the second stored the pose in the ROS parameter server).
+
+# --- the map: the answer of the service static_map (map_server), or the topic of the map
+use_map_topic = false
+first_map_only = false       # with use_map_topic: keep the first map, ignore later ones
+
+# --- the frames, and the transform of map to odom that is published
+global_frame_id = "map"
+odom_frame_id = "odom"
+base_frame_id = "base_link"
+tf_broadcast = true
+transform_tolerance = 0.1    # s: the transform is good this long past the scan it came from
+
+# --- the initial pose: the mean, and the variances of x, y and yaw of its Gaussian
+initial_pose_x = 0.0
+initial_pose_y = 0.0
+initial_pose_a = 0.0
+initial_cov_xx = 0.25
+initial_cov_yy = 0.25
+initial_cov_aa = 0.0685389   # (pi / 12)^2
+force_update_after_initialpose = false
+force_update_after_set_map = false
+
+# --- the filter
+min_particles = 100
+max_particles = 5000
+kld_err = 0.01
+kld_z = 0.99
+update_min_d = 0.2           # m of motion before an update
+update_min_a = 0.5235988     # rad of turn before an update (pi / 6)
+resample_interval = 2
+selective_resampling = false
+recovery_alpha_slow = 0.001
+recovery_alpha_fast = 0.1
+random_seed = 0              # srand48(random_seed): the same inputs give the same poses
+
+# --- the odometry model: diff, omni, diff-corrected or omni-corrected
+odom_model_type = "diff"
+odom_alpha1 = 0.2
+odom_alpha2 = 0.2
+odom_alpha3 = 0.2
+odom_alpha4 = 0.2
+odom_alpha5 = 0.2
+
+# --- the laser model: beam, likelihood_field or likelihood_field_prob
+laser_model_type = "likelihood_field"
+laser_min_range = -1.0       # -1: the laser's own
+laser_max_range = -1.0
+laser_max_beams = 30
+laser_z_hit = 0.95
+laser_z_short = 0.1
+laser_z_max = 0.05
+laser_z_rand = 0.05
+laser_sigma_hit = 0.2
+laser_lambda_short = 0.1
+laser_likelihood_max_dist = 2.0
+do_beamskip = false
+beam_skip_distance = 0.5
+beam_skip_threshold = 0.3
+beam_skip_error_threshold = 0.9
+
+# --- the diagnostics: the standard deviation of the pose above which it is a WARN
+std_warn_level_x = 0.2
+std_warn_level_y = 0.2
+std_warn_level_yaw = 0.1
+
+[node]
+name = "amcl"
+
+[ports.inputs.scan]
+topic = "/scan"
+# Silent this long, the cycle steps without a scan: the map is asked for again, a scan that waits for its
+# transform is tried again, and the node is DEGRADED (a localization with no scans is not working).
+silence_ms = 1000
+
+[ports.inputs.initialpose]
+topic = "/initialpose"
+
+# [ports.inputs.map]         # with use_map_topic = true
+# topic = "/map"
+
+[ports.outputs.tf]
+topic = "/tf"
+
+[ports.outputs.amcl_pose]
+topic = "/amcl_pose"
+
+[ports.outputs.particlecloud]
+topic = "/particlecloud"
+
+[ports.outputs.diagnostics]
+topic = "/diagnostics"
+
+[ports.servers.global_localization]
+service = "/global_localization"
+
+[ports.servers.request_nomotion_update]
+service = "/request_nomotion_update"
+
+[ports.servers.set_map]
+service = "/set_map"
+
+# The map of map_server (its static_map), asked for at the start.
+[ports.clients.static_map]
+service = "/static_map"
+
+[log]
+level = "info"
+console = true

@@ -1,0 +1,12 @@
+# The hypha launch unit of amcl: the installed binary, with its installed parameter file as the only
+# argument. The paths are those of a deployment; change them there. amcl follows /clock when the
+# plant drives it: add HYPHA_USE_SIM_TIME = "1" to its env.
+[[units]]
+name = "amcl"
+exec = "/opt/hypha/bin/amcl"
+args = ["/etc/hypha/amcl.toml"]
+restart = "on-failure"
+restartDelaySeconds = 1.0
+
+[units.env]
+HYPHA_DOMAIN = "robot"
