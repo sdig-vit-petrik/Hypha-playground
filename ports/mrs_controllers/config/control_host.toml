@@ -78,17 +78,23 @@ topic = "/uav1/estimation_manager/uav_state"
 silence_ms = 100
 
 # The command of the active tracker (the tracker_host publishes it) and the orientation of the hardware API.
+# These four inputs are advisory and have no age limit upstream: silence_ms = 0 says so (Hypha 0.4.0 needs a limit,
+# 0 for none, on every input that is not unsupervised).
 [ports.inputs.tracker_cmd]
 topic = "/uav1/control_manager/tracker_cmd"
+silence_ms = 0
 [ports.inputs.hw_api_orientation]
 topic = "/uav1/hw_api/orientation"
+silence_ms = 0
 
 # The commands (services of ControlManager upstream): std_msgs/String with the name of a
 # controller, mrs_msgs/DynamicsConstraints.
 [ports.inputs.switch_controller]
 topic = "/uav1/control_host/switch_controller"
+silence_ms = 0
 [ports.inputs.constraints]
 topic = "/uav1/control_host/constraints"
+silence_ms = 0
 
 [ports.outputs.attitude_rate_cmd]
 topic = "/uav1/hw_api/attitude_rate_cmd"

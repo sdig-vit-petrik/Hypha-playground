@@ -114,9 +114,11 @@ twist_rejection_threshold = 0.8
 linear_acceleration_rejection_threshold = 0.8
 remove_gravitational_acceleration = true
 
-# The pose a user sets by hand (rviz): an empty topic leaves the input off.
+# The pose a user sets by hand (rviz): an empty topic leaves the input off. Upstream has no timeout
+# for it: silence_ms = 0 is no limit (advisory input, Hypha 0.4.0).
 [ports.inputs.set_pose]
 topic = "/set_pose"
+silence_ms = 0
 
 [ports.outputs.odometry_filtered]
 topic = "/odometry/filtered"

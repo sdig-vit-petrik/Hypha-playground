@@ -95,6 +95,7 @@ differential = true
 
 [ports.inputs.set_pose]
 topic = "/set_pose"
+silence_ms = 0
 
 [ports.outputs.odometry_filtered]
 topic = "/odometry/filtered"
