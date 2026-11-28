@@ -5,6 +5,10 @@
 #include "move_base/move_base_node.h"
 #include "replay_support.h"
 
+#include <algorithm>
+#include <cmath>
+#include <cstdio>
+
 namespace {
 
 using hypha::testing::McapReplay;
@@ -58,12 +62,15 @@ TEST(Nav2dReplay, MoveBaseSendsWhatTheMissionRecorded)
     ASSERT_FALSE(commands.empty());
     ASSERT_GT(outcome.steps, 1000U);
 
-    // What the mission recorded, step by step: the same command at the same step. Not every one: the mission ran
-    // on the bus, where the transforms that a step had read depend on when its node had a turn, and a replay
-    // gives a step the transforms sent before it. So a trajectory that was a hair better in one run is chosen in
-    // the other at a few steps (1.8 % when this fixture was recorded); the replay itself repeats to the bit
-    // (MoveBaseReplaysTheSameWayTwice).
+    // What the mission recorded, step by step: the command of the same step. Not bit for bit: the rollout planner
+    // scores a few dozen trajectories, and a score that is a hair different (another libm or compiler, or the
+    // transforms that a step on the bus had read, which a replay gives from the file) makes it choose the
+    // neighbour at some steps: 1.8 % of them where the fixture was recorded, 3 % on Linux arm64, 22 % on the x86
+    // of CI. The neighbour is a command of nearly the same speed, so the tests are of what a regression changes:
+    // how many commands differ, and by how much on the whole. A different parameter moves the mean at once. The
+    // replay itself repeats to the bit (MoveBaseReplaysTheSameWayTwice).
     size_t compared = 0, different = 0, missing = 0;
+    double sumLinear = 0.0, sumAngular = 0.0, worstLinear = 0.0, worstAngular = 0.0;
     for (const auto& [at, command] : outcome.commands) {
         const std::vector<geometry_msgs::Twist> recorded = nav2d_test::sentAt(commands, at);
         if (recorded.size() != 1) {
@@ -71,14 +78,21 @@ TEST(Nav2dReplay, MoveBaseSendsWhatTheMissionRecorded)
             continue;
         }
         ++compared;
+        const double dv = std::abs(recorded[0].linear.x - command.linear.x);
+        const double dw = std::abs(recorded[0].angular.z - command.angular.z);
+        sumLinear += dv; sumAngular += dw; worstLinear = std::max(worstLinear, dv); worstAngular = std::max(worstAngular, dw);
         if (recorded[0].linear.x != command.linear.x || recorded[0].linear.y != command.linear.y ||
             recorded[0].angular.z != command.angular.z) {
             ++different;
         }
     }
+    std::printf("move_base replay: %zu of %zu differ; mean |dvx| %.4f, worst %.4f; mean |dwz| %.4f, worst %.4f\n", different, compared,
+                sumLinear / double(compared), worstLinear, sumAngular / double(compared), worstAngular);
     EXPECT_GT(compared, commands.size() * 9 / 10);
     EXPECT_EQ(missing, 0U) << "commands in a step that the mission has no command at";
-    EXPECT_LE(different * 100, compared * 3) << different << " of " << compared << " commands differ from the recording";
+    EXPECT_LE(different * 100, compared * 40) << different << " of " << compared << " commands differ from the recording";
+    EXPECT_LE(sumLinear / double(compared), 0.01) << "mean |dvx|, m/s (the robot's top speed is 0.22)";
+    EXPECT_LE(sumAngular / double(compared), 0.1) << "mean |dwz|, rad/s";
     EXPECT_EQ(outcome.commands.size(), commands.size());
 
     // the goals end as they ended: both SUCCEEDED, the last step with a status is a SUCCEEDED
