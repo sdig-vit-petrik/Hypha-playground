@@ -21,6 +21,7 @@
 
 #include <twist_mux/twist_mux.h>
 
+#include <algorithm>
 #include <stdexcept>
 
 HYPHA_LOG_MODULE_INIT("twist_mux")
@@ -50,6 +51,13 @@ TwistMux::TwistMux(const std::vector<std::string>& velocity_names, const std::ve
   for (const std::string& name : lock_names)
   {
     this->lock_inputs_.emplace_back(*this, name);
+  }
+  // The lock of safety_watchdog (ports/safety_watchdog), when the parameter file has its table: an
+  // input that expires is locked, so a watchdog that dies stops the robot. Without the table, none.
+  const bool named = std::find(lock_names.begin(), lock_names.end(), kSafetyLock) != lock_names.end();
+  if (!named && hypha::config("ports.inputs." + std::string(kSafetyLock)).optional<std::string>("topic").has_value())
+  {
+    this->lock_inputs_.emplace_back(*this, std::string(kSafetyLock));
   }
   for (const VelocityInput& velocity : this->velocity_inputs_)
   {

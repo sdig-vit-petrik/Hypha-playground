@@ -1,0 +1,29 @@
+# safety_watchdog: the deployment's parameter file (the one argument of the node).
+#
+#   build/safety_watchdog/safety_watchdog ports/safety_watchdog/config/safety_watchdog.toml
+#
+# It locks twist_mux (the lock `safety` of config/twist_mux.toml, topic /safety_lock) while a node of
+# `watch` is degraded, silent or gone. A key you do not change may be left out.
+
+watch = ["amcl", "move_base"]     # nodes that must be there, by their node names; each has /<node>/state
+watch_all = false                 # true: also every node the bus has at the start (a wildcard /*/state)
+ignore = []                       # with watch_all: nodes that do not count
+lock_on_waiting = false           # true: a node that is WAITING (a required input never came) locks too
+state_timeout_s = 3.0             # a node publishes ~/state every second: this is three missed
+startup_grace_s = 10.0            # a node of `watch` that has not reported in this long is a problem
+release_after_s = 2.0             # the lock is released after this long with no problem
+registry_period_s = 1.0           # how often the node registry is read; 0: never (the states alone judge)
+rate_hz = 10.0                    # the rate of the cycle, and of the lock message
+
+[node]
+name = "safety_watchdog"
+
+# [ports.inputs.states]           # with watch_all = true
+# topic = "/*/state"
+# silence_ms is not asked: the watchdog judges the silence of each node itself
+
+[ports.outputs.lock]
+topic = "/safety_lock"
+
+[ports.outputs.diagnostics]
+topic = "/diagnostics"

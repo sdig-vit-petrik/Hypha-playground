@@ -39,5 +39,13 @@ priority = 200
 topic = "/joy_priority"
 priority = 100
 
+# The lock of safety_watchdog (ports/safety_watchdog): remove the comments to use it. It locks every
+# input (priority 255) while the watchdog says so, and, with a silence_ms, also when the watchdog
+# says nothing: an expired lock is a locked one, so a watchdog that dies stops the robot.
+# [ports.inputs.safety]
+# topic = "/safety_lock"
+# priority = 255
+# silence_ms = 500
+
 [ports.outputs.cmd_vel_out]
 topic = "/twist_mux/cmd_vel"

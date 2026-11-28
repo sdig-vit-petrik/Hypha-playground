@@ -1,0 +1,17 @@
+# The bus test's own process: twist_mux (one velocity input, and the lock `safety` of
+# config/twist_mux.toml) and the fake nodes whose state is watched.
+[node]
+name = "twist_mux_bus"
+
+[ports.inputs.navigation]
+topic = "/nav_vel"
+silence_ms = 500
+priority = 10
+
+[ports.inputs.safety]
+topic = "/safety_lock"
+silence_ms = 500
+priority = 255
+
+[ports.outputs.cmd_vel_out]
+topic = "/cmd_vel_out"

@@ -1,0 +1,16 @@
+# The parameter file of the tests: the timings of the shipped file, shortened.
+watch = ["alpha", "beta"]
+state_timeout_s = 3.0
+startup_grace_s = 5.0
+release_after_s = 1.0
+registry_period_s = 1.0
+rate_hz = 10.0
+
+[node]
+name = "safety_watchdog"
+
+[ports.outputs.lock]
+topic = "/safety_lock"
+
+[ports.outputs.diagnostics]
+topic = "/diagnostics"

@@ -90,6 +90,9 @@ public:
     hypha::Latest<std_msgs::Bool> port;
   };
 
+  /// The name of the lock that safety_watchdog sets: a lock input made when `[ports.inputs.safety]` exists.
+  static constexpr const char* kSafetyLock = "safety";
+
   /**
    * @brief The inputs are named by the tables of the parameter file; a table cannot be
    * enumerated, so the names are given here.
