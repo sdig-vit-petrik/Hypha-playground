@@ -1,0 +1,41 @@
+# robot_state_publisher: the deployment's parameter file (the one argument of the node).
+#
+#   build/robot_state_publisher/robot_state_publisher ports/robot_state_publisher/config/robot_state_publisher.toml
+#
+# The parameters of upstream's node. It publishes the fixed joints of the URDF once on the
+# latched /tf_static and the moving joints of each /joint_states on /tf.
+
+# The model: the URDF file, in place of the ROS parameter robot_description (its text). A
+# relative path is resolved against the directory of this file.
+urdf_file = "../test/two_links_moving_joint.urdf"
+
+# The most JointStates per second that become transforms (upstream: publish_frequency, 50).
+publish_frequency = 50.0
+# Upstream: listener_queue_size. 1 steps on the newest JointState only (ROS queue_size 1).
+listener_queue_size = 1
+# true: the fixed joints once on the latched /tf_static. false: every publish interval on /tf,
+# stamped 0.5 s ahead; silence_ms of joint_states must then not exceed that interval.
+use_tf_static = true
+# true: every JointState is published, whatever its stamp.
+ignore_timestamp = false
+# Prefixed to every frame name (upstream: the parameter tf_prefix).
+tf_prefix = ""
+
+[node]
+name = "robot_state_publisher"
+
+[ports.inputs.joint_states]
+topic = "/joint_states"
+# The fallback step of the cycle: it publishes /tf_static when the robot sends no joint
+# states, and the fixed joints of use_tf_static = false. It is no fault to be silent (advisory).
+silence_ms = 20
+
+[ports.outputs.tf]
+topic = "/tf"
+
+[ports.outputs.tf_static]
+topic = "/tf_static"
+
+[log]
+level = "info"
+console = true

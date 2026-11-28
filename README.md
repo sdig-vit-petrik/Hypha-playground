@@ -19,11 +19,27 @@ build against an installed SDK only, pinned to the Hypha commit in [`HYPHA_COMMI
 | `mrs_trackers` | [ctu-mrs/mrs_uav_trackers](https://github.com/ctu-mrs/mrs_uav_trackers) |
 | `nmea_comms` | [ros-drivers/nmea_comms](https://github.com/ros-drivers/nmea_comms) |
 | `robot_localization` | [cra-ros-pkg/robot_localization](https://github.com/cra-ros-pkg/robot_localization) |
+| `robot_state_publisher` | [ros/robot_state_publisher](https://github.com/ros/robot_state_publisher) |
 | `twist_mux` | [ros-teleop/twist_mux](https://github.com/ros-teleop/twist_mux) |
 | `velodyne_driver` | [ros-drivers/velodyne](https://github.com/ros-drivers/velodyne) |
 | `hello_cycle` | none: the smallest port, the template for new ones |
 
 `ports/<port>/UPSTREAM.md` records the upstream commit, the files taken and their licence.
+
+## How to do X: look at Y
+
+| To do | Look at |
+|---|---|
+| The smallest cycle node, a rate and a gain | `hello_cycle` |
+| A cycle that steps on the samples of its inputs, not at a rate | `twist_mux`, `imu_filter_madgwick`, `robot_state_publisher` |
+| A fallback step when a trigger is silent, with the input `advisory` | `robot_state_publisher` (`joint_states`: the fixed joints with no robot to move) |
+| A latched output for a late subscriber | `robot_state_publisher` (`/tf_static`), `map_server` (`/map`) |
+| Publishing TF, static and dynamic, from a cycle | `robot_state_publisher` |
+| Bounding the pool of a message that varies in size (`maxPayloadDynamic`) | `robot_state_publisher` (`/tf`) |
+| Reading a robot model, a file named in the parameter file | `robot_state_publisher` (`urdf_file`, `UrdfModel`) |
+| Services answered by a node | `map_server`, `arena_camera` |
+| A system library in a port (a `Dockerfile` beside the `CMakeLists.txt`) | `map_server`, `robot_state_publisher` |
+| A test of the step, of the node on the bus, and of the logic alone | `twist_mux`, `robot_state_publisher` |
 
 ## Build and test
 
