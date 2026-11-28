@@ -1,0 +1,12 @@
+# The hypha launch unit of robot_state_publisher: the installed binary, with its installed
+# parameter file as the only argument. The paths are those of a deployment; change them there,
+# and the urdf_file of the parameter file with them.
+[[units]]
+name = "robot_state_publisher"
+exec = "/opt/hypha/bin/robot_state_publisher"
+args = ["/etc/hypha/robot_state_publisher.toml"]
+restart = "on-failure"
+restartDelaySeconds = 1.0
+
+[units.env]
+HYPHA_DOMAIN = "robot"
