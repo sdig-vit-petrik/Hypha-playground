@@ -1,0 +1,45 @@
+# ur5e_sim: the plant, a UR5e in MuJoCo, and the clock of the run (the one argument of the node).
+#
+#   ur5e_sim ports/ur5e_demo/config/ur5e_sim.toml
+
+# The model: ur5e.xml of mujoco_menagerie (scripts/fetch-vendor.sh), and the URDF of the same
+# arm (tools/mjcf_to_urdf.py made it from the model) that the 3D view and TF are made from.
+model_file = "../../../.upstream/ur5e_demo/mujoco_menagerie/universal_robots_ur5e/ur5e.xml"
+urdf_file = "../model/ur5e.urdf"
+frame_id = "base_link"               # the frame of /tcp_pose: the base of the arm
+tcp_site = "attachment_site"         # the site of the model that /tcp_pose is
+# Where the arm starts, in the order of the joints of the model: the upright "home" of the model.
+initial_positions = [-1.5708, -1.5708, 1.5708, -1.5708, -1.5708, 0.0]
+# The servos hold the arm's weight up as a UR does: the bodies carry no gravity load.
+gravity_compensation = true
+substeps = 1                         # MuJoCo steps in a clock step
+
+[node]
+name = "ur5e_sim"
+
+# /clock: the step of the plant is the step of the clock, 1 kHz.
+[clock]
+period_ms = 1
+start_s = 0.0
+timeout_s = 5.0
+real_time_factor = 1.0               # paced to the wall clock, for a viewer; remove it for as fast as the participants allow
+# The nodes that must acknowledge the start before the first step, by their node names.
+participants = ["ur5e_control", "robot_state_publisher"]
+
+[ports.inputs.joint_command]
+topic = "/joint_command"
+# Silent for this long, the servos keep the targets they have (the arm holds its pose).
+silence_ms = 500
+
+[ports.outputs.joint_states]
+topic = "/joint_states"
+
+[ports.outputs.tcp_pose]
+topic = "/tcp_pose"
+
+[ports.outputs.robot_description]
+topic = "/robot_description"
+
+[log]
+level = "info"
+console = true

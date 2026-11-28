@@ -1,0 +1,42 @@
+# A UR5e in MuJoCo, driven by KDL and Ruckig, drawn by Foxglove: one tmux window each. Start it
+# with launch/launch.sh, which puts the build's executables on PATH and runs hypha launch here:
+#
+#   ports/ur5e_demo/launch/launch.sh up --attach
+#   ports/ur5e_demo/launch/launch.sh down
+#
+# Executables are found on PATH, and UR5E_DEMO_DIR (set by launch.sh) is ports/ur5e_demo, where
+# each unit changes to: the units do not depend on the directory their tmux window starts in (a
+# tmux server started elsewhere may have its own). The units that follow /clock set
+# HYPHA_USE_SIM_TIME in their own env; the plant, which drives it, and the Foxglove bridge run on
+# host time. The clock is paced to the wall clock (config/ur5e_sim.toml).
+
+[[units]]
+name = "ur5e_sim"
+exec = "/bin/sh"
+restart = "on-failure"
+args = ["-c", 'cd "$UR5E_DEMO_DIR" && exec ur5e_sim config/ur5e_sim.toml']
+
+[[units]]
+name = "ur5e_control"
+exec = "/bin/sh"
+restart = "on-failure"
+args = ["-c", 'cd "$UR5E_DEMO_DIR" && exec ur5e_control config/ur5e_control.toml']
+after = ["ur5e_sim"]
+[units.env]
+HYPHA_USE_SIM_TIME = "1"
+
+[[units]]
+name = "robot_state_publisher"
+exec = "/bin/sh"
+restart = "on-failure"
+args = ["-c", 'cd "$UR5E_DEMO_DIR" && exec robot_state_publisher config/robot_state_publisher.toml']
+after = ["ur5e_sim"]
+[units.env]
+HYPHA_USE_SIM_TIME = "1"
+
+# Foxglove Studio: connect to ws://localhost:8765 and import launch/foxglove_layout.json.
+[[units]]
+name = "foxglove_bridge"
+exec = "hypha"
+args = ["foxglove"]
+restart = "on-failure"

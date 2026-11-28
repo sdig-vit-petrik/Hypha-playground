@@ -1,0 +1,2 @@
+# The chain of the arm and MuJoCo's forward kinematics of it, for test_kinematics.cpp.
+include = ["../config/ur5e_chain.toml", "golden_kinematics.toml"]
