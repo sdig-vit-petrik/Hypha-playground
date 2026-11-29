@@ -29,12 +29,28 @@ the launch calls after each start of the EKF.
 
 ## The cameras
 
-The three cameras of the bag (`/lucid_vision/camera_{0,1,2}`, 720 x 465 `bgr8`, 14 Hz, with their `camera_info`) have their own chain of ports,
-`autoware_image_transport_decompressor` (JPEG back to raw), `image_proc`'s rectify (the lens distortion of the camera info) and resize
-(half size, the camera info scaled with it), each stage writing its image into a loan of its output: no pixel is copied but by the decoder.
-The bag holds the images raw; `fixtures/isuzu_cameras_slice.mcap` (1.5 MB, 0.5 s) holds them as JPEG `CompressedImage`
-(`fixtures/make_camera_slice.py`, quality 90: what a camera link sends), so the decompressor has something to decompress. The
-`autoware_camera_replay_test` checks each stage against OpenCV on the same bytes. Not in the launch yet.
+The three cameras of the bag (`/lucid_vision/camera_{0,1,2}`: top, left and right, 720 x 465 `bgr8`, 14 Hz, with their `camera_info`) have a chain of ports each:
+`autoware_image_transport_decompressor` (JPEG back to raw), `image_proc`'s rectify (the lens distortion of the camera info), the detector `autoware_yolox` (YOLOX-tiny, the
+official COCO weights, on the CPU, on the rectified image) and `image_proc`'s resize (half size, the camera info scaled with it: the picture for the viewers). Each stage
+writes its image into a loan of its output: no pixel is copied but by the decoder. The ROIs of the three detectors and the clusters of the lidar go into
+`autoware_roi_cluster_fusion`, between the clustering and the shape estimation: a cluster that a ROI labels (a vehicle, a person) goes on with the label, the others are dropped
+(upstream's `remove_unknown`).
+
+```
+bag ── camera_N/raw_image/compressed ─▶ decompressor ─▶ rectify ─▶ YOLOX ── ROIs ─┐
+                                                         └─▶ resize (half size, for Foxglove)  │
+voxel grid based euclidean cluster ── clusters ─────────────────────────────────────────▶ roi cluster fusion ─▶ shape estimation ─▶ ...
+```
+
+The bag holds the images raw and in the frame `camera_*/camera_link`; `fixtures/make_camera_slice.py` cuts them as JPEG `CompressedImage` (quality 90: what a camera link sends,
+so the decompressor has something to decompress) in `camera_*/camera_optical_link`, the optical frame that the projection needs and that the `tf_static` of the bag has.
+`fixtures/isuzu_slice.mcap` holds the cameras of its first 0.5 s (20 frames, 1.5 MB); the whole route needs the 18 s of the cameras merged into `isuzu-localization.mcap`
+(the tool's header says how) and `ISUZU_INPUT` naming the result.
+
+**The scene.** The cameras of these bags look at a park (grass, trees, a path; the frames of all three cameras of bags 1 and 4): there is no vehicle in them, and
+YOLOX finds no ROI. So on this data the fusion drops every cluster, and the tracker has nothing: `autoware_perception_replay_test` checks that, and checks the labelling on a street
+instead (the test image of the detector's port, with real weights: the white truck's ROI labels a cluster made behind it, the shape estimation fits it a bounding box,
+the cluster beside it is dropped). Launch with the cameras and the fusion to stress the stack; the tracks of a park are empty.
 
 ## Run it
 

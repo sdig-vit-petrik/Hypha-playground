@@ -1,0 +1,12 @@
+# The decompressor of the right camera of the Isuzu bag (camera_2): its JPEG images back to raw ones, in the encoding the camera named.
+include = ["../../../ports/autoware_image_transport_decompressor/config/autoware_image_transport_decompressor.toml"]
+
+[node]
+name = "image_transport_decompressor_right"
+
+[ports.inputs.input]
+topic = "/lucid_vision/camera_2/raw_image/compressed"
+silence_ms = 1000
+
+[ports.outputs.output]
+topic = "/sensing/camera/right/image_raw"

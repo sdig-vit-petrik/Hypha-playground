@@ -15,7 +15,6 @@
 namespace autoware_test {
 
 inline const std::string kFixture = AUTOWARE_FIXTURE;
-inline const std::string kCameraFixture = AUTOWARE_CAMERA_FIXTURE;
 
 inline std::string config(const std::string& name)
 {

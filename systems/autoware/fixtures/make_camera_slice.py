@@ -2,13 +2,20 @@
 """Cuts the three cameras of an Isuzu bag into a rosbag2 bag that `hypha convert` turns into an MCAP.
 
 usage: make_camera_slice.py <all-sensors-bag4.db3> <out.db3> <seconds> [start_utc_s]
-       hypha convert --topic ... -o isuzu_cameras_slice.mcap <out.db3>   (the topics are printed)
+       hypha convert --topic ... -o cameras.mcap <out.db3>   (the topics are printed)
+       mcap merge isuzu_slice.mcap cameras.mcap -o merged.mcap   (the fixture's slice has the cameras of its first 0.5 s; for the whole
+       route: 18 seconds, merged with isuzu-localization.mcap, which ISUZU_INPUT of launch/launch.sh then names)
 
 The bag holds the cameras as raw `bgr8` images (`/lucid_vision/camera_N/raw_image`, 465 x 720) and their
 `camera_info`. The cameras of the vehicle send them over a link that compresses, so the slice holds
 each frame as a JPEG `sensor_msgs/CompressedImage` (`<topic>/compressed`, quality 90, the format string
-of image_transport), which gives the decompressor something to decompress. The camera infos are copied
-unchanged. The window starts at `start_utc_s` (default: the start of the lidar slice, 1656075302.395).
+of image_transport), which gives the decompressor something to decompress. The window starts at `start_utc_s`
+(default: the start of the lidar slice, 1656075302.395).
+
+The camera driver of the bag names the frame of its images and camera infos `camera_<name>/camera_link` (x forward, z up),
+but the pixels are those of an optical frame (z forward, x right), which the tf_static of the bag also has, as
+`camera_<name>/camera_optical_link`: the slice names that one, the frame a camera driver names (the projection of the
+camera-lidar fusion needs it). Everything else of a camera info is as it was.
 """
 import io
 import sqlite3
@@ -81,6 +88,41 @@ class CdrWriter:
         self.b += raw
 
 
+def optical(frame):
+    assert frame.endswith("/camera_link"), frame
+    return frame[: -len("camera_link")] + "camera_optical_link"
+
+
+def retarget_info(data):
+    """A CameraInfo with the frame of its header named as the optical frame; the rest as it was."""
+    c = Cdr(data)
+    sec, nsec, frame = c.i32(), c.u32(), c.string()
+    height, width, model = c.u32(), c.u32(), c.string()
+    n = c.u32()
+    c.align(8)
+    d = struct.unpack_from("<%dd" % n, c.d, c.o)
+    c.o += 8 * n
+    km = struct.unpack_from("<9d", c.d, c.o)
+    c.o += 72
+    rm = struct.unpack_from("<9d", c.d, c.o)
+    c.o += 72
+    pm = struct.unpack_from("<12d", c.d, c.o)
+    c.o += 96
+    bx, by = c.u32(), c.u32()
+    rx, ry, rh, rw = c.u32(), c.u32(), c.u32(), c.u32()
+    rectify = c.u8()
+    w = CdrWriter()
+    w.i32(sec), w.u32(nsec), w.string(optical(frame))
+    w.u32(height), w.u32(width), w.string(model)
+    w.u32(n)
+    w.align(8)
+    w.b += struct.pack("<%dd" % n, *d) + struct.pack("<9d", *km) + struct.pack("<9d", *rm) + struct.pack("<12d", *pm)
+    w.u32(bx), w.u32(by)
+    w.u32(rx), w.u32(ry), w.u32(rh), w.u32(rw)
+    w.b.append(rectify)
+    return bytes(w.b)
+
+
 def compress(data):
     c = Cdr(data)
     sec, nsec, frame = c.i32(), c.u32(), c.string()
@@ -93,7 +135,7 @@ def compress(data):
     jpeg = io.BytesIO()
     rgb.save(jpeg, "JPEG", quality=QUALITY)
     w = CdrWriter()
-    w.i32(sec), w.u32(nsec), w.string(frame)
+    w.i32(sec), w.u32(nsec), w.string(optical(frame))
     w.string("bgr8; jpeg compressed bgr8")
     w.u32(len(jpeg.getvalue()))
     w.b += jpeg.getvalue()
@@ -130,7 +172,7 @@ def main():
         ):
             out.execute(
                 "INSERT INTO messages(topic_id, timestamp, data) VALUES (?,?,?)",
-                (tid, ts, compress(data) if image else data),
+                (tid, ts, compress(data) if image else retarget_info(data)),
             )
     out.commit()
     print(" ".join(f"--topic {t}" for t in topics))

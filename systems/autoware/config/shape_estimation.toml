@@ -2,7 +2,7 @@
 include = ["../../../ports/autoware_shape_estimation/config/autoware_shape_estimation.toml"]
 
 [ports.inputs.input]
-topic = "/perception/object_recognition/detection/clustering/objects_with_feature"
+topic = "/perception/object_recognition/detection/clustering/camera_lidar_fusion/clusters"
 silence_ms = 1000
 
 [ports.outputs.objects]

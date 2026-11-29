@@ -92,6 +92,7 @@ RoiClusterFusionNode::Camera::Camera(
 RoiClusterFusionNode::RoiClusterFusionNode()
 : fusion_(readParameters()),
   timeout_sec_(hypha::config().required<double>("msg3d_timeout_sec", constraints::positive())),
+  max_groups_(hypha::config().required<uint32_t>("max_queue_size", constraints::range(1, 3))),
   cell_width_(static_cast<float>(hypha::config().required<double>("approximation_grid_cell_width", constraints::positive()))),
   cell_height_(static_cast<float>(hypha::config().required<double>("approximation_grid_cell_height", constraints::positive())))
 {
@@ -141,6 +142,14 @@ void RoiClusterFusionNode::step(const hypha::CycleTime& time)
         group.arrival = now;
         group.matched.assign(this->cameras_.size(), nullptr);
         this->groups_.push_back(std::move(group));
+    }
+
+    // a group that finds the queue full is fused with what has come: the ROIs of its cameras are late, and the clusters must go on
+    while (this->groups_.size() > this->max_groups_) {
+        HYPHA_LOG_WARN_THROTTLE(5.0, "{} groups of clusters wait for ROIs: the oldest is fused without the ROIs that are missing", this->groups_.size());
+        this->ready(this->groups_.front(), now);   // the cameras that have joined it
+        this->fuse(this->groups_.front());
+        this->groups_.pop_front();
     }
 
     // the oldest group first: a group is fused, in the order its clusters arrived, when it is ready

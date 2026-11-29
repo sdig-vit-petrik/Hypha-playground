@@ -1,0 +1,35 @@
+# The camera-lidar fusion of the clusters with the ROIs of the three cameras (the labels of the vehicles and the people): the clusters that no
+# ROI labelled are dropped (upstream's remove_unknown), the rest go on to the shape estimation with a label. The camera infos are the bag's: the
+# rectified images have the intrinsics `P` of them, which the projection uses. The frames of the sensors are static: `tf_topic = ""`.
+include = ["../../../ports/autoware_image_projection_based_fusion/config/autoware_roi_cluster_fusion.toml"]
+
+[ports.inputs.clusters]
+topic = "/perception/object_recognition/detection/clustering/objects_with_feature"
+silence_ms = 1000
+
+[ports.inputs.rois_top]
+topic = "/perception/object_recognition/detection/rois_top"
+silence_ms = 1000
+
+[ports.inputs.rois_left]
+topic = "/perception/object_recognition/detection/rois_left"
+silence_ms = 1000
+
+[ports.inputs.rois_right]
+topic = "/perception/object_recognition/detection/rois_right"
+silence_ms = 1000
+
+[ports.inputs.camera_info_top]
+topic = "/lucid_vision/camera_0/camera_info"
+silence_ms = 0
+
+[ports.inputs.camera_info_left]
+topic = "/lucid_vision/camera_1/camera_info"
+silence_ms = 0
+
+[ports.inputs.camera_info_right]
+topic = "/lucid_vision/camera_2/camera_info"
+silence_ms = 0
+
+[ports.outputs.output]
+topic = "/perception/object_recognition/detection/clustering/camera_lidar_fusion/clusters"
