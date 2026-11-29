@@ -1,0 +1,60 @@
+# The lvx_client of the Applanix driver on recorded GSOF records: the parameters of applanix_driver (config/lvx_client_params.param.yaml), with
+# their upstream names and values; the topics and services are upstream's names. lvx_ip and port (the device) are not here: the records come
+# from the bag.
+parent_frame = "ned"
+child_frame = "POS_REF"
+base_frame = "base_link"
+gnss_ins_frame_id = "gnss_ins_link"
+time_source = "now"               # now (the clock the node runs on), gps, gps_time_of_week
+publish_gsof_msgs = true
+publish_ros_msgs = true
+publish_autoware_msgs = true
+publish_twist_msgs = true
+enable_ned2enu_transform = true
+global_pose = true
+publish_tf = false                 # upstream yaml: false (the node's default is true)
+
+[node]
+name = "lvx_client"
+
+[log]
+level = "info"
+console = true
+
+# The records as the driver published them, which a bag holds. The RMS (5 Hz) is optional; the last one is in use, as upstream's.
+[ports.inputs."gsof.ins_solution_49"]
+topic = "/lvx_client/gsof/ins_solution_49"
+silence_ms = 1000
+
+[ports.inputs."gsof.ins_solution_rms_50"]
+topic = "/lvx_client/gsof/ins_solution_rms_50"
+
+[ports.outputs."gnss.fix"]
+topic = "/applanix/lvx_client/gnss/fix"
+
+[ports.outputs.odom]
+topic = "/applanix/lvx_client/odom"
+
+[ports.outputs.imu_raw]
+topic = "/applanix/lvx_client/imu_raw"
+
+[ports.outputs.autoware_orientation]
+topic = "/applanix/lvx_client/autoware_orientation"
+
+[ports.outputs.twist_with_covariance]
+topic = "/applanix/lvx_client/twist_with_covariance"
+
+[ports.outputs."gsof.ins_solution_49"]
+topic = "/applanix/lvx_client/gsof/ins_solution_49"
+
+[ports.outputs."gsof.ins_solution_rms_50"]
+topic = "/applanix/lvx_client/gsof/ins_solution_rms_50"
+
+[ports.outputs.tf]
+topic = "/tf"
+
+[ports.servers.set_origin]
+service = "/lvx_client/set_origin"
+
+[ports.servers.reset_origin]
+service = "/lvx_client/reset_origin"
