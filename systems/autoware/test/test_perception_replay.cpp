@@ -6,6 +6,7 @@
 
 #include "autoware_crop_box_filter/crop_box_filter_node.h"
 #include "autoware_euclidean_cluster/cluster_node.h"
+#include "autoware_shape_estimation/shape_estimation_node.h"
 #include "autoware_ground_filter/ground_filter_node.h"
 #include "replay_support.h"
 
@@ -79,6 +80,24 @@ std::vector<Objects> cluster(const std::vector<PointCloud2>& clouds)
     return out;
 }
 
+std::vector<Objects> estimate(const std::vector<Objects>& clusters)
+{
+    hypha::Node                                          session("autoware_replay_shape", autoware_test::config("shape_estimation.toml"));
+    autoware_shape_estimation::ShapeEstimationNode node;
+    StepHarness                                    harness(node);
+    std::vector<Objects>                           out;
+    int64_t                                        at = 1'656'075'306'000'000'000LL;
+    for (const Objects& objects : clusters) {
+        harness.deliver(node.input, std::vector<Objects>{objects}, hypha::Time::fromNanos(at));
+        harness.step(node, stepAt(at + 20'000'000));
+        for (const Objects& result : harness.sent(node.objects)) {
+            out.push_back(result);
+        }
+        at += 100'000'000;
+    }
+    return out;
+}
+
 size_t pointsOf(const PointCloud2& cloud)
 {
     return static_cast<size_t>(cloud.width) * cloud.height;
@@ -100,6 +119,7 @@ struct Chain
 {
     std::vector<PointCloud2> inputs, cropped, obstacles;
     std::vector<Objects>     objects;
+    std::vector<Objects>     shaped;
 };
 
 Chain runChain()
@@ -108,6 +128,7 @@ Chain runChain()
     chain.cropped = crop(chain.inputs);
     chain.obstacles = ground(chain.cropped);
     chain.objects = cluster(chain.obstacles);
+    chain.shaped = estimate(chain.objects);
     return chain;
 }
 
@@ -181,6 +202,35 @@ std::vector<size_t> sizesOf(const Objects& objects)
 // 42, once for the process: upstream), and keeps at most large_cluster_max_points_per_voxel of the points of a voxel of a large
 // cluster in the order of the shuffle: the second run of a process takes the next of the sequence, so it keeps other points of
 // those voxels. The clusters are the same ones: as many, of the same sizes.
+TEST(AutowarePerceptionReplay, EveryClusterGetsAShapeAndAPose)
+{
+    const Chain chain = runChain();
+    ASSERT_EQ(chain.shaped.size(), 5U);
+    size_t boxes = 0, cylinders = 0, polygons = 0;
+    for (size_t i = 0; i < 5; ++i) {
+        const Objects& shaped = chain.shaped[i];
+        // all the clusters stay objects, in their order, with their points
+        ASSERT_EQ(shaped.feature_objects.size(), chain.objects[i].feature_objects.size()) << "cloud " << i;
+        EXPECT_EQ(shaped.header.stamp.secs, chain.objects[i].header.stamp.secs);
+        for (size_t k = 0; k < shaped.feature_objects.size(); ++k) {
+            const auto& object = shaped.feature_objects[k].object;
+            EXPECT_EQ(pointsOf(shaped.feature_objects[k].feature.cluster), pointsOf(chain.objects[i].feature_objects[k].feature.cluster));
+            const auto& d = object.shape.dimensions;
+            EXPECT_TRUE(std::isfinite(d.x) && std::isfinite(d.y) && std::isfinite(d.z));
+            EXPECT_GT(d.z, 0.0) << "cloud " << i << " object " << k;
+            const auto& position = object.kinematics.pose_with_covariance.pose.position;
+            EXPECT_TRUE(std::isfinite(position.x) && std::isfinite(position.y) && std::isfinite(position.z));
+            switch (object.shape.type) {
+                case autoware_perception_msgs::Shape::BOUNDING_BOX: ++boxes; EXPECT_GT(d.x, 0.0); EXPECT_GT(d.y, 0.0); break;
+                case autoware_perception_msgs::Shape::CYLINDER: ++cylinders; break;
+                default: ++polygons; EXPECT_GE(object.shape.footprint.points.size(), 3U); break;
+            }
+        }
+    }
+    std::printf("shapes: %zu boxes, %zu cylinders, %zu polygons\n", boxes, cylinders, polygons);
+    EXPECT_GT(boxes + cylinders + polygons, 400U);
+}
+
 TEST(AutowarePerceptionReplay, TheChainRepeatsTheSameClusters)
 {
     const Chain first = runChain();

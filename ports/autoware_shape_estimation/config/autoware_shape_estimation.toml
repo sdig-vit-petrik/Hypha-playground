@@ -1,0 +1,38 @@
+# The shape estimation: the parameters of autoware_shape_estimation (config/shape_estimation.param.yaml), with their upstream names and
+# values. The model of TensorRT (model_params, use_ml_shape_estimator) is not here.
+use_corrector = true
+use_filter = true
+use_vehicle_reference_yaw = false
+use_vehicle_reference_shape_size = false
+use_boost_bbox_optimizer = false
+fix_filtered_objects_label_to_unknown = true
+
+# The depth of the input queue, 1 to 3: the depth of the service policy of the objects.
+max_queue_size = 3
+# The largest output (the objects with their clusters), in bytes: the bound of the output's shared memory (added to the upstream
+# parameters).
+output_max_bytes = 8000000
+
+[node]
+name = "shape_estimation"
+
+[log]
+level = "info"
+console = true
+
+# Older than silence_ms after it was sent, the input is stale. The upstream node had no such limit: 1 s is a choice.
+[ports.inputs.input]
+topic = "~/input"
+silence_ms = 1000
+
+[ports.outputs.objects]
+topic = "~/objects"
+
+[ports.outputs.debug_cyclic_time_ms]
+topic = "~/debug/cyclic_time_ms"
+
+[ports.outputs.debug_processing_time_ms]
+topic = "~/debug/processing_time_ms"
+
+[ports.outputs.diagnostics]
+topic = "/diagnostics"

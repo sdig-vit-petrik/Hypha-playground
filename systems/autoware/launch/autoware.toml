@@ -1,5 +1,5 @@
 # The Autoware stack of the ports on an Isuzu bag under hypha launch: the perception chain (crop box, ground filter, voxel
-# grid based clustering) on the concatenated cloud, the localization chain (the adapter, the GNSS poser, the initializer, the gyro odometer, the EKF localizer)
+# grid based clustering, shape estimation) on the concatenated cloud, the localization chain (the adapter, the GNSS poser, the initializer, the gyro odometer, the EKF localizer)
 # on the fix, the player of the bag and the Foxglove bridge. One tmux window each. Start it with launch/launch.sh:
 #
 #   systems/autoware/launch/launch.sh up --attach
@@ -34,6 +34,14 @@ name = "euclidean_cluster"
 exec = "/bin/sh"
 restart = "on-failure"
 args = ["-c", 'cd "$AUTOWARE_DIR" && exec autoware_voxel_grid_based_euclidean_cluster config/voxel_grid_based_euclidean_cluster.toml']
+[units.env]
+HYPHA_USE_SIM_TIME = "1"
+
+[[units]]
+name = "shape_estimation"
+exec = "/bin/sh"
+restart = "on-failure"
+args = ["-c", 'cd "$AUTOWARE_DIR" && exec autoware_shape_estimation config/shape_estimation.toml']
 [units.env]
 HYPHA_USE_SIM_TIME = "1"
 
@@ -74,11 +82,15 @@ name = "ekf_localizer"
 exec = "/bin/sh"
 restart = "on-failure"
 # The EKF starts deactivated, as upstream's does (upstream: the pose initializer activates it through the service): the unit calls the
-# service 3 s after each start of the node, also after the restart that a loop of the bag makes necessary. The adapter's initial pose
+# service as soon as it answers, after each start of the node, also after the restart that a loop of the bag makes necessary. The adapter's initial pose
 # comes from the first pose of the poser.
-args = ["-c", 'cd "$AUTOWARE_DIR" && autoware_ekf_localizer config/ekf_localizer.toml & node=$!; (sleep 3; hypha service call /localization/pose_twist_fusion_filter/trigger_node_srv "data = true") & wait $node']
+args = ["-c", 'cd "$AUTOWARE_DIR" && HYPHA_REPLAY_LOCKSTEP="${AUTOWARE_EKF_LOCKSTEP:-0}" autoware_ekf_localizer config/ekf_localizer.toml & node=$!; (until hypha service call --timeout 1 /localization/pose_twist_fusion_filter/trigger_node_srv "data = true" >/dev/null 2>&1; do sleep 0.2; done; echo "ekf_localizer activated") & wait $node']
 [units.env]
 HYPHA_USE_SIM_TIME = "1"
+# The EKF follows /clock but takes no part in the lockstep: it steps at 50 Hz behind four nodes that report at 100 Hz, and its replay
+# progress input (whose limits the SDK fixes) misses reports, after which it waits for a clock it never receives and the player stops
+# (Hypha issue). It is the end of the chain: no node reads what it sends, and its delay compensation (extend_state_step: 1 s) takes the
+# measurements that come after its step. AUTOWARE_EKF_LOCKSTEP=1 puts it in the lockstep.
 
 # Foxglove Studio: connect to ws://localhost:8768 and import launch/foxglove_layout.json; the bag starts ISUZU_DELAY seconds after the
 # launch (4 by default: set it to 30 to have time to connect) (the bridge of arm6dof is on 8767, nav2d's on 8766, the UR5e demo's on 8765:
@@ -97,5 +109,5 @@ name = "player"
 exec = "/bin/sh"
 restart = "no"
 # Only what the stack reads: the bag's /tf holds the INS's own tree (ned to POS_REF) at 100 Hz, which no node of the stack uses.
-args = ["-c", 'sleep "${ISUZU_DELAY:-4}"; exec hypha play --input "${ISUZU_INPUT}" --clock --rate "${ISUZU_RATE:-1}" ${ISUZU_LOOP:+--loop} --topics /tf_static /gnss/fix /sensing/imu/imu_data /sensing/lidar/concatenated/pointcloud']
-after = ["crop_box_filter", "ground_filter", "euclidean_cluster", "isuzu_adapter", "isuzu_initializer", "gyro_odometer", "gnss_poser", "ekf_localizer"]
+args = ["-c", 'sleep "${ISUZU_DELAY:-4}"; exec hypha play --input "${ISUZU_INPUT}" --clock --chunk "${ISUZU_CHUNK:-20}" --rate "${ISUZU_RATE:-1}" ${ISUZU_LOOP:+--loop} --topics /tf_static /gnss/fix /sensing/imu/imu_data /sensing/lidar/concatenated/pointcloud']
+after = ["crop_box_filter", "ground_filter", "euclidean_cluster", "shape_estimation", "isuzu_adapter", "isuzu_initializer", "gyro_odometer", "gnss_poser", "ekf_localizer"]

@@ -33,9 +33,9 @@ comments included.
 | `src/autoware/euclidean_cluster/voxel_grid_based_euclidean_cluster.hpp` | 2 | `e18e8fb5` | 1 |
 | `test/test_voxel_grid_based_euclidean_cluster.cpp` | 24 | `ba3361eb` | 2, 3 |
 
-Messages, as they are (the SDK generates the types): `msg/autoware_perception_msgs/` `DetectedObject.msg` `11444ed9`,
+Messages, as they are (the SDK generates the types; the directories are shared, `ports/autoware_perception_msgs/msg/` and `ports/tier4_perception_msgs/msg/`): `autoware_perception_msgs` `DetectedObject.msg` `11444ed9`,
 `DetectedObjectKinematics.msg` `72ab462d`, `ObjectClassification.msg` `f9f287e1`, `Shape.msg` `869b273e` (of `autoware_msgs` 1.13.0);
-`msg/tier4_perception_msgs/` `DetectedObjectWithFeature.msg` `f24f2256`, `DetectedObjectsWithFeature.msg` `caac7351`, `Feature.msg` `a89eba55`
+`tier4_perception_msgs` `DetectedObjectWithFeature.msg` `f24f2256`, `DetectedObjectsWithFeature.msg` `caac7351`, `Feature.msg` `a89eba55`
 (of `tier4_perception_msgs/msg/object_recognition/`, which the generator reads flat). `Float64Stamped.msg` (`b35138c0`, edit 4) is in `ports/autoware_internal_debug_msgs/`, which the ports share.
 
 Headers of other packages (`third_party/`), unchanged: `autoware_point_types/` (`autoware_core` 1.10.0, `common/autoware_point_types/include/`),

@@ -16,16 +16,21 @@ find_package(Boost REQUIRED)            # PCL's point types use boost::mpl
 find_package(PCL REQUIRED COMPONENTS common kdtree search segmentation filters)
 find_package(GTest REQUIRED)
 
-# The messages of the stack that the clusters are sent in, from autoware_msgs and tier4_autoware_msgs (the files as they
-# are; msg/ holds the ones this port uses).
-hypha_generate_messages(
-  PACKAGE autoware_perception_msgs
-  MSG_DIR "${CMAKE_CURRENT_SOURCE_DIR}/msg/autoware_perception_msgs"
-  DEPENDS std_msgs geometry_msgs)
-hypha_generate_messages(
-  PACKAGE tier4_perception_msgs
-  MSG_DIR "${CMAKE_CURRENT_SOURCE_DIR}/msg/tier4_perception_msgs"
-  DEPENDS std_msgs sensor_msgs autoware_perception_msgs)
+# The messages of the stack that the clusters are sent in, from autoware_msgs and tier4_autoware_msgs (the files as they are), in
+# directories that the ports share (ports/autoware_perception_msgs/, ports/tier4_perception_msgs/): one build may hold them all
+# (systems/autoware).
+if(NOT TARGET autoware_perception_msgs)
+  hypha_generate_messages(
+    PACKAGE autoware_perception_msgs
+    MSG_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../autoware_perception_msgs/msg"
+    DEPENDS std_msgs geometry_msgs)
+endif()
+if(NOT TARGET tier4_perception_msgs)
+  hypha_generate_messages(
+    PACKAGE tier4_perception_msgs
+    MSG_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../tier4_perception_msgs/msg"
+    DEPENDS std_msgs sensor_msgs autoware_perception_msgs)
+endif()
 
 # The ROS 2 names of the upstream core (sensor_msgs::msg::PointCloud2, tier4_perception_msgs::msg::DetectedObjectsWithFeature,
 # ...), generated as aliases of the SDK's and these types.

@@ -1,11 +1,19 @@
 # The EKF localizer of the stack on the pose of the GNSS poser, started by the adapter's initial pose and the service.
 include = ["../../../ports/autoware_ekf_localizer/config/autoware_ekf_localizer.toml"]
 
-# The GNSS of the bag sends at 100 Hz, the filter runs at 50 Hz: two poses arrive in a period, and the queue must hold more
-# than the default of 5 when a step is late (upstream: "if multiple measurements arrive within one ekf_dt, this limit must be
-# adjusted").
+# No dynamic transform is read: the lookups are static or of one frame (the topic is one that nobody sends: a node that reads and sends /tf
+# waits for its own report in the lockstep).
+tf_topic = "/tf_not_read"
+
+# The GNSS of the bag sends at 100 Hz and the gyro odometer a twist for each IMU sample (100 Hz); the filter runs at 50 Hz. Under the
+# lockstep the bag arrives in chunks of 100 ms, so many of each come in one period of the filter (seen: 12 poses, 4 twists, where the
+# queues held 10 and 2), and outside the lockstep a late step takes all that arrived since the last: the queues hold 32, as the port's inputs do (upstream: "if multiple measurements arrive within one ekf_dt, this limit must be adjusted").
+# Each measurement is used at its own stamp, with the delay compensation.
 [pose_measurement]
-max_pose_queue_size = 10
+max_pose_queue_size = 32
+
+[twist_measurement]
+max_twist_queue_size = 32
 
 [ports.inputs.initialpose]
 topic = "/initialpose"

@@ -7,6 +7,10 @@ buff_epoch = 1
 use_gnss_ins_orientation = true
 gnss_pose_pub_method = 0   # 0 instant, 1 average of the last buff_epoch positions, 2 their median
 
+# The topic of the dynamic transforms (not in upstream: its tf2 listener took /tf). A system whose lookups are static or of one frame
+# can point it at a topic that nobody sends (see the UPSTREAM.md of autoware_crop_box_filter).
+tf_topic = "/tf"
+
 [node]
 name = "gnss_poser"
 
