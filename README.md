@@ -10,9 +10,11 @@ build against an installed SDK only, pinned to the Hypha commit in [`HYPHA_COMMI
 |---|---|
 | `amcl` | [ros-planning/navigation](https://github.com/ros-planning/navigation) |
 | `arena_camera` | [lucidvisionlabs/arena_camera_ros](https://github.com/lucidvisionlabs/arena_camera_ros) |
+| `autoware_image_transport_decompressor` | [autowarefoundation/autoware_universe](https://github.com/autowarefoundation/autoware_universe) |
 | `autoware_voxel_downsample` | [autowarefoundation/autoware_core](https://github.com/autowarefoundation/autoware_core) |
 | `diagnostic_aggregator` | [ros/diagnostics](https://github.com/ros/diagnostics) |
 | `hesai_lidar` | [HesaiTechnology/HesaiLidar_ROS_2.0](https://github.com/HesaiTechnology/HesaiLidar_ROS_2.0) |
+| `image_proc` | [ros-perception/image_pipeline](https://github.com/ros-perception/image_pipeline): `rectify`, `resize`; [ros-perception/vision_opencv](https://github.com/ros-perception/vision_opencv): `image_geometry` |
 | `imu_filter_madgwick` | [CCNYRoboticsLab/imu_tools](https://github.com/CCNYRoboticsLab/imu_tools) |
 | `livox_hap` | [Livox-SDK/livox_ros_driver2](https://github.com/Livox-SDK/livox_ros_driver2) |
 | `map_server` | [ros-planning/navigation](https://github.com/ros-planning/navigation) |

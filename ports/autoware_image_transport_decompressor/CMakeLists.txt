@@ -10,7 +10,7 @@ project(autoware_image_transport_decompressor VERSION 0.1.0 LANGUAGES CXX)
 include(GNUInstallDirs)
 
 find_package(hypha CONFIG REQUIRED)
-find_package(OpenCV REQUIRED COMPONENTS core imgproc imgcodecs)
+find_package(OpenCV REQUIRED)  # 4.x of the builder image, or 5.x (calib3d is calib and 3d there): every module
 find_package(GTest REQUIRED)
 
 # The ROS 2 names of the upstream core (sensor_msgs::msg::Image, <sensor_msgs/msg/image.hpp>),
@@ -22,7 +22,7 @@ ros2_names(decompressor_ros2_headers PACKAGES sensor_msgs std_msgs)
 add_library(image_transport_decompressor STATIC src/image_transport_decompressor.cpp)
 target_include_directories(image_transport_decompressor PUBLIC inc)
 target_link_libraries(image_transport_decompressor PUBLIC
-  decompressor_ros2_headers hypha::sdk opencv_core opencv_imgproc opencv_imgcodecs)
+  decompressor_ros2_headers hypha::sdk ${OpenCV_LIBS})
 target_compile_features(image_transport_decompressor PUBLIC cxx_std_23)
 target_compile_options(image_transport_decompressor PRIVATE -Wall -Wextra -Wpedantic)
 

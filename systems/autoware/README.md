@@ -27,6 +27,15 @@ The nodes are the ports (`autoware_crop_box_filter`, `autoware_ground_filter`, `
 Autoware, a map for the height and a scan matcher. The first pose of the poser is the initial pose. The EKF is activated by its service, which
 the launch calls after each start of the EKF.
 
+## The cameras
+
+The three cameras of the bag (`/lucid_vision/camera_{0,1,2}`, 720 x 465 `bgr8`, 14 Hz, with their `camera_info`) have their own chain of ports,
+`autoware_image_transport_decompressor` (JPEG back to raw), `image_proc`'s rectify (the lens distortion of the camera info) and resize
+(half size, the camera info scaled with it), each stage writing its image into a loan of its output: no pixel is copied but by the decoder.
+The bag holds the images raw; `fixtures/isuzu_cameras_slice.mcap` (1.5 MB, 0.5 s) holds them as JPEG `CompressedImage`
+(`fixtures/make_camera_slice.py`, quality 90: what a camera link sends), so the decompressor has something to decompress. The
+`autoware_camera_replay_test` checks each stage against OpenCV on the same bytes. Not in the launch yet.
+
 ## Run it
 
 ```

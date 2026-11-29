@@ -10,7 +10,7 @@ project(image_proc VERSION 0.1.0 LANGUAGES CXX)
 include(GNUInstallDirs)
 
 find_package(hypha CONFIG REQUIRED)
-find_package(OpenCV REQUIRED COMPONENTS core imgproc calib3d)
+find_package(OpenCV REQUIRED)  # 4.x of the builder image, or 5.x (calib3d is calib and 3d there): every module
 find_package(GTest REQUIRED)
 
 # The ROS 2 names of the upstream cores (sensor_msgs::msg::CameraInfo, <sensor_msgs/msg/camera_info.hpp>),
@@ -21,7 +21,10 @@ ros2_names(image_proc_ros2_headers PACKAGES sensor_msgs std_msgs)
 # The pinhole camera model of image_geometry, as it is.
 add_library(image_geometry STATIC src/pinhole_camera_model.cpp)
 target_include_directories(image_geometry PUBLIC inc)
-target_link_libraries(image_geometry PUBLIC image_proc_ros2_headers hypha::sdk opencv_core opencv_imgproc opencv_calib3d)
+if(OpenCV_VERSION VERSION_GREATER_EQUAL 5)
+  target_include_directories(image_geometry PUBLIC opencv5_compat)
+endif()
+target_link_libraries(image_geometry PUBLIC image_proc_ros2_headers hypha::sdk ${OpenCV_LIBS})
 target_compile_features(image_geometry PUBLIC cxx_std_23)
 
 # The rectification and the resizing: the bodies of the callbacks of the two upstream nodes.
