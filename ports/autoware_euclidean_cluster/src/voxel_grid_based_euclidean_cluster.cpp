@@ -388,9 +388,10 @@ bool VoxelGridBasedEuclideanCluster::cluster(
         // Cluster size is below the minimum threshold; skip without messaging.
         continue;
       }
-      const auto & cluster = temporary_clusters.at(i);
+      // hypha port: the cluster's cloud is moved into the object, not copied: nothing reads it again (edit 5).
+      auto & cluster = temporary_clusters.at(i);
       tier4_perception_msgs::msg::DetectedObjectWithFeature feature_object;
-      feature_object.feature.cluster = cluster;
+      feature_object.feature.cluster = std::move(cluster);
       feature_object.feature.cluster.data.resize(i_cluster_data_size);
       feature_object.feature.cluster.header = pointcloud_msg->header;
       feature_object.feature.cluster.is_bigendian = pointcloud_msg->is_bigendian;
@@ -407,7 +408,8 @@ bool VoxelGridBasedEuclideanCluster::cluster(
       classification.probability = 1.0f;
       feature_object.object.classification.emplace_back(classification);
 
-      objects.feature_objects.push_back(feature_object);
+      // hypha port: moved, not copied (edit 5).
+      objects.feature_objects.push_back(std::move(feature_object));
     }
     objects.header = pointcloud_msg->header;
   }

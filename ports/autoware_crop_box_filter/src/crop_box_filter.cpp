@@ -20,6 +20,8 @@
 #include <sensor_msgs/point_cloud2_iterator.hpp>
 
 #include <sstream>
+// hypha port: the exception of an output buffer that is too small (edit 4).
+#include <stdexcept>
 #include <string>
 
 namespace autoware::crop_box_filter
@@ -161,21 +163,48 @@ CropBoxFilter::CropBoxFilter(const CropBoxFilterConfig & config) : config_(confi
   }
 }
 
+// hypha port: the offset of a field, which the output iterators of filter() found (edit 4).
+static size_t field_offset(const PointCloud2 & cloud, const std::string & name)
+{
+  for (const auto & field : cloud.fields) {
+    if (field.name == name) {
+      return field.offset;
+    }
+  }
+  throw std::runtime_error("Field " + name + " does not exist");
+}
+
 template <typename Cloud>
 CropBoxFilterResult CropBoxFilter::filter(const Cloud & cloud) const
 {
   CropBoxFilterResult result;
   auto & output = result.pointcloud;
+  // hypha port: the points are written by the overload below, into the message's bytes (edit 4).
+  output.data.resize(cloud.data.size());
+  result.skipped_nan_count = filter(cloud, output, std::as_writable_bytes(std::span(output.data)));
+  output.data.resize(output.row_step);
+  return result;
+}
+
+// hypha port: the body of filter() above, which writes the points into `data` (edit 4).
+template <typename Cloud>
+int CropBoxFilter::filter(const Cloud & cloud, PointCloud2 & output, std::span<std::byte> data) const
+{
+  // hypha port: the count of the points with a NaN, which the result held (edit 4).
+  int skipped_nan_count = 0;
+  // hypha port: the output's buffer was resized to the input's (edit 4).
+  if (data.size() < cloud.data.size()) {
+    throw std::length_error("crop box filter: the output buffer is smaller than the input cloud");
+  }
 
   // set up minimum output metadata required for creating iterators
   output.fields = cloud.fields;
   output.point_step = cloud.point_step;
-  output.data.resize(cloud.data.size());
 
-  // create output iterators for writing transformed coordinates
-  sensor_msgs::PointCloud2Iterator<float> output_x(output, "x");
-  sensor_msgs::PointCloud2Iterator<float> output_y(output, "y");
-  sensor_msgs::PointCloud2Iterator<float> output_z(output, "z");
+  // hypha port: the offsets at which the output iterators of x, y and z wrote (edit 4).
+  const size_t output_x = field_offset(output, "x");
+  const size_t output_y = field_offset(output, "y");
+  const size_t output_z = field_offset(output, "z");
 
   size_t output_size = 0;
 
@@ -193,7 +222,8 @@ CropBoxFilterResult CropBoxFilter::filter(const Cloud & cloud) const
     point[3] = 1;
 
     if (!std::isfinite(point[0]) || !std::isfinite(point[1]) || !std::isfinite(point[2])) {
-      result.skipped_nan_count++;
+      // hypha port: the count of the result (edit 4).
+      skipped_nan_count++;
       continue;
     }
 
@@ -209,30 +239,29 @@ CropBoxFilterResult CropBoxFilter::filter(const Cloud & cloud) const
       (config_.keep_outside_box && !point_is_inside)) {
       const size_t global_offset = point_index * cloud.point_step;
 
-      memcpy(&output.data[output_size], &cloud.data[global_offset], cloud.point_step);
+      // hypha port: into data (edit 4).
+      memcpy(&data[output_size], &cloud.data[global_offset], cloud.point_step);
 
       const Eigen::Vector4f point_output = eigen_transform_postprocess_ * point_preprocessed;
-      *output_x = point_output[0];
-      *output_y = point_output[1];
-      *output_z = point_output[2];
-
-      ++output_x;
-      ++output_y;
-      ++output_z;
+      // hypha port: x, y and z at their offsets in the point, as the output iterators wrote them (edit 4).
+      memcpy(&data[output_size + output_x], &point_output[0], sizeof(float));
+      memcpy(&data[output_size + output_y], &point_output[1], sizeof(float));
+      memcpy(&data[output_size + output_z], &point_output[2], sizeof(float));
       output_size += cloud.point_step;
     }
   }
 
-  output.data.resize(output_size);
   output.header.frame_id = output_frame_id_.value_or(cloud.header.frame_id);
   output.header.stamp = cloud.header.stamp;
   output.height = 1;
   output.is_bigendian = cloud.is_bigendian;
   output.is_dense = cloud.is_dense;
-  output.width = static_cast<uint32_t>(output.data.size() / output.height / output.point_step);
-  output.row_step = static_cast<uint32_t>(output.data.size() / output.height);
+  // hypha port: the size of the points written, not of the output's data (edit 4).
+  output.width = static_cast<uint32_t>(output_size / output.height / output.point_step);
+  output.row_step = static_cast<uint32_t>(output_size / output.height);
 
-  return result;
+  // hypha port: the count the result held (edit 4).
+  return skipped_nan_count;
 }
 
 // hypha port: the instantiations of the templates above.
@@ -240,5 +269,7 @@ template ValidationResult validate_pointcloud2<PointCloud2>(const PointCloud2 &)
 template ValidationResult validate_pointcloud2<hypha::View<PointCloud2>>(const hypha::View<PointCloud2> &);
 template CropBoxFilterResult CropBoxFilter::filter<PointCloud2>(const PointCloud2 &) const;
 template CropBoxFilterResult CropBoxFilter::filter<hypha::View<PointCloud2>>(const hypha::View<PointCloud2> &) const;
+template int CropBoxFilter::filter<hypha::View<PointCloud2>>(
+  const hypha::View<PointCloud2> &, PointCloud2 &, std::span<std::byte>) const;
 
 }  // namespace autoware::crop_box_filter

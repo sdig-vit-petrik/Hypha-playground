@@ -90,18 +90,30 @@ void CropBoxFilterNode::inputCallback(const PointCloud2ConstPtr& cloud, const hy
         return;
     }
 
-    auto filter_result = crop_box_filter_->filter(*cloud);
+    // The kept points are written into a loan of the output: they are at most the input's, and the send shrinks the loan to
+    // those written. When the output has no slot free, a message as before.
+    PointCloud2 head;
+    head.header.frame_id = crop_box_filter_->output_frame_id().value_or(cloud->header.frame_id);
+    head.fields = cloud->fields;
+    int skipped_nan_count = 0;
+    if (auto loan = output.loan(std::move(head), cloud->data.size())) {
+        skipped_nan_count = crop_box_filter_->filter(*cloud, loan->message(), loan->data());
+        const size_t used = loan->message().row_step;
+        output.send(std::move(*loan), used);
+    } else {
+        auto filter_result = crop_box_filter_->filter(*cloud);
+        skipped_nan_count = filter_result.skipped_nan_count;
+        output.send(std::move(filter_result.pointcloud));
+    }
 
-    if (filter_result.skipped_nan_count > 0) {
-        HYPHA_LOG_WARN_THROTTLE(1.0, "{} points contained NaN values and have been ignored", filter_result.skipped_nan_count);
+    if (skipped_nan_count > 0) {
+        HYPHA_LOG_WARN_THROTTLE(1.0, "{} points contained NaN values and have been ignored", skipped_nan_count);
     }
 
     if (crop_box_polygon.enabled()) {
         auto polygon = autoware::crop_box_filter::generate_crop_box_polygon(config_.param, tf_input_frame_, time.stamp);
         crop_box_polygon.send(polygon);
     }
-
-    output.send(std::move(filter_result.pointcloud));
 }
 
 }  // namespace autoware_crop_box_filter

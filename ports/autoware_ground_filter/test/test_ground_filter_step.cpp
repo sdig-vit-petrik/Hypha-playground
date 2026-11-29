@@ -13,6 +13,7 @@
 
 #include <algorithm>
 #include <cstdint>
+#include <memory>
 #include <vector>
 
 namespace {
@@ -135,4 +136,22 @@ TEST(GroundFilterStep, AnEmptyCloudIsRefusedAndNothingIsSent)
     cloud.row_step = 0;
     cloud.data.clear();
     EXPECT_TRUE(rig.send(cloud).empty());
+}
+
+TEST(GroundFilterStep, TheLoanSendsTheBytesOfTheCoresMessage)
+{
+    Rig        rig;
+    const auto scene = std::make_shared<const PointCloud2>(makeScene());
+    const auto sent = rig.send(*scene);
+    ASSERT_EQ(sent.size(), 1U);
+    // the message path of the core, with the node's parameters
+    autoware::ground_filter::GroundFilter core(rig.node.parameters());
+    const auto expected = core.filter(scene);
+    ASSERT_TRUE(expected.has_value()) << expected.error();
+    EXPECT_EQ(sent[0].data, expected->data);
+    EXPECT_EQ(sent[0].width, expected->width);
+    EXPECT_EQ(sent[0].row_step, expected->row_step);
+    EXPECT_EQ(sent[0].point_step, expected->point_step);
+    EXPECT_EQ(sent[0].fields.size(), expected->fields.size());
+    EXPECT_EQ(sent[0].header.frame_id, expected->header.frame_id);
 }

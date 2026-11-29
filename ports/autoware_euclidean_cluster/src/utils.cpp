@@ -19,6 +19,8 @@
 #include <tier4_perception_msgs/msg/detected_object_with_feature.hpp>
 #include <tier4_perception_msgs/msg/detected_objects_with_feature.hpp>
 
+// hypha port: std::move, for the clusters moved into the message (edit 5).
+#include <utility>
 #include <vector>
 
 namespace autoware::euclidean_cluster
@@ -54,14 +56,16 @@ void convertPointCloudClusters2Msg(
     tier4_perception_msgs::msg::DetectedObjectWithFeature feature_object;
     pcl::toROSMsg(cluster, ros_pointcloud);
     ros_pointcloud.header = header;
-    feature_object.feature.cluster = ros_pointcloud;
+    // hypha port: the cloud is moved into the object, and the centroid is the object's cloud's (edit 5).
+    feature_object.feature.cluster = std::move(ros_pointcloud);
     feature_object.object.kinematics.pose_with_covariance.pose.position =
-      getCentroid(ros_pointcloud);
+      getCentroid(feature_object.feature.cluster);
     autoware_perception_msgs::msg::ObjectClassification classification;
     classification.label = autoware_perception_msgs::msg::ObjectClassification::UNKNOWN;
     classification.probability = 1.0f;
     feature_object.object.classification.emplace_back(classification);
-    msg.feature_objects.push_back(feature_object);
+    // hypha port: moved, not copied (edit 5).
+    msg.feature_objects.push_back(std::move(feature_object));
   }
 }
 
@@ -79,7 +83,8 @@ void convertPointCloudClusters2Msg(
     classification.label = autoware_perception_msgs::msg::ObjectClassification::UNKNOWN;
     classification.probability = 1.0f;
     feature_object.object.classification.emplace_back(classification);
-    msg.feature_objects.push_back(feature_object);
+    // hypha port: moved, not copied (edit 5).
+    msg.feature_objects.push_back(std::move(feature_object));
   }
 }
 

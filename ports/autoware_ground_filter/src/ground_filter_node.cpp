@@ -73,6 +73,20 @@ void GroundFilterNode::step(const hypha::CycleTime&)
 
 void GroundFilterNode::inputCallback(const PointCloud2ConstPtr& cloud)
 {
+    // The non-ground points are written into a loan of the output: they are at most the input's, and the send shrinks the
+    // loan to those written. When the output has no slot free, a message as before.
+    PointCloud2 head;
+    head.header = cloud->header;
+    head.fields = cloud->fields;
+    if (auto loan = output.loan(std::move(head), cloud->data.size())) {
+        if (auto written = ground_filter_->filter(cloud, loan->message(), loan->data()); !written) {
+            HYPHA_LOG_ERROR("[input_callback] {}", written.error());
+            return;
+        }
+        const size_t used = loan->message().row_step;
+        output.send(std::move(*loan), used);
+        return;
+    }
     // Call filter function for core logic
     auto result = ground_filter_->filter(cloud);
     if (!result) {

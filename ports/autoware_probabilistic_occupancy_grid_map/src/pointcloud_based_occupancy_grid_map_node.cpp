@@ -14,7 +14,9 @@ HYPHA_LOG_MODULE_INIT("pointcloud_based_occupancy_grid_map")
 
 #include <algorithm>
 #include <cmath>
+#include <cstddef>
 #include <limits>
+#include <span>
 #include <vector>
 
 namespace autoware_probabilistic_occupancy_grid_map {
@@ -266,11 +268,11 @@ void PointcloudBasedOccupancyGridMapNode::onPointcloudWithObstacleAndRaw(const h
     }
 
     if (enable_single_frame_mode_) {
-        occupancy_grid_map.send(occupancyGridMapToMsg(map_frame_, raw_pointcloud_.header.stamp, static_cast<float>(robot_pose.position.z), *occupancy_grid_map_ptr_));
+        this->sendOccupancyGrid(map_frame_, raw_pointcloud_.header.stamp, static_cast<float>(robot_pose.position.z), *occupancy_grid_map_ptr_);
     } else {
         // Update with bayes filter
         occupancy_grid_map_updater_ptr_->update(*occupancy_grid_map_ptr_);
-        occupancy_grid_map.send(occupancyGridMapToMsg(map_frame_, raw_pointcloud_.header.stamp, static_cast<float>(robot_pose.position.z), *occupancy_grid_map_updater_ptr_));
+        this->sendOccupancyGrid(map_frame_, raw_pointcloud_.header.stamp, static_cast<float>(robot_pose.position.z), *occupancy_grid_map_updater_ptr_);
     }
     ++grids_;
 
@@ -292,10 +294,11 @@ void PointcloudBasedOccupancyGridMapNode::onPointcloudWithObstacleAndRaw(const h
     this->checkProcessingTime(processing_time_ms, time);
 }
 
-// OccupancyGridMapToMsgPtr
-PointcloudBasedOccupancyGridMapNode::OccupancyGrid PointcloudBasedOccupancyGridMapNode::occupancyGridMapToMsg(
+// OccupancyGridMapToMsgPtr, and the publish: the cells are translated into a loan of the output, where they are sent. When the
+// output has no slot free, into a message as before.
+void PointcloudBasedOccupancyGridMapNode::sendOccupancyGrid(
     const std::string& frame_id, const hypha_msgs::RosTime& stamp, float robot_pose_z,
-    const nav2_costmap_2d::Costmap2D& grid) const
+    const nav2_costmap_2d::Costmap2D& grid)
 {
     OccupancyGrid msg;
     msg.header.frame_id = frame_id;
@@ -310,13 +313,21 @@ PointcloudBasedOccupancyGridMapNode::OccupancyGrid PointcloudBasedOccupancyGridM
     msg.info.origin.position.z = robot_pose_z;
     msg.info.origin.orientation.w = 1.0;
 
-    msg.data.resize(static_cast<size_t>(msg.info.width) * msg.info.height);
-
+    const size_t         cells = static_cast<size_t>(msg.info.width) * msg.info.height;
     const unsigned char* data = grid.getCharMap();
-    for (unsigned int i = 0; i < msg.data.size(); ++i) {
-        msg.data[i] = autoware::occupancy_grid_map::cost_value::cost_translation_table[data[i]];
+    const auto           translate = [data](std::span<std::byte> out) {
+        for (size_t i = 0; i < out.size(); ++i) {
+            out[i] = static_cast<std::byte>(autoware::occupancy_grid_map::cost_value::cost_translation_table[data[i]]);
+        }
+    };
+    if (auto loan = occupancy_grid_map.loan(msg, cells)) {
+        translate(loan->data());
+        occupancy_grid_map.send(std::move(*loan), cells);
+        return;
     }
-    return msg;
+    msg.data.resize(cells);
+    translate(std::as_writable_bytes(std::span(msg.data)));
+    occupancy_grid_map.send(msg);
 }
 
 // checkProcessingTime: the level of the diagnostic from the processing time, and how long it has been over the tolerance

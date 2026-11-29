@@ -25,9 +25,9 @@ comments included.
 
 | File (upstream path in `perception/autoware_euclidean_cluster/`) | Changed lines | SHA-256 of the upstream file | Edits |
 |---|---|---|---|
-| `src/utils.cpp` (`lib/utils.cpp`), `src/autoware/euclidean_cluster/utils.hpp` (`include/autoware/euclidean_cluster/`) | 0, 0 | `179f0e1f`, `fec5c314` | |
+| `src/utils.cpp` (`lib/utils.cpp`), `src/autoware/euclidean_cluster/utils.hpp` (`include/autoware/euclidean_cluster/`) | 13, 0 | `179f0e1f`, `fec5c314` | 5 |
 | `src/euclidean_cluster.cpp` (`lib/`) | 2 | `07cfad2c` | 1 |
-| `src/voxel_grid_based_euclidean_cluster.cpp` (`lib/`) | 2 | `4d5f6669` | 1 |
+| `src/voxel_grid_based_euclidean_cluster.cpp` (`lib/`) | 10 | `4d5f6669` | 1, 5 |
 | `src/autoware/euclidean_cluster/euclidean_cluster.hpp` | 2 | `4e6d02a3` | 1 |
 | `src/autoware/euclidean_cluster/euclidean_cluster_interface.hpp` | 7 | `1c2bc1ab` | 1 |
 | `src/autoware/euclidean_cluster/voxel_grid_based_euclidean_cluster.hpp` | 2 | `e18e8fb5` | 1 |
@@ -50,6 +50,10 @@ Headers of other packages (`third_party/`), unchanged: `autoware_point_types/` (
 2. **`std::experimental::randint`** is libstdc++'s; the test has its own `randint` of `<random>` (a thread's engine, the same range).
 3. **The time of a message** in the test: `stamp.secs`, `stamp.nsecs` of the SDK for `sec`, `nanosec`.
 4. **The time of a message** in `Float64Stamped.msg`: the SDK has no `builtin_interfaces`; `time`.
+5. **A cluster's cloud is moved into its object, not copied**: upstream copies each cluster's cloud into the
+   `DetectedObjectWithFeature` and the object into the message (`feature.cluster = cluster`, `push_back(feature_object)`), two copies
+   of every point of every cluster. Both are moves (`convertPointCloudClusters2Msg` and the voxel clustering); the centroid is read
+   from the object's cloud. The message itself is serialized by the send: it has no single array to write in place.
 
 ## Stand-ins (`inc/`)
 

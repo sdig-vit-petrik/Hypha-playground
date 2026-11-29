@@ -100,6 +100,8 @@ Written for the port, as a triggered cycle, from `src/pointcloud_based_occupancy
   floats at the offsets 0, 4, 8 of a point: upstream trusts it);
 - the diagnostics are `hypha::DiagnosticUpdater` once a second (upstream published one for each grid), with the same levels from the processing time;
   the three debug topics are those of upstream's debug publisher (the processing time is measured on the steady clock, the latency on the time of the step);
+- the grid's cells are translated into a loan of the output (Hypha #339), where they are sent, not into a message that the send copies again;
+  when the output has no slot free, into a message;
 - `max_queue_size`, `grid_max_bytes` and `tf_topic` are added (the depth of the inputs, the bound of the output, the topic of the dynamic transforms).
 
 ## Not taken

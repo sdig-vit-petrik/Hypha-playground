@@ -26,8 +26,8 @@ type); the numbers are the changed lines of `diff` with the upstream file, comme
 |---|---|---|---|
 | `src/data.hpp` | 8 | `9385389e` | 1, 2 |
 | `src/grid.hpp` | 19 | `7d266380` | 3, 4, 5 |
-| `src/ground_filter.hpp` | 13 | `fe62882b` | 1, 2, 3, 6 |
-| `src/ground_filter.cpp` | 38 | `cca8090d` | 1, 6, 7, 10 |
+| `src/ground_filter.hpp` | 25 | `fe62882b` | 1, 2, 3, 6, 11 |
+| `src/ground_filter.cpp` | 71 | `cca8090d` | 1, 6, 7, 10, 11 |
 | `src/sanity_check.hpp`, `src/sanity_check.cpp` | 16, 22 | `7cf140b0`, `0faa312f` | 1, 8 |
 | `test/test_ground_filter.cpp` | 19 | `d8501e00` | 9 |
 | `test/test_sanity_check.cpp` | 0 | `671abb5a` | |
@@ -58,6 +58,10 @@ type); the numbers are the changed lines of `diff` with the upstream file, comme
    a time keeper can be set.
 10. **The view is not kept past the step**: `process()` sets the member `in_cloud_` to the cloud, and upstream's `shared_ptr` kept it until the
     next cloud. A view that outlives its step is copied by the SDK (and logged as an error); `filter()` resets the member before it returns.
+11. **The output is written where it is sent**, into a loan of the node's output (Hypha #339), not into a message that the send
+    copies again: `GroundFilter::filter` has an overload that takes the output's fields (`output`) and its bytes (`data`, at least
+    the input's). Its body is upstream's `filter`, and `extractObjectPoints` copies the non-ground points into the bytes. Upstream's
+    `filter(in_cloud)` calls it with a message's bytes, so the upstream tests run the same code.
 
 ## Headers of other upstream packages (`third_party/`)
 
@@ -92,4 +96,5 @@ The node (`ground_filter_node.{hpp,cpp}`) and the integration test (`test_ground
 - `publish_processing_time_detail` is not offered (the time keeper of edit 3 keeps nothing), nor are the debug topics
   (cyclic and processing time) and the published-time topic.
 - The vehicle is two parameters, not the vehicle description.
-- The output is the core's result, copied into the output; the loan path of `autoware_voxel_downsample` is not used.
+- The output is written into a loan of the output (edit 11), as in `autoware_voxel_downsample`; when the output has no slot
+  free, the core's message is sent instead.

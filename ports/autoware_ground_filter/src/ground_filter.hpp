@@ -32,7 +32,10 @@
 
 #include <algorithm>
 #include <cmath>
+// hypha port: std::byte and std::span, for the output written into a loan (edit 11).
+#include <cstddef>
 #include <memory>
+#include <span>
 #include <string>
 #include <utility>
 #include <vector>
@@ -177,6 +180,12 @@ public:
   // hypha port: std::expected for tl::expected.
   std::expected<sensor_msgs::msg::PointCloud2, std::string> filter(
     const PointCloud2ConstPtr & in_cloud);
+
+  // hypha port: the same into `data`, a loan's bytes, at least as many as the input's: `output` takes the other fields
+  // (edit 11).
+  std::expected<void, std::string> filter(
+    const PointCloud2ConstPtr & in_cloud, sensor_msgs::msg::PointCloud2 & output,
+    std::span<std::byte> data);
 
 private:
   // parameters
@@ -343,9 +352,10 @@ private:
 
   // Helper func to extract object points from input point cloud based on indices of points
   // classified as obstacle.
+  // hypha port: into the output's bytes (edit 11).
   void extractObjectPoints(
     const PointCloud2ConstPtr & in_cloud_ptr, const pcl::PointIndices & in_indices,
-    sensor_msgs::msg::PointCloud2 & out_object_cloud) const;
+    std::span<std::byte> out_object_cloud) const;
 };
 
 };  // namespace autoware::ground_filter
