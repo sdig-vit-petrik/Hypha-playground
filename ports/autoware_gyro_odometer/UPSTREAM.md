@@ -56,6 +56,9 @@ diagnostics interface, a timer). `config/gyro_odometer.param.yaml` is `config/au
   rotates the angular velocity (tf2's `doTransform` of a vector), and the covariance is the largest variance on the diagonal.
   The node reads the twists and the IMU samples of a step in the order of their stamps (`visitArrivalsInOrder`); upstream read
   them in the order its callbacks ran.
+  The cycle has one trigger, the IMU: the twists of the vehicle that arrived are read in the step it starts, so a twist waits for the next IMU
+  sample (10 ms at 100 Hz). Two triggers of different publishers are two steps' worth of stamps that must ascend across the ports under simulated
+  time without the lockstep, and the node stops when they do not (found on the Isuzu bag in `systems/autoware`).
 - `inc/rclcpp/time.hpp`: above.
 - `config/autoware_gyro_odometer.toml`, `test/test_gyro_odometer_step.cpp` (the node through StepHarness), the start-up refusal script.
 

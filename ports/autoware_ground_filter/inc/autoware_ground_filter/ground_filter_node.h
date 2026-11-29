@@ -14,7 +14,6 @@
 
 #include <sensor_msgs/PointCloud2.h>
 
-#include "autoware_ground_filter/qos.h"
 #include "ground_filter.hpp"
 
 #include <memory>
@@ -27,11 +26,15 @@ class GroundFilterNode final : public hypha::CycleNode
     using PointCloud2 = sensor_msgs::PointCloud2;
     using PointCloud2ConstPtr = hypha::ViewPtr<PointCloud2>;
 
+    // the SDK's policy of a point cloud at both ends: a topic refuses a port that names another one, so nodes that read each
+    // other's clouds agree on it (hypha::cloudQos)
     Arrivals<hypha::View<PointCloud2>> input{
-        *this, "input",
+        *this, "input", hypha::cloudQos,
         perStep(hypha::config().required<uint32_t>("max_queue_size", hypha::constraints::range(1, 3)))};
+    // one output for each cloud of a step: the bound of the queue
     Output<PointCloud2> output{
-        *this, "output",
+        *this, "output", hypha::cloudQos,
+        perStep(hypha::config().required<uint32_t>("max_queue_size", hypha::constraints::range(1, 3))),
         maxPayloadDynamic(hypha::config().required<uint64_t>(
             "cloud_max_bytes", hypha::constraints::range(1, 1 << 30)))};
 

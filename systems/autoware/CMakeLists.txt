@@ -1,0 +1,22 @@
+# autoware: the Autoware stack of the ports as one system: the perception chain (crop box, ground filter, clustering) and
+# the localization chain (the GNSS poser and the EKF) on the Isuzu bag, the launch of them, and the McapReplay regression
+# tests of the chains over a slice of the bag. The nodes themselves are the ports; this project builds their libraries for
+# the tests (not their executables, nor their own tests: run ctest with -L autoware).
+#
+#   cmake -S systems/autoware -B build/autoware -DCMAKE_PREFIX_PATH=<prefix>
+#   cmake --build build/autoware && ctest --test-dir build/autoware -L autoware
+#
+# Each directory finds the SDK for itself: a second find_package(hypha) in one scope is an error, so
+# this file finds nothing.
+
+cmake_minimum_required(VERSION 3.20)
+project(autoware VERSION 0.1.0 LANGUAGES CXX)
+
+enable_testing()
+
+foreach(port autoware_crop_box_filter autoware_ground_filter autoware_euclidean_cluster autoware_gyro_odometer autoware_gnss_poser autoware_ekf_localizer)
+  add_subdirectory(../../ports/${port} ${CMAKE_CURRENT_BINARY_DIR}/ports/${port} EXCLUDE_FROM_ALL)
+endforeach()
+
+add_subdirectory(app)
+add_subdirectory(test)

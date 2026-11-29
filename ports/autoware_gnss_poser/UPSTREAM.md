@@ -18,7 +18,7 @@ parts of Lanelet2 and of `autoware_lanelet2_extension` that make the projectors 
 - `LICENSE` of this directory is the `LICENSE` of `autoware_core`: Apache License, Version 2.0. `NOTICE` is not copied.
 - `third_party/lanelet2/LICENSE` is that of Lanelet2 (BSD, FZI Forschungszentrum Informatik).
 - `third_party/autoware_lanelet2_extension/LICENSE` is that of `autoware_lanelet2_extension` (Apache 2.0).
-- `msg/autoware_*`: the messages of `autoware_msgs` and `autoware_internal_msgs` (Apache 2.0, the licence above).
+- `msg/autoware_*`: the messages of `autoware_msgs` (Apache 2.0, the licence above); `BoolStamped` is in `ports/autoware_internal_debug_msgs/`, which the ports share.
 - `msg/geographic_msgs/GeoPoint.msg` is of `geographic_info`, BSD by its `package.xml`; that repository has no licence file.
 
 ## Files taken from upstream, as they are
@@ -43,7 +43,8 @@ point and is not here. `lanelet2_core` has headers only for what is used; no sou
 
 | File | SHA-256 of the upstream file | Edits |
 |---|---|---|
-| `msg/autoware_internal_debug_msgs/BoolStamped.msg` | `151ca27d` | 1 |
+| `../autoware_internal_debug_msgs/msg/BoolStamped.msg` (shared, see its README) | `151ca27d` | 1 |
+| `msg/autoware_map_msgs/MapProjectorInfo.msg` | `623b338c` | 4 |
 
 ## The core: `src/gnss_poser.{hpp,cpp}`
 
@@ -80,6 +81,10 @@ returns. Upstream's `publish_tf` (a `/tf` broadcast of the pose of the base link
    whose quaternion is the identity until it is set (`geometry_msgs/Quaternion` has `w` 1 by default). The SDK's is all zero, so
    the node sets `w` to 1 where upstream's constructor sets the placeholder RMSE of 1.0. Upstream's own characterization test
    (`InsOrientation_NoMessageYet_IdentityAndUnitCovariance`) says the same behaviour.
+4. **The string constants of `MapProjectorInfo`**: `string MGRS = "MGRS"` is, for the message generator of the SDK, the text `"MGRS"` with its
+   quotes (the grammar of ROS 1: the value is what follows `=`; ROS 2's strips the quotes). A node that compares
+   `projector_type == MapProjectorInfo::MGRS` then never matches what a ROS 2 publisher sends (`MGRS`). The constants are unquoted
+   in the file here (7 lines), so their values are the ones of ROS 2. A Hypha issue asks the generator to read ROS 2 files as ROS 2.
 
 ## The edits a different bus makes (not a change of the logic)
 

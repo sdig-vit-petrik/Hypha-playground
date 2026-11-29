@@ -76,3 +76,10 @@ hypha_add_test(autoware_crop_box_filter_startup_usage COMMAND ${CMAKE_COMMAND}
   -DWORK_DIR=${CMAKE_CURRENT_BINARY_DIR}
   -DCONFIG=${CROP_BOX_CONFIG}
   -P ${CMAKE_CURRENT_SOURCE_DIR}/test/startup_exit_code.cmake)
+hypha_add_test(autoware_crop_box_filter_startup_runs COMMAND ${CMAKE_COMMAND}
+  -DNODE=$<TARGET_FILE:autoware_crop_box_filter>
+  -DCASE=runs
+  "-DEXPECTED=Process terminated due to timeout"
+  -DWORK_DIR=${CMAKE_CURRENT_BINARY_DIR}
+  -DCONFIG=${CROP_BOX_CONFIG}
+  -P ${CMAKE_CURRENT_SOURCE_DIR}/test/startup_exit_code.cmake)

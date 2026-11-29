@@ -14,9 +14,12 @@ find_package(Eigen3 REQUIRED NO_MODULE)
 find_package(GTest REQUIRED)
 
 # The message of the stack that the node sends, from autoware_internal_msgs (the file as it is, but for its time).
-hypha_generate_messages(
-  PACKAGE autoware_internal_debug_msgs
-  MSG_DIR "${CMAKE_CURRENT_SOURCE_DIR}/msg/autoware_internal_debug_msgs")
+# The package is shared by several ports (ports/autoware_internal_debug_msgs/): one build may hold them all (systems/autoware).
+if(NOT TARGET autoware_internal_debug_msgs)
+  hypha_generate_messages(
+    PACKAGE autoware_internal_debug_msgs
+    MSG_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../autoware_internal_debug_msgs/msg")
+endif()
 
 # The ROS 2 names of the upstream core (nav_msgs::msg::Odometry, geometry_msgs::msg::PoseWithCovarianceStamped,
 # diagnostic_msgs::msg::DiagnosticStatus, ...), generated as aliases of the SDK's types.
@@ -113,6 +116,13 @@ hypha_add_test(autoware_ekf_localizer_startup_usage COMMAND ${CMAKE_COMMAND}
   -DNODE=$<TARGET_FILE:autoware_ekf_localizer>
   -DCASE=usage
   -DEXPECTED=2
+  -DWORK_DIR=${CMAKE_CURRENT_BINARY_DIR}
+  -DCONFIG=${EKF_CONFIG}
+  -P ${CMAKE_CURRENT_SOURCE_DIR}/test/startup_exit_code.cmake)
+hypha_add_test(autoware_ekf_localizer_startup_runs COMMAND ${CMAKE_COMMAND}
+  -DNODE=$<TARGET_FILE:autoware_ekf_localizer>
+  -DCASE=runs
+  "-DEXPECTED=Process terminated due to timeout"
   -DWORK_DIR=${CMAKE_CURRENT_BINARY_DIR}
   -DCONFIG=${EKF_CONFIG}
   -P ${CMAKE_CURRENT_SOURCE_DIR}/test/startup_exit_code.cmake)

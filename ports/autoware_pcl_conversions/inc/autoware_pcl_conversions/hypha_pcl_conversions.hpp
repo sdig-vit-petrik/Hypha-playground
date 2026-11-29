@@ -1,8 +1,9 @@
 #pragma once
 
-// The part of pcl_conversions (ros-perception/perception_pcl, a ROS package) that the ground filter and its test call,
-// for the SDK's PointCloud2: pcl::getFieldIndex, toROSMsg and fromROSMsg, on the PCL point types of
-// autoware_point_types (registered with PCL's field traits). A cloud is a message or a view of one.
+// The part of pcl_conversions (ros-perception/perception_pcl, a ROS package) that the ports of the stack call, for the SDK's
+// PointCloud2: pcl::getFieldIndex, pcl::toROSMsg and pcl::fromROSMsg, on the PCL point types of PCL itself and of
+// autoware_point_types (registered with PCL's field traits). A cloud is a message or a view of one. One header for the ports
+// (the ground filter, the clustering), because a system holds several of them in one translation unit.
 
 #include <hypha/view.h>
 
@@ -13,6 +14,7 @@
 
 #include <cstring>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace pcl
@@ -77,24 +79,32 @@ void toROSMsg(const pcl::PointCloud<T> & cloud, sensor_msgs::msg::PointCloud2 & 
   }
 }
 
-/// A message as a PCL cloud: the points are read by the offsets of the fields that PCL's traits name.
-template <typename T>
-void fromROSMsg(const sensor_msgs::msg::PointCloud2 & msg, pcl::PointCloud<T> & cloud)
+/// A message, or a view of one, as a PCL cloud: the points are read by the offsets of the fields that PCL's traits name.
+template <typename T, typename Message>
+void fromROSMsg(const Message & msg, pcl::PointCloud<T> & cloud)
 {
   cloud.width = msg.width;
   cloud.height = msg.height;
   cloud.is_dense = msg.is_dense;
   cloud.points.resize(static_cast<size_t>(msg.width) * msg.height);
   const auto fields = pcl::getFields<T>();
+  // the offsets of the fields of the message, found once
+  std::vector<std::pair<size_t, size_t>> copies;  // (target offset, source offset), with the size
+  std::vector<size_t> sizes;
+  for (const auto & field : fields) {
+    const int at = getFieldIndexOf(msg, field.name);
+    if (at < 0) {
+      continue;
+    }
+    copies.emplace_back(field.offset, msg.fields[static_cast<size_t>(at)].offset);
+    sizes.push_back(fieldValueSize(field.datatype) * field.count);
+  }
+  const uint8_t * data = msg.data.data();
   for (size_t i = 0; i < cloud.points.size(); ++i) {
-    const uint8_t * source = msg.data.data() + i * msg.point_step;
+    const uint8_t * source = data + i * msg.point_step;
     uint8_t * target = reinterpret_cast<uint8_t *>(&cloud.points[i]);
-    for (const auto & field : fields) {
-      const int at = getFieldIndexOf(msg, field.name);
-      if (at < 0) {
-        continue;
-      }
-      std::memcpy(target + field.offset, source + msg.fields[static_cast<size_t>(at)].offset, fieldValueSize(field.datatype) * field.count);
+    for (size_t k = 0; k < copies.size(); ++k) {
+      std::memcpy(target + copies[k].first, source + copies[k].second, sizes[k]);
     }
   }
 }

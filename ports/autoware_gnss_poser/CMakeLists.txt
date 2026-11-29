@@ -33,9 +33,12 @@ hypha_generate_messages(
   PACKAGE autoware_sensing_msgs
   MSG_DIR "${CMAKE_CURRENT_SOURCE_DIR}/msg/autoware_sensing_msgs"
   DEPENDS std_msgs geometry_msgs)
-hypha_generate_messages(
-  PACKAGE autoware_internal_debug_msgs
-  MSG_DIR "${CMAKE_CURRENT_SOURCE_DIR}/msg/autoware_internal_debug_msgs")
+# The package is shared by several ports (ports/autoware_internal_debug_msgs/): one build may hold them all (systems/autoware).
+if(NOT TARGET autoware_internal_debug_msgs)
+  hypha_generate_messages(
+    PACKAGE autoware_internal_debug_msgs
+    MSG_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../autoware_internal_debug_msgs/msg")
+endif()
 
 # The ROS 2 names of the upstream core (sensor_msgs::msg::NavSatFix, geometry_msgs::msg::Point, ...), generated as
 # aliases of the types above and the SDK's.
@@ -139,6 +142,13 @@ hypha_add_test(autoware_gnss_poser_startup_usage COMMAND ${CMAKE_COMMAND}
   -DNODE=$<TARGET_FILE:autoware_gnss_poser>
   -DCASE=usage
   -DEXPECTED=2
+  -DWORK_DIR=${CMAKE_CURRENT_BINARY_DIR}
+  -DCONFIG=${GNSS_POSER_CONFIG}
+  -P ${CMAKE_CURRENT_SOURCE_DIR}/test/startup_exit_code.cmake)
+hypha_add_test(autoware_gnss_poser_startup_runs COMMAND ${CMAKE_COMMAND}
+  -DNODE=$<TARGET_FILE:autoware_gnss_poser>
+  -DCASE=runs
+  "-DEXPECTED=Process terminated due to timeout"
   -DWORK_DIR=${CMAKE_CURRENT_BINARY_DIR}
   -DCONFIG=${GNSS_POSER_CONFIG}
   -P ${CMAKE_CURRENT_SOURCE_DIR}/test/startup_exit_code.cmake)

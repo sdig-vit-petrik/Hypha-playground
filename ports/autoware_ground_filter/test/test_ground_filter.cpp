@@ -21,7 +21,7 @@
 #include <pcl/point_cloud.h>
 #include <pcl/point_types.h>
 // hypha port: pcl_conversions is a ROS package; its functions of this test are in the port (hypha_pcl_conversions.hpp).
-#include "autoware_ground_filter/hypha_pcl_conversions.hpp"
+#include <autoware_pcl_conversions/hypha_pcl_conversions.hpp>
 
 #include <memory>
 #include <vector>

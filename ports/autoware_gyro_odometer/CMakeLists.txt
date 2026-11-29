@@ -76,3 +76,10 @@ hypha_add_test(autoware_gyro_odometer_startup_usage COMMAND ${CMAKE_COMMAND}
   -DWORK_DIR=${CMAKE_CURRENT_BINARY_DIR}
   -DCONFIG=${GYRO_ODOMETER_CONFIG}
   -P ${CMAKE_CURRENT_SOURCE_DIR}/test/startup_exit_code.cmake)
+hypha_add_test(autoware_gyro_odometer_startup_runs COMMAND ${CMAKE_COMMAND}
+  -DNODE=$<TARGET_FILE:autoware_gyro_odometer>
+  -DCASE=runs
+  "-DEXPECTED=Process terminated due to timeout"
+  -DWORK_DIR=${CMAKE_CURRENT_BINARY_DIR}
+  -DCONFIG=${GYRO_ODOMETER_CONFIG}
+  -P ${CMAKE_CURRENT_SOURCE_DIR}/test/startup_exit_code.cmake)

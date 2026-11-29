@@ -48,7 +48,8 @@ runs the node under rclcpp with a TF broadcaster): they are the ROS node. `launc
 
 ## Files the port writes (not upstream)
 
-- `inc/autoware_crop_box_filter/qos.h`: the service policy of the clouds (publishers 1, subscribers 2, maxDepth 3).
+- The clouds are on `hypha::cloudQos`, the SDK's policy of a point cloud (publishers 1, subscribers 2, maxDepth 3), at both ports: a
+  topic refuses a port that names another policy, so the nodes of a chain agree on it.
 - `inc/autoware_crop_box_filter/crop_box_filter_node.h`, `src/crop_box_filter_node.cpp`: the triggered cycle node.
 - `src/autoware_crop_box_filter.cpp`: `main`, one call of `hypha::runNode`.
 - `config/autoware_crop_box_filter.toml`: the upstream parameters, and `max_queue_size`, `cloud_max_bytes`.

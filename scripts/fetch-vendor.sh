@@ -48,7 +48,7 @@ fetch_sparse autoware_universe \
 # gnss_poser: the messages of the Autoware stack, the projection of its map (Lanelet2 and the extension of Autoware).
 fetch_sparse autoware_msgs \
   https://github.com/autowarefoundation/autoware_msgs.git bb8e7bf5d97168663e0e7b357929e4fcdbd3a967 \
-  "autoware_map_msgs autoware_sensing_msgs"
+  "autoware_map_msgs autoware_sensing_msgs autoware_perception_msgs"
 fetch_sparse autoware_internal_msgs \
   https://github.com/autowarefoundation/autoware_internal_msgs.git 4144effa727d194554ad78d343683201bbbbc427 \
   autoware_internal_debug_msgs
@@ -60,3 +60,7 @@ fetch autoware_lanelet2_extension \
 fetch_sparse geographic_info \
   https://github.com/ros-geographic-info/geographic_info.git 6ad4ef3fcdc7cfbb50689a873cb9607758f601a4 \
   geographic_msgs
+# euclidean_cluster: its messages (DetectedObjectsWithFeature of tier4_perception_msgs).
+fetch_sparse tier4_autoware_msgs \
+  https://github.com/tier4/tier4_autoware_msgs.git ed0b9e86ff72598178c9030ec1b52515ef98d69a \
+  tier4_perception_msgs

@@ -33,15 +33,16 @@ namespace autoware_gnss_poser {
 class GnssPoserNode final : public hypha::CycleNode
 {
   public:
-    Arrivals<sensor_msgs::NavSatFix>                          fix{*this, "fix", perStep(10)};
+    Arrivals<sensor_msgs::NavSatFix>                          fix{*this, "fix", perStep(16)};
     Latest<autoware_map_msgs::MapProjectorInfo>               map_projector_info{*this, "map_projector_info"};
     Latest<autoware_sensing_msgs::GnssInsOrientationStamped>  autoware_orientation{*this, "autoware_orientation", optionalTopic, unsupervised};
     hypha::Transforms                                         transforms{*this};
 
-    Output<geometry_msgs::PoseStamped>                       gnss_pose{*this, "gnss_pose"};
-    Output<geometry_msgs::PoseWithCovarianceStamped>         gnss_pose_cov{*this, "gnss_pose_cov"};
-    Output<autoware_internal_debug_msgs::BoolStamped>        gnss_fixed{*this, "gnss_fixed"};
-    Output<tf2_msgs::TFMessage>                              tf{*this, "tf"};
+    // one of each for each fix of a step (16: a chunk of the bag at 100 Hz is 10, and a burst is more)
+    Output<geometry_msgs::PoseStamped>                       gnss_pose{*this, "gnss_pose", perStep(16)};
+    Output<geometry_msgs::PoseWithCovarianceStamped>         gnss_pose_cov{*this, "gnss_pose_cov", perStep(16)};
+    Output<autoware_internal_debug_msgs::BoolStamped>        gnss_fixed{*this, "gnss_fixed", perStep(16)};
+    Output<tf2_msgs::TFMessage>                              tf{*this, "tf", perStep(16)};
 
     /// Reads the parameters. @throws hypha::ConfigError for a value that is out of range or missing.
     GnssPoserNode();

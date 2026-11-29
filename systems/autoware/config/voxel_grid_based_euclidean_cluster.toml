@@ -1,0 +1,21 @@
+# The voxel grid based clustering of the stack: the obstacle points in, the clusters (with the points) out.
+include = ["../../../ports/autoware_euclidean_cluster/config/autoware_voxel_grid_based_euclidean_cluster.toml"]
+
+[ports.inputs.input]
+topic = "/perception/obstacle_segmentation/pointcloud"
+silence_ms = 1000
+
+[ports.outputs.output]
+topic = "/perception/object_recognition/detection/clustering/objects_with_feature"
+
+[ports.outputs.debug_clusters]
+topic = "/perception/object_recognition/detection/clustering/debug/clusters"
+
+[ports.outputs.debug_cyclic_time_ms]
+topic = "/perception/object_recognition/detection/clustering/debug/cyclic_time_ms"
+
+[ports.outputs.debug_processing_time_ms]
+topic = "/perception/object_recognition/detection/clustering/debug/processing_time_ms"
+
+[ports.outputs.debug_pipeline_latency_ms]
+topic = "/perception/object_recognition/detection/clustering/debug/pipeline_latency_ms"

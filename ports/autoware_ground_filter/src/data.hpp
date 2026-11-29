@@ -18,7 +18,7 @@
 #include <sensor_msgs/msg/point_cloud2.hpp>
 
 // hypha port: pcl_conversions is a ROS package; the one function of it that the core calls is in this header.
-#include "autoware_ground_filter/hypha_pcl_conversions.hpp"
+#include <autoware_pcl_conversions/hypha_pcl_conversions.hpp>
 
 #include <hypha/view.h>
 

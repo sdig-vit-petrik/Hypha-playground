@@ -51,7 +51,9 @@ GyroOdometerNode::GyroOdometerNode()
 
 void GyroOdometerNode::setup(hypha::Node&)
 {
-    this->setTrigger(this->vehicle_twist);
+    // One trigger: the IMU, the faster input; the twists of the vehicle that arrived are read in the same step, in the order of their
+    // stamps. A second trigger of another publisher is a step of its own under simulated time, and the stamps of a cycle's
+    // triggers must ascend across its ports (HYPHA_USE_SIM_TIME without the lockstep stops the node when they do not).
     this->setTrigger(this->imu);
 }
 

@@ -1,0 +1,23 @@
+# The gyro odometer of the stack: the twist of the vehicle (the speed the adapter derives from the GNSS poses) and the IMU of the bag
+# (in base_link) into the twist the EKF takes.
+include = ["../../../ports/autoware_gyro_odometer/config/autoware_gyro_odometer.toml"]
+
+[ports.inputs.vehicle_twist_with_covariance]
+topic = "/sensing/vehicle_velocity_converter/twist_with_covariance"
+silence_ms = 1000
+
+[ports.inputs.imu]
+topic = "/sensing/imu/imu_data"
+silence_ms = 1000
+
+[ports.outputs.twist_raw]
+topic = "/localization/twist_estimator/twist_raw"
+
+[ports.outputs.twist_with_covariance_raw]
+topic = "/localization/twist_estimator/twist_with_covariance_raw"
+
+[ports.outputs.twist]
+topic = "/localization/twist_estimator/twist"
+
+[ports.outputs.twist_with_covariance]
+topic = "/localization/twist_estimator/twist_with_covariance"

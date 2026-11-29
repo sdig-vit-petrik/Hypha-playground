@@ -791,6 +791,10 @@ std::expected<sensor_msgs::msg::PointCloud2, std::string> GroundFilter::filter(
   // Extract bytes
   extractObjectPoints(in_cloud, no_ground_indices, output);
 
+  // hypha port: the cloud is a view of the step's input; the member that process() set must not keep it past the step
+  // (UPSTREAM.md, edit 10)
+  in_cloud_.reset();
+
   return output;
 }
 
