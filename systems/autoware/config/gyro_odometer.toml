@@ -2,6 +2,10 @@
 # (in base_link) into the twist the EKF takes.
 include = ["../../../ports/autoware_gyro_odometer/config/autoware_gyro_odometer.toml"]
 
+# No dynamic transform is read: the lookups are static or of one frame (the topic is one that nobody sends: a node that reads and sends /tf
+# waits for its own report in the lockstep).
+tf_topic = "/tf_not_read"
+
 [ports.inputs.vehicle_twist_with_covariance]
 topic = "/sensing/vehicle_velocity_converter/twist_with_covariance"
 silence_ms = 1000

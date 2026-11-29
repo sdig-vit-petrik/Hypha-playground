@@ -111,3 +111,8 @@ Differences, all of the bus:
 | `third_party/autoware_kalman_filter/test/*.cpp`, `test/test_ekf_localizer.cpp`, `test/utils/*.cpp` | upstream's, as they are |
 | `test/test_ekf_localizer_step.cpp` | the node through `StepHarness`: nothing before the service and the initial pose, the diagnostics that say why; the initial pose, in another frame too; a drive that is followed; a prediction from the twist alone; a pose that is gated out; the diagnostics at the thresholds of the update count; their frequency; the service; the refusal of a value out of range |
 | `test/startup_exit_code.cmake` | the node refuses a missing, ill-typed, out-of-range, unread or malformed parameter file with exit 78 and a second argument with exit 2 |
+
+## The topic of the dynamic transforms (added)
+
+`tf_topic` (default `/tf`) is the topic the node's transform input reads; `/tf_static` stays. `systems/autoware` has only static lookups here and names a
+topic that nobody sends, because a node that reads `/tf` and sends `/tf` waits for its own report in a lockstep replay (see `autoware_crop_box_filter`).

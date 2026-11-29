@@ -70,3 +70,8 @@ diagnostics interface, a timer). `config/gyro_odometer.param.yaml` is `config/au
 - The inputs have a silence limit of 1 s (the node steps without a stale input and the diagnostics say which is missing); upstream had none.
 - The first twist before any IMU sample is dropped, and a fusion needs a twist and an IMU sample after that: this is upstream's
   `concat_gyro_and_odometer`, which the core keeps.
+
+## The topic of the dynamic transforms (added)
+
+`tf_topic` (default `/tf`) is the topic the node's transform input reads; `/tf_static` stays. `systems/autoware` has only static lookups here and names a
+topic that nobody sends, because a node that reads `/tf` and sends `/tf` waits for its own report in a lockstep replay (see `autoware_crop_box_filter`).

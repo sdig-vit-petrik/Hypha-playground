@@ -111,3 +111,8 @@ returns. Upstream's `publish_tf` (a `/tf` broadcast of the pose of the base link
 
 Not ported: the `rclcpp` cases of the upstream node tests (construction with declared parameters, the QoS of the topics,
 `spin_some`), which test the executor and not the poser.
+
+## The topic of the dynamic transforms (added)
+
+`tf_topic` (default `/tf`) is the topic the node's transform input reads; `/tf_static` stays. `systems/autoware` has only static lookups here and names a
+topic that nobody sends, because a node that reads `/tf` and sends `/tf` waits for its own report in a lockstep replay (see `autoware_crop_box_filter`).

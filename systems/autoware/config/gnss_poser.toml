@@ -4,6 +4,10 @@ include = ["../../../ports/autoware_gnss_poser/config/autoware_gnss_poser.toml"]
 
 use_gnss_ins_orientation = false
 
+# No dynamic transform is read: the lookups are static or of one frame (the topic is one that nobody sends: a node that reads and sends /tf
+# waits for its own report in the lockstep).
+tf_topic = "/tf_not_read"
+
 [ports.inputs.fix]
 topic = "/sensing/gnss/fix"
 silence_ms = 1000

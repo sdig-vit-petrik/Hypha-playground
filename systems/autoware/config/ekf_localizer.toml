@@ -4,6 +4,10 @@ include = ["../../../ports/autoware_ekf_localizer/config/autoware_ekf_localizer.
 # The GNSS of the bag sends at 100 Hz, the filter runs at 50 Hz: two poses arrive in a period, and the queue must hold more
 # than the default of 5 when a step is late (upstream: "if multiple measurements arrive within one ekf_dt, this limit must be
 # adjusted").
+# No dynamic transform is read: the lookups are static or of one frame (the topic is one that nobody sends: a node that reads and sends /tf
+# waits for its own report in the lockstep).
+tf_topic = "/tf_not_read"
+
 [pose_measurement]
 max_pose_queue_size = 10
 
