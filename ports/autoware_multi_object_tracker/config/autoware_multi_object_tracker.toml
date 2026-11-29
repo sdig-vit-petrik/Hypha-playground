@@ -1,0 +1,418 @@
+# The multi object tracker: the parameters of autoware_multi_object_tracker (config/multi_object_tracker_node.param.yaml,
+# data_association_matrix.param.yaml and input_channels.param.yaml), with their upstream names and values, in the tables of the yaml groups.
+# Not taken: publish_processing_time, publish_processing_time_detail and publish_debug_markers (the debugger's outputs: UPSTREAM.md).
+# The topic of the dynamic transforms (not in upstream: its tf2 listener took /tf). A system whose lookups are static or of one frame
+# can set it to "" (/tf_static only; see the UPSTREAM.md of autoware_crop_box_filter).
+tf_topic = "/tf"
+
+# The largest output (the tracks), in bytes: the bound of the output's shared memory (added).
+output_max_bytes = 500000
+
+world_frame_id = "map"
+ego_frame_id = "base_link"
+
+# publish-trigger: false publishes on measurement, true publishes from the periodic timer
+publish_on_timer = false
+publish_rate = 10.0
+
+# ego pose source: "tf" (look up from the transforms) or "odometry" (interpolate from the odometry input)
+ego_source = "tf"
+# delay compensation, least -> most: "none" | "publish_delay" (detection + update->publish delay) | "odometry" (up to latest odometry) | "full" (to now)
+delay_compensation = "none"
+
+consider_odometry_uncertainty = false
+# the merged objects of the channels, in the ego frame (an output, with publish_merged_objects)
+publish_merged_objects = false
+
+# pruning parameters: tracker-pair redundancy thresholds per label-pair class
+pruning_pedestrian_pair_min_iou = 0.1  # [ratio] 1D IoU between two pedestrians
+pruning_known_pair_min_iou = 0.1       # [ratio] 2D IoU between two known-class objects
+pruning_unknown_pair_min_giou = 0.1    # [ratio] GIoU between two unknowns; negative admits disjoint pairs
+pruning_unknown_pair_max_gap = 1.0     # [m] boundary-gap bound for disjoint unknown-unknown pairs
+
+# the unknown-unknown association: GIoU threshold
+unknown_association_giou_threshold = -0.8
+
+# debug parameters
+publish_tentative_objects = false
+diagnostics_warn_delay = 0.5  # [sec]
+diagnostics_error_delay = 1.0  # [sec]
+diagnostics_warn_extrapolation = 0.5  # [sec]
+diagnostics_error_extrapolation = 1.0  # [sec]
+
+# Per-tracker-type configuration
+[tracker_configs.polygon_tracker]
+enable_velocity_estimation = true
+
+[tracker_configs.polygon_tracker.enable_motion_output]
+unknown = false
+car = true
+truck = true
+bus = true
+trailer = true
+motorcycle = true
+bicycle = true
+pedestrian = true
+animal = true
+hazard = false
+
+[tracker_configs.static_tracker]
+convert_polygon_to_bbox = false  # convert POLYGON shape to BOUNDING_BOX at publish time
+
+# tracker_assignment: unified (shape, label) -> {create, match}.
+# 'create': which tracker to spawn for a new detection.
+# 'match':  ordered list of tracker types eligible for association.
+# Each (shape, label) should be listed explicitly.
+# create: "null" explicitly not accepted: silently ignored at runtime.
+# Omitted entries: implicitly not accepted: a throttled error is emitted at runtime.
+[tracker_assignment.bounding_box.unknown]
+create = "general_vehicle_tracker"
+match = ["general_vehicle_tracker", "pedestrian_and_bicycle_tracker"]
+
+[tracker_assignment.bounding_box.car]
+create = "general_vehicle_tracker"
+match = ["general_vehicle_tracker"]
+
+[tracker_assignment.bounding_box.truck]
+create = "general_vehicle_tracker"
+match = ["general_vehicle_tracker"]
+
+[tracker_assignment.bounding_box.bus]
+create = "general_vehicle_tracker"
+match = ["general_vehicle_tracker"]
+
+[tracker_assignment.bounding_box.trailer]
+create = "general_vehicle_tracker"
+match = ["general_vehicle_tracker"]
+
+[tracker_assignment.bounding_box.motorcycle]
+create = "pedestrian_and_bicycle_tracker"
+match = ["pedestrian_and_bicycle_tracker"]
+
+[tracker_assignment.bounding_box.bicycle]
+create = "pedestrian_and_bicycle_tracker"
+match = ["pedestrian_and_bicycle_tracker"]
+
+[tracker_assignment.bounding_box.pedestrian]
+create = "pedestrian_and_bicycle_tracker"
+match = ["pedestrian_and_bicycle_tracker"]
+
+[tracker_assignment.bounding_box.animal]
+create = "null"
+
+[tracker_assignment.bounding_box.hazard]
+create = "static_tracker"
+match = ["static_tracker"]
+
+[tracker_assignment.polygon.unknown]
+create = "polygon_tracker"
+match = ["polygon_tracker", "static_tracker", "general_vehicle_tracker", "pedestrian_and_bicycle_tracker"]
+
+[tracker_assignment.polygon.car]
+create = "polygon_tracker"
+match = ["polygon_tracker", "general_vehicle_tracker"]
+
+[tracker_assignment.polygon.truck]
+create = "polygon_tracker"
+match = ["polygon_tracker", "general_vehicle_tracker"]
+
+[tracker_assignment.polygon.bus]
+create = "polygon_tracker"
+match = ["polygon_tracker", "general_vehicle_tracker"]
+
+[tracker_assignment.polygon.trailer]
+create = "polygon_tracker"
+match = ["polygon_tracker", "general_vehicle_tracker"]
+
+[tracker_assignment.polygon.motorcycle]
+create = "polygon_tracker"
+match = ["polygon_tracker", "pedestrian_and_bicycle_tracker"]
+
+[tracker_assignment.polygon.bicycle]
+create = "polygon_tracker"
+match = ["polygon_tracker", "pedestrian_and_bicycle_tracker"]
+
+[tracker_assignment.polygon.pedestrian]
+create = "polygon_tracker"
+match = ["polygon_tracker", "pedestrian_and_bicycle_tracker"]
+
+[tracker_assignment.polygon.animal]
+create = "polygon_tracker"
+match = ["polygon_tracker"]
+
+[tracker_assignment.polygon.hazard]
+create = "static_tracker"
+match = ["static_tracker"]
+
+[tracker_assignment.cylinder.unknown]
+create = "null"
+
+[tracker_assignment.cylinder.car]
+create = "null"
+
+[tracker_assignment.cylinder.truck]
+create = "null"
+
+[tracker_assignment.cylinder.bus]
+create = "null"
+
+[tracker_assignment.cylinder.trailer]
+create = "null"
+
+[tracker_assignment.cylinder.motorcycle]
+create = "pedestrian_and_bicycle_tracker"
+match = ["pedestrian_and_bicycle_tracker"]
+
+[tracker_assignment.cylinder.bicycle]
+create = "pedestrian_and_bicycle_tracker"
+match = ["pedestrian_and_bicycle_tracker"]
+
+[tracker_assignment.cylinder.pedestrian]
+create = "pedestrian_and_bicycle_tracker"
+match = ["pedestrian_and_bicycle_tracker"]
+
+[tracker_assignment.cylinder.animal]
+create = "null"
+
+[tracker_assignment.cylinder.hazard]
+create = "static_tracker"
+match = ["static_tracker"]
+
+# Tracker profiles: each tracker type defines its association thresholds per label.
+# Only labels where the tracker is actually used are listed (upstream's file also has polygon_tracker.polygon.hazard, which no match list holds:
+# a parameter that nothing reads is refused here).
+[tracker_profiles.general_vehicle_tracker.bounding_box.unknown]
+max_dist = 4.0
+max_area = 60.0
+min_area = 3.6
+min_iou = 0.0001
+
+[tracker_profiles.general_vehicle_tracker.bounding_box.car]
+max_dist = 5.0
+max_area = 12.1
+min_area = 3.6
+min_iou = 0.0001
+
+[tracker_profiles.general_vehicle_tracker.bounding_box.truck]
+max_dist = 5.0
+max_area = 36.0
+min_area = 6.0
+min_iou = 0.1
+
+[tracker_profiles.general_vehicle_tracker.bounding_box.bus]
+max_dist = 5.0
+max_area = 60.0
+min_area = 10.0
+min_iou = 0.1
+
+[tracker_profiles.general_vehicle_tracker.bounding_box.trailer]
+max_dist = 5.0
+max_area = 60.0
+min_area = 10.0
+min_iou = 0.1
+
+[tracker_profiles.general_vehicle_tracker.polygon.unknown]
+max_dist = 4.0
+max_area = 75.0
+min_area = 0.01
+min_iou = 0.0001
+
+[tracker_profiles.general_vehicle_tracker.polygon.car]
+max_dist = 4.0
+max_area = 75.0
+min_area = 0.01
+min_iou = 0.0001
+
+[tracker_profiles.general_vehicle_tracker.polygon.truck]
+max_dist = 4.0
+max_area = 75.0
+min_area = 0.01
+min_iou = 0.0001
+
+[tracker_profiles.general_vehicle_tracker.polygon.bus]
+max_dist = 4.0
+max_area = 75.0
+min_area = 0.01
+min_iou = 0.0001
+
+[tracker_profiles.general_vehicle_tracker.polygon.trailer]
+max_dist = 4.0
+max_area = 75.0
+min_area = 0.01
+min_iou = 0.0001
+
+[tracker_profiles.pedestrian_and_bicycle_tracker.bounding_box.unknown]
+max_dist = 3.0
+max_area = 3.5
+min_area = 0.01
+min_iou = 0.0001
+
+[tracker_profiles.pedestrian_and_bicycle_tracker.bounding_box.motorcycle]
+max_dist = 3.0
+max_area = 3.5
+min_area = 0.1
+min_iou = -0.3
+
+[tracker_profiles.pedestrian_and_bicycle_tracker.bounding_box.bicycle]
+max_dist = 3.0
+max_area = 3.5
+min_area = 0.1
+min_iou = 0.0001
+
+[tracker_profiles.pedestrian_and_bicycle_tracker.bounding_box.pedestrian]
+max_dist = 2.0
+max_area = 3.0
+min_area = 0.1
+min_iou = 0.0001
+
+[tracker_profiles.pedestrian_and_bicycle_tracker.cylinder.motorcycle]
+max_dist = 3.0
+max_area = 3.5
+min_area = 0.1
+min_iou = -0.3
+
+[tracker_profiles.pedestrian_and_bicycle_tracker.cylinder.bicycle]
+max_dist = 3.0
+max_area = 3.5
+min_area = 0.1
+min_iou = 0.0001
+
+[tracker_profiles.pedestrian_and_bicycle_tracker.cylinder.pedestrian]
+max_dist = 2.0
+max_area = 3.0
+min_area = 0.1
+min_iou = 0.0001
+
+[tracker_profiles.pedestrian_and_bicycle_tracker.polygon.unknown]
+max_dist = 3.0
+max_area = 3.5
+min_area = 0.01
+min_iou = 0.0001
+
+[tracker_profiles.pedestrian_and_bicycle_tracker.polygon.motorcycle]
+max_dist = 3.0
+max_area = 3.5
+min_area = 0.01
+min_iou = 0.0001
+
+[tracker_profiles.pedestrian_and_bicycle_tracker.polygon.bicycle]
+max_dist = 3.0
+max_area = 3.5
+min_area = 0.01
+min_iou = 0.0001
+
+[tracker_profiles.pedestrian_and_bicycle_tracker.polygon.pedestrian]
+max_dist = 3.0
+max_area = 3.0
+min_area = 0.01
+min_iou = 0.0001
+
+[tracker_profiles.polygon_tracker.polygon.unknown]
+max_dist = 4.0
+max_area = 100.0
+min_area = 0.0
+min_iou = 0.0001
+
+[tracker_profiles.polygon_tracker.polygon.car]
+max_dist = 5.0
+max_area = 100.0
+min_area = 0.0
+min_iou = 0.0001
+
+[tracker_profiles.polygon_tracker.polygon.truck]
+max_dist = 5.0
+max_area = 100.0
+min_area = 0.0
+min_iou = 0.0001
+
+[tracker_profiles.polygon_tracker.polygon.bus]
+max_dist = 5.0
+max_area = 100.0
+min_area = 0.0
+min_iou = 0.0001
+
+[tracker_profiles.polygon_tracker.polygon.trailer]
+max_dist = 5.0
+max_area = 100.0
+min_area = 0.0
+min_iou = 0.0001
+
+[tracker_profiles.polygon_tracker.polygon.motorcycle]
+max_dist = 3.0
+max_area = 3.5
+min_area = 0.0
+min_iou = -0.3
+
+[tracker_profiles.polygon_tracker.polygon.bicycle]
+max_dist = 3.0
+max_area = 3.5
+min_area = 0.0
+min_iou = 0.0001
+
+[tracker_profiles.polygon_tracker.polygon.pedestrian]
+max_dist = 2.0
+max_area = 3.0
+min_area = 0.0
+min_iou = 0.0001
+
+[tracker_profiles.polygon_tracker.polygon.animal]
+max_dist = 3.0
+max_area = 3.5
+min_area = 0.0
+min_iou = 0.0001
+
+[tracker_profiles.static_tracker.bounding_box.hazard]
+max_dist = 2.0
+max_area = 2.6
+min_area = 0.001
+min_iou = 0.0001
+
+[tracker_profiles.static_tracker.cylinder.hazard]
+max_dist = 2.0
+max_area = 2.6
+min_area = 0.001
+min_iou = 0.0001
+
+[tracker_profiles.static_tracker.polygon.hazard]
+max_dist = 2.0
+max_area = 2.6
+min_area = 0.001
+min_iou = 0.0001
+
+[tracker_profiles.static_tracker.polygon.unknown]
+max_dist = 2.0
+max_area = 2.6
+min_area = 0.001
+min_iou = 0.0001
+
+# The input channels, in the order of the detection ports (detection01, detection02, ...): upstream's input/detectionNN/channel names the
+# channel and its entry of input_channels.param.yaml; here an entry is the channel, and the presets of that file are the values to copy.
+# lidar_clustering: the rule-based LIDAR clustering, as the detected object feature remover sends it.
+[[input_channels]]
+channel = "lidar_clustering"
+associator_type = "polar"
+can_spawn_new_tracker = true
+can_trust_existence_probability = false
+can_trust_extension = false
+can_trust_classification = true
+can_trust_orientation = false
+name = "clustering"
+short_name = "Lcl"
+
+[node]
+name = "multi_object_tracker"
+
+[log]
+level = "info"
+console = true
+
+# Older than silence_ms after it was sent, the input is stale. The upstream node had no such limit: 1 s is a choice.
+[ports.inputs.detection01]
+topic = "~/input/detection01"
+silence_ms = 1000
+
+[ports.outputs.objects]
+topic = "~/output/objects"
+
+[ports.outputs.diagnostics]
+topic = "/diagnostics"

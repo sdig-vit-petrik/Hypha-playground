@@ -21,7 +21,7 @@ ros2_names(gyro_odometer_ros2_headers PACKAGES sensor_msgs std_msgs geometry_msg
 # The core: the queues and the fusion, and the diagnostics decision. rclcpp/time.hpp of inc/ is the stand-in for the one
 # type of rclcpp that the core uses.
 add_library(gyro_odometer_core STATIC src/gyro_odometer.cpp src/gyro_odometer_diagnostics.cpp)
-target_include_directories(gyro_odometer_core PUBLIC src inc third_party/autoware_utils_geometry)
+target_include_directories(gyro_odometer_core PUBLIC src inc ${CMAKE_CURRENT_SOURCE_DIR}/../rclcpp_stand_in/inc third_party/autoware_utils_geometry)
 target_link_libraries(gyro_odometer_core PUBLIC gyro_odometer_ros2_headers hypha::sdk)
 target_compile_features(gyro_odometer_core PUBLIC cxx_std_23)
 target_compile_options(gyro_odometer_core PRIVATE -Wall -Wextra -Wpedantic)

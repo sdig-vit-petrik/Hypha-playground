@@ -1,0 +1,14 @@
+# The multi object tracker of the stack: the clustering's objects in, the tracks out, in the map frame, on the pose that the EKF sends.
+include = ["../../../ports/autoware_multi_object_tracker/config/autoware_multi_object_tracker.toml"]
+
+[ports.inputs.detection01]
+topic = "/perception/object_recognition/detection/clustering/objects"
+silence_ms = 1000
+
+[ports.outputs.objects]
+topic = "/perception/object_recognition/tracking/objects"
+
+# The clustering has no classes, so every object is UNKNOWN, and upstream's polygon tracker sends no motion for an UNKNOWN (false in its
+# parameter file: a velocity of an unclassified object is a guess). The system turns it on, to show the velocities of the scene.
+[tracker_configs.polygon_tracker.enable_motion_output]
+unknown = true

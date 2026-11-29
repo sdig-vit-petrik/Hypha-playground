@@ -1,17 +1,18 @@
 # systems/autoware
 
-The Autoware stack of the ports on the Isuzu bags, with no shim: the perception chain and the localization chain, the launch of them, and
+The Autoware stack of the ports on the Isuzu bags, with no shim: the perception chain (to the tracks) and the localization chain, the launch of them, and
 the McapReplay regression tests of both over a slice of the bag.
 
 ```
-bag ── /sensing/lidar/concatenated/pointcloud ─▶ crop box ─▶ ground filter ─▶ voxel grid based euclidean cluster ─▶ shape estimation ─▶ objects (shape, pose)
+bag ── /sensing/lidar/concatenated/pointcloud ─▶ crop box ─▶ ground filter ─▶ voxel grid based euclidean cluster ─▶ shape estimation ─▶ feature remover ─▶ multi object tracker ─▶ tracks (id, shape, pose, velocity)
+                                                                                                                                                              ▲ /tf (map, base_link) from the EKF
 map_projection_loader ── /map/map_projector_info ─┐
 bag ── /lvx_client/gsof/* ─▶ lvx_client ─ fix, orientation ─▶ gnss_poser ─▶ isuzu_initializer ── initialpose ─────────┐
         (Applanix driver)    └─ twist (INS speed) ─▶ gyro_odometer ◀─ IMU ─────────────────────────────────────────┴─▶ ekf_localizer ─▶ kinematic_state, /tf
 ```
 
 The nodes are the ports (`autoware_crop_box_filter`, `autoware_ground_filter`, `autoware_euclidean_cluster`, `autoware_shape_estimation`,
-`autoware_map_projection_loader`, `applanix_driver`, `autoware_gnss_poser`, `autoware_gyro_odometer`, `autoware_ekf_localizer`):
+`autoware_detected_object_feature_remover`, `autoware_multi_object_tracker`, `autoware_map_projection_loader`, `applanix_driver`, `autoware_gnss_poser`, `autoware_gyro_odometer`, `autoware_ekf_localizer`):
 
 - The map projection is `config/map_projector_info.yaml` (no map comes with the bags: a local Cartesian frame about the first fix of the route),
   loaded and latched by the loader.
@@ -27,7 +28,7 @@ the launch calls after each start of the EKF.
 ## Run it
 
 ```
-for p in applanix_driver autoware_map_projection_loader autoware_crop_box_filter autoware_ground_filter autoware_euclidean_cluster autoware_shape_estimation autoware_gyro_odometer autoware_gnss_poser autoware_ekf_localizer; do scripts/build.sh $p; done
+for p in applanix_driver autoware_map_projection_loader autoware_crop_box_filter autoware_ground_filter autoware_euclidean_cluster autoware_shape_estimation autoware_detected_object_feature_remover autoware_multi_object_tracker autoware_gyro_odometer autoware_gnss_poser autoware_ekf_localizer; do scripts/build.sh $p; done
 cmake -S systems/autoware -B build/autoware -DCMAKE_PREFIX_PATH=.sdk && cmake --build build/autoware
 ISUZU_INPUT=<...>/isuzu-localization.mcap systems/autoware/launch/launch.sh up --attach   # the demo: the 18 s of the route, 179 clouds; the bag loops (ISUZU_LOOP= plays it once)
 systems/autoware/launch/launch.sh up --attach          # the slice of fixtures/, the tests' fixture: 5 clouds, then 6 s of GNSS and IMU
@@ -43,9 +44,11 @@ lost between them. The chunks are 20 ms (`ISUZU_CHUNK`), the period of the EKF. 
 four times a lap a node misses a wake-up and the replay stops for 200 ms, then catches up at twice real time (Hypha #439, #440). The
 replay waits for its slowest node, so other load on the machine (a build) shows as pauses too.
 
-No node reads the dynamic transforms (`tf_topic = ""` of the ports: `/tf_static` only): their lookups are static or of one frame,
+No node but the tracker reads the dynamic transforms (`tf_topic = ""` of the ports: `/tf_static` only): their lookups are static or of one frame,
 and a node that reads `/tf` and publishes it would wait for its own report in the lockstep (Hypha #404), while one that steps on sparse clouds
-would not drain it.
+would not drain it. The tracker needs the pose of the vehicle in the map, the `/tf` of the EKF, and steps on the clouds' objects (10 Hz): it
+does not publish `/tf`, and on the route bag the clouds go on as long as the poses do. On the slice, whose clouds end at 0.5 s while the EKF goes on
+for 6 s, its `/tf` input loses samples (a warning: the input is advisory, the run goes on).
 
 At each loop of the bag every node exits 75 (nothing rewinds in place, Hypha #414) and its unit starts it again; the EKF unit activates it
 as soon as it answers. The restarts take about 0.7 s, set by the clustering: on macOS about 0.3 s of its start, more under load, is dyld
@@ -63,19 +66,22 @@ and `/tf_static` of `isuzu-localization.mcap` (all-sensors bag 4 of the Isuzu da
 
 | Test | What it checks |
 |---|---|
-| `autoware_perception_replay_test` | The clouds through crop box, ground filter, clustering and shape estimation, each node on its own harness: the box is empty, the ground is gone, a cluster is a cluster (>= 10 points, centroid inside it); the numbers of the recording within a margin for another libm; the crop and the ground repeat to the bit, the clusters repeat in count and size (the voxel-grid clustering shuffles with a static engine: upstream) |
+| `autoware_perception_replay_test` | The clouds through crop box, ground filter, clustering, shape estimation, feature remover and tracker, each node on its own harness: the box is empty, the ground is gone, a cluster is a cluster (>= 10 points, centroid inside it); the numbers of the recording within a margin for another libm; the crop and the ground repeat to the bit, the clusters repeat in count and size (the voxel-grid clustering shuffles with a static engine: upstream) |
+| (the same test, the last stages) | The shape estimation's objects through the feature remover (the objects as they are, without their clusters) and the tracker (the vehicle stands in the map): tracks in `map`, one id each, more of them scan by scan, and 8 of 10 ids of a scan are the ids of the next |
 | `autoware_localization_replay_test` | The loader (the projection of the yaml, once); the GSOF records through the driver (a fix, an orientation and the INS speed for each, on the clock, in `gnss_ins_link`); the poser (poses in the map, headed where the vehicle goes: the frames of the INS orientation); the initializer, the gyro odometer and the EKF (activated by its service): the EKF ends 4 cm from the GNSS, at the INS speed, its diagnostics OK |
 
 ## Boxes in Foxglove
 
 The clustering has no classes, so every object is UNKNOWN, and the shape estimation fits the convex hull of its points to an UNKNOWN (its box is for a
-vehicle label, which a classifier would give). The layout's user script `shape_estimation_boxes` draws each object as its footprint, extruded to its
-height, and as the smallest oriented box around it (a display aid), in the 3D panel (`/studio_script/shape_estimation/boxes`). Import
-`launch/foxglove_layout.json` again after an update: the script is part of the layout.
+vehicle label, which a classifier would give). The layout's user script `tracks_boxes` draws each track of the tracker as its footprint, extruded to its
+height, with its id (the first bytes of its uuid) and its speed above it and an arrow along its velocity, as long as the distance it goes in a second, in
+the 3D panel (`/studio_script/tracks/boxes`). The tracker's polygon tracker sends no motion for an UNKNOWN in upstream's parameter file (a velocity of an
+unclassified object is a guess): `config/multi_object_tracker.toml` turns it on, to show the velocities. The script `shape_estimation_boxes` draws the
+shape estimation's objects, as before (`/studio_script/shape_estimation/boxes`, hidden in the layout: the tracks show the same objects). Import
+`launch/foxglove_layout.json` again after an update: the scripts are part of the layout.
 
 ## What is not here
 
 - The bag has no vehicle velocity report and no map: the INS speed and a projection file stand in (see above); the pose initializer is the
   system's initializer.
-- `concatenate_and_time_sync` (the bag's cloud is already concatenated), the tracking of the old example (shape estimation,
-  feature remover, multi-object tracker) and the pose initializer are not ported.
+- `concatenate_and_time_sync` (the bag's cloud is already concatenated) and the pose initializer are not ported.

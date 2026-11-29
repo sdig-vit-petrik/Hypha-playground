@@ -1,5 +1,5 @@
 # The Autoware stack of the ports on an Isuzu bag under hypha launch: the perception chain (crop box, ground filter, voxel
-# grid based clustering, shape estimation) on the concatenated cloud, the localization chain (the map projection loader, the Applanix
+# grid based clustering, shape estimation, feature remover, multi object tracker) on the concatenated cloud, the localization chain (the map projection loader, the Applanix
 # driver on the recorded GSOF records, the GNSS poser, the initializer, the gyro odometer, the EKF localizer), the player of the bag and
 # the Foxglove bridge. One tmux window each. Start it with launch/launch.sh:
 #
@@ -43,6 +43,22 @@ name = "shape_estimation"
 exec = "/bin/sh"
 restart = "on-failure"
 args = ["-c", 'cd "$AUTOWARE_DIR" && exec autoware_shape_estimation config/shape_estimation.toml']
+[units.env]
+HYPHA_USE_SIM_TIME = "1"
+
+[[units]]
+name = "detected_object_feature_remover"
+exec = "/bin/sh"
+restart = "on-failure"
+args = ["-c", 'cd "$AUTOWARE_DIR" && exec autoware_detected_object_feature_remover config/detected_object_feature_remover.toml']
+[units.env]
+HYPHA_USE_SIM_TIME = "1"
+
+[[units]]
+name = "multi_object_tracker"
+exec = "/bin/sh"
+restart = "on-failure"
+args = ["-c", 'cd "$AUTOWARE_DIR" && exec autoware_multi_object_tracker config/multi_object_tracker.toml']
 [units.env]
 HYPHA_USE_SIM_TIME = "1"
 
@@ -122,4 +138,4 @@ restart = "no"
 # Only what the stack reads: the bag's /tf holds the INS's own tree (ned to POS_REF) at 100 Hz, which no node of the stack uses, and
 # /gnss/fix is the driver's fix as recorded (the driver of the stack makes its own from the GSOF records).
 args = ["-c", 'sleep "${ISUZU_DELAY:-4}"; exec hypha play --input "${ISUZU_INPUT}" --clock --chunk "${ISUZU_CHUNK:-20}" --rate "${ISUZU_RATE:-1}" ${ISUZU_LOOP:+--loop} --topics /tf_static /lvx_client/gsof/ins_solution_49 /lvx_client/gsof/ins_solution_rms_50 /sensing/imu/imu_data /sensing/lidar/concatenated/pointcloud']
-after = ["crop_box_filter", "ground_filter", "euclidean_cluster", "shape_estimation", "map_projection_loader", "lvx_client", "isuzu_initializer", "gyro_odometer", "gnss_poser", "ekf_localizer"]
+after = ["crop_box_filter", "ground_filter", "euclidean_cluster", "shape_estimation", "detected_object_feature_remover", "multi_object_tracker", "map_projection_loader", "lvx_client", "isuzu_initializer", "gyro_odometer", "gnss_poser", "ekf_localizer"]

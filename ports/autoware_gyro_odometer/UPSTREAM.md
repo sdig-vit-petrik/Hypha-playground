@@ -38,10 +38,10 @@ tests. Edited lines carry a `// hypha port:` comment.
    names `builtin_interfaces::msg::Time` (it is the SDK's `RosTime`).
 3. The time stamp of the SDK has `secs` and `nsecs` (ROS 1), not `sec` and `nanosec`.
 
-## `rclcpp/time.hpp` (a stand-in, in `inc/`)
+## `rclcpp/time.hpp` (a stand-in, in `ports/rclcpp_stand_in/inc/`)
 
 The core's only use of rclcpp is `rclcpp::Time`: to hold a stamp, compare two and take the difference in seconds
-(and `RCL_ROS_TIME`). `inc/rclcpp/time.hpp` is those operations on the SDK's stamp, and nothing of rclcpp. The core and the
+(and `RCL_ROS_TIME`). `rclcpp/time.hpp` of `ports/rclcpp_stand_in/inc/` (shared by the ports: one program may hold several) is those operations on the SDK's stamp, and nothing of rclcpp. The core and the
 test include `<rclcpp/time.hpp>` as upstream wrote it.
 
 ## Not taken
@@ -59,7 +59,7 @@ diagnostics interface, a timer). `config/gyro_odometer.param.yaml` is `config/au
   The cycle has one trigger, the IMU: the twists of the vehicle that arrived are read in the step it starts, so a twist waits for the next IMU
   sample (10 ms at 100 Hz). Two triggers of different publishers are two steps' worth of stamps that must ascend across the ports under simulated
   time without the lockstep, and the node stops when they do not (found on the Isuzu bag in `systems/autoware`).
-- `inc/rclcpp/time.hpp`: above.
+- `rclcpp/time.hpp`: above (`ports/rclcpp_stand_in/`).
 - `config/autoware_gyro_odometer.toml`, `test/test_gyro_odometer_step.cpp` (the node through StepHarness), the start-up refusal script.
 
 ## What still differs from upstream: only what Hypha forces

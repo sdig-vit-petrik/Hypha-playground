@@ -20,9 +20,12 @@ find_package(GTest REQUIRED)
 # directories that the ports share (ports/autoware_perception_msgs/, ports/tier4_perception_msgs/): one build may hold them all
 # (systems/autoware).
 hypha_generate_messages(
+  PACKAGE unique_identifier_msgs
+  MSG_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../unique_identifier_msgs/msg")
+hypha_generate_messages(
   PACKAGE autoware_perception_msgs
   MSG_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../autoware_perception_msgs/msg"
-  DEPENDS std_msgs geometry_msgs)
+  DEPENDS std_msgs geometry_msgs unique_identifier_msgs)
 hypha_generate_messages(
   PACKAGE tier4_perception_msgs
   MSG_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../tier4_perception_msgs/msg"
@@ -43,7 +46,7 @@ add_library(cluster_core STATIC
   src/euclidean_cluster.cpp
   src/voxel_grid_based_euclidean_cluster.cpp
   src/utils.cpp)
-target_include_directories(cluster_core PUBLIC src inc ${CMAKE_CURRENT_SOURCE_DIR}/../autoware_pcl_conversions/inc third_party/autoware_utils_system)
+target_include_directories(cluster_core PUBLIC src inc ${CMAKE_CURRENT_SOURCE_DIR}/../rclcpp_stand_in/inc ${CMAKE_CURRENT_SOURCE_DIR}/../autoware_pcl_conversions/inc third_party/autoware_utils_system)
 target_include_directories(cluster_core SYSTEM PUBLIC ${PCL_INCLUDE_DIRS})
 target_compile_definitions(cluster_core PUBLIC ${PCL_DEFINITIONS})
 target_link_libraries(cluster_core PUBLIC cluster_ros2_headers hypha::sdk Eigen3::Eigen Boost::headers ${PCL_LIBRARIES})

@@ -64,6 +64,12 @@ fetch_sparse geographic_info \
 fetch_sparse tier4_autoware_msgs \
   https://github.com/tier4/tier4_autoware_msgs.git ed0b9e86ff72598178c9030ec1b52515ef98d69a \
   tier4_perception_msgs
+# multi_object_tracker: its assignment solver (the version Autoware's autoware_core pins) and the identifier of a track (ROS jazzy).
+fetch muSSP \
+  https://github.com/tier4/muSSP.git c79e98fd5e658f4f90c06d93472faa977bc873b9
+fetch_sparse unique_identifier_msgs \
+  https://github.com/ros2/unique_identifier_msgs.git 901599ee92c2ee949f42a5c5d821c92b3e515d69 \
+  msg
 # Localization of the Isuzu bags: the Applanix driver (its conversion of the GSOF INS solution).
 fetch applanix \
   https://github.com/autowarefoundation/applanix.git 6689c1ba2796b2c6cc77a6e9c5dd1c1507d8f862
