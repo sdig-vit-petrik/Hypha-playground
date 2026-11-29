@@ -44,7 +44,7 @@ fetch point_cloud_msg_wrapper \
 # Only the packages of the Autoware stack that the ports are taken from (the repository is large).
 fetch_sparse autoware_universe \
   https://github.com/autowarefoundation/autoware_universe.git 62a5739d4d5a34f27f6aa15702c8ff59fa4d862c \
-  "sensing/autoware_pointcloud_preprocessor perception/autoware_euclidean_cluster perception/autoware_shape_estimation perception/autoware_detected_object_feature_remover perception/autoware_multi_object_tracker perception/autoware_probabilistic_occupancy_grid_map localization"
+  "sensing/autoware_pointcloud_preprocessor perception/autoware_euclidean_cluster perception/autoware_shape_estimation perception/autoware_detected_object_feature_remover perception/autoware_multi_object_tracker perception/autoware_probabilistic_occupancy_grid_map sensing/autoware_image_transport_decompressor localization"
 # gnss_poser: the messages of the Autoware stack, the projection of its map (Lanelet2 and the extension of Autoware).
 fetch_sparse autoware_msgs \
   https://github.com/autowarefoundation/autoware_msgs.git bb8e7bf5d97168663e0e7b357929e4fcdbd3a967 \
@@ -70,6 +70,10 @@ fetch muSSP \
 fetch_sparse unique_identifier_msgs \
   https://github.com/ros2/unique_identifier_msgs.git 901599ee92c2ee949f42a5c5d821c92b3e515d69 \
   msg
+# The image pipeline of the cameras: rectify and resize of image_proc (jazzy).
+fetch_sparse image_pipeline \
+  https://github.com/ros-perception/image_pipeline.git 6c3df3099bc7b1ec92215719215c8eefd0d3aa69 \
+  image_proc
 # Localization of the Isuzu bags: the Applanix driver (its conversion of the GSOF INS solution).
 fetch applanix \
   https://github.com/autowarefoundation/applanix.git 6689c1ba2796b2c6cc77a6e9c5dd1c1507d8f862
