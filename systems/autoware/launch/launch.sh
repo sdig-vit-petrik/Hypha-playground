@@ -5,8 +5,9 @@
 #   for p in applanix_driver autoware_map_projection_loader autoware_crop_box_filter autoware_ground_filter autoware_euclidean_cluster autoware_shape_estimation autoware_gyro_odometer autoware_gnss_poser autoware_ekf_localizer; do
 #     scripts/build.sh $p; done
 #   cmake -S systems/autoware -B build/autoware -DCMAKE_PREFIX_PATH=.sdk && cmake --build build/autoware --target autoware_isuzu_initializer
-# ISUZU_INPUT is the bag that is played (default: the slice of fixtures/, 0.5 s of clouds and 6 s of GNSS and IMU; the 18 s of
-# all-sensors bag 4 with the GSOF records, `isuzu-localization.mcap` of the Isuzu data, has the whole route). ISUZU_RATE is the speed (default 1);
+# ISUZU_INPUT is the bag that is played (default: the slice of fixtures/, the tests' fixture, 0.5 s of clouds before 6 s of GNSS and IMU;
+# the 18 s of all-sensors bag 4 with the GSOF records, `isuzu-localization.mcap` of the Isuzu data, has the whole route: play it to
+# watch the stack). ISUZU_RATE is the speed (default 1);
 # ISUZU_LOOP= (empty) plays the bag once, otherwise it loops; ISUZU_DELAY the seconds before the bag starts (default 4: 30 gives time to connect Foxglove at ws://localhost:8768, layout: launch/foxglove_layout.json).
 set -euo pipefail
 

@@ -29,24 +29,28 @@ the launch calls after each start of the EKF.
 ```
 for p in applanix_driver autoware_map_projection_loader autoware_crop_box_filter autoware_ground_filter autoware_euclidean_cluster autoware_shape_estimation autoware_gyro_odometer autoware_gnss_poser autoware_ekf_localizer; do scripts/build.sh $p; done
 cmake -S systems/autoware -B build/autoware -DCMAKE_PREFIX_PATH=.sdk && cmake --build build/autoware
-systems/autoware/launch/launch.sh up --attach          # the slice of fixtures/: 5 clouds, 6 s of GNSS and IMU; the bag loops (ISUZU_LOOP= plays it once)
-ISUZU_INPUT=<...>/isuzu-localization.mcap systems/autoware/launch/launch.sh up   # the 18 s of the route, 179 clouds
+ISUZU_INPUT=<...>/isuzu-localization.mcap systems/autoware/launch/launch.sh up --attach   # the demo: the 18 s of the route, 179 clouds; the bag loops (ISUZU_LOOP= plays it once)
+systems/autoware/launch/launch.sh up --attach          # the slice of fixtures/, the tests' fixture: 5 clouds, then 6 s of GNSS and IMU
 systems/autoware/launch/launch.sh down
 ```
 
-Every node follows the player's `/clock`. All but the EKF take part in the lockstep: the player sends the next 20 ms of the bag when
-they have finished the last, so the slowest (the clustering) sets the pace, about 0.8 to 0.95x of real time on the full slice, and no sample
-is lost between them. The EKF steps on `/clock` outside the lockstep (`AUTOWARE_EKF_LOCKSTEP=1` puts it in): as a 50 Hz rate cycle behind
-nodes that report at 100 Hz it loses replay progress reports and the player stops (Hypha #405). It is the end of the chain, and it
-takes up to 32 measurements a step, so a late step loses none. The chunks are 20 ms (`ISUZU_CHUNK`), the period of the EKF.
+Watch the route bag. The slice's clouds come in its first 0.5 s, before the first GNSS fix, so the EKF has no pose for them and the
+viewer cannot place their boxes in the map.
+
+Every node follows the player's `/clock` and takes part in the lockstep, the EKF too (`AUTOWARE_EKF_LOCKSTEP=0` takes it out): the
+player sends the next 20 ms of the bag when they have finished the last, so the slowest (the clustering) sets the pace, and no sample is
+lost between them. The chunks are 20 ms (`ISUZU_CHUNK`), the period of the EKF. On the route bag a lap plays at about real time. One to
+four times a lap a node misses a wake-up and the replay stops for 200 ms, then catches up at twice real time (Hypha #439, #440). The
+replay waits for its slowest node, so other load on the machine (a build) shows as pauses too.
 
 No node reads the dynamic transforms (`tf_topic` of the ports, set to a topic that nobody sends): their lookups are static or of one frame,
 and a node that reads `/tf` and publishes it waits for its own report in the lockstep (Hypha #404), while one that steps on sparse clouds
 cannot drain it (Hypha #402).
 
-At each loop of the bag every node exits 75 (nothing rewinds in place) and its unit starts it again; the EKF unit activates it as soon as
-it answers. Foxglove: `ws://localhost:8768`, layout `launch/foxglove_layout.json` (import it again after an update: the box drawing is a
-user script of the layout).
+At each loop of the bag every node exits 75 (nothing rewinds in place, Hypha #414) and its unit starts it again; the EKF unit activates it
+as soon as it answers. The restarts take about 0.7 s, set by the clustering: on macOS about 0.3 s of its start, more under load, is dyld
+binding the C++ symbols of PCL before `main`. Foxglove: `ws://localhost:8768`, layout `launch/foxglove_layout.json` (import it again
+after an update: the box drawing is a user script of the layout).
 
 ## Test it
 

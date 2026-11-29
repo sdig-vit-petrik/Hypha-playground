@@ -7,10 +7,10 @@
 #   systems/autoware/launch/launch.sh down
 #
 # Executables are found on PATH, and AUTOWARE_DIR (set by launch.sh) is systems/autoware, where each unit changes to.
-# ISUZU_INPUT is the bag that is played (launch.sh: the slice of fixtures/ by default, 0.5 s of clouds; isuzu-localization.mcap, the 18 s
-# of all-sensors bag 4 with the GSOF records, for the whole route). Every node follows the player's /clock (HYPHA_USE_SIM_TIME=1) and takes part in its
-# lockstep: the player sends a chunk of the bag when every node has finished the last, so a slow node (the clustering) slows the
-# bag and no sample is lost. The lockstep needs the data to flow one way (the driver, the poser, the initializer, the gyro
+# ISUZU_INPUT is the bag that is played (launch.sh: the slice of fixtures/ by default, the tests' fixture, whose 0.5 s of clouds come
+# before the first GNSS fix; isuzu-localization.mcap, the 18 s of all-sensors bag 4 with the GSOF records, for the whole route and to watch
+# it). Every node follows the player's /clock (HYPHA_USE_SIM_TIME=1) and takes part in its lockstep: the player sends a chunk of the
+# bag when every node has finished the last, so a slow node (the clustering) slows the bag and no sample is lost. The lockstep needs the data to flow one way (the driver, the poser, the initializer, the gyro
 # odometer, the EKF). A launch file has no launch-wide environment,
 # so each unit sets the switch.
 
@@ -93,16 +93,15 @@ restart = "on-failure"
 # The EKF starts deactivated, as upstream's does (upstream: the pose initializer activates it through the service): the unit calls the
 # service as soon as it answers, after each start of the node, also after the restart that a loop of the bag makes necessary. The initializer's
 # initial pose is the first pose of the poser.
-# The call runs on host time (HYPHA_USE_SIM_TIME unset): on /clock its timeout would never come while the bag is between two loops, and
-# hung calls take the three tool slots of the service (Hypha #421). The loop ends with the node: a loop of the bag restarts both.
+# The call's timeout is host time, also on /clock (Hypha #421), so a call ends while the bag is between two loops. The loop ends with the
+# node: a loop of the bag restarts both.
 args = ["-c", 'cd "$AUTOWARE_DIR" && autoware_ekf_localizer config/ekf_localizer.toml & node=$!; (until hypha service call --timeout 1 /localization/pose_twist_fusion_filter/trigger_node_srv "data = true" >/dev/null 2>&1; do sleep 0.2; done; echo "ekf_localizer activated") & activate=$!; wait $node; status=$?; kill $activate 2>/dev/null; exit $status']
 [units.env]
 HYPHA_USE_SIM_TIME = "1"
 HYPHA_REPLAY_LOCKSTEP = "${AUTOWARE_EKF_LOCKSTEP:-1}"
-# The EKF follows /clock but takes no part in the lockstep: it steps at 50 Hz behind four nodes that report at 100 Hz, and its replay
-# progress input (whose limits the SDK fixes) misses reports, after which it waits for a clock it never receives and the player stops
-# (Hypha issue). It is the end of the chain: no node reads what it sends, and its delay compensation (extend_state_step: 1 s) takes the
-# measurements that come after its step. AUTOWARE_EKF_LOCKSTEP=1 puts it in the lockstep.
+# The EKF takes part in the lockstep like every node (a 50 Hz rate cycle behind nodes that step at 100 Hz, Hypha #405).
+# AUTOWARE_EKF_LOCKSTEP=0 takes it out: it then follows /clock alone, and its delay compensation (extend_state_step: 1 s) takes the
+# measurements that come after its step.
 
 # Foxglove Studio: connect to ws://localhost:8768 and import launch/foxglove_layout.json; the bag starts ISUZU_DELAY seconds after the
 # launch (4 by default: set it to 30 to have time to connect) (the bridge of arm6dof is on 8767, nav2d's on 8766, the UR5e demo's on 8765:
