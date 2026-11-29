@@ -1,0 +1,50 @@
+# The EKF localizer of the stack on the pose of the GNSS poser, started by the adapter's initial pose and the service.
+include = ["../../../ports/autoware_ekf_localizer/config/autoware_ekf_localizer.toml"]
+
+# The GNSS of the bag sends at 100 Hz, the filter runs at 50 Hz: two poses arrive in a period, and the queue must hold more
+# than the default of 5 when a step is late (upstream: "if multiple measurements arrive within one ekf_dt, this limit must be
+# adjusted").
+[pose_measurement]
+max_pose_queue_size = 10
+
+[ports.inputs.initialpose]
+topic = "/initialpose"
+silence_ms = 0
+
+[ports.inputs.in_pose_with_covariance]
+topic = "/sensing/gnss/pose_with_covariance"
+silence_ms = 1000
+
+[ports.inputs.in_twist_with_covariance]
+topic = "/localization/twist_estimator/twist_with_covariance"
+silence_ms = 1000
+
+[ports.servers.trigger_node_srv]
+service = "/localization/pose_twist_fusion_filter/trigger_node_srv"
+
+[ports.outputs.ekf_pose]
+topic = "/localization/pose_twist_fusion_filter/pose"
+
+[ports.outputs.ekf_pose_with_covariance]
+topic = "/localization/pose_twist_fusion_filter/pose_with_covariance"
+
+[ports.outputs.ekf_odom]
+topic = "/localization/pose_twist_fusion_filter/kinematic_state"
+
+[ports.outputs.ekf_twist]
+topic = "/localization/pose_twist_fusion_filter/twist"
+
+[ports.outputs.ekf_twist_with_covariance]
+topic = "/localization/pose_twist_fusion_filter/twist_with_covariance"
+
+[ports.outputs.estimated_yaw_bias]
+topic = "/localization/pose_twist_fusion_filter/estimated_yaw_bias"
+
+[ports.outputs.ekf_biased_pose]
+topic = "/localization/pose_twist_fusion_filter/biased_pose"
+
+[ports.outputs.ekf_biased_pose_with_covariance]
+topic = "/localization/pose_twist_fusion_filter/biased_pose_with_covariance"
+
+[ports.outputs.processing_time]
+topic = "/localization/pose_twist_fusion_filter/debug/processing_time_ms"

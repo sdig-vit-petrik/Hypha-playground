@@ -68,17 +68,20 @@ class ClusterNode final : public hypha::CycleNode
     Arrivals<hypha::View<PointCloud2>> input{
         *this, "input", hypha::cloudQos,
         perStep(hypha::config().required<uint32_t>("max_queue_size", hypha::constraints::range(1, 3)))};
+    // one output for each cloud of a step: the bound of the queue
     Output<Objects> output{
         *this, "output",
+        perStep(hypha::config().required<uint32_t>("max_queue_size", hypha::constraints::range(1, 3))),
         maxPayloadDynamic(hypha::config().required<uint64_t>(
             "output_max_bytes", hypha::constraints::range(1, 1 << 30)))};
     Output<PointCloud2> debug_clusters{
         *this, "debug_clusters", optionalTopic, hypha::cloudQos,
+        perStep(hypha::config().required<uint32_t>("max_queue_size", hypha::constraints::range(1, 3))),
         maxPayloadDynamic(hypha::config().required<uint64_t>(
             "output_max_bytes", hypha::constraints::range(1, 1 << 30)))};
-    Output<Float64Stamped>                   debug_cyclic_time_ms{*this, "debug_cyclic_time_ms", optionalTopic};
-    Output<Float64Stamped>                   debug_processing_time_ms{*this, "debug_processing_time_ms", optionalTopic};
-    Output<Float64Stamped>                   debug_pipeline_latency_ms{*this, "debug_pipeline_latency_ms", optionalTopic};
+    Output<Float64Stamped>                   debug_cyclic_time_ms{*this, "debug_cyclic_time_ms", optionalTopic, perStep(hypha::config().required<uint32_t>("max_queue_size", hypha::constraints::range(1, 3)))};
+    Output<Float64Stamped>                   debug_processing_time_ms{*this, "debug_processing_time_ms", optionalTopic, perStep(hypha::config().required<uint32_t>("max_queue_size", hypha::constraints::range(1, 3)))};
+    Output<Float64Stamped>                   debug_pipeline_latency_ms{*this, "debug_pipeline_latency_ms", optionalTopic, perStep(hypha::config().required<uint32_t>("max_queue_size", hypha::constraints::range(1, 3)))};
     Output<diagnostic_msgs::DiagnosticArray> diagnostics{*this, "diagnostics"};
 
     /// Reads the parameters. @throws hypha::ConfigError for a value that is out of range or missing.

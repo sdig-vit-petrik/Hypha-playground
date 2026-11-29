@@ -499,3 +499,21 @@ TEST(GnssPoserStep, AValueOutOfRangeStopsTheNodeFromStarting)
         EXPECT_THROW(GnssPoserNode node, hypha::ConfigError);
     }
 }
+
+TEST(GnssPoserStep, SeveralFixesOfOneStepAreSeveralPoses)
+{
+    // a chunk of a bag at 100 Hz is 10 fixes in a step: each is a pose, a flag and a transform (the outputs' bound is the queue's)
+    Rig rig;
+    rig.projector(mgrsInfo());
+    rig.orient(orientation(0.0, 0.01));
+    std::vector<sensor_msgs::NavSatFix> fixes;
+    for (int i = 0; i < 10; ++i) {
+        fixes.push_back(fix(20.0 + 0.01 * i, 35.681236, 139.767125, 41.0));
+    }
+    rig.harness.deliver(rig.node.fix, fixes, Time::fromNanos(rig.at));
+    rig.step(rig.at + kMilli);
+    EXPECT_EQ(rig.poses(), 10U);
+    EXPECT_EQ(rig.poseCovs(), 10U);
+    EXPECT_EQ(rig.fixeds(), 10U);
+    EXPECT_EQ(rig.tfs(), 10U);
+}

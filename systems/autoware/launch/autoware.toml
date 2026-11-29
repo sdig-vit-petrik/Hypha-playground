@@ -1,0 +1,108 @@
+# The Autoware stack of the ports on an Isuzu bag under hypha launch: the perception chain (crop box, ground filter, voxel
+# grid based clustering) on the concatenated cloud, the localization chain (the adapter, the GNSS poser, the initializer, the gyro odometer, the EKF localizer)
+# on the fix, the player of the bag and the Foxglove bridge. One tmux window each. Start it with launch/launch.sh:
+#
+#   systems/autoware/launch/launch.sh up --attach
+#   systems/autoware/launch/launch.sh down
+#
+# Executables are found on PATH, and AUTOWARE_DIR (set by launch.sh) is systems/autoware, where each unit changes to.
+# ISUZU_INPUT is the bag that is played (launch.sh: the slice of fixtures/ by default, 0.5 s of clouds; the 18 s slice of
+# all-sensors bag 4 for the whole route). Every node follows the player's /clock (HYPHA_USE_SIM_TIME=1) and takes part in its
+# lockstep: the player sends a chunk of the bag when every node has finished the last, so a slow node (the clustering) slows the
+# bag and no sample is lost. The lockstep needs the data to flow one way (the adapter, the poser, the initializer, the gyro
+# odometer, the EKF), which is why the adapter and the initializer are two nodes. A launch file has no launch-wide environment,
+# so each unit sets the switch.
+
+[[units]]
+name = "crop_box_filter"
+exec = "/bin/sh"
+restart = "on-failure"
+args = ["-c", 'cd "$AUTOWARE_DIR" && exec autoware_crop_box_filter config/crop_box_filter.toml']
+[units.env]
+HYPHA_USE_SIM_TIME = "1"
+
+[[units]]
+name = "ground_filter"
+exec = "/bin/sh"
+restart = "on-failure"
+args = ["-c", 'cd "$AUTOWARE_DIR" && exec autoware_ground_filter config/ground_filter.toml']
+[units.env]
+HYPHA_USE_SIM_TIME = "1"
+
+[[units]]
+name = "euclidean_cluster"
+exec = "/bin/sh"
+restart = "on-failure"
+args = ["-c", 'cd "$AUTOWARE_DIR" && exec autoware_voxel_grid_based_euclidean_cluster config/voxel_grid_based_euclidean_cluster.toml']
+[units.env]
+HYPHA_USE_SIM_TIME = "1"
+
+[[units]]
+name = "isuzu_adapter"
+exec = "/bin/sh"
+restart = "on-failure"
+args = ["-c", 'cd "$AUTOWARE_DIR" && exec autoware_isuzu_adapter config/isuzu_adapter.toml']
+[units.env]
+HYPHA_USE_SIM_TIME = "1"
+
+[[units]]
+name = "isuzu_initializer"
+exec = "/bin/sh"
+restart = "on-failure"
+args = ["-c", 'cd "$AUTOWARE_DIR" && exec autoware_isuzu_initializer config/isuzu_initializer.toml']
+[units.env]
+HYPHA_USE_SIM_TIME = "1"
+
+[[units]]
+name = "gyro_odometer"
+exec = "/bin/sh"
+restart = "on-failure"
+args = ["-c", 'cd "$AUTOWARE_DIR" && exec autoware_gyro_odometer config/gyro_odometer.toml']
+[units.env]
+HYPHA_USE_SIM_TIME = "1"
+
+[[units]]
+name = "gnss_poser"
+exec = "/bin/sh"
+restart = "on-failure"
+args = ["-c", 'cd "$AUTOWARE_DIR" && exec autoware_gnss_poser config/gnss_poser.toml']
+[units.env]
+HYPHA_USE_SIM_TIME = "1"
+
+[[units]]
+name = "ekf_localizer"
+exec = "/bin/sh"
+restart = "on-failure"
+args = ["-c", 'cd "$AUTOWARE_DIR" && exec autoware_ekf_localizer config/ekf_localizer.toml']
+[units.env]
+HYPHA_USE_SIM_TIME = "1"
+
+# The EKF starts deactivated, as upstream's does: the service activates it (upstream: the pose initializer). The adapter sends the
+# initial pose from the first pose of the poser.
+[[units]]
+name = "ekf_activate"
+exec = "/bin/sh"
+restart = "no"
+args = ["-c", 'sleep 3; hypha service call /localization/pose_twist_fusion_filter/trigger_node_srv "data = true"']
+after = ["ekf_localizer"]
+[units.env]
+HYPHA_USE_SIM_TIME = "1"
+
+# Foxglove Studio: connect to ws://localhost:8768 and import launch/foxglove_layout.json; the bag starts ISUZU_DELAY seconds after the
+# launch (4 by default: set it to 30 to have time to connect) (the bridge of arm6dof is on 8767, nav2d's on 8766, the UR5e demo's on 8765:
+# change it to run two systems). The bridge sees the bus domain of this system (HYPHA_DOMAIN, set by launch.sh), and runs on
+# host time at a lower priority, as nav2d's does.
+[[units]]
+name = "foxglove_bridge"
+exec = "/bin/sh"
+args = ["-c", 'if command -v taskpolicy >/dev/null 2>&1; then exec taskpolicy -c utility hypha foxglove --port 8768; else exec nice -n 5 hypha foxglove --port 8768; fi']
+restart = "on-failure"
+
+# The player sends /clock, on host time. When the bag ends the player exits and the stack stops where it was.
+[[units]]
+name = "player"
+exec = "/bin/sh"
+restart = "no"
+# Only what the stack reads: the bag's /tf holds the INS's own tree (ned to POS_REF) at 100 Hz, which no node of the stack uses.
+args = ["-c", 'sleep "${ISUZU_DELAY:-4}"; exec hypha play --input "${ISUZU_INPUT}" --clock --rate "${ISUZU_RATE:-1}" --topics /tf_static /gnss/fix /sensing/imu/imu_data /sensing/lidar/concatenated/pointcloud']
+after = ["crop_box_filter", "ground_filter", "euclidean_cluster", "isuzu_adapter", "isuzu_initializer", "gyro_odometer", "gnss_poser", "ekf_localizer"]

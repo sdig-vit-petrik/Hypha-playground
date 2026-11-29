@@ -25,10 +25,9 @@ silence_ms = 5000
 topic = "/map/map_projector_info"
 silence_ms = 0
 
-# The last orientation of the GNSS/INS is kept, as upstream keeps it.
+# The last orientation of the GNSS/INS is kept, as upstream keeps it: the port is unsupervised and has no silence limit.
 [ports.inputs.autoware_orientation]
 topic = "~/autoware_orientation"
-silence_ms = 0
 
 [ports.outputs.gnss_pose]
 topic = "~/gnss_pose"

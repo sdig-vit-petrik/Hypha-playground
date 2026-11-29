@@ -12,6 +12,7 @@ function(nav2d_replay_test name source)
     NAV2D_FIXTURE="${CMAKE_CURRENT_SOURCE_DIR}/../fixtures/mission.mcap"
     NAV2D_CONFIG_DIR="${CMAKE_CURRENT_SOURCE_DIR}/../config")
   hypha_add_test(${name})
+  set_tests_properties(${name} PROPERTIES LABELS nav2d)   # scripts/build.sh runs the tests of a system by its label
 endfunction()
 
 nav2d_replay_test(nav2d_twist_mux_replay_test test_twist_mux_replay.cpp twist_mux_core)

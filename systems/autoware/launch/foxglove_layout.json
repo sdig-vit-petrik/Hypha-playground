@@ -1,0 +1,218 @@
+{
+ "configById": {
+  "3D!slice-a": {
+   "cameraState": {
+    "perspective": true,
+    "distance": 55,
+    "phi": 55,
+    "thetaOffset": 135,
+    "targetOffset": [
+     4,
+     0,
+     0
+    ],
+    "target": [
+     0,
+     0,
+     0
+    ],
+    "targetOrientation": [
+     0,
+     0,
+     0,
+     1
+    ],
+    "fovy": 45,
+    "near": 0.1,
+    "far": 5000
+   },
+   "followTf": "base_link",
+   "followMode": "follow-position",
+   "scene": {
+    "backgroundColor": "#20242c",
+    "transforms": {
+     "showLabel": false,
+     "axisScale": 0.6,
+     "enablePreloading": false
+    }
+   },
+   "transforms": {
+    "frame:ned": {
+     "visible": false
+    },
+    "frame:POS_REF": {
+     "visible": false
+    },
+    "frame:gnss_base_link": {
+     "visible": false
+    }
+   },
+   "topics": {
+    "/sensing/lidar/concatenated/pointcloud": {
+     "visible": true,
+     "pointSize": 1.5,
+     "pointShape": "circle",
+     "decayTime": 0,
+     "colorMode": "flat",
+     "flatColor": "#9aa3b566"
+    },
+    "/perception/obstacle_segmentation/pointcloud": {
+     "visible": false,
+     "pointSize": 7,
+     "pointShape": "circle",
+     "decayTime": 0,
+     "colorMode": "flat",
+     "flatColor": "#2ec4b6"
+    },
+    "/sensing/gnss/pose_with_covariance": {
+     "visible": false,
+     "type": "arrow",
+     "arrowScale": [
+      1.5,
+      0.15,
+      0.15
+     ],
+     "color": "#4cc9f0aa",
+     "showCovariance": true,
+     "covarianceColor": "#4cc9f044"
+    },
+    "/localization/pose_twist_fusion_filter/kinematic_state": {
+     "visible": true,
+     "type": "arrow",
+     "arrowScale": [
+      3,
+      0.3,
+      0.3
+     ],
+     "color": "#ffd166"
+    },
+    "/perception/object_recognition/detection/clustering/debug/clusters": {
+     "visible": false,
+     "pointSize": 3,
+     "pointShape": "circle",
+     "decayTime": 0,
+     "colorMode": "rgb",
+     "colorField": "rgb"
+    }
+   },
+   "layers": {
+    "slice-a-grid": {
+     "visible": true,
+     "frameLocked": true,
+     "label": "Grid, 5 m",
+     "instanceId": "slice-a-grid",
+     "layerId": "foxglove.Grid",
+     "frameId": "base_link",
+     "size": 120,
+     "divisions": 24,
+     "lineWidth": 1,
+     "color": "#3c4454",
+     "position": [
+      0,
+      0,
+      0
+     ],
+     "rotation": [
+      0,
+      0,
+      0
+     ],
+     "order": 1
+    }
+   }
+  },
+  "Plot!slice-a-ground": {
+   "title": "Ground filter: points per frame",
+   "paths": [
+    {
+     "value": "/sensing/lidar/concatenated/pointcloud.width",
+     "label": "lidar in",
+     "enabled": true,
+     "timestampMethod": "receiveTime"
+    },
+    {
+     "value": "/perception/obstacle_segmentation/pointcloud.width",
+     "label": "non-ground out",
+     "enabled": true,
+     "timestampMethod": "receiveTime"
+    }
+   ],
+   "showLegend": true,
+   "legendDisplay": "floating",
+   "showXAxisLabels": true,
+   "showYAxisLabels": true,
+   "xAxisVal": "timestamp",
+   "followingViewWidth": 20
+  },
+  "Plot!slice-a-objects": {
+   "title": "Clusters per cloud",
+   "paths": [
+    {
+     "value": "/perception/object_recognition/detection/clustering/objects_with_feature.feature_objects.@length",
+     "label": "clusters",
+     "enabled": true,
+     "timestampMethod": "receiveTime"
+    }
+   ],
+   "showLegend": true,
+   "legendDisplay": "floating",
+   "showXAxisLabels": true,
+   "showYAxisLabels": true,
+   "xAxisVal": "timestamp",
+   "followingViewWidth": 20
+  },
+  "RawMessages!slice-a-diagnostics": {
+   "topicPath": "/diagnostics",
+   "diffEnabled": false
+  },
+  "Plot!isuzu-speed": {
+   "title": "EKF speed and yaw rate",
+   "paths": [
+    {
+     "value": "/localization/pose_twist_fusion_filter/kinematic_state.twist.twist.linear.x",
+     "label": "speed [m/s]",
+     "enabled": true,
+     "timestampMethod": "receiveTime"
+    },
+    {
+     "value": "/localization/pose_twist_fusion_filter/kinematic_state.twist.twist.angular.z",
+     "label": "yaw rate [rad/s]",
+     "enabled": true,
+     "timestampMethod": "receiveTime"
+    }
+   ],
+   "showLegend": true,
+   "legendDisplay": "floating",
+   "showXAxisLabels": true,
+   "showYAxisLabels": true,
+   "xAxisVal": "timestamp",
+   "followingViewWidth": 20
+  }
+ },
+ "globalVariables": {},
+ "userNodes": {},
+ "playbackConfig": {
+  "speed": 1
+ },
+ "layout": {
+  "first": "3D!slice-a",
+  "second": {
+   "first": "Plot!isuzu-speed",
+   "second": {
+    "first": "Plot!slice-a-objects",
+    "second": {
+     "first": "Plot!slice-a-ground",
+     "second": "RawMessages!slice-a-diagnostics",
+     "direction": "column",
+     "splitPercentage": 55
+    },
+    "direction": "column",
+    "splitPercentage": 33
+   },
+   "direction": "column",
+   "splitPercentage": 25
+  },
+  "direction": "row",
+  "splitPercentage": 70
+ }
+}

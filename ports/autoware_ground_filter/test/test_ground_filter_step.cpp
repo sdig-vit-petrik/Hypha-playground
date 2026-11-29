@@ -5,7 +5,7 @@
 #include <hypha/testing.h>
 
 #include "autoware_ground_filter/ground_filter_node.h"
-#include "autoware_ground_filter/hypha_pcl_conversions.hpp"
+#include <autoware_pcl_conversions/hypha_pcl_conversions.hpp>
 
 #include <autoware/point_types/types.hpp>
 

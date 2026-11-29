@@ -22,7 +22,7 @@ use_lowest_point = true
 wheel_base_m = 2.74
 vehicle_height_m = 2.5
 
-# The depth of the input queue, 1 to 3: the depth of the service policy of the clouds (qos.h).
+# The depth of the input queue, 1 to 3: the depth of the service policy of the clouds (hypha::cloudQos).
 max_queue_size = 3
 # The largest output cloud, in bytes: the bound of the output's shared memory (added to the upstream parameters).
 cloud_max_bytes = 4000000

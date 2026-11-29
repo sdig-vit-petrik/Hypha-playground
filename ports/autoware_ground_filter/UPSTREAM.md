@@ -27,7 +27,7 @@ type); the numbers are the changed lines of `diff` with the upstream file, comme
 | `src/data.hpp` | 8 | `9385389e` | 1, 2 |
 | `src/grid.hpp` | 19 | `7d266380` | 3, 4, 5 |
 | `src/ground_filter.hpp` | 13 | `fe62882b` | 1, 2, 3, 6 |
-| `src/ground_filter.cpp` | 34 | `cca8090d` | 1, 6, 7 |
+| `src/ground_filter.cpp` | 38 | `cca8090d` | 1, 6, 7, 10 |
 | `src/sanity_check.hpp`, `src/sanity_check.cpp` | 16, 22 | `7cf140b0`, `0faa312f` | 1, 8 |
 | `test/test_ground_filter.cpp` | 19 | `d8501e00` | 9 |
 | `test/test_sanity_check.cpp` | 0 | `671abb5a` | |
@@ -39,7 +39,7 @@ type); the numbers are the changed lines of `diff` with the upstream file, comme
    `PointCloud2ConstPtr`. The upstream test's `make_shared<PointCloud2>` converts to it. The layout checks of
    `sanity_check` are templates over the type that holds the cloud (a message or a view), instantiated in `sanity_check.cpp`.
 2. **`pcl_conversions` is a ROS package**: `pcl::getFieldIndex` (data.hpp) and, for the test, `pcl::toROSMsg` and
-   `pcl::fromROSMsg` are in `inc/autoware_ground_filter/hypha_pcl_conversions.hpp`, for the SDK's `PointCloud2`. PCL itself
+   `pcl::fromROSMsg` are in `ports/autoware_pcl_conversions/inc/autoware_pcl_conversions/hypha_pcl_conversions.hpp` (shared with `autoware_euclidean_cluster`), for the SDK's `PointCloud2`. PCL itself
    (`PointIndices`, `PointXYZ`, the point traits) is the system's: `brew install pcl`, `libpcl-dev`.
 3. **The time keeper**: `autoware_utils_debug/time_keeper.hpp` publishes over rclcpp. `inc/autoware_ground_filter/time_keeper.hpp`
    has the same names (`TimeKeeper`, `ScopedTimeTrack`) and keeps nothing; the core uses them only behind
@@ -56,6 +56,8 @@ type); the numbers are the changed lines of `diff` with the upstream file, comme
 9. The test: no rclcpp (`rclcpp::Clock().now()` is a fixed time stamp, `rclcpp::init` and `shutdown` are dropped), the
    `pcl_conversions` include (2), `cloud_` is a view (1). `TestTimeKeeper` runs against the stand-in of 3, so it checks only that
    a time keeper can be set.
+10. **The view is not kept past the step**: `process()` sets the member `in_cloud_` to the cloud, and upstream's `shared_ptr` kept it until the
+    next cloud. A view that outlives its step is copied by the SDK (and logged as an error); `filter()` resets the member before it returns.
 
 ## Headers of other upstream packages (`third_party/`)
 
@@ -74,9 +76,10 @@ The node (`ground_filter_node.{hpp,cpp}`) and the integration test (`test_ground
 
 ## Files the port writes (not upstream)
 
-- `inc/autoware_ground_filter/{qos.h,ground_filter_node.h}`, `src/ground_filter_node.cpp`, `src/autoware_ground_filter.cpp`: the
+- `inc/autoware_ground_filter/ground_filter_node.h` (its clouds are on `hypha::cloudQos`, the SDK's policy of a point cloud, as every cloud
+  port of a chain has to be), `src/ground_filter_node.cpp`, `src/autoware_ground_filter.cpp`: the
   triggered cycle (the parameters of the upstream constructor, `input` and `output` ports) and `main`.
-- `inc/autoware_ground_filter/{hypha_pcl_conversions,time_keeper,geometry}.hpp`: edits 2 to 4.
+- `inc/autoware_ground_filter/{time_keeper,geometry}.hpp` and `ports/autoware_pcl_conversions/` (shared): edits 2 to 4.
 - `config/autoware_ground_filter.toml`: the upstream parameters, `wheel_base_m` and `vehicle_height_m` (the vehicle of
   `autoware_vehicle_info_utils`' `vehicle_info.param.yaml`: 2.74 m and 2.5 m), `max_queue_size`, `cloud_max_bytes`.
 - `test/`: `test_ground_filter_step.cpp` (the node through StepHarness), the start-up refusal script.

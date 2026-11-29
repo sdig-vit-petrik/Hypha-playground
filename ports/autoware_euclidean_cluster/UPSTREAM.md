@@ -36,8 +36,7 @@ comments included.
 Messages, as they are (the SDK generates the types): `msg/autoware_perception_msgs/` `DetectedObject.msg` `11444ed9`,
 `DetectedObjectKinematics.msg` `72ab462d`, `ObjectClassification.msg` `f9f287e1`, `Shape.msg` `869b273e` (of `autoware_msgs` 1.13.0);
 `msg/tier4_perception_msgs/` `DetectedObjectWithFeature.msg` `f24f2256`, `DetectedObjectsWithFeature.msg` `caac7351`, `Feature.msg` `a89eba55`
-(of `tier4_perception_msgs/msg/object_recognition/`, which the generator reads flat). `msg/autoware_internal_debug_msgs/Float64Stamped.msg`
-(`b35138c0`) has edit 4.
+(of `tier4_perception_msgs/msg/object_recognition/`, which the generator reads flat). `Float64Stamped.msg` (`b35138c0`, edit 4) is in `ports/autoware_internal_debug_msgs/`, which the ports share.
 
 Headers of other packages (`third_party/`), unchanged: `autoware_point_types/` (`autoware_core` 1.10.0, `common/autoware_point_types/include/`),
 `point_cloud_msg_wrapper/` (with the one edit of `autoware_ground_filter`: `<algorithm>`), `autoware_utils_system/stop_watch.hpp`
@@ -59,7 +58,7 @@ What upstream takes from ROS packages, for the core and the test to compile as t
 | Header | What it gives |
 |---|---|
 | `rclcpp/rclcpp.hpp`, `rclcpp/node.hpp`, `rclcpp/time.hpp` | `rclcpp::Time` and `Duration` of the stand-in of `autoware_gyro_odometer` (the includes of the core's headers) |
-| `pcl_conversions/pcl_conversions.h`, `autoware_euclidean_cluster/hypha_pcl_conversions.hpp` | `pcl::fromROSMsg` of a message or a view and `pcl::toROSMsg`, for the SDK's PointCloud2, as in `autoware_ground_filter` (the cloud may be a view) |
+| `pcl_conversions/pcl_conversions.h` (forwards to `ports/autoware_pcl_conversions/`, shared with `autoware_ground_filter`) | `pcl::fromROSMsg` of a message or a view and `pcl::toROSMsg`, for the SDK's PointCloud2 |
 | `sensor_msgs/point_cloud2_iterator.hpp` | `PointCloud2Iterator`, `PointCloud2ConstIterator` and `PointCloud2Modifier` of sensor_msgs, for the SDK's PointCloud2: the semantics of the package (the iterator reads a field, `r`, `g`, `b`, `a` are bytes of `rgb`/`rgba`, the modifier lays the fields one after the other and sizes the data) |
 
 ## The nodes (written for the port)
@@ -74,6 +73,12 @@ SDK's policy of a point cloud, as every cloud port of a chain of nodes has to be
 
 Added by the issue (#12), not upstream: a `DiagnosticUpdater` task `status`, once a second: the clouds processed, the empty clouds,
 the clusters of the last cloud; always OK.
+
+## A property of the core (upstream's)
+
+`VoxelGridBasedEuclideanCluster` shuffles the points with `static std::default_random_engine rng(42)`: one engine for the process, so what a cloud
+keeps of the points of a voxel of a large cluster (`large_cluster_max_points_per_voxel`) depends on the clouds the process clustered before. The
+clusters (their number, sizes and centroids to the voxel) do not; the repeat test of `systems/autoware` checks those.
 
 ## Not taken
 

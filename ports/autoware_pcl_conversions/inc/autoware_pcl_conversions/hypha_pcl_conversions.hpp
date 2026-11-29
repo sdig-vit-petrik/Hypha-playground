@@ -1,8 +1,9 @@
 #pragma once
 
-// The part of pcl_conversions (ros-perception/perception_pcl, a ROS package) that the clustering calls, for the SDK's
-// PointCloud2: pcl::toROSMsg and pcl::fromROSMsg, on the PCL point types of PCL itself and of autoware_point_types
-// (registered with PCL's field traits). A cloud is a message or a view of one.
+// The part of pcl_conversions (ros-perception/perception_pcl, a ROS package) that the ports of the stack call, for the SDK's
+// PointCloud2: pcl::getFieldIndex, pcl::toROSMsg and pcl::fromROSMsg, on the PCL point types of PCL itself and of
+// autoware_point_types (registered with PCL's field traits). A cloud is a message or a view of one. One header for the ports
+// (the ground filter, the clustering), because a system holds several of them in one translation unit.
 
 #include <hypha/view.h>
 

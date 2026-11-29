@@ -29,9 +29,12 @@ hypha_generate_messages(
 
 # The ROS 2 names of the upstream core (sensor_msgs::msg::PointCloud2, tier4_perception_msgs::msg::DetectedObjectsWithFeature,
 # ...), generated as aliases of the SDK's and these types.
-hypha_generate_messages(
-  PACKAGE autoware_internal_debug_msgs
-  MSG_DIR "${CMAKE_CURRENT_SOURCE_DIR}/msg/autoware_internal_debug_msgs")
+# The package is shared by several ports (ports/autoware_internal_debug_msgs/): one build may hold them all (systems/autoware).
+if(NOT TARGET autoware_internal_debug_msgs)
+  hypha_generate_messages(
+    PACKAGE autoware_internal_debug_msgs
+    MSG_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../autoware_internal_debug_msgs/msg")
+endif()
 hypha_generate_ros2_headers(cluster_ros2_headers PACKAGES
   std_msgs geometry_msgs sensor_msgs autoware_perception_msgs tier4_perception_msgs autoware_internal_debug_msgs)
 
@@ -40,7 +43,7 @@ add_library(cluster_core STATIC
   src/euclidean_cluster.cpp
   src/voxel_grid_based_euclidean_cluster.cpp
   src/utils.cpp)
-target_include_directories(cluster_core PUBLIC src inc third_party/autoware_utils_system)
+target_include_directories(cluster_core PUBLIC src inc ${CMAKE_CURRENT_SOURCE_DIR}/../autoware_pcl_conversions/inc third_party/autoware_utils_system)
 target_include_directories(cluster_core SYSTEM PUBLIC ${PCL_INCLUDE_DIRS})
 target_compile_definitions(cluster_core PUBLIC ${PCL_DEFINITIONS})
 target_link_libraries(cluster_core PUBLIC cluster_ros2_headers hypha::sdk Eigen3::Eigen Boost::headers ${PCL_LIBRARIES})
@@ -98,6 +101,13 @@ foreach(process IN ITEMS autoware_euclidean_cluster autoware_voxel_grid_based_eu
     -DNODE=$<TARGET_FILE:${process}>
     -DCASE=usage
     -DEXPECTED=2
+    -DWORK_DIR=${CMAKE_CURRENT_BINARY_DIR}
+    -DCONFIG=${config}
+    -P ${CMAKE_CURRENT_SOURCE_DIR}/test/startup_exit_code.cmake)
+  hypha_add_test(${process}_startup_runs COMMAND ${CMAKE_COMMAND}
+    -DNODE=$<TARGET_FILE:${process}>
+    -DCASE=runs
+    "-DEXPECTED=Process terminated due to timeout"
     -DWORK_DIR=${CMAKE_CURRENT_BINARY_DIR}
     -DCONFIG=${config}
     -P ${CMAKE_CURRENT_SOURCE_DIR}/test/startup_exit_code.cmake)

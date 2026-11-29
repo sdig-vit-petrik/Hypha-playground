@@ -1,0 +1,9 @@
+# The ground filter of the stack: the cropped cloud in, the obstacle points (Autoware's obstacle segmentation) out.
+include = ["../../../ports/autoware_ground_filter/config/autoware_ground_filter.toml"]
+
+[ports.inputs.input]
+topic = "/sensing/lidar/self_cropped/pointcloud"
+silence_ms = 1000
+
+[ports.outputs.output]
+topic = "/perception/obstacle_segmentation/pointcloud"

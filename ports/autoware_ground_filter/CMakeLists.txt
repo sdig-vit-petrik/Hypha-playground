@@ -29,7 +29,7 @@ target_include_directories(ground_filter_third_party INTERFACE
 
 # The core: the grid, the filter and the layout check.
 add_library(ground_filter_core STATIC src/ground_filter.cpp src/sanity_check.cpp)
-target_include_directories(ground_filter_core PUBLIC src inc)
+target_include_directories(ground_filter_core PUBLIC src inc ${CMAKE_CURRENT_SOURCE_DIR}/../autoware_pcl_conversions/inc)
 target_link_libraries(ground_filter_core PUBLIC ground_filter_ros2_headers ground_filter_third_party hypha::sdk Eigen3::Eigen Boost::headers ${PCL_LIBRARIES})
 target_include_directories(ground_filter_core SYSTEM PUBLIC ${PCL_INCLUDE_DIRS})
 target_compile_definitions(ground_filter_core PUBLIC ${PCL_DEFINITIONS})
@@ -84,6 +84,13 @@ hypha_add_test(autoware_ground_filter_startup_usage COMMAND ${CMAKE_COMMAND}
   -DNODE=$<TARGET_FILE:autoware_ground_filter>
   -DCASE=usage
   -DEXPECTED=2
+  -DWORK_DIR=${CMAKE_CURRENT_BINARY_DIR}
+  -DCONFIG=${GROUND_FILTER_CONFIG}
+  -P ${CMAKE_CURRENT_SOURCE_DIR}/test/startup_exit_code.cmake)
+hypha_add_test(autoware_ground_filter_startup_runs COMMAND ${CMAKE_COMMAND}
+  -DNODE=$<TARGET_FILE:autoware_ground_filter>
+  -DCASE=runs
+  "-DEXPECTED=Process terminated due to timeout"
   -DWORK_DIR=${CMAKE_CURRENT_BINARY_DIR}
   -DCONFIG=${GROUND_FILTER_CONFIG}
   -P ${CMAKE_CURRENT_SOURCE_DIR}/test/startup_exit_code.cmake)

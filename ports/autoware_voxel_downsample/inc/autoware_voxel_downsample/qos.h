@@ -13,9 +13,9 @@ namespace autoware_voxel_downsample::policies {
 // the pool holds a queue of depth 3 for each subscriber the policy admits: the largest queue the
 // node may ask for is max_queue_size, which the TOML file limits to 3. The largest output is named
 // by the publisher: `cloud_max_bytes` in the parameter file. Sized as the hesai cloud policy.
-inline constexpr hypha::Qos cloud{
-    .name = "voxel_cloud", .publishers = 1, .subscribers = 2, .maxDepth = 3
-};
+// The SDK's policy of a point cloud, the same at every cloud port of the stack: a topic refuses a port that names another
+// policy, so nodes that read each other's clouds (systems/autoware) have to agree.
+inline constexpr hypha::Qos cloud = hypha::cloudQos;
 
 }  // namespace autoware_voxel_downsample::policies
 

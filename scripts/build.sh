@@ -3,7 +3,7 @@
 #
 # Configures ports/<port> (or systems/<system>) into build/<name> against the installed Hypha SDK
 # (HYPHA_PREFIX, default <repo>/.sdk), builds it and runs its tests with ctest. A system builds the
-# libraries of the ports it tests (their own tests are not run): its tests are the ones named <system>_*.
+# libraries of the ports it tests (their own tests are not run): its tests are the ones labelled <system>.
 set -euo pipefail
 
 if [ "$#" -ne 1 ]; then
@@ -17,7 +17,7 @@ source_dir="$root/ports/$port"
 tests=()
 if [ ! -f "$source_dir/CMakeLists.txt" ] && [ -f "$root/systems/$port/CMakeLists.txt" ]; then
   source_dir="$root/systems/$port"
-  tests=(-R "^${port}_")
+  tests=(-L "^${port}\$")
 fi
 build_dir="$root/build/$port"
 prefix="${HYPHA_PREFIX:-$root/.sdk}"

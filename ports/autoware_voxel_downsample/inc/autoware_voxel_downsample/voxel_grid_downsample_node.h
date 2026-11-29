@@ -29,8 +29,10 @@ class VoxelGridDownsampleNode final : public hypha::CycleNode
     Arrivals<hypha::View<PointCloud2>> input{
         *this, "input",
         perStep(hypha::config().required<uint32_t>("max_queue_size", hypha::constraints::range(1, 3)))};
+    // one output for each cloud of a step: the bound of the queue
     Output<PointCloud2> output{
         *this, "output",
+        perStep(hypha::config().required<uint32_t>("max_queue_size", hypha::constraints::range(1, 3))),
         maxPayloadDynamic(hypha::config().required<uint64_t>(
             "cloud_max_bytes", hypha::constraints::range(1, 1 << 30)))};
 

@@ -10,6 +10,8 @@
 #   malformed   a file that is not TOML
 #   nofile      a parameter file that does not exist
 #   usage       two arguments: the usage line, exit 2 (the file is valid)
+#   runs        the shipped file as it is: the node starts and is still running after 3 s (EXPECTED is the text CMake gives
+#               for a process that was ended by the timeout), in a bus domain of its own
 
 get_filename_component(node_name "${NODE}" NAME)
 set(parameter_file "${WORK_DIR}/${node_name}_${CASE}.toml")
@@ -45,6 +47,9 @@ elseif(CASE STREQUAL "nofile")
 elseif(CASE STREQUAL "usage")
   file(READ "${CONFIG}" parameters)
   file(WRITE "${parameter_file}" "${parameters}")
+elseif(CASE STREQUAL "runs")
+  file(READ "${CONFIG}" parameters)
+  file(WRITE "${parameter_file}" "${parameters}")
 else()
   message(FATAL_ERROR "unknown case '${CASE}'")
 endif()
@@ -55,12 +60,20 @@ else()
   set(arguments "${parameter_file}")
 endif()
 
+set(timeout 30)
+if(CASE STREQUAL "runs")
+  set(timeout 3)
+  # a domain name is at most 32 characters of [a-z0-9_]
+  string(MD5 digest "${node_name}")
+  string(SUBSTRING "${digest}" 0 12 digest)
+  set(ENV{HYPHA_DOMAIN} "startup_${digest}")
+endif()
 execute_process(
   COMMAND "${NODE}" ${arguments}
   RESULT_VARIABLE exit_code
   OUTPUT_VARIABLE output
   ERROR_VARIABLE output
-  TIMEOUT 30
+  TIMEOUT ${timeout}
 )
 file(REMOVE "${parameter_file}")
 if(NOT exit_code STREQUAL "${EXPECTED}")
