@@ -162,6 +162,12 @@ std::string format_message(const char * format, Args... args)
   HYPHA_LOG_WARN_THROTTLE(static_cast<double>(period_ms) * 1e-3, "{}", ::rclcpp::detail::format_message(__VA_ARGS__))
 #define RCLCPP_ERROR_THROTTLE(logger, clock, period_ms, ...)                                                                  \
   HYPHA_LOG_ERROR_THROTTLE(static_cast<double>(period_ms) * 1e-3, "{}", ::rclcpp::detail::format_message(__VA_ARGS__))
+#define RCLCPP_ERROR_STREAM(logger, stream_arg)                                                                               \
+  do {                                                                                                                         \
+    std::ostringstream hypha_port_stream;                                                                                      \
+    hypha_port_stream << stream_arg;                                                                                           \
+    HYPHA_LOG_ERROR("{}", hypha_port_stream.str());                                                                            \
+  } while (false)
 #define RCLCPP_WARN_STREAM(logger, stream_arg)                                                                                \
   do {                                                                                                                         \
     std::ostringstream hypha_port_stream;                                                                                      \

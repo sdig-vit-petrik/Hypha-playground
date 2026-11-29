@@ -1,0 +1,86 @@
+# roi_cluster_fusion of Autoware: the parameters of autoware_image_projection_based_fusion (config/roi_cluster_fusion.param.yaml and
+# fusion_common.param.yaml), with their upstream names and values; the cameras are the three of the Isuzu bags.
+fusion_distance = 100.0
+strict_iou_fusion_distance = 100.0
+strict_iou_match_mode = "iou"
+rough_iou_match_mode = "iou_x"
+use_cluster_semantic_type = false
+only_allow_inside_cluster = true
+roi_scale_factor = 1.1
+remove_unknown = true
+# The cameras, in the order of the arrays below: the suffix of their ports (`rois_<name>`, `camera_info_<name>`). Upstream's
+# arrays have six values (its topics are numbered); here there is one for each camera.
+camera_names = ["top", "left", "right"]
+# the stamp of a camera's ROIs minus the clusters' (upstream: how much later a camera is triggered than the lidar)
+rois_timestamp_offsets = [0.0, 0.0, 0.0]
+point_project_to_unrectified_image = [false, false, false]
+approximate_camera_projection = [true, true, true]
+approximation_grid_cell_width = 1.0
+approximation_grid_cell_height = 1.0
+# How long a group of clusters waits for the ROIs of its cameras, from its arrival (upstream: 0.05, for ROIs that a GPU makes).
+msg3d_timeout_sec = 0.3
+# The depth of the queues, 1 to 3, and the largest output (the fused clusters), in bytes: the bound of the output's shared memory
+# (added to the upstream parameters).
+max_queue_size = 3
+output_max_bytes = 8000000
+# The topic of the dynamic transforms: "" is /tf_static only (the frames of the sensors are static).
+tf_topic = ""
+
+[iou_threshold]
+UNKNOWN = 0.1
+CAR = 0.65
+TRUCK = 0.65
+BUS = 0.65
+TRAILER = 0.65
+MOTORCYCLE = 0.65
+BICYCLE = 0.65
+PEDESTRIAN = 0.2
+ANIMAL = 0.1
+HAZARD = 0.1
+
+[pedestrian_size_validation]
+enable = true
+min_width = 0.3
+max_width = 1.0
+
+[matching_strategy]
+# upstream: type = "advanced" with msg3d_noise_window and these: the window of a camera's stamp around the clusters' plus its offset
+rois_timestamp_noise_window = [0.04, 0.04, 0.04]
+
+[node]
+name = "roi_cluster_fusion"
+
+[log]
+level = "info"
+console = true
+
+[ports.inputs.clusters]
+topic = "~/input/clusters"
+silence_ms = 1000
+
+[ports.inputs.rois_top]
+topic = "~/input/rois_top"
+silence_ms = 1000
+
+[ports.inputs.rois_left]
+topic = "~/input/rois_left"
+silence_ms = 1000
+
+[ports.inputs.rois_right]
+topic = "~/input/rois_right"
+silence_ms = 1000
+
+[ports.inputs.camera_info_top]
+topic = "~/input/camera_info_top"
+silence_ms = 0
+
+[ports.inputs.camera_info_left]
+topic = "~/input/camera_info_left"
+silence_ms = 0
+
+[ports.inputs.camera_info_right]
+topic = "~/input/camera_info_right"
+silence_ms = 0
+
+[ports.outputs.output]
+topic = "~/output"

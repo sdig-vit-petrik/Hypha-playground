@@ -18,14 +18,17 @@ find_package(GTest REQUIRED)
 include("${CMAKE_CURRENT_SOURCE_DIR}/../ros2_names/ros2_names.cmake")
 ros2_names(image_proc_ros2_headers PACKAGES sensor_msgs std_msgs)
 
-# The pinhole camera model of image_geometry, as it is.
-add_library(image_geometry STATIC src/pinhole_camera_model.cpp)
-target_include_directories(image_geometry PUBLIC inc)
-if(OpenCV_VERSION VERSION_GREATER_EQUAL 5)
-  target_include_directories(image_geometry PUBLIC opencv5_compat)
+# The pinhole camera model of image_geometry, as it is (a build that also holds autoware_image_projection_based_fusion, which
+# takes it from here, makes it once).
+if(NOT TARGET image_geometry)
+  add_library(image_geometry STATIC src/pinhole_camera_model.cpp)
+  target_include_directories(image_geometry PUBLIC inc)
+  if(OpenCV_VERSION VERSION_GREATER_EQUAL 5)
+    target_include_directories(image_geometry PUBLIC opencv5_compat)
+  endif()
+  target_link_libraries(image_geometry PUBLIC image_proc_ros2_headers hypha::sdk ${OpenCV_LIBS})
+  target_compile_features(image_geometry PUBLIC cxx_std_23)
 endif()
-target_link_libraries(image_geometry PUBLIC image_proc_ros2_headers hypha::sdk ${OpenCV_LIBS})
-target_compile_features(image_geometry PUBLIC cxx_std_23)
 
 # The rectification and the resizing: the bodies of the callbacks of the two upstream nodes.
 add_library(image_proc_core STATIC src/rectify.cpp src/resize.cpp)
