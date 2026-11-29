@@ -10,7 +10,8 @@ root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 "$root/scripts/fetch-vendor.sh" || exit 1
 
 if [ "$#" -eq 0 ]; then
-  for dir in "$root"/ports/*/ "$root"/systems/*/; do [ -d "$dir" ] && set -- "$@" "$(basename "$dir")"; done
+  # a system of launch files only (arm6dof composes ports) has nothing to build
+  for dir in "$root"/ports/*/ "$root"/systems/*/; do [ -f "$dir/CMakeLists.txt" ] && set -- "$@" "$(basename "$dir")"; done
 fi
 
 failed=()
