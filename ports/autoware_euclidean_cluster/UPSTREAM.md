@@ -57,7 +57,7 @@ What upstream takes from ROS packages, for the core and the test to compile as t
 
 | Header | What it gives |
 |---|---|
-| `rclcpp/rclcpp.hpp`, `rclcpp/node.hpp`, `rclcpp/time.hpp` | `rclcpp::Time` and `Duration` of the stand-in of `autoware_gyro_odometer` (the includes of the core's headers) |
+| `rclcpp/rclcpp.hpp`, `rclcpp/node.hpp`, `rclcpp/time.hpp` | `rclcpp::Time` and `Duration` of `ports/rclcpp_stand_in/`, shared by the ports (the includes of the core's headers) |
 | `pcl_conversions/pcl_conversions.h` (forwards to `ports/autoware_pcl_conversions/`, shared with `autoware_ground_filter`) | `pcl::fromROSMsg` of a message or a view and `pcl::toROSMsg`, for the SDK's PointCloud2 |
 | `sensor_msgs/point_cloud2_iterator.hpp` | `PointCloud2Iterator`, `PointCloud2ConstIterator` and `PointCloud2Modifier` of sensor_msgs, for the SDK's PointCloud2: the semantics of the package (the iterator reads a field, `r`, `g`, `b`, `a` are bytes of `rgb`/`rgba`, the modifier lays the fields one after the other and sizes the data) |
 

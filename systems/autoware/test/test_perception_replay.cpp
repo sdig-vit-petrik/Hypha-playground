@@ -1,19 +1,25 @@
 // The perception chain over the slice of the Isuzu bag: the concatenated cloud of the bag through the crop box filter, the
-// ground filter and the voxel grid based clustering, each node on its own harness with the parameter file of the system
+// ground filter, the voxel grid based clustering, the shape estimation, the feature remover and the tracker, each node on its own harness with the parameter file of the system
 // (config/), the output of one the input of the next. What each stage sends is checked against what the stage means (the
 // box is empty, the ground is gone, a cluster is a cluster), and against the numbers of the recording, within the margin
 // of another libm; and the whole chain repeats to the bit.
 
+#include <hypha/tf/testing.h>
+
 #include "autoware_crop_box_filter/crop_box_filter_node.h"
+#include "autoware_detected_object_feature_remover/feature_remover_node.h"
+#include "autoware_multi_object_tracker/multi_object_tracker_node.h"
 #include "autoware_euclidean_cluster/cluster_node.h"
 #include "autoware_shape_estimation/shape_estimation_node.h"
 #include "autoware_ground_filter/ground_filter_node.h"
 #include "replay_support.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
+#include <set>
 
 namespace {
 
@@ -22,6 +28,8 @@ using hypha::testing::McapReplay;
 using hypha::testing::StepHarness;
 using PointCloud2 = sensor_msgs::PointCloud2;
 using Objects = tier4_perception_msgs::DetectedObjectsWithFeature;
+using Detections = autoware_perception_msgs::DetectedObjects;
+using Tracks = autoware_perception_msgs::TrackedObjects;
 
 /// The cloud of the bag, as the crop box filter sends it, one for each cloud of the slice: McapReplay feeds the crop box's port of views
 /// from the file and steps it on a 10 Hz grid.
@@ -101,6 +109,62 @@ std::vector<Objects> estimate(const std::vector<Objects>& clusters)
     return out;
 }
 
+std::vector<Detections> removeFeatures(const std::vector<Objects>& shaped)
+{
+    hypha::Node session("autoware_replay_remover", autoware_test::config("detected_object_feature_remover.toml"));
+    autoware_detected_object_feature_remover::DetectedObjectFeatureRemoverNode node;
+    StepHarness harness(node);
+    std::vector<Detections> out;
+    int64_t                 at = 1'656'075'306'000'000'000LL;
+    for (const Objects& objects : shaped) {
+        harness.deliver(node.input, std::vector<Objects>{objects}, hypha::Time::fromNanos(at));
+        harness.step(node, stepAt(at + 20'000'000));
+        for (const Detections& result : harness.sent(node.output)) {
+            out.push_back(result);
+        }
+        at += 100'000'000;
+    }
+    return out;
+}
+
+geometry_msgs::TransformStamped identity(const std::string& parent, const std::string& child)
+{
+    geometry_msgs::TransformStamped transform;
+    transform.header.frame_id = parent;
+    transform.child_frame_id = child;
+    transform.transform.rotation.w = 1.0;
+    return transform;
+}
+
+/// The detections through the tracker, then `idle` steps of 100 ms without one, for the tracker to take in what its latency holds back.
+/// The vehicle stands in the map: the slice has no pose before its clouds end (the localization is the other test).
+std::vector<Tracks> track(const std::vector<Detections>& detections, int idle)
+{
+    hypha::Node session("autoware_replay_tracker", autoware_test::config("multi_object_tracker.toml"));
+    autoware_multi_object_tracker::MultiObjectTrackerNode node;
+    StepHarness harness(node);
+    hypha::testing::deliverStatic(harness, node.transforms, {identity("map", "base_link")});
+    std::vector<Tracks> out;
+    int64_t             at = 1'656'075'306'000'000'000LL;
+    const auto          step = [&](std::vector<Detections> messages) {
+        if (!messages.empty()) {
+            harness.deliver(node.detectionPort(0), std::move(messages), hypha::Time::fromNanos(at));
+        }
+        harness.step(node, stepAt(at + 20'000'000));
+        for (const Tracks& result : harness.sent(node.objects)) {
+            out.push_back(result);
+        }
+        at += 100'000'000;
+    };
+    for (const Detections& message : detections) {
+        step({message});
+    }
+    for (int i = 0; i < idle; ++i) {
+        step({});
+    }
+    return out;
+}
+
 size_t pointsOf(const PointCloud2& cloud)
 {
     return static_cast<size_t>(cloud.width) * cloud.height;
@@ -123,6 +187,8 @@ struct Chain
     std::vector<PointCloud2> inputs, cropped, obstacles;
     std::vector<Objects>     objects;
     std::vector<Objects>     shaped;
+    std::vector<Detections>  detections;
+    std::vector<Tracks>      tracks;
 };
 
 Chain runChain()
@@ -132,6 +198,8 @@ Chain runChain()
     chain.obstacles = ground(chain.cropped);
     chain.objects = cluster(chain.obstacles);
     chain.shaped = estimate(chain.objects);
+    chain.detections = removeFeatures(chain.shaped);
+    chain.tracks = track(chain.detections, 0);
     return chain;
 }
 
@@ -257,6 +325,59 @@ TEST(AutowarePerceptionReplay, TheNumbersAreTheOnesOfTheRecording)
     for (size_t i = 0; i < 5; ++i) {
         EXPECT_NEAR(static_cast<double>(pointsOf(chain.obstacles[i])), static_cast<double>(obstacles[i]), 0.03 * static_cast<double>(obstacles[i])) << "cloud " << i;
         EXPECT_NEAR(static_cast<double>(chain.objects[i].feature_objects.size()), static_cast<double>(clusters[i]), 0.05 * static_cast<double>(clusters[i])) << "cloud " << i;
+    }
+}
+
+TEST(AutowarePerceptionReplay, TheFeatureRemoverKeepsTheObjectsAndLeavesTheClusters)
+{
+    const Chain chain = runChain();
+    ASSERT_EQ(chain.detections.size(), 5U);
+    for (size_t i = 0; i < 5; ++i) {
+        const Detections& detections = chain.detections[i];
+        const Objects&    shaped = chain.shaped[i];
+        EXPECT_EQ(detections.header.stamp.secs, shaped.header.stamp.secs);
+        EXPECT_EQ(detections.header.stamp.nsecs, shaped.header.stamp.nsecs);
+        EXPECT_EQ(detections.header.frame_id, shaped.header.frame_id);
+        ASSERT_EQ(detections.objects.size(), shaped.feature_objects.size()) << "cloud " << i;
+        for (size_t k = 0; k < detections.objects.size(); ++k) {
+            EXPECT_EQ(detections.objects[k], shaped.feature_objects[k].object) << "cloud " << i << " object " << k;
+        }
+    }
+}
+
+// The tracker on the five scenes of the slice (the vehicle stands in the map for it): the tracks come in the frame of the map, one id each, and an
+// object that is seen again is the same track: most of the ids of a scene are the ids of the next.
+TEST(AutowarePerceptionReplay, TheTrackerFollowsTheObjectsFromScanToScan)
+{
+    const Chain chain = runChain();
+    const std::vector<Tracks>& tracks = chain.tracks;
+    ASSERT_EQ(tracks.size(), 5U);
+    std::vector<std::set<std::array<uint8_t, 16>>> ids;
+    for (size_t i = 0; i < tracks.size(); ++i) {
+        EXPECT_EQ(tracks[i].header.frame_id, "map");
+        if (i > 0) {
+            EXPECT_GT(tracks[i].header.stamp.nsecs + tracks[i].header.stamp.secs * 1'000'000'000ULL,
+                      tracks[i - 1].header.stamp.nsecs + tracks[i - 1].header.stamp.secs * 1'000'000'000ULL);
+        }
+        std::set<std::array<uint8_t, 16>> scene;
+        for (const auto& track : tracks[i].objects) {
+            scene.insert(track.object_id.uuid);
+            EXPECT_GT(track.existence_probability, 0.0F);
+            EXPECT_TRUE(std::isfinite(track.kinematics.pose_with_covariance.pose.position.x));
+            EXPECT_TRUE(std::isfinite(track.kinematics.twist_with_covariance.twist.linear.x));
+        }
+        EXPECT_EQ(scene.size(), tracks[i].objects.size()) << "scene " << i << ": two tracks with one id";
+        ids.push_back(scene);
+    }
+    // the objects of the scene become tracks as they are seen again, and stay: each scene has more of them, and most of the ids (8 of 10) carry on
+    EXPECT_EQ(tracks[0].objects.size(), 0U);
+    EXPECT_GT(tracks[4].objects.size(), 100U);
+    for (size_t i = 2; i < ids.size(); ++i) {
+        size_t kept = 0;
+        for (const auto& id : ids[i - 1]) {
+            kept += ids[i].count(id);
+        }
+        EXPECT_GE(kept * 10, ids[i - 1].size() * 8) << "scene " << i << " kept " << kept << " of " << ids[i - 1].size();
     }
 }
 

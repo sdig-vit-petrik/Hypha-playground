@@ -17,9 +17,12 @@ find_package(GTest REQUIRED)
 
 # The messages the objects are sent in, from directories that the ports share (one build may hold them all: systems/autoware).
 hypha_generate_messages(
+  PACKAGE unique_identifier_msgs
+  MSG_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../unique_identifier_msgs/msg")
+hypha_generate_messages(
   PACKAGE autoware_perception_msgs
   MSG_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../autoware_perception_msgs/msg"
-  DEPENDS std_msgs geometry_msgs)
+  DEPENDS std_msgs geometry_msgs unique_identifier_msgs)
 hypha_generate_messages(
   PACKAGE tier4_perception_msgs
   MSG_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../tier4_perception_msgs/msg"

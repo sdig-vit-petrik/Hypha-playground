@@ -37,7 +37,7 @@ not parameters.
 
 ## Stand-ins (`inc/`, `third_party/`)
 
-`rclcpp/time.hpp` (`rclcpp::Time` of seconds and nanoseconds, and of a count of nanoseconds), `rclcpp/logging.hpp` (included, not used),
+`rclcpp/time.hpp` and `rclcpp/logging.hpp` (`rclcpp::Time` of seconds and nanoseconds, and of a count of nanoseconds; `logging.hpp` is included, not used) of `ports/rclcpp_stand_in/`, shared by the ports,
 `tf2/LinearMath` (the six headers of `imu_filter_madgwick`), `tf2_geometry_msgs/tf2_geometry_msgs.hpp` (`tf2::toMsg` of a quaternion and the LinearMath
 types the real header brings). GeographicLib is the system's; libpcap and Boost.Asio's buffer are the test's (where libpcap is).
 

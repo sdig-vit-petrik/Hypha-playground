@@ -77,7 +77,7 @@ are (`inc/`, on the include path before the system's):
 
 | Header | What it gives |
 |---|---|
-| `rclcpp/time.hpp`, `rclcpp/rclcpp.hpp` | `rclcpp::Time` (seconds, nanoseconds, from a message stamp, `+ Duration`, `-`, comparison) and `rclcpp::Duration` (`from_seconds`): what the core and its tests use of them. `rclcpp.hpp` is the include of the tests. |
+| `rclcpp/time.hpp`, `rclcpp/rclcpp.hpp` (of `ports/rclcpp_stand_in/`, shared by the ports) | `rclcpp::Time` (seconds, nanoseconds, from a message stamp, `+ Duration`, `-`, comparison) and `rclcpp::Duration` (`from_seconds`): what the core and its tests use of them. `rclcpp.hpp` is the include of the tests. |
 | `tf2/utils.hpp` | `tf2::getYaw` of a quaternion message, with the body of `tf2::impl::getYaw` (`tf2/impl/utils.h`) as it is, and the `LinearMath` types (`tf2::Vector3`, `tf2::Quaternion`) |
 | `tf2/LinearMath/Quaternion.hpp` | the ROS 2 name of `tf2/LinearMath/Quaternion.h` of `third_party/tf2/LinearMath` |
 | `fmt/core.h`, `fmt/format.h` | `fmt::format(format_string, args...)` as `std::vformat`: the replacement fields of the core (`{:.3f}`, `{:.4f}`, `{:f}`, `{}`) mean the same |
