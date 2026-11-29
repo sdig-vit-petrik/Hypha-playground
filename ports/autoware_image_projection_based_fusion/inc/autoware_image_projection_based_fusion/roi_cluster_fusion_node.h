@@ -33,14 +33,10 @@
 #include <string>
 #include <vector>
 
-// The service policy of the objects with a feature of the stack: the clusters, the ROIs and the fused clusters are this one type, and a topic
-// refuses a port that names another policy than the node that made it (the name and the limits are those of the cluster node's own: its
-// qos.h, the shape estimation's and the feature remover's).
-template <>
-struct hypha::QosOf<tier4_perception_msgs::DetectedObjectsWithFeature>
-{
-    static constexpr hypha::Qos value{.name = "cluster_objects", .publishers = 1, .subscribers = 2, .maxDepth = 3};
-};
+// The service policy of the objects with a feature of the stack, as the cluster node declares it (a topic refuses a port that names another
+// policy than the node that made it): the same name and limits, as an option of the ports, since a specialisation for the type is the
+// cluster node's own (autoware_euclidean_cluster/qos.h) and two of them do not meet in one translation unit.
+inline constexpr hypha::Qos kObjectsQos{.name = "cluster_objects", .publishers = 1, .subscribers = 2, .maxDepth = 3};
 
 namespace autoware_image_projection_based_fusion {
 
@@ -79,11 +75,11 @@ class RoiClusterFusionNode final : public hypha::CycleNode
     };
 
     Arrivals<Objects> clusters{
-        *this, "clusters",
+        *this, "clusters", kObjectsQos,
         perStep(hypha::config().required<uint32_t>("max_queue_size", hypha::constraints::range(1, 3)))};
     // a step fuses at most max_queue_size groups (the depth of the policy): one that is ready and over the bound waits for the next step
     Output<Objects> output{
-        *this, "output",
+        *this, "output", kObjectsQos,
         perStep(hypha::config().required<uint32_t>("max_queue_size", hypha::constraints::range(1, 3))),
         maxPayloadDynamic(hypha::config().required<uint64_t>("output_max_bytes", hypha::constraints::range(1, 1 << 30)))};
     hypha::Transforms transforms{
