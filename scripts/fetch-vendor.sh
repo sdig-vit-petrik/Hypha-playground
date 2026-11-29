@@ -45,3 +45,18 @@ fetch point_cloud_msg_wrapper \
 fetch_sparse autoware_universe \
   https://github.com/autowarefoundation/autoware_universe.git 62a5739d4d5a34f27f6aa15702c8ff59fa4d862c \
   "sensing/autoware_pointcloud_preprocessor perception/autoware_euclidean_cluster perception/autoware_shape_estimation perception/autoware_detected_object_feature_remover perception/autoware_multi_object_tracker localization"
+# gnss_poser: the messages of the Autoware stack, the projection of its map (Lanelet2 and the extension of Autoware).
+fetch_sparse autoware_msgs \
+  https://github.com/autowarefoundation/autoware_msgs.git bb8e7bf5d97168663e0e7b357929e4fcdbd3a967 \
+  "autoware_map_msgs autoware_sensing_msgs"
+fetch_sparse autoware_internal_msgs \
+  https://github.com/autowarefoundation/autoware_internal_msgs.git 4144effa727d194554ad78d343683201bbbbc427 \
+  autoware_internal_debug_msgs
+fetch_sparse Lanelet2 \
+  https://github.com/fzi-forschungszentrum-informatik/Lanelet2.git 1d88ad28baa5b6962d80642422c0667ae88bfdae \
+  "lanelet2_core lanelet2_io lanelet2_projection"
+fetch autoware_lanelet2_extension \
+  https://github.com/autowarefoundation/autoware_lanelet2_extension.git b1df9ed04d361562b08b1a0ac33451c2031b8f8c
+fetch_sparse geographic_info \
+  https://github.com/ros-geographic-info/geographic_info.git 6ad4ef3fcdc7cfbb50689a873cb9607758f601a4 \
+  geographic_msgs

@@ -1,0 +1,43 @@
+# The GNSS poser: the parameters of autoware_gnss_poser (config/gnss_poser.param.yaml), with their upstream names and
+# values.
+base_frame = "base_link"
+gnss_base_frame = "gnss_base_link"
+map_frame = "map"
+buff_epoch = 1
+use_gnss_ins_orientation = true
+gnss_pose_pub_method = 0   # 0 instant, 1 average of the last buff_epoch positions, 2 their median
+
+[node]
+name = "gnss_poser"
+
+[log]
+level = "info"
+console = true
+
+# Older than silence_ms after it was sent, a fix is stale and the node reports it. The upstream node had no such limit:
+# 5 s is a choice.
+[ports.inputs.fix]
+topic = "~/fix"
+silence_ms = 5000
+
+# What the map projection loader sends once, latched: it never goes stale.
+[ports.inputs.map_projector_info]
+topic = "/map/map_projector_info"
+silence_ms = 0
+
+# The last orientation of the GNSS/INS is kept, as upstream keeps it.
+[ports.inputs.autoware_orientation]
+topic = "~/autoware_orientation"
+silence_ms = 0
+
+[ports.outputs.gnss_pose]
+topic = "~/gnss_pose"
+
+[ports.outputs.gnss_pose_cov]
+topic = "~/gnss_pose_cov"
+
+[ports.outputs.gnss_fixed]
+topic = "~/gnss_fixed"
+
+[ports.outputs.tf]
+topic = "/tf"
