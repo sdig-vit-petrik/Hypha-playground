@@ -5,6 +5,7 @@
 
 #include <hypha/hypha.h>
 #include <hypha/testing.h>
+#include <hypha/tf/testing.h>
 
 #include "autoware_ekf_localizer/ekf_localizer_node.h"
 
@@ -244,7 +245,7 @@ TEST(EkfLocalizerStep, TheInitialPoseStartsTheFilterAtThatPoseAndEverythingIsSen
 TEST(EkfLocalizerStep, TheInitialPoseOfAnotherFrameIsBroughtIntoThePoseFrameWithTheLatestTransform)
 {
     Rig rig;
-    rig.harness.deliverStatic(rig.node.transforms, {transformOf("map", "odom", 5.0)});
+    hypha::testing::deliverStatic(rig.harness, rig.node.transforms, {transformOf("map", "odom", 5.0)});
     rig.activate(true);
     rig.tick(poseAt(rig.at + kPeriod, "odom", 1.0, 0.0, 0.0, 0.1));
     ASSERT_EQ(rig.poses.size(), 1U);
@@ -253,7 +254,7 @@ TEST(EkfLocalizerStep, TheInitialPoseOfAnotherFrameIsBroughtIntoThePoseFrameWith
 
     // a leading slash of a frame is erased, as upstream's get_transform_from_tf does
     Rig slashed;
-    slashed.harness.deliverStatic(slashed.node.transforms, {transformOf("map", "odom", 5.0)});
+    hypha::testing::deliverStatic(slashed.harness, slashed.node.transforms, {transformOf("map", "odom", 5.0)});
     slashed.activate(true);
     slashed.tick(poseAt(slashed.at + kPeriod, "/odom", 2.0, 0.0, 0.0, 0.1));
     ASSERT_EQ(slashed.poses.size(), 1U);

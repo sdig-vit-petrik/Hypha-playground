@@ -15,7 +15,7 @@
 /// - diagnostics: the merged status of one update, and the time of the last pose and twist, every
 ///   `diagnostics_publish_frequency` and when the status gets worse.
 
-#include <hypha/cycle_transforms.h>
+#include <hypha/tf/transforms.h>
 #include <hypha/hypha.h>
 
 #include <autoware_internal_debug_msgs/Float64Stamped.h>
@@ -54,7 +54,7 @@ class EkfLocalizerNode final : public hypha::CycleNode
     // nobody sends: a node that reads /tf and sends /tf waits for its own report in a lockstep replay, and one that steps rarely cannot
     // drain it (the crop box's UPSTREAM.md).
     hypha::Transforms transforms{
-        *this, hypha::Duration::fromNanos(static_cast<int64_t>(HYPHA_DEFAULT_TF_CACHE_NANOS)),
+        *this, hypha::tf::DEFAULT_CACHE,
         hypha::TransformTopics{.tf = hypha::config().optional<std::string>("tf_topic", std::string("/tf"))}};
 
     Output<geometry_msgs::PoseStamped>                       ekf_pose{*this, "ekf_pose"};

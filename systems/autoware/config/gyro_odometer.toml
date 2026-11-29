@@ -4,7 +4,7 @@ include = ["../../../ports/autoware_gyro_odometer/config/autoware_gyro_odometer.
 
 # No dynamic transform is read: the lookups are static or of one frame (the topic is one that nobody sends: a node that reads and sends /tf
 # waits for its own report in the lockstep).
-tf_topic = "/tf_not_read"
+tf_topic = ""
 
 [ports.inputs.vehicle_twist_with_covariance]
 topic = "/applanix/lvx_client/twist_with_covariance"

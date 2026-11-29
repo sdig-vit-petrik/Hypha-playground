@@ -13,7 +13,7 @@
 /// - tf: the transform of the map to `gnss_base_frame`, as upstream broadcasts it.
 /// - transforms: the transform of the antenna to the base link, looked up at the stamp of the fix.
 
-#include <hypha/cycle_transforms.h>
+#include <hypha/tf/transforms.h>
 #include <hypha/hypha.h>
 
 #include <autoware_internal_debug_msgs/BoolStamped.h>
@@ -40,7 +40,7 @@ class GnssPoserNode final : public hypha::CycleNode
     // nobody sends: a node that reads /tf and sends /tf waits for its own report in a lockstep replay, and one that steps rarely cannot
     // drain it (the crop box's UPSTREAM.md).
     hypha::Transforms transforms{
-        *this, hypha::Duration::fromNanos(static_cast<int64_t>(HYPHA_DEFAULT_TF_CACHE_NANOS)),
+        *this, hypha::tf::DEFAULT_CACHE,
         hypha::TransformTopics{.tf = hypha::config().optional<std::string>("tf_topic", std::string("/tf"))}};
 
     // one of each for each fix of a step (16: a chunk of the bag at 100 Hz is 10, and a burst is more)

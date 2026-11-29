@@ -11,7 +11,7 @@ max_z = 5.0
 
 # Every frame is base_link: no transform is looked up, and the dynamic transforms of the stack (the EKF's, the poser's: 150 a second) are
 # not read, which a node that steps 10 times a second and not at all between the clouds cannot drain (see the port's UPSTREAM.md).
-tf_topic = "/tf_not_read"
+tf_topic = ""
 
 [ports.inputs.input]
 topic = "/sensing/lidar/concatenated/pointcloud"

@@ -3,7 +3,7 @@ include = ["../../../ports/autoware_ekf_localizer/config/autoware_ekf_localizer.
 
 # No dynamic transform is read: the lookups are static or of one frame (the topic is one that nobody sends: a node that reads and sends /tf
 # waits for its own report in the lockstep).
-tf_topic = "/tf_not_read"
+tf_topic = ""
 
 # The GNSS of the bag sends at 100 Hz and the gyro odometer a twist for each IMU sample (100 Hz); the filter runs at 50 Hz. Under the
 # lockstep the bag arrives in chunks of 100 ms, so many of each come in one period of the filter (seen: 12 poses, 4 twists, where the

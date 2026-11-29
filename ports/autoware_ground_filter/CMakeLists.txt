@@ -18,7 +18,8 @@ find_package(GTest REQUIRED)
 
 # The ROS 2 names of the upstream core (sensor_msgs::msg::PointCloud2, geometry_msgs::msg::Point), generated as aliases of
 # the SDK's types.
-hypha_generate_ros2_headers(ground_filter_ros2_headers PACKAGES sensor_msgs std_msgs geometry_msgs)
+include("${CMAKE_CURRENT_SOURCE_DIR}/../ros2_names/ros2_names.cmake")
+ros2_names(ground_filter_ros2_headers PACKAGES sensor_msgs std_msgs geometry_msgs)
 
 # The headers taken from other upstream packages, unchanged but for the one include of the wrapper (UPSTREAM.md).
 add_library(ground_filter_third_party INTERFACE)

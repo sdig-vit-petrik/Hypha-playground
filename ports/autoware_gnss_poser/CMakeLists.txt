@@ -26,31 +26,24 @@ endif()
 # geographic_info (the messages are the files of those, unchanged; msg/ holds the ones this port uses).
 # In directories that the ports share (ports/geographic_msgs/, ports/autoware_map_msgs/, ports/autoware_sensing_msgs/): one build may
 # hold them all (systems/autoware).
-if(NOT TARGET geographic_msgs)
-  hypha_generate_messages(PACKAGE geographic_msgs MSG_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../geographic_msgs/msg")
-endif()
-if(NOT TARGET autoware_map_msgs)
-  hypha_generate_messages(
-    PACKAGE autoware_map_msgs
-    MSG_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../autoware_map_msgs/msg"
-    DEPENDS geographic_msgs)
-endif()
-if(NOT TARGET autoware_sensing_msgs)
-  hypha_generate_messages(
-    PACKAGE autoware_sensing_msgs
-    MSG_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../autoware_sensing_msgs/msg"
-    DEPENDS std_msgs geometry_msgs)
-endif()
+hypha_generate_messages(PACKAGE geographic_msgs MSG_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../geographic_msgs/msg")
+hypha_generate_messages(
+  PACKAGE autoware_map_msgs
+  MSG_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../autoware_map_msgs/msg"
+  DEPENDS geographic_msgs)
+hypha_generate_messages(
+  PACKAGE autoware_sensing_msgs
+  MSG_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../autoware_sensing_msgs/msg"
+  DEPENDS std_msgs geometry_msgs)
 # The package is shared by several ports (ports/autoware_internal_debug_msgs/): one build may hold them all (systems/autoware).
-if(NOT TARGET autoware_internal_debug_msgs)
-  hypha_generate_messages(
-    PACKAGE autoware_internal_debug_msgs
-    MSG_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../autoware_internal_debug_msgs/msg")
-endif()
+hypha_generate_messages(
+  PACKAGE autoware_internal_debug_msgs
+  MSG_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../autoware_internal_debug_msgs/msg")
 
 # The ROS 2 names of the upstream core (sensor_msgs::msg::NavSatFix, geometry_msgs::msg::Point, ...), generated as
 # aliases of the types above and the SDK's.
-hypha_generate_ros2_headers(gnss_poser_ros2_headers PACKAGES
+include("${CMAKE_CURRENT_SOURCE_DIR}/../ros2_names/ros2_names.cmake")
+ros2_names(gnss_poser_ros2_headers PACKAGES
   sensor_msgs std_msgs geometry_msgs geographic_msgs autoware_map_msgs autoware_sensing_msgs autoware_internal_debug_msgs)
 
 # The map projections: the part of Lanelet2 (lanelet2_core, lanelet2_io, lanelet2_projection) and of

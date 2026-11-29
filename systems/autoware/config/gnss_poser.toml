@@ -5,7 +5,7 @@ use_gnss_ins_orientation = true
 
 # No dynamic transform is read: the lookups are static or of one frame (the topic is one that nobody sends: a node that reads and sends /tf
 # waits for its own report in the lockstep).
-tf_topic = "/tf_not_read"
+tf_topic = ""
 
 [ports.inputs.fix]
 topic = "/applanix/lvx_client/gnss/fix"

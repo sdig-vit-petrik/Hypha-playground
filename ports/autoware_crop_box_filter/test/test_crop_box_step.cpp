@@ -3,6 +3,7 @@
 
 #include <hypha/hypha.h>
 #include <hypha/testing.h>
+#include <hypha/tf/testing.h>
 
 #include "autoware_crop_box_filter/crop_box_filter_node.h"
 
@@ -165,7 +166,7 @@ TEST(CropBoxStep, WithoutTheTransformsACloudIsNotCroppedAndWithThemItIsMovedInto
     EXPECT_FALSE(rig.node.transformsReady());
 
     // base_link is at (10, 0, 0) of map
-    rig.harness.deliverStatic(rig.node.transforms, {translation("base_link", "sensor", 5.0, 0.0, 0.0), translation("map", "base_link", 10.0, 0.0, 0.0)});
+    hypha::testing::deliverStatic(rig.harness, rig.node.transforms, {translation("base_link", "sensor", 5.0, 0.0, 0.0), translation("map", "base_link", 10.0, 0.0, 0.0)});
     const auto sent = rig.send(cloud, kStart + 100 * kMilli);
     ASSERT_EQ(sent.size(), 1U);
     EXPECT_TRUE(rig.node.transformsReady());

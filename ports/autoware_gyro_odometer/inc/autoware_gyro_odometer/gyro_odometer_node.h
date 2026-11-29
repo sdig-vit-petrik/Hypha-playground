@@ -12,7 +12,7 @@
 /// - transforms: the transform of the IMU frame is looked up in each step that has an IMU sample.
 
 #include <hypha/cycle_timer.h>
-#include <hypha/cycle_transforms.h>
+#include <hypha/tf/transforms.h>
 #include <hypha/diagnostic_updater.h>
 #include <hypha/hypha.h>
 
@@ -38,7 +38,7 @@ class GyroOdometerNode final : public hypha::CycleNode
     // nobody sends: a node that reads /tf and sends /tf waits for its own report in a lockstep replay, and one that steps rarely cannot
     // drain it (the crop box's UPSTREAM.md).
     hypha::Transforms transforms{
-        *this, hypha::Duration::fromNanos(static_cast<int64_t>(HYPHA_DEFAULT_TF_CACHE_NANOS)),
+        *this, hypha::tf::DEFAULT_CACHE,
         hypha::TransformTopics{.tf = hypha::config().optional<std::string>("tf_topic", std::string("/tf"))}};
 
     // a sample of the twist or of the imu may each give a fused twist: 16 and 16 of a step

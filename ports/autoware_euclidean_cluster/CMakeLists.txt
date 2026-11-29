@@ -19,28 +19,23 @@ find_package(GTest REQUIRED)
 # The messages of the stack that the clusters are sent in, from autoware_msgs and tier4_autoware_msgs (the files as they are), in
 # directories that the ports share (ports/autoware_perception_msgs/, ports/tier4_perception_msgs/): one build may hold them all
 # (systems/autoware).
-if(NOT TARGET autoware_perception_msgs)
-  hypha_generate_messages(
-    PACKAGE autoware_perception_msgs
-    MSG_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../autoware_perception_msgs/msg"
-    DEPENDS std_msgs geometry_msgs)
-endif()
-if(NOT TARGET tier4_perception_msgs)
-  hypha_generate_messages(
-    PACKAGE tier4_perception_msgs
-    MSG_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../tier4_perception_msgs/msg"
-    DEPENDS std_msgs sensor_msgs autoware_perception_msgs)
-endif()
+hypha_generate_messages(
+  PACKAGE autoware_perception_msgs
+  MSG_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../autoware_perception_msgs/msg"
+  DEPENDS std_msgs geometry_msgs)
+hypha_generate_messages(
+  PACKAGE tier4_perception_msgs
+  MSG_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../tier4_perception_msgs/msg"
+  DEPENDS std_msgs sensor_msgs autoware_perception_msgs)
 
 # The ROS 2 names of the upstream core (sensor_msgs::msg::PointCloud2, tier4_perception_msgs::msg::DetectedObjectsWithFeature,
 # ...), generated as aliases of the SDK's and these types.
 # The package is shared by several ports (ports/autoware_internal_debug_msgs/): one build may hold them all (systems/autoware).
-if(NOT TARGET autoware_internal_debug_msgs)
-  hypha_generate_messages(
-    PACKAGE autoware_internal_debug_msgs
-    MSG_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../autoware_internal_debug_msgs/msg")
-endif()
-hypha_generate_ros2_headers(cluster_ros2_headers PACKAGES
+hypha_generate_messages(
+  PACKAGE autoware_internal_debug_msgs
+  MSG_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../autoware_internal_debug_msgs/msg")
+include("${CMAKE_CURRENT_SOURCE_DIR}/../ros2_names/ros2_names.cmake")
+ros2_names(cluster_ros2_headers PACKAGES
   std_msgs geometry_msgs sensor_msgs autoware_perception_msgs tier4_perception_msgs autoware_internal_debug_msgs)
 
 # The core: the two clusterings and the conversions of their clusters to the message.

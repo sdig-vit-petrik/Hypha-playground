@@ -14,16 +14,13 @@ find_package(yaml-cpp REQUIRED)
 find_package(GTest REQUIRED)
 
 # The message, from directories that the ports share (one build may hold them all: systems/autoware).
-if(NOT TARGET geographic_msgs)
-  hypha_generate_messages(PACKAGE geographic_msgs MSG_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../geographic_msgs/msg")
-endif()
-if(NOT TARGET autoware_map_msgs)
-  hypha_generate_messages(
-    PACKAGE autoware_map_msgs
-    MSG_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../autoware_map_msgs/msg"
-    DEPENDS geographic_msgs)
-endif()
-hypha_generate_ros2_headers(loader_ros2_headers PACKAGES geographic_msgs autoware_map_msgs)
+hypha_generate_messages(PACKAGE geographic_msgs MSG_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../geographic_msgs/msg")
+hypha_generate_messages(
+  PACKAGE autoware_map_msgs
+  MSG_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../autoware_map_msgs/msg"
+  DEPENDS geographic_msgs)
+include("${CMAKE_CURRENT_SOURCE_DIR}/../ros2_names/ros2_names.cmake")
+ros2_names(loader_ros2_headers PACKAGES geographic_msgs autoware_map_msgs)
 
 # The core: the projection of a map_projector_info.yaml.
 add_library(loader_core STATIC src/map_projection_loader.cpp)
