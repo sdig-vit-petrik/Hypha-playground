@@ -1,0 +1,27 @@
+# The rectify node of image_proc (image_pipeline): its parameter, with the upstream name and default.
+# 1 is OpenCV's linear interpolation.
+interpolation = 1
+# The depth of the image queue, 1 to 2: the depth of the service policy of the images (hypha::imageQos).
+max_queue_size = 2
+# The largest rectified image, in bytes: the bound of the output's shared memory (added to the upstream
+# parameters; the ROS node had no bound). 2 MB holds 720 x 465 x 3 (1 MB) with room.
+image_max_bytes = 2000000
+
+[node]
+name = "image_proc_rectify"
+
+[log]
+level = "info"
+console = true
+
+[ports.inputs.image]
+topic = "~/image"
+silence_ms = 1000
+
+# the calibration of a camera is sent with each frame, but does not change with it: no limit of silence
+[ports.inputs.camera_info]
+topic = "~/camera_info"
+silence_ms = 0
+
+[ports.outputs.image_rect]
+topic = "~/image_rect"

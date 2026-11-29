@@ -74,6 +74,10 @@ fetch_sparse unique_identifier_msgs \
 fetch_sparse image_pipeline \
   https://github.com/ros-perception/image_pipeline.git 6c3df3099bc7b1ec92215719215c8eefd0d3aa69 \
   image_proc
+# image_proc's rectification is image_geometry's pinhole camera model (vision_opencv, jazzy).
+fetch_sparse vision_opencv \
+  https://github.com/ros-perception/vision_opencv.git 49ed4e5e5104f9d53cddec68c87e8f5c8983a361 \
+  image_geometry
 # Localization of the Isuzu bags: the Applanix driver (its conversion of the GSOF INS solution).
 fetch applanix \
   https://github.com/autowarefoundation/applanix.git 6689c1ba2796b2c6cc77a6e9c5dd1c1507d8f862
