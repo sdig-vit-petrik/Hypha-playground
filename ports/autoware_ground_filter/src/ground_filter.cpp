@@ -753,6 +753,21 @@ void GroundFilter::classifyPointCloud(
 std::expected<sensor_msgs::msg::PointCloud2, std::string> GroundFilter::filter(
   const PointCloud2ConstPtr & in_cloud)
 {
+  // hypha port: the points are written by the overload below, into the message's bytes (edit 11).
+  sensor_msgs::msg::PointCloud2 output;
+  output.data.resize(in_cloud->data.size());
+  if (auto written = filter(in_cloud, output, std::as_writable_bytes(std::span(output.data))); !written) {
+    return std::unexpected(written.error());
+  }
+  output.data.resize(output.row_step);
+  return output;
+}
+
+// hypha port: the body of filter() above, which writes the points into `data` (edit 11).
+std::expected<void, std::string> GroundFilter::filter(
+  const PointCloud2ConstPtr & in_cloud, sensor_msgs::msg::PointCloud2 & output,
+  std::span<std::byte> data)
+{
   // Sanity checks
   if (
     !is_data_layout_compatible_with_point_xyzircaedt(*in_cloud) &&
@@ -777,11 +792,13 @@ std::expected<sensor_msgs::msg::PointCloud2, std::string> GroundFilter::filter(
   process(in_cloud, no_ground_indices);
 
   // Package output memory
-  sensor_msgs::msg::PointCloud2 output;
+  // hypha port: the output is the caller's, its points go into data (edit 11).
   output.height = 1;
   output.width = no_ground_indices.indices.size();
   output.row_step = output.width * in_cloud->point_step;
-  output.data.resize(output.row_step);
+  if (data.size() < output.row_step) {
+    return std::unexpected(std::string("The output buffer is smaller than the filtered cloud."));
+  }
   output.fields = in_cloud->fields;
   output.is_dense = true;
   output.is_bigendian = in_cloud->is_bigendian;
@@ -789,13 +806,15 @@ std::expected<sensor_msgs::msg::PointCloud2, std::string> GroundFilter::filter(
   output.header = in_cloud->header;
 
   // Extract bytes
-  extractObjectPoints(in_cloud, no_ground_indices, output);
+  // hypha port: into data (edit 11).
+  extractObjectPoints(in_cloud, no_ground_indices, data);
 
   // hypha port: the cloud is a view of the step's input; the member that process() set must not keep it past the step
   // (UPSTREAM.md, edit 10)
   in_cloud_.reset();
 
-  return output;
+  // hypha port: the output is the caller's (edit 11).
+  return {};
 }
 
 /**
@@ -805,9 +824,10 @@ std::expected<sensor_msgs::msg::PointCloud2, std::string> GroundFilter::filter(
  * @param in_indices Indices of points classified as obstacles.
  * @param out_object_cloud Output point cloud message containing only obstacle points.
  */
+// hypha port: into the output's bytes (edit 11).
 void GroundFilter::extractObjectPoints(
   const PointCloud2ConstPtr & in_cloud_ptr, const pcl::PointIndices & in_indices,
-  sensor_msgs::msg::PointCloud2 & out_object_cloud) const
+  std::span<std::byte> out_object_cloud) const
 {
   std::unique_ptr<ScopedTimeTrack> st_ptr;
   if (time_keeper_) {
@@ -816,8 +836,9 @@ void GroundFilter::extractObjectPoints(
 
   size_t output_data_size = 0;
   for (const auto & idx : in_indices.indices) {
+    // hypha port: into the output's bytes (edit 11).
     std::memcpy(
-      &out_object_cloud.data[output_data_size], &in_cloud_ptr->data[idx],
+      &out_object_cloud[output_data_size], &in_cloud_ptr->data[idx],
       in_cloud_ptr->point_step * sizeof(uint8_t));
     output_data_size += in_cloud_ptr->point_step;
   }

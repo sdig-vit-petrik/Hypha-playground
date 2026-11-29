@@ -174,3 +174,21 @@ TEST(CropBoxStep, WithoutTheTransformsACloudIsNotCroppedAndWithThemItIsMovedInto
     EXPECT_EQ(pointsOf(sent[0]), (Points{{10.5F, 0.0F, 0.0F}}));
     EXPECT_EQ(sent[0].header.frame_id, "map");
 }
+
+TEST(CropBoxStep, TheLoanSendsTheBytesOfTheCoresMessage)
+{
+    Rig rig(CROP_BOX_FRAMES_CONFIG);
+    hypha::testing::deliverStatic(rig.harness, rig.node.transforms, {translation("base_link", "sensor", 5.0, 0.0, 0.0), translation("map", "base_link", 10.0, 0.0, 0.0)});
+    const PointCloud2 cloud = makeCloud({{-4.5F, 0.0F, 0.0F}, {0.0F, 0.0F, 0.0F}, {-4.9F, 0.2F, -0.1F}}, "sensor");
+    const auto sent = rig.send(cloud, kStart);
+    ASSERT_EQ(sent.size(), 1U);
+    // the message path of the core, with the transforms the step found
+    const PointCloud2 expected = autoware::crop_box_filter::CropBoxFilter(rig.node.config()).filter(cloud).pointcloud;
+    EXPECT_EQ(sent[0].data, expected.data);
+    EXPECT_EQ(sent[0].width, expected.width);
+    EXPECT_EQ(sent[0].row_step, expected.row_step);
+    EXPECT_EQ(sent[0].point_step, expected.point_step);
+    EXPECT_EQ(sent[0].fields.size(), expected.fields.size());
+    EXPECT_EQ(sent[0].header.frame_id, expected.header.frame_id);
+    EXPECT_EQ(sent[0].width, 2U);
+}

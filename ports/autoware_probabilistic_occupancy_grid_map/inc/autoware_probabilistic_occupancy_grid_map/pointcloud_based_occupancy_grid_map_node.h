@@ -82,9 +82,10 @@ class PointcloudBasedOccupancyGridMapNode final : public hypha::CycleNode
     void onPointcloudWithObstacleAndRaw(const hypha::CycleTime& time);
     /// The transform of a cloud into `target_frame` at its stamp (utils::transformPointcloudAsync).
     bool transformPointcloud(HostPointCloud2 & cloud, const std::string & target_frame);
-    OccupancyGrid occupancyGridMapToMsg(
+    /// OccupancyGridMapToMsgPtr and the publish: the cells are written into a loan of the output.
+    void sendOccupancyGrid(
         const std::string& frame_id, const hypha_msgs::RosTime& stamp, float robot_pose_z,
-        const nav2_costmap_2d::Costmap2D& grid) const;
+        const nav2_costmap_2d::Costmap2D& grid);
     void checkProcessingTime(double processing_time_ms, const hypha::CycleTime& time);
     void statusDiagnostics(hypha::DiagnosticStatusWrapper& status);
 

@@ -25,7 +25,10 @@
 // holds a cloud, instantiated for the message and for the view (crop_box_filter.cpp).
 #include <hypha/view.h>
 
+// hypha port: std::byte and std::span, for the output written into a loan (edit 4).
+#include <cstddef>
 #include <optional>
+#include <span>
 #include <string>
 
 using PointCloud2 = sensor_msgs::msg::PointCloud2;
@@ -76,6 +79,14 @@ public:
   // hypha port: a template over PointCloud2 and hypha::View<PointCloud2>.
   template <typename Cloud>
   CropBoxFilterResult filter(const Cloud & cloud) const;
+
+  // hypha port: the same into `data`, a loan's bytes, at least as many as the input's: `output` takes the other fields;
+  // returns the count of the points with a NaN (edit 4).
+  template <typename Cloud>
+  int filter(const Cloud & cloud, PointCloud2 & output, std::span<std::byte> data) const;
+
+  // hypha port: the frame of the output, which a loan is made with; none is the input's frame (edit 4).
+  const std::optional<std::string> & output_frame_id() const { return output_frame_id_; }
 
 private:
   CropBoxFilterConfig config_;
