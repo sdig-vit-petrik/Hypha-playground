@@ -7,12 +7,11 @@
 
 #include <livox_ros_driver2/CustomMsg.h>
 #include <sensor_msgs/Imu.h>
-#include <sensor_msgs/PointCloud2.h>
 
 namespace livox_hap::policies {
 
-// A frame of the HAP is 45,000 points at 10 Hz: 1.2 MB as a cloud, 0.9 MB as a custom message.
-// The pool of the publisher holds a queue of this depth for every subscriber the policy admits;
+// A frame of the HAP is 45,000 points at 10 Hz: 0.9 MB as a custom message (as a cloud, 1.2 MB, on the SDK's
+// cloudQos). The pool of the publisher holds a queue of this depth for every subscriber the policy admits;
 // the largest frame is named by the publisher: `max_points_per_frame` in the parameter file.
 inline constexpr hypha::Qos cloud{
     .name = "livox_cloud", .publishers = 1, .subscribers = 2, .maxDepth = 3
@@ -24,12 +23,6 @@ inline constexpr hypha::Qos imu{
 };
 
 }  // namespace livox_hap::policies
-
-template <>
-struct hypha::QosOf<sensor_msgs::PointCloud2>
-{
-    static constexpr hypha::Qos value = livox_hap::policies::cloud;
-};
 
 template <>
 struct hypha::QosOf<livox_ros_driver2::CustomMsg>

@@ -90,8 +90,6 @@ The iterator includes `<sensor_msgs/msg/point_cloud2.hpp>`, which the port gener
 
 ## Files the port writes (not upstream)
 
-- `inc/autoware_voxel_downsample/qos.h`: the service policy of the clouds, sized as hesai's cloud policy
-  (publishers 1, subscribers 2, maxDepth 3); `QosOf<sensor_msgs::PointCloud2>`.
 - `inc/autoware_voxel_downsample/voxel_grid_downsample_node.h`, `src/voxel_grid_downsample_node.cpp`:
   the triggered cycle node (the upstream node's parameters, `input` and `output` ports, the callback
   body `inputCallback`, the error path).
