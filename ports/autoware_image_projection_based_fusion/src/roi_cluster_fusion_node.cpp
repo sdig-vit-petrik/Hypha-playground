@@ -145,17 +145,20 @@ void RoiClusterFusionNode::step(const hypha::CycleTime& time)
     }
 
     // a group that finds the queue full is fused with what has come: the ROIs of its cameras are late, and the clusters must go on
+    size_t budget = this->max_groups_;   // the outputs of a step
     while (this->groups_.size() > this->max_groups_) {
         HYPHA_LOG_WARN_THROTTLE(5.0, "{} groups of clusters wait for ROIs: the oldest is fused without the ROIs that are missing", this->groups_.size());
         this->ready(this->groups_.front(), now);   // the cameras that have joined it
         this->fuse(this->groups_.front());
         this->groups_.pop_front();
+        --budget;
     }
 
     // the oldest group first: a group is fused, in the order its clusters arrived, when it is ready
-    while (!this->groups_.empty() && this->ready(this->groups_.front(), now)) {
+    while (budget > 0 && !this->groups_.empty() && this->ready(this->groups_.front(), now)) {
         this->fuse(this->groups_.front());
         this->groups_.pop_front();
+        --budget;
     }
 
     // a ROI message that no group waiting can still match is forgotten: older than the oldest group's window

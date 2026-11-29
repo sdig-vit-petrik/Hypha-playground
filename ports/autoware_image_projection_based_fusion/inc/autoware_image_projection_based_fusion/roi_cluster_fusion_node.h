@@ -17,6 +17,7 @@
 /// past the window), or when it has waited `msg3d_timeout_sec` from its arrival (UPSTREAM.md, edit 2).
 
 #include <hypha/hypha.h>
+#include <hypha/qos.h>
 #include <hypha/tf/transforms.h>
 
 #include "autoware/image_projection_based_fusion/camera_projection.hpp"
@@ -31,6 +32,15 @@
 #include <optional>
 #include <string>
 #include <vector>
+
+// The service policy of the objects with a feature of the stack: the clusters, the ROIs and the fused clusters are this one type, and a topic
+// refuses a port that names another policy than the node that made it (the name and the limits are those of the cluster node's own: its
+// qos.h, the shape estimation's and the feature remover's).
+template <>
+struct hypha::QosOf<tier4_perception_msgs::DetectedObjectsWithFeature>
+{
+    static constexpr hypha::Qos value{.name = "cluster_objects", .publishers = 1, .subscribers = 2, .maxDepth = 3};
+};
 
 namespace autoware_image_projection_based_fusion {
 
@@ -71,10 +81,10 @@ class RoiClusterFusionNode final : public hypha::CycleNode
     Arrivals<Objects> clusters{
         *this, "clusters",
         perStep(hypha::config().required<uint32_t>("max_queue_size", hypha::constraints::range(1, 3)))};
-    // a step fuses the groups that are ready, at most the groups that wait (max_queue_size) and the ones that arrived (max_queue_size)
+    // a step fuses at most max_queue_size groups (the depth of the policy): one that is ready and over the bound waits for the next step
     Output<Objects> output{
         *this, "output",
-        perStep(2 * hypha::config().required<uint32_t>("max_queue_size", hypha::constraints::range(1, 3))),
+        perStep(hypha::config().required<uint32_t>("max_queue_size", hypha::constraints::range(1, 3))),
         maxPayloadDynamic(hypha::config().required<uint64_t>("output_max_bytes", hypha::constraints::range(1, 1 << 30)))};
     hypha::Transforms transforms{
         *this, hypha::tf::DEFAULT_CACHE,
