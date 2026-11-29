@@ -15,7 +15,8 @@ find_package(GTest REQUIRED)
 
 # The ROS 2 names of the upstream core (sensor_msgs::msg::PointCloud2, <sensor_msgs/msg/...hpp>),
 # generated as aliases of the SDK's sensor_msgs types.
-hypha_generate_ros2_headers(voxel_ros2_headers PACKAGES sensor_msgs std_msgs)
+include("${CMAKE_CURRENT_SOURCE_DIR}/../ros2_names/ros2_names.cmake")
+ros2_names(voxel_ros2_headers PACKAGES sensor_msgs std_msgs)
 
 # The filter. The ROS 2 PointCloud2 iterator comes from the SDK (sensor_msgs/point_cloud2_iterator.hpp).
 add_library(voxel_grid_downsample_filter STATIC

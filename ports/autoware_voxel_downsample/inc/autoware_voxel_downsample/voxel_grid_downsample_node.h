@@ -13,7 +13,6 @@
 
 #include <sensor_msgs/PointCloud2.h>
 
-#include "autoware_voxel_downsample/qos.h"
 #include "voxel_grid_downsample_filter/voxel_grid_downsample_filter.hpp"
 
 #include <memory>

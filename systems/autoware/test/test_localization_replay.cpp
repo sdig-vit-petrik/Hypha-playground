@@ -12,6 +12,8 @@
 #include "autoware_system/isuzu_initializer.h"
 #include "replay_support.h"
 
+#include <hypha/tf/testing.h>
+
 #include <autoware/geography_utils/projection.hpp>
 
 #include <Eigen/Geometry>
@@ -112,7 +114,7 @@ void pose(Chain& chain)
     hypha::Node                        session("autoware_replay_poser", autoware_test::config("gnss_poser.toml"));
     autoware_gnss_poser::GnssPoserNode node;
     StepHarness                        harness(node);
-    harness.deliverStatic(node.transforms, chain.statics);
+    hypha::testing::deliverStatic(harness, node.transforms, chain.statics);
     harness.deliver(node.map_projector_info, chain.info, Time::fromNanos(chain.fixes.front().first.nanos() - 10 * kMilli));
     size_t next_orientation = 0;
     for (const auto& [at, fix] : chain.fixes) {
@@ -149,7 +151,7 @@ void fuse(Chain& chain)
     hypha::Node                              session("autoware_replay_gyro", autoware_test::config("gyro_odometer.toml"));
     autoware_gyro_odometer::GyroOdometerNode node;
     StepHarness                              harness(node);
-    harness.deliverStatic(node.transforms, chain.statics);
+    hypha::testing::deliverStatic(harness, node.transforms, chain.statics);
     McapReplay reader(autoware_test::kFixture, hypha::Hz(100.0));
     size_t     next_twist = 0;
     for (const auto& item : reader.read<sensor_msgs::Imu>("/sensing/imu/imu_data")) {

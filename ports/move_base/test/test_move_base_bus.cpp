@@ -5,7 +5,8 @@
 // /move_base/status and the plan. The loop is closed over the bus, in real time at 20 Hz.
 
 #include <hypha/hypha.h>
-#include <hypha/transform_buffer.h>
+#include <hypha/tf/broadcaster.h>
+#include <hypha/tf/transform_buffer.h>
 
 #include "move_base/move_base_node.h"
 #include "parameter_file.h"

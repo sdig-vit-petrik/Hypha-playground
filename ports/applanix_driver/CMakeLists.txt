@@ -24,13 +24,12 @@ hypha_generate_messages(
   MSG_DIR "${CMAKE_CURRENT_SOURCE_DIR}/msg/applanix_msgs"
   SRV_DIR "${CMAKE_CURRENT_SOURCE_DIR}/srv/applanix_msgs"
   DEPENDS std_msgs)
-if(NOT TARGET autoware_sensing_msgs)
-  hypha_generate_messages(
-    PACKAGE autoware_sensing_msgs
-    MSG_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../autoware_sensing_msgs/msg"
-    DEPENDS std_msgs geometry_msgs)
-endif()
-hypha_generate_ros2_headers(applanix_ros2_headers PACKAGES
+hypha_generate_messages(
+  PACKAGE autoware_sensing_msgs
+  MSG_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../autoware_sensing_msgs/msg"
+  DEPENDS std_msgs geometry_msgs)
+include("${CMAKE_CURRENT_SOURCE_DIR}/../ros2_names/ros2_names.cmake")
+ros2_names(applanix_ros2_headers PACKAGES
   std_msgs geometry_msgs sensor_msgs nav_msgs std_srvs applanix_msgs autoware_sensing_msgs)
 
 # The core: the GSOF types, the parsers of the stream, the status, and the conversions.

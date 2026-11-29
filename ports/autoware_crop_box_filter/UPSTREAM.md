@@ -72,4 +72,4 @@ runs the node under rclcpp with a TF broadcaster): they are the ROS node. `launc
 `tf_topic` (default `/tf`) is the topic the node's transform input reads, `/tf_static` stays. A node that steps on a cloud has to take in everything that
 was sent on `/tf` since its last step, and a lockstep run stops it (`replay not faithful`, exit 70) when more than 32 samples are pending: with clouds
 10 times a second and the EKF and the GNSS poser sending 150 transforms a second there are fifteen, and with a pause of the clouds there are hundreds.
-`systems/autoware` has every frame the same and sets a topic that nobody sends.
+`systems/autoware` has every frame the same and sets `tf_topic = ""`: the node reads `/tf_static` only.

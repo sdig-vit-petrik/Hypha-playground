@@ -12,7 +12,7 @@
 ///   on without when they did not come). A cloud that arrives while one is missing is not cropped: it would be in
 ///   the wrong frame. It is logged as an error, as upstream's missing transform was.
 
-#include <hypha/cycle_transforms.h>
+#include <hypha/tf/transforms.h>
 #include <hypha/hypha.h>
 
 #include <geometry_msgs/PolygonStamped.h>
@@ -44,10 +44,10 @@ class CropBoxFilterNode final : public hypha::CycleNode
             "cloud_max_bytes", hypha::constraints::range(1, 1 << 30)))};
     Output<geometry_msgs::PolygonStamped> crop_box_polygon{*this, "crop_box_polygon", optionalTopic, perStep(hypha::config().required<uint32_t>("max_queue_size", hypha::constraints::range(1, 3)))};
     // The dynamic transforms come from `tf_topic` (default /tf): a node that steps on sparse clouds has to drain the topic at each
-    // step (a lockstep run stops it when more than 32 samples are pending), so a system whose frames are static, or the same, names
-    // a topic that nobody sends (UPSTREAM.md).
+    // step (a lockstep run stops it when more than 32 samples are pending), so a system whose frames are static, or the same, sets
+    // `tf_topic = ""`, which reads /tf_static only (UPSTREAM.md).
     hypha::Transforms                     transforms{
-        *this, hypha::Duration::fromNanos(static_cast<int64_t>(HYPHA_DEFAULT_TF_CACHE_NANOS)),
+        *this, hypha::tf::DEFAULT_CACHE,
         hypha::TransformTopics{.tf = hypha::config().optional<std::string>("tf_topic", std::string("/tf"))}};
 
     /// Reads the parameters. @throws hypha::ConfigError for a value that is out of range or missing.

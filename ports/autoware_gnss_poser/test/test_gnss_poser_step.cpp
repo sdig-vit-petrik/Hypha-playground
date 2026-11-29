@@ -6,6 +6,7 @@
 
 #include <hypha/hypha.h>
 #include <hypha/testing.h>
+#include <hypha/tf/testing.h>
 
 #include "autoware_gnss_poser/gnss_poser_node.h"
 
@@ -408,7 +409,7 @@ TEST(GnssPoserStep, TheAntennaTransformIsComposedAndTheTransformOfTheBaseIsBroad
 {
     Rig rig;
     // the base link is 2 m ahead of the antenna in the frame of the antenna
-    rig.harness.deliverStatic(rig.node.transforms, {transformOf("gnss", "base_link", 2.0, 0.0)});
+    hypha::testing::deliverStatic(rig.harness, rig.node.transforms, {transformOf("gnss", "base_link", 2.0, 0.0)});
     const auto info = mgrsInfo();
     rig.projector(info);
     rig.orient(orientation(M_PI / 2.0, 0.01));   // the antenna looks north
@@ -456,7 +457,7 @@ TEST(GnssPoserStep, ATransformThatChangesIsLookedUpAtTheStampOfEachFix)
     rig.projector(info);
     rig.orient(orientation(0.0, 0.01));
     // a lever arm that grows from 1 m at 20 s to 3 m at 22 s
-    rig.harness.deliver(rig.node.transforms, {transformOf("gnss", "base_link", 1.0, 0.0, 20.0),
+    hypha::testing::deliver(rig.harness, rig.node.transforms, {transformOf("gnss", "base_link", 1.0, 0.0, 20.0),
                                                transformOf("gnss", "base_link", 3.0, 0.0, 22.0)});
     const auto at20 = referenceFix(20.0), at21 = referenceFix(21.0);
     rig.send(at20);

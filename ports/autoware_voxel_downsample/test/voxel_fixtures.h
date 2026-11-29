@@ -4,7 +4,6 @@
 // return_type UINT8, channel UINT16; a point of 16 bytes) and the core run directly, to compare
 // with what the node sends.
 
-#include "autoware_voxel_downsample/qos.h"
 #include "voxel_grid_downsample_filter/voxel_grid_downsample_filter.hpp"
 
 #include <sensor_msgs/point_cloud2_iterator.hpp>

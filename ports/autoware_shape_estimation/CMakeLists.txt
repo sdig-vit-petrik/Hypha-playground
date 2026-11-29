@@ -18,24 +18,19 @@ find_package(OpenCV REQUIRED COMPONENTS core imgproc)
 find_package(GTest REQUIRED)
 
 # The messages the objects are sent in, from directories that the ports share (one build may hold them all: systems/autoware).
-if(NOT TARGET autoware_perception_msgs)
-  hypha_generate_messages(
-    PACKAGE autoware_perception_msgs
-    MSG_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../autoware_perception_msgs/msg"
-    DEPENDS std_msgs geometry_msgs)
-endif()
-if(NOT TARGET tier4_perception_msgs)
-  hypha_generate_messages(
-    PACKAGE tier4_perception_msgs
-    MSG_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../tier4_perception_msgs/msg"
-    DEPENDS std_msgs sensor_msgs autoware_perception_msgs)
-endif()
-if(NOT TARGET autoware_internal_debug_msgs)
-  hypha_generate_messages(
-    PACKAGE autoware_internal_debug_msgs
-    MSG_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../autoware_internal_debug_msgs/msg")
-endif()
-hypha_generate_ros2_headers(shape_ros2_headers PACKAGES
+hypha_generate_messages(
+  PACKAGE autoware_perception_msgs
+  MSG_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../autoware_perception_msgs/msg"
+  DEPENDS std_msgs geometry_msgs)
+hypha_generate_messages(
+  PACKAGE tier4_perception_msgs
+  MSG_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../tier4_perception_msgs/msg"
+  DEPENDS std_msgs sensor_msgs autoware_perception_msgs)
+hypha_generate_messages(
+  PACKAGE autoware_internal_debug_msgs
+  MSG_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../autoware_internal_debug_msgs/msg")
+include("${CMAKE_CURRENT_SOURCE_DIR}/../ros2_names/ros2_names.cmake")
+ros2_names(shape_ros2_headers PACKAGES
   std_msgs geometry_msgs sensor_msgs autoware_perception_msgs tier4_perception_msgs autoware_internal_debug_msgs)
 
 # The core: the models, the correctors and the filters, and the estimator that chooses them by the label.

@@ -7,7 +7,6 @@
 
 #include <hypha/hypha.h>
 
-#include "autoware_voxel_downsample/qos.h"
 #include "voxel_fixtures.h"
 
 #include <algorithm>

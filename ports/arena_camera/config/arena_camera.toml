@@ -11,8 +11,8 @@ gain_auto = true
 
 # The largest image in bytes of pixels, that is width x height x bytes a pixel of the format the
 # camera sends: 5013504 for 5 MP (2448 x 2048) as mono8, three times that as rgb8. The image
-# topic reserves memory for it: (subscribers + 3) x (depth + 2) + 3 images, 23 (policy
-# arena_image). The node stops with an error when the camera sends a larger one.
+# topic reserves memory for it: (subscribers + 3) x (depth + 2) + 3 images, 23 (the SDK's
+# imageQos). The node stops with an error when the camera sends a larger one.
 image_max_bytes = 5013504
 
 # Settings that are not set here are the camera's own:

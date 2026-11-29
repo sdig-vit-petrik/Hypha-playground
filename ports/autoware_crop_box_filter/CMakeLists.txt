@@ -15,7 +15,8 @@ find_package(GTest REQUIRED)
 
 # The ROS 2 names of the upstream core (sensor_msgs::msg::PointCloud2, geometry_msgs::msg::TransformStamped,
 # builtin_interfaces::msg::Time), generated as aliases of the SDK's types.
-hypha_generate_ros2_headers(crop_box_ros2_headers PACKAGES sensor_msgs std_msgs geometry_msgs)
+include("${CMAKE_CURRENT_SOURCE_DIR}/../ros2_names/ros2_names.cmake")
+ros2_names(crop_box_ros2_headers PACKAGES sensor_msgs std_msgs geometry_msgs)
 
 # The filter. The ROS 2 PointCloud2 iterator comes from the SDK (sensor_msgs/point_cloud2_iterator.hpp).
 add_library(crop_box_filter_core STATIC src/crop_box_filter.cpp)

@@ -3,6 +3,7 @@
 
 #include <hypha/hypha.h>
 #include <hypha/testing.h>
+#include <hypha/tf/testing.h>
 
 #include "autoware_gyro_odometer/gyro_odometer_node.h"
 
@@ -94,7 +95,7 @@ struct Rig
 TEST(GyroOdometerStep, ATwistAndAnImuInTheOutputFrameAreFused)
 {
     Rig rig;
-    rig.harness.deliverStatic(rig.node.transforms, {rotation("imu_link", "base_link", 0.0)});
+    hypha::testing::deliverStatic(rig.harness, rig.node.transforms, {rotation("imu_link", "base_link", 0.0)});
     rig.deliverTwice(2.0, "imu_link", 0.0, 0.0, 0.3);
     EXPECT_TRUE(rig.node.imuTransformed());
 
@@ -114,7 +115,7 @@ TEST(GyroOdometerStep, ATwistAndAnImuInTheOutputFrameAreFused)
 TEST(GyroOdometerStep, AStandingVehicleHasNoAngularVelocityInTheCompensatedTwist)
 {
     Rig rig;
-    rig.harness.deliverStatic(rig.node.transforms, {rotation("imu_link", "base_link", 0.0)});
+    hypha::testing::deliverStatic(rig.harness, rig.node.transforms, {rotation("imu_link", "base_link", 0.0)});
     rig.deliverTwice(0.0, "imu_link", 0.0, 0.0, 0.005);
 
     const auto compensated = rig.harness.sent(rig.node.twist);
@@ -152,7 +153,7 @@ TEST(GyroOdometerStep, TheImuIsRotatedByTheTransformAsUpstreamAppliesIt)
 {
     Rig rig;
     // upstream looks the transform up as (imu frame, output frame) and rotates the angular velocity by it
-    rig.harness.deliverStatic(rig.node.transforms, {rotation("imu_link", "base_link", M_PI / 2.0)});
+    hypha::testing::deliverStatic(rig.harness, rig.node.transforms, {rotation("imu_link", "base_link", M_PI / 2.0)});
     rig.deliverTwice(1.0, "imu_link", 1.0, 0.0, 0.0);
     const auto raw = rig.harness.sent(rig.node.twist_raw);
     ASSERT_EQ(raw.size(), 1U);

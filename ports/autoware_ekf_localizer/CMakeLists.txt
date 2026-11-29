@@ -15,15 +15,14 @@ find_package(GTest REQUIRED)
 
 # The message of the stack that the node sends, from autoware_internal_msgs (the file as it is, but for its time).
 # The package is shared by several ports (ports/autoware_internal_debug_msgs/): one build may hold them all (systems/autoware).
-if(NOT TARGET autoware_internal_debug_msgs)
-  hypha_generate_messages(
-    PACKAGE autoware_internal_debug_msgs
-    MSG_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../autoware_internal_debug_msgs/msg")
-endif()
+hypha_generate_messages(
+  PACKAGE autoware_internal_debug_msgs
+  MSG_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../autoware_internal_debug_msgs/msg")
 
 # The ROS 2 names of the upstream core (nav_msgs::msg::Odometry, geometry_msgs::msg::PoseWithCovarianceStamped,
 # diagnostic_msgs::msg::DiagnosticStatus, ...), generated as aliases of the SDK's types.
-hypha_generate_ros2_headers(ekf_ros2_headers PACKAGES
+include("${CMAKE_CURRENT_SOURCE_DIR}/../ros2_names/ros2_names.cmake")
+ros2_names(ekf_ros2_headers PACKAGES
   std_msgs geometry_msgs nav_msgs diagnostic_msgs std_srvs autoware_internal_debug_msgs)
 
 # autoware_kalman_filter of autoware_core, as it is (Eigen only).

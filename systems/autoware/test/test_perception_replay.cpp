@@ -23,20 +23,23 @@ using hypha::testing::StepHarness;
 using PointCloud2 = sensor_msgs::PointCloud2;
 using Objects = tier4_perception_msgs::DetectedObjectsWithFeature;
 
-/// The cloud of the bag, as the crop box filter sends it, one for each cloud of the slice. The clouds are read from the
-/// file (McapReplay feeds the ports of messages, a port of views is delivered by hand) and delivered at their log times.
+/// The cloud of the bag, as the crop box filter sends it, one for each cloud of the slice: McapReplay feeds the crop box's port of views
+/// from the file and steps it on a 10 Hz grid.
 std::vector<PointCloud2> crop(std::vector<PointCloud2>& inputs)
 {
     hypha::Node                              session("autoware_replay_crop", autoware_test::config("crop_box_filter.toml"));
     autoware_crop_box_filter::CropBoxFilterNode node;
     StepHarness                              harness(node);
     McapReplay                               reader(autoware_test::kFixture, hypha::Hz(10.0));
-
-    std::vector<PointCloud2> out;
     for (const auto& item : reader.read<PointCloud2>("/sensing/lidar/concatenated/pointcloud")) {
         inputs.push_back(item.message);
-        harness.deliver(node.input, std::vector<PointCloud2>{item.message}, item.logTime);
-        harness.step(node, stepAt(item.logTime.nanos() + 20'000'000));
+    }
+
+    McapReplay replay(autoware_test::kFixture, hypha::Hz(10.0));
+    replay.feed(node.input);
+    std::vector<PointCloud2> out;
+    while (replay.stepDue()) {
+        harness.step(node, replay.next(harness));
         for (const PointCloud2& cloud : harness.sent(node.output)) {
             out.push_back(cloud);
         }

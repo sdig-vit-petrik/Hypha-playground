@@ -15,7 +15,8 @@ find_package(GTest REQUIRED)
 
 # The ROS 2 names of the upstream core (sensor_msgs::msg::Imu, geometry_msgs::msg::TwistStamped,
 # builtin_interfaces::msg::Time, diagnostic_msgs::msg::DiagnosticStatus), generated as aliases of the SDK's types.
-hypha_generate_ros2_headers(gyro_odometer_ros2_headers PACKAGES sensor_msgs std_msgs geometry_msgs diagnostic_msgs)
+include("${CMAKE_CURRENT_SOURCE_DIR}/../ros2_names/ros2_names.cmake")
+ros2_names(gyro_odometer_ros2_headers PACKAGES sensor_msgs std_msgs geometry_msgs diagnostic_msgs)
 
 # The core: the queues and the fusion, and the diagnostics decision. rclcpp/time.hpp of inc/ is the stand-in for the one
 # type of rclcpp that the core uses.
