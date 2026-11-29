@@ -66,3 +66,10 @@ runs the node under rclcpp with a TF broadcaster): they are the ROS node. `launc
   (upstream sent it when there were subscribers).
 - Not taken: the processing-time and pipeline-latency debug topics and the published-time topic of `autoware_utils_debug`.
 - The output is the core's result, copied into the output; the loan path of `autoware_voxel_downsample` is not used.
+
+## The topic of the dynamic transforms (added)
+
+`tf_topic` (default `/tf`) is the topic the node's transform input reads, `/tf_static` stays. A node that steps on a cloud has to take in everything that
+was sent on `/tf` since its last step, and a lockstep run stops it (`replay not faithful`, exit 70) when more than 32 samples are pending: with clouds
+10 times a second and the EKF and the GNSS poser sending 150 transforms a second there are fifteen, and with a pause of the clouds there are hundreds.
+`systems/autoware` has every frame the same and sets a topic that nobody sends.

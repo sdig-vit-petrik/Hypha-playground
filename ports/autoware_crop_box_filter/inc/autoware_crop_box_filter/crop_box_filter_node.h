@@ -43,7 +43,12 @@ class CropBoxFilterNode final : public hypha::CycleNode
         maxPayloadDynamic(hypha::config().required<uint64_t>(
             "cloud_max_bytes", hypha::constraints::range(1, 1 << 30)))};
     Output<geometry_msgs::PolygonStamped> crop_box_polygon{*this, "crop_box_polygon", optionalTopic, perStep(hypha::config().required<uint32_t>("max_queue_size", hypha::constraints::range(1, 3)))};
-    hypha::Transforms                     transforms{*this};
+    // The dynamic transforms come from `tf_topic` (default /tf): a node that steps on sparse clouds has to drain the topic at each
+    // step (a lockstep run stops it when more than 32 samples are pending), so a system whose frames are static, or the same, names
+    // a topic that nobody sends (UPSTREAM.md).
+    hypha::Transforms                     transforms{
+        *this, hypha::Duration::fromNanos(static_cast<int64_t>(HYPHA_DEFAULT_TF_CACHE_NANOS)),
+        hypha::TransformTopics{.tf = hypha::config().optional<std::string>("tf_topic", std::string("/tf"))}};
 
     /// Reads the parameters. @throws hypha::ConfigError for a value that is out of range or missing.
     CropBoxFilterNode();

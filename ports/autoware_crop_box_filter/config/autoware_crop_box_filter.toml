@@ -10,6 +10,9 @@ negative = true                       # true: the points outside the box are kep
 input_pointcloud_frame = "base_link"  # the frame of the clouds on `input`
 input_frame = "base_link"             # the frame the box is in: the clouds are transformed into it first
 output_frame = "base_link"            # the frame of the output: the cropped cloud is transformed into it last
+# The topic of the dynamic transforms (not in upstream: its tf2 listener took /tf). A node that steps on sparse clouds must drain it at each
+# step; with every frame the same (above) none is needed, and a system can point it at a topic that nobody sends.
+tf_topic = "/tf"
 # The depth of the input queue, 1 to 3: the depth of the service policy of the clouds (hypha::cloudQos).
 max_queue_size = 3
 # The largest output cloud, in bytes: the bound of the output's shared memory (added to the upstream parameters).
