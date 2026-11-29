@@ -10,11 +10,21 @@
 /// - objects: the detections, an empty list for an image with none.
 
 #include <hypha/hypha.h>
+#include <hypha/qos.h>
 
 #include "autoware_yolox/yolox_detector.h"
 
 #include <sensor_msgs/Image.h>
 #include <tier4_perception_msgs/DetectedObjectsWithFeature.h>
+
+// The service policy of the objects with a feature of the stack: the clusters, the ROIs and the fused clusters are this one type, and a topic
+// refuses a port that names another policy than the node that made it (the name and the limits are those of the cluster node's own: its
+// qos.h, the shape estimation's and the feature remover's).
+template <>
+struct hypha::QosOf<tier4_perception_msgs::DetectedObjectsWithFeature>
+{
+    static constexpr hypha::Qos value{.name = "cluster_objects", .publishers = 1, .subscribers = 2, .maxDepth = 3};
+};
 
 namespace autoware_yolox {
 
