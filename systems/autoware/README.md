@@ -5,32 +5,39 @@ the McapReplay regression tests of both over a slice of the bag.
 
 ```
 bag ── /sensing/lidar/concatenated/pointcloud ─▶ crop box ─▶ ground filter ─▶ voxel grid based euclidean cluster ─▶ shape estimation ─▶ objects (shape, pose)
-bag ── /gnss/fix ─▶ isuzu_adapter ─▶ gnss_poser ─▶ isuzu_initializer ─┬─ initialpose ──────────────────────────────┐
-        (clock, frame, map projection)   (pose in the map)            └─ vehicle twist ─▶ gyro_odometer ◀─ IMU ────┴─▶ ekf_localizer ─▶ kinematic_state, /tf
+map_projection_loader ── /map/map_projector_info ─┐
+bag ── /lvx_client/gsof/* ─▶ lvx_client ─ fix, orientation ─▶ gnss_poser ─▶ isuzu_initializer ── initialpose ─────────┐
+        (Applanix driver)    └─ twist (INS speed) ─▶ gyro_odometer ◀─ IMU ─────────────────────────────────────────┴─▶ ekf_localizer ─▶ kinematic_state, /tf
 ```
 
-The nodes are the ports (`autoware_crop_box_filter`, `autoware_ground_filter`, `autoware_euclidean_cluster`, `autoware_shape_estimation`, `autoware_gnss_poser`,
-`autoware_gyro_odometer`, `autoware_ekf_localizer`). `app/` has two nodes that are the system's own, because the bag is what it is:
+The nodes are the ports (`autoware_crop_box_filter`, `autoware_ground_filter`, `autoware_euclidean_cluster`, `autoware_shape_estimation`,
+`autoware_map_projection_loader`, `applanix_driver`, `autoware_gnss_poser`, `autoware_gyro_odometer`, `autoware_ekf_localizer`):
 
-| Node | Why |
-|---|---|
-| `autoware_isuzu_adapter` | The bag's GNSS fix is stamped in GPS time and in the INS's own frame `POS_REF`, which is not on the transform tree; there is no map, so no map projection loader. The adapter sends the fix again on the clock in `gnss_ins_link`, and the projection of the map (a local Cartesian frame about the first fix), latched. |
-| `autoware_isuzu_initializer` | Upstream starts the EKF with the pose initializer and reads the vehicle's velocity report; the bag has neither. The first pose of the poser is the initial pose, and the speed over the poses (0.2 s) is the twist of the vehicle (forward). The EKF is activated by its service, which the launch calls after each start of the EKF. |
+- The map projection is `config/map_projector_info.yaml` (no map comes with the bags: a local Cartesian frame about the first fix of the route),
+  loaded and latched by the loader.
+- The Applanix driver makes the fix, the orientation of the INS and the twist (the INS speed: the bags hold no velocity report of the vehicle)
+  from the bag's recorded GSOF records, on the clock of the bag, as the driver does from the live stream. Its fix is in `gnss_ins_link`
+  (the driver's default frame `POS_REF` is not on the transform tree), and the poser takes the orientation of the INS
+  (`use_gnss_ins_orientation`).
+
+`app/` has one node of the system's own, `autoware_isuzu_initializer`: upstream starts the EKF with the pose initializer, which needs the API of
+Autoware, a map for the height and a scan matcher. The first pose of the poser is the initial pose. The EKF is activated by its service, which
+the launch calls after each start of the EKF.
 
 ## Run it
 
 ```
-for p in autoware_crop_box_filter autoware_ground_filter autoware_euclidean_cluster autoware_gyro_odometer autoware_gnss_poser autoware_ekf_localizer; do scripts/build.sh $p; done
+for p in applanix_driver autoware_map_projection_loader autoware_crop_box_filter autoware_ground_filter autoware_euclidean_cluster autoware_shape_estimation autoware_gyro_odometer autoware_gnss_poser autoware_ekf_localizer; do scripts/build.sh $p; done
 cmake -S systems/autoware -B build/autoware -DCMAKE_PREFIX_PATH=.sdk && cmake --build build/autoware
 systems/autoware/launch/launch.sh up --attach          # the slice of fixtures/: 5 clouds, 6 s of GNSS and IMU; the bag loops (ISUZU_LOOP= plays it once)
-ISUZU_INPUT=<...>/all-sensors-bag4-slice-a.mcap systems/autoware/launch/launch.sh up   # the 18 s of the route, 179 clouds
+ISUZU_INPUT=<...>/isuzu-localization.mcap systems/autoware/launch/launch.sh up   # the 18 s of the route, 179 clouds
 systems/autoware/launch/launch.sh down
 ```
 
 Every node follows the player's `/clock`. All but the EKF take part in the lockstep: the player sends the next 20 ms of the bag when
 they have finished the last, so the slowest (the clustering) sets the pace, about 0.8 to 0.95x of real time on the full slice, and no sample
 is lost between them. The EKF steps on `/clock` outside the lockstep (`AUTOWARE_EKF_LOCKSTEP=1` puts it in): as a 50 Hz rate cycle behind
-four nodes that report at 100 Hz it loses replay progress reports and the player stops (Hypha #405). It is the end of the chain, and it
+nodes that report at 100 Hz it loses replay progress reports and the player stops (Hypha #405). It is the end of the chain, and it
 takes up to 32 measurements a step, so a late step loses none. The chunks are 20 ms (`ISUZU_CHUNK`), the period of the EKF.
 
 No node reads the dynamic transforms (`tf_topic` of the ports, set to a topic that nobody sends): their lookups are static or of one frame,
@@ -47,13 +54,13 @@ user script of the layout).
 scripts/build.sh autoware        # ctest -L autoware
 ```
 
-`fixtures/isuzu_slice.mcap` (4.7 MB) is 0.5 s of the concatenated cloud (5 clouds) and 6 s of the GNSS fix, IMU and `/tf`, `/tf_static` of
-`all-sensors-bag4-slice-a.mcap` (all-sensors bag 4 of the Isuzu data, 2022-06-24), cut with `mcap filter` and `mcap merge`.
+`fixtures/isuzu_slice.mcap` (4.7 MB) is 0.5 s of the concatenated cloud (5 clouds) and 6 s of the GSOF records (INS solution and RMS), the IMU
+and `/tf_static` of `isuzu-localization.mcap` (all-sensors bag 4 of the Isuzu data, 2022-06-24), cut with `mcap filter` and `mcap merge`.
 
 | Test | What it checks |
 |---|---|
 | `autoware_perception_replay_test` | The clouds through crop box, ground filter, clustering and shape estimation, each node on its own harness: the box is empty, the ground is gone, a cluster is a cluster (>= 10 points, centroid inside it); the numbers of the recording within a margin for another libm; the crop and the ground repeat to the bit, the clusters repeat in count and size (the voxel-grid clustering shuffles with a static engine: upstream) |
-| `autoware_localization_replay_test` | The fixes through the adapter (clock, frame, projection), the poser (every pose is the lever arm of the INS from the projected antenna), the initializer (the first pose is the initial pose; the speed), the gyro odometer and the EKF (activated by its service): the EKF ends 3 cm from the GNSS, at the speed of the vehicle, its diagnostics OK |
+| `autoware_localization_replay_test` | The loader (the projection of the yaml, once); the GSOF records through the driver (a fix, an orientation and the INS speed for each, on the clock, in `gnss_ins_link`); the poser (poses in the map, headed where the vehicle goes: the frames of the INS orientation); the initializer, the gyro odometer and the EKF (activated by its service): the EKF ends 4 cm from the GNSS, at the INS speed, its diagnostics OK |
 
 ## Boxes in Foxglove
 
@@ -64,7 +71,7 @@ height, and as the smallest oriented box around it (a display aid), in the 3D pa
 
 ## What is not here
 
-- The bag has no vehicle velocity report, no map and no GNSS/INS orientation message of the stack: the initializer and the poser's
-  orientation from the motion stand in (see above). An Applanix driver port would give the INS speed and orientation.
+- The bag has no vehicle velocity report and no map: the INS speed and a projection file stand in (see above); the pose initializer is the
+  system's initializer.
 - `concatenate_and_time_sync` (the bag's cloud is already concatenated), the tracking of the old example (shape estimation,
   feature remover, multi-object tracker) and the pose initializer are not ported.

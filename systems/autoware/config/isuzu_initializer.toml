@@ -1,11 +1,5 @@
-# The initializer of the localization on the Isuzu bags: the first pose of the GNSS poser is the initial pose of the EKF, and the
-# speed over the poses is the twist of the vehicle.
-# The bag has no velocity report of the vehicle (upstream: autoware_vehicle_velocity_converter on it). The speed is derived from
-# the GNSS poses, over this window, and sent as the twist of the vehicle: forward, with this variance of its linear speed.
-vehicle_frame_id = "base_link"
-speed_window_s = 0.2
-speed_variance = 0.04
-
+# The start of the localization on the Isuzu bags: the first pose of the GNSS poser is the initial pose of the EKF (where Autoware's pose
+# initializer would send it; the EKF's unit activates the EKF).
 [node]
 name = "isuzu_initializer"
 
@@ -19,6 +13,3 @@ silence_ms = 1000
 
 [ports.outputs.initialpose]
 topic = "/initialpose"
-
-[ports.outputs.vehicle_twist]
-topic = "/sensing/vehicle_velocity_converter/twist_with_covariance"

@@ -1,0 +1,15 @@
+# The map projection loader: the parameter of autoware_map_projection_loader. The path is of the map_projector_info.yaml of the map (an
+# Autoware map has one beside its lanelet2_map.osm), relative to the directory the node runs in. Upstream's lanelet2_map_path (a deprecated
+# fallback: the projection read from the map) is not here.
+map_projector_info_path = "map_projector_info.yaml"
+
+[node]
+name = "map_projection_loader"
+
+[log]
+level = "info"
+console = true
+
+# Latched: a node that starts later gets the projection (upstream: transient local).
+[ports.outputs.map_projector_info]
+topic = "/map/map_projector_info"

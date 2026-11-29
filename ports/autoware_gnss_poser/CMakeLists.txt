@@ -24,15 +24,23 @@ endif()
 
 # The messages of the stack that the node and the core use, from autoware_msgs, autoware_internal_msgs and
 # geographic_info (the messages are the files of those, unchanged; msg/ holds the ones this port uses).
-hypha_generate_messages(PACKAGE geographic_msgs MSG_DIR "${CMAKE_CURRENT_SOURCE_DIR}/msg/geographic_msgs")
-hypha_generate_messages(
-  PACKAGE autoware_map_msgs
-  MSG_DIR "${CMAKE_CURRENT_SOURCE_DIR}/msg/autoware_map_msgs"
-  DEPENDS geographic_msgs)
-hypha_generate_messages(
-  PACKAGE autoware_sensing_msgs
-  MSG_DIR "${CMAKE_CURRENT_SOURCE_DIR}/msg/autoware_sensing_msgs"
-  DEPENDS std_msgs geometry_msgs)
+# In directories that the ports share (ports/geographic_msgs/, ports/autoware_map_msgs/, ports/autoware_sensing_msgs/): one build may
+# hold them all (systems/autoware).
+if(NOT TARGET geographic_msgs)
+  hypha_generate_messages(PACKAGE geographic_msgs MSG_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../geographic_msgs/msg")
+endif()
+if(NOT TARGET autoware_map_msgs)
+  hypha_generate_messages(
+    PACKAGE autoware_map_msgs
+    MSG_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../autoware_map_msgs/msg"
+    DEPENDS geographic_msgs)
+endif()
+if(NOT TARGET autoware_sensing_msgs)
+  hypha_generate_messages(
+    PACKAGE autoware_sensing_msgs
+    MSG_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../autoware_sensing_msgs/msg"
+    DEPENDS std_msgs geometry_msgs)
+endif()
 # The package is shared by several ports (ports/autoware_internal_debug_msgs/): one build may hold them all (systems/autoware).
 if(NOT TARGET autoware_internal_debug_msgs)
   hypha_generate_messages(

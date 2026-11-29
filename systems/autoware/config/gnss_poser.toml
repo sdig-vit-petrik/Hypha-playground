@@ -1,24 +1,22 @@
-# The GNSS poser of the stack on the fix of the adapter: the orientation from the motion (the bag has no GNSS/INS orientation
-# message of the stack), the pose in the map of the projection.
+# The GNSS poser of the stack on the fix and the orientation of the Applanix driver, the pose in the map of the projection.
 include = ["../../../ports/autoware_gnss_poser/config/autoware_gnss_poser.toml"]
 
-use_gnss_ins_orientation = false
+use_gnss_ins_orientation = true
 
 # No dynamic transform is read: the lookups are static or of one frame (the topic is one that nobody sends: a node that reads and sends /tf
 # waits for its own report in the lockstep).
 tf_topic = "/tf_not_read"
 
 [ports.inputs.fix]
-topic = "/sensing/gnss/fix"
+topic = "/applanix/lvx_client/gnss/fix"
 silence_ms = 1000
 
 [ports.inputs.map_projector_info]
 topic = "/map/map_projector_info"
 silence_ms = 0
 
-# No GNSS/INS orientation in the bag (use_gnss_ins_orientation = false): the input is off.
 [ports.inputs.autoware_orientation]
-topic = ""
+topic = "/applanix/lvx_client/autoware_orientation"
 
 [ports.outputs.gnss_pose]
 topic = "/sensing/gnss/pose"

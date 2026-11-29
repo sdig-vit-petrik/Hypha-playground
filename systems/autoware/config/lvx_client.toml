@@ -1,0 +1,23 @@
+# The Applanix driver of the stack on the bag's recorded GSOF records: the fix (in gnss_ins_link, the INS mount of the bag's /tf_static: the
+# driver's default POS_REF is not on the tree, and the poser applies the lever arm), the orientation and the twist (the INS speed: the bags hold
+# no velocity report of the vehicle), on the clock of the bag (time_source "now"). The records themselves and the odometry are not sent again.
+include = ["../../../ports/applanix_driver/config/applanix_lvx_client_replay.toml"]
+
+child_frame = "gnss_ins_link"
+publish_gsof_msgs = false
+publish_tf = false
+
+[ports.outputs.odom]
+topic = ""
+
+[ports.outputs.imu_raw]
+topic = ""
+
+[ports.outputs."gsof.ins_solution_49"]
+topic = ""
+
+[ports.outputs."gsof.ins_solution_rms_50"]
+topic = ""
+
+[ports.outputs.tf]
+topic = ""

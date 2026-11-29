@@ -1,16 +1,17 @@
 # The Autoware stack of the ports on an Isuzu bag under hypha launch: the perception chain (crop box, ground filter, voxel
-# grid based clustering, shape estimation) on the concatenated cloud, the localization chain (the adapter, the GNSS poser, the initializer, the gyro odometer, the EKF localizer)
-# on the fix, the player of the bag and the Foxglove bridge. One tmux window each. Start it with launch/launch.sh:
+# grid based clustering, shape estimation) on the concatenated cloud, the localization chain (the map projection loader, the Applanix
+# driver on the recorded GSOF records, the GNSS poser, the initializer, the gyro odometer, the EKF localizer), the player of the bag and
+# the Foxglove bridge. One tmux window each. Start it with launch/launch.sh:
 #
 #   systems/autoware/launch/launch.sh up --attach
 #   systems/autoware/launch/launch.sh down
 #
 # Executables are found on PATH, and AUTOWARE_DIR (set by launch.sh) is systems/autoware, where each unit changes to.
-# ISUZU_INPUT is the bag that is played (launch.sh: the slice of fixtures/ by default, 0.5 s of clouds; the 18 s slice of
-# all-sensors bag 4 for the whole route). Every node follows the player's /clock (HYPHA_USE_SIM_TIME=1) and takes part in its
+# ISUZU_INPUT is the bag that is played (launch.sh: the slice of fixtures/ by default, 0.5 s of clouds; isuzu-localization.mcap, the 18 s
+# of all-sensors bag 4 with the GSOF records, for the whole route). Every node follows the player's /clock (HYPHA_USE_SIM_TIME=1) and takes part in its
 # lockstep: the player sends a chunk of the bag when every node has finished the last, so a slow node (the clustering) slows the
-# bag and no sample is lost. The lockstep needs the data to flow one way (the adapter, the poser, the initializer, the gyro
-# odometer, the EKF), which is why the adapter and the initializer are two nodes. A launch file has no launch-wide environment,
+# bag and no sample is lost. The lockstep needs the data to flow one way (the driver, the poser, the initializer, the gyro
+# odometer, the EKF). A launch file has no launch-wide environment,
 # so each unit sets the switch.
 
 [[units]]
@@ -46,10 +47,18 @@ args = ["-c", 'cd "$AUTOWARE_DIR" && exec autoware_shape_estimation config/shape
 HYPHA_USE_SIM_TIME = "1"
 
 [[units]]
-name = "isuzu_adapter"
+name = "map_projection_loader"
 exec = "/bin/sh"
 restart = "on-failure"
-args = ["-c", 'cd "$AUTOWARE_DIR" && exec autoware_isuzu_adapter config/isuzu_adapter.toml']
+args = ["-c", 'cd "$AUTOWARE_DIR" && exec autoware_map_projection_loader config/map_projection_loader.toml']
+[units.env]
+HYPHA_USE_SIM_TIME = "1"
+
+[[units]]
+name = "lvx_client"
+exec = "/bin/sh"
+restart = "on-failure"
+args = ["-c", 'cd "$AUTOWARE_DIR" && exec applanix_lvx_client_replay config/lvx_client.toml']
 [units.env]
 HYPHA_USE_SIM_TIME = "1"
 
@@ -82,9 +91,11 @@ name = "ekf_localizer"
 exec = "/bin/sh"
 restart = "on-failure"
 # The EKF starts deactivated, as upstream's does (upstream: the pose initializer activates it through the service): the unit calls the
-# service as soon as it answers, after each start of the node, also after the restart that a loop of the bag makes necessary. The adapter's initial pose
-# comes from the first pose of the poser.
-args = ["-c", 'cd "$AUTOWARE_DIR" && HYPHA_REPLAY_LOCKSTEP="${AUTOWARE_EKF_LOCKSTEP:-0}" autoware_ekf_localizer config/ekf_localizer.toml & node=$!; (until hypha service call --timeout 1 /localization/pose_twist_fusion_filter/trigger_node_srv "data = true" >/dev/null 2>&1; do sleep 0.2; done; echo "ekf_localizer activated") & wait $node']
+# service as soon as it answers, after each start of the node, also after the restart that a loop of the bag makes necessary. The initializer's
+# initial pose is the first pose of the poser.
+# The call runs on host time (HYPHA_USE_SIM_TIME unset): on /clock its timeout would never come while the bag is between two loops, and
+# hung calls take the three tool slots of the service (Hypha #421). The loop ends with the node: a loop of the bag restarts both.
+args = ["-c", 'cd "$AUTOWARE_DIR" && HYPHA_REPLAY_LOCKSTEP="${AUTOWARE_EKF_LOCKSTEP:-0}" autoware_ekf_localizer config/ekf_localizer.toml & node=$!; (until env -u HYPHA_USE_SIM_TIME hypha service call --timeout 1 /localization/pose_twist_fusion_filter/trigger_node_srv "data = true" >/dev/null 2>&1; do sleep 0.2; done; echo "ekf_localizer activated") & activate=$!; wait $node; status=$?; kill $activate 2>/dev/null; exit $status']
 [units.env]
 HYPHA_USE_SIM_TIME = "1"
 # The EKF follows /clock but takes no part in the lockstep: it steps at 50 Hz behind four nodes that report at 100 Hz, and its replay
@@ -108,6 +119,7 @@ restart = "on-failure"
 name = "player"
 exec = "/bin/sh"
 restart = "no"
-# Only what the stack reads: the bag's /tf holds the INS's own tree (ned to POS_REF) at 100 Hz, which no node of the stack uses.
-args = ["-c", 'sleep "${ISUZU_DELAY:-4}"; exec hypha play --input "${ISUZU_INPUT}" --clock --chunk "${ISUZU_CHUNK:-20}" --rate "${ISUZU_RATE:-1}" ${ISUZU_LOOP:+--loop} --topics /tf_static /gnss/fix /sensing/imu/imu_data /sensing/lidar/concatenated/pointcloud']
-after = ["crop_box_filter", "ground_filter", "euclidean_cluster", "shape_estimation", "isuzu_adapter", "isuzu_initializer", "gyro_odometer", "gnss_poser", "ekf_localizer"]
+# Only what the stack reads: the bag's /tf holds the INS's own tree (ned to POS_REF) at 100 Hz, which no node of the stack uses, and
+# /gnss/fix is the driver's fix as recorded (the driver of the stack makes its own from the GSOF records).
+args = ["-c", 'sleep "${ISUZU_DELAY:-4}"; exec hypha play --input "${ISUZU_INPUT}" --clock --chunk "${ISUZU_CHUNK:-20}" --rate "${ISUZU_RATE:-1}" ${ISUZU_LOOP:+--loop} --topics /tf_static /lvx_client/gsof/ins_solution_49 /lvx_client/gsof/ins_solution_rms_50 /sensing/imu/imu_data /sensing/lidar/concatenated/pointcloud']
+after = ["crop_box_filter", "ground_filter", "euclidean_cluster", "shape_estimation", "map_projection_loader", "lvx_client", "isuzu_initializer", "gyro_odometer", "gnss_poser", "ekf_localizer"]

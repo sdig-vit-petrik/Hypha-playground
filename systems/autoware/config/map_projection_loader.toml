@@ -1,0 +1,4 @@
+# The map projection loader of the stack: the projection of the Isuzu map (config/map_projector_info.yaml), latched on /map/map_projector_info.
+include = ["../../../ports/autoware_map_projection_loader/config/autoware_map_projection_loader.toml"]
+
+map_projector_info_path = "config/map_projector_info.yaml"   # the units run in systems/autoware

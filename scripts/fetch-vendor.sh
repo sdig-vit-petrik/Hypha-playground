@@ -64,3 +64,6 @@ fetch_sparse geographic_info \
 fetch_sparse tier4_autoware_msgs \
   https://github.com/tier4/tier4_autoware_msgs.git ed0b9e86ff72598178c9030ec1b52515ef98d69a \
   tier4_perception_msgs
+# Localization of the Isuzu bags: the Applanix driver (its conversion of the GSOF INS solution).
+fetch applanix \
+  https://github.com/autowarefoundation/applanix.git 6689c1ba2796b2c6cc77a6e9c5dd1c1507d8f862
