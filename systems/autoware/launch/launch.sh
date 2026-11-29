@@ -7,7 +7,7 @@
 #   cmake -S systems/autoware -B build/autoware -DCMAKE_PREFIX_PATH=.sdk && cmake --build build/autoware --target autoware_isuzu_adapter
 # ISUZU_INPUT is the bag that is played (default: the slice of fixtures/, 0.5 s of clouds and 6 s of GNSS and IMU; the 18 s slice of
 # all-sensors bag 4, `all-sensors-bag4-slice-a.mcap` of the Isuzu data, has the whole route). ISUZU_RATE is the speed (default 1);
-# ISUZU_DELAY the seconds before the bag starts (default 4: 30 gives time to connect Foxglove at ws://localhost:8768, layout: launch/foxglove_layout.json).
+# ISUZU_LOOP= (empty) plays the bag once, otherwise it loops; ISUZU_DELAY the seconds before the bag starts (default 4: 30 gives time to connect Foxglove at ws://localhost:8768, layout: launch/foxglove_layout.json).
 set -euo pipefail
 
 here=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)
@@ -22,6 +22,8 @@ export PATH="$path:${HYPHA_PREFIX:-$root/.sdk}/bin:$PATH"
 export HYPHA_DOMAIN="${HYPHA_DOMAIN:-autoware}"
 
 export AUTOWARE_DIR=$(cd -- "$here/.." && pwd -P)
+# the bag plays in a loop (ISUZU_LOOP=: once)
+export ISUZU_LOOP="${ISUZU_LOOP-1}"
 export ISUZU_INPUT="${ISUZU_INPUT:-$AUTOWARE_DIR/fixtures/isuzu_slice.mcap}"
 cd "$AUTOWARE_DIR"
 exec hypha launch "${1:-up}" launch/autoware.toml --session "${AUTOWARE_SESSION:-autoware}" "${@:2}"

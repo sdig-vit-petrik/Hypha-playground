@@ -73,18 +73,10 @@ HYPHA_USE_SIM_TIME = "1"
 name = "ekf_localizer"
 exec = "/bin/sh"
 restart = "on-failure"
-args = ["-c", 'cd "$AUTOWARE_DIR" && exec autoware_ekf_localizer config/ekf_localizer.toml']
-[units.env]
-HYPHA_USE_SIM_TIME = "1"
-
-# The EKF starts deactivated, as upstream's does: the service activates it (upstream: the pose initializer). The adapter sends the
-# initial pose from the first pose of the poser.
-[[units]]
-name = "ekf_activate"
-exec = "/bin/sh"
-restart = "no"
-args = ["-c", 'sleep 3; hypha service call /localization/pose_twist_fusion_filter/trigger_node_srv "data = true"']
-after = ["ekf_localizer"]
+# The EKF starts deactivated, as upstream's does (upstream: the pose initializer activates it through the service): the unit calls the
+# service 3 s after each start of the node, also after the restart that a loop of the bag makes necessary. The adapter's initial pose
+# comes from the first pose of the poser.
+args = ["-c", 'cd "$AUTOWARE_DIR" && autoware_ekf_localizer config/ekf_localizer.toml & node=$!; (sleep 3; hypha service call /localization/pose_twist_fusion_filter/trigger_node_srv "data = true") & wait $node']
 [units.env]
 HYPHA_USE_SIM_TIME = "1"
 
@@ -98,11 +90,12 @@ exec = "/bin/sh"
 args = ["-c", 'if command -v taskpolicy >/dev/null 2>&1; then exec taskpolicy -c utility hypha foxglove --port 8768; else exec nice -n 5 hypha foxglove --port 8768; fi']
 restart = "on-failure"
 
-# The player sends /clock, on host time. When the bag ends the player exits and the stack stops where it was.
+# The player sends /clock, on host time. When the bag ends the player exits and the stack stops where it was; with ISUZU_LOOP (launch.sh
+# sets it) it starts again: nothing rewinds in place, so every node on /clock exits 75 at the loop and its unit starts it again.
 [[units]]
 name = "player"
 exec = "/bin/sh"
 restart = "no"
 # Only what the stack reads: the bag's /tf holds the INS's own tree (ned to POS_REF) at 100 Hz, which no node of the stack uses.
-args = ["-c", 'sleep "${ISUZU_DELAY:-4}"; exec hypha play --input "${ISUZU_INPUT}" --clock --rate "${ISUZU_RATE:-1}" --topics /tf_static /gnss/fix /sensing/imu/imu_data /sensing/lidar/concatenated/pointcloud']
+args = ["-c", 'sleep "${ISUZU_DELAY:-4}"; exec hypha play --input "${ISUZU_INPUT}" --clock --rate "${ISUZU_RATE:-1}" ${ISUZU_LOOP:+--loop} --topics /tf_static /gnss/fix /sensing/imu/imu_data /sensing/lidar/concatenated/pointcloud']
 after = ["crop_box_filter", "ground_filter", "euclidean_cluster", "isuzu_adapter", "isuzu_initializer", "gyro_odometer", "gnss_poser", "ekf_localizer"]
