@@ -44,8 +44,11 @@ class EkfLocalizerNode final : public hypha::CycleNode
 {
   public:
     Arrivals<geometry_msgs::PoseWithCovarianceStamped>  initialpose{*this, "initialpose", perStep(4)};
-    Arrivals<geometry_msgs::PoseWithCovarianceStamped>  in_pose_with_covariance{*this, "in_pose_with_covariance", perStep(16)};
-    Arrivals<geometry_msgs::TwistWithCovarianceStamped> in_twist_with_covariance{*this, "in_twist_with_covariance", perStep(16)};
+    // The measurements of a step: a step that comes late (a busy host, a replay outside the lockstep) takes what arrived since the last one,
+    // up to 32 of each (the maxDepth of the default policy; 0.32 s at 100 Hz, inside the delay the filter compensates: extend_state_step of 50 periods is 1 s); the core keeps
+    // max_*_queue_size of them.
+    Arrivals<geometry_msgs::PoseWithCovarianceStamped>  in_pose_with_covariance{*this, "in_pose_with_covariance", perStep(32)};
+    Arrivals<geometry_msgs::TwistWithCovarianceStamped> in_twist_with_covariance{*this, "in_twist_with_covariance", perStep(32)};
     Requests<std_srvs::SetBool>                         trigger_node{*this, "trigger_node_srv"};
     // The dynamic transforms come from `tf_topic` (default /tf). A system whose lookups are static or of one frame names a topic that
     // nobody sends: a node that reads /tf and sends /tf waits for its own report in a lockstep replay, and one that steps rarely cannot

@@ -27,9 +27,19 @@ ISUZU_INPUT=<...>/all-sensors-bag4-slice-a.mcap systems/autoware/launch/launch.s
 systems/autoware/launch/launch.sh down
 ```
 
-Every node follows the player's `/clock` and takes part in its lockstep: the player sends the next 100 ms of the bag when every node has
-finished the last. The slowest node sets the pace (the EKF, here: about 0.8x of real time on the full slice); no sample is lost. The lockstep
-needs the data to flow one way, which is why the adapter and the initializer are two nodes. At each loop of the bag every node exits 75 (nothing rewinds in place) and its unit starts it again; the EKF's unit activates it after each start. Foxglove: `ws://localhost:8768`, layout `launch/foxglove_layout.json`.
+Every node follows the player's `/clock`. All but the EKF take part in the lockstep: the player sends the next 20 ms of the bag when
+they have finished the last, so the slowest (the clustering) sets the pace, about 0.8 to 0.95x of real time on the full slice, and no sample
+is lost between them. The EKF steps on `/clock` outside the lockstep (`AUTOWARE_EKF_LOCKSTEP=1` puts it in): as a 50 Hz rate cycle behind
+four nodes that report at 100 Hz it loses replay progress reports and the player stops (Hypha #405). It is the end of the chain, and it
+takes up to 32 measurements a step, so a late step loses none. The chunks are 20 ms (`ISUZU_CHUNK`), the period of the EKF.
+
+No node reads the dynamic transforms (`tf_topic` of the ports, set to a topic that nobody sends): their lookups are static or of one frame,
+and a node that reads `/tf` and publishes it waits for its own report in the lockstep (Hypha #404), while one that steps on sparse clouds
+cannot drain it (Hypha #402).
+
+At each loop of the bag every node exits 75 (nothing rewinds in place) and its unit starts it again; the EKF unit activates it as soon as
+it answers. Foxglove: `ws://localhost:8768`, layout `launch/foxglove_layout.json` (import it again after an update: the box drawing is a
+user script of the layout).
 
 ## Test it
 
