@@ -30,9 +30,9 @@ Byte for byte; a file that has an edit is in the next table.
 | `geography_utils/` | `autoware_core` `common/autoware_geography_utils/` (`include/`, `src/`, `test/`) | `src/height.cpp` `73a0c0c5`, `src/lanelet2_projector.cpp` `14f790bb`, `src/projection.cpp` `ee57c2cb`, `include/.../height.hpp` `a43daede`, `include/.../lanelet2_projector.hpp` `ce8ca955`, `include/.../projection.hpp` `0debf63c`, `test/test_geography_utils.cpp` `b2dbe88f`, `test/test_height.cpp` `a4218177`, `test/test_lanelet2_projector.cpp` `d8139173`, `test/test_projection.cpp` `6ef7cf7d` |
 | `third_party/lanelet2/` | Lanelet2 `1.2.2` (`1d88ad28baa5b6962d80642422c0667ae88bfdae`), `.upstream/Lanelet2` | `lanelet2_core/include/lanelet2_core/`: `Attribute.h` `5510b2bd`, `Exceptions.h` `fa6d65fb`, `Forward.h` `e65dbcf0`, `primitives/GPSPoint.h` `addb1aaf`, `primitives/Point.h` `ae808dbf`, `primitives/Primitive.h` `d75807a0`, `primitives/Traits.h` `dee23383`, `utility/HybridMap.h` `70ebb171`, `utility/Optional.h` `10fa9061`, `utility/TransformIterator.h` `06ee8b92`, `utility/Utilities.h` `84f74d63`. `lanelet2_io/include/lanelet2_io/`: `Exceptions.h` `755c066f`, `Projection.h` `64982d2e`. `lanelet2_projection/`: `include/lanelet2_projection/LocalCartesian.h` `d79fc3c4`, `UTM.h` `b348ae2a`, `src/LocalCartesian.cpp` `0a41c270`, `src/UTM.cpp` `b9866df2` |
 | `third_party/autoware_lanelet2_extension/` | `autoware_lanelet2_extension` `1.3.0` (`b1df9ed04d361562b08b1a0ac33451c2031b8f8c`), `.upstream/autoware_lanelet2_extension/autoware_lanelet2_extension/` | `include/.../projection/mgrs_projector.hpp` `28ee32cf`, `.../transverse_mercator_projector.hpp` `9a0dab8f`, `src/mgrs_projector.cpp` (`lib/` upstream) `082a1700`, `src/transverse_mercator_projector.cpp` (`lib/` upstream) `675279b1` |
-| `msg/autoware_map_msgs/` | `autoware_msgs` `1.13.0` (`bb8e7bf5d97168663e0e7b357929e4fcdbd3a967`) | `MapProjectorInfo.msg` `623b338c` |
-| `msg/autoware_sensing_msgs/` | the same | `GnssInsOrientation.msg` `7184574f`, `GnssInsOrientationStamped.msg` `fcd46b75` |
-| `msg/geographic_msgs/` | `geographic_info` `1.0.7` (`6ad4ef3fcdc7cfbb50689a873cb9607758f601a4`) | `GeoPoint.msg` `5da33ee9` (the one message the core uses; the package is not carried whole) |
+| `../autoware_map_msgs/msg/` (shared) | `autoware_msgs` `1.13.0` (`bb8e7bf5d97168663e0e7b357929e4fcdbd3a967`) | `MapProjectorInfo.msg` `623b338c` |
+| `../autoware_sensing_msgs/msg/` (shared) | the same | `GnssInsOrientation.msg` `7184574f`, `GnssInsOrientationStamped.msg` `fcd46b75` |
+| `../geographic_msgs/msg/` (shared) | `geographic_info` `1.0.7` (`6ad4ef3fcdc7cfbb50689a873cb9607758f601a4`) | `GeoPoint.msg` `5da33ee9` (the one message the core uses; the package is not carried whole) |
 
 The files of Lanelet2 that are carried are the ones the preprocessor reaches from the four projector sources
 (`clang++ -MM`): the rest of Lanelet2 (the map, the routing, the traffic rules, the IO of OSM) is not needed to project a
@@ -44,7 +44,7 @@ point and is not here. `lanelet2_core` has headers only for what is used; no sou
 | File | SHA-256 of the upstream file | Edits |
 |---|---|---|
 | `../autoware_internal_debug_msgs/msg/BoolStamped.msg` (shared, see its README) | `151ca27d` | 1 |
-| `msg/autoware_map_msgs/MapProjectorInfo.msg` | `623b338c` | 4 |
+| `../autoware_map_msgs/msg/MapProjectorInfo.msg` (shared) | `623b338c` | 4 |
 
 ## The core: `src/gnss_poser.{hpp,cpp}`
 
