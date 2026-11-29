@@ -9,6 +9,7 @@
 #include "autoware_crop_box_filter/crop_box_filter_node.h"
 #include "autoware_detected_object_feature_remover/feature_remover_node.h"
 #include "autoware_multi_object_tracker/multi_object_tracker_node.h"
+#include "autoware_probabilistic_occupancy_grid_map/pointcloud_based_occupancy_grid_map_node.h"
 #include "autoware_euclidean_cluster/cluster_node.h"
 #include "autoware_shape_estimation/shape_estimation_node.h"
 #include "autoware_ground_filter/ground_filter_node.h"
@@ -19,6 +20,7 @@
 #include <cmath>
 #include <cstdio>
 #include <cstring>
+#include <map>
 #include <set>
 
 namespace {
@@ -30,6 +32,7 @@ using PointCloud2 = sensor_msgs::PointCloud2;
 using Objects = tier4_perception_msgs::DetectedObjectsWithFeature;
 using Detections = autoware_perception_msgs::DetectedObjects;
 using Tracks = autoware_perception_msgs::TrackedObjects;
+using Grid = nav_msgs::OccupancyGrid;
 
 /// The cloud of the bag, as the crop box filter sends it, one for each cloud of the slice: McapReplay feeds the crop box's port of views
 /// from the file and steps it on a 10 Hz grid.
@@ -165,6 +168,28 @@ std::vector<Tracks> track(const std::vector<Detections>& detections, int idle)
     return out;
 }
 
+/// The grid map of the raw clouds of the bag and the obstacle clouds of the ground filter, one grid for each cloud, on a vehicle that stands in the
+/// map (as for the tracker): the pair of a stamp arrives in one step.
+std::vector<Grid> occupancyGrids(const std::vector<PointCloud2>& raw, const std::vector<PointCloud2>& obstacles)
+{
+    hypha::Node session("autoware_replay_grid", autoware_test::config("occupancy_grid_map.toml"));
+    autoware_probabilistic_occupancy_grid_map::PointcloudBasedOccupancyGridMapNode node;
+    StepHarness harness(node);
+    hypha::testing::deliverStatic(harness, node.transforms, {identity("map", "base_link")});
+    std::vector<Grid> out;
+    int64_t           at = 1'656'075'306'000'000'000LL;
+    for (size_t i = 0; i < raw.size(); ++i) {
+        harness.deliver(node.raw_pointcloud, std::vector<PointCloud2>{raw[i]}, hypha::Time::fromNanos(at));
+        harness.deliver(node.obstacle_pointcloud, std::vector<PointCloud2>{obstacles[i]}, hypha::Time::fromNanos(at));
+        harness.step(node, stepAt(at + 20'000'000));
+        for (const Grid& result : harness.sent(node.occupancy_grid_map)) {
+            out.push_back(result);
+        }
+        at += 100'000'000;
+    }
+    return out;
+}
+
 size_t pointsOf(const PointCloud2& cloud)
 {
     return static_cast<size_t>(cloud.width) * cloud.height;
@@ -189,6 +214,7 @@ struct Chain
     std::vector<Objects>     shaped;
     std::vector<Detections>  detections;
     std::vector<Tracks>      tracks;
+    std::vector<Grid>        grids;
 };
 
 Chain runChain()
@@ -200,6 +226,7 @@ Chain runChain()
     chain.shaped = estimate(chain.objects);
     chain.detections = removeFeatures(chain.shaped);
     chain.tracks = track(chain.detections, 0);
+    chain.grids = occupancyGrids(chain.inputs, chain.obstacles);
     return chain;
 }
 
@@ -311,6 +338,7 @@ TEST(AutowarePerceptionReplay, TheChainRepeatsTheSameClusters)
         ASSERT_EQ(first.cropped[i].data, second.cropped[i].data) << "cloud " << i;
         ASSERT_EQ(first.obstacles[i].data, second.obstacles[i].data) << "cloud " << i;
         ASSERT_EQ(sizesOf(first.objects[i]), sizesOf(second.objects[i])) << "cloud " << i;
+        ASSERT_EQ(first.grids[i].data, second.grids[i].data) << "grid " << i;
     }
 }
 
@@ -326,6 +354,17 @@ TEST(AutowarePerceptionReplay, TheNumbersAreTheOnesOfTheRecording)
         EXPECT_NEAR(static_cast<double>(pointsOf(chain.obstacles[i])), static_cast<double>(obstacles[i]), 0.03 * static_cast<double>(obstacles[i])) << "cloud " << i;
         EXPECT_NEAR(static_cast<double>(chain.objects[i].feature_objects.size()), static_cast<double>(clusters[i]), 0.05 * static_cast<double>(clusters[i])) << "cloud " << i;
     }
+    // the first grid: the cells of the free space, the obstacles and the unknown
+    ASSERT_EQ(chain.grids.size(), 5U);
+    size_t free = 0, lethal = 0, unknown = 0;
+    for (const int8_t cell : chain.grids[0].data) {
+        free += cell == 20 ? 1 : 0;
+        lethal += cell == 94 ? 1 : 0;
+        unknown += cell == 50 ? 1 : 0;
+    }
+    EXPECT_NEAR(static_cast<double>(free), 21716.0, 0.03 * 21716.0);
+    EXPECT_NEAR(static_cast<double>(lethal), 1254.0, 0.05 * 1254.0);
+    EXPECT_NEAR(static_cast<double>(unknown), 67030.0, 0.03 * 67030.0);
 }
 
 TEST(AutowarePerceptionReplay, TheFeatureRemoverKeepsTheObjectsAndLeavesTheClusters)
@@ -379,6 +418,72 @@ TEST(AutowarePerceptionReplay, TheTrackerFollowsTheObjectsFromScanToScan)
         }
         EXPECT_GE(kept * 10, ids[i - 1].size() * 8) << "scene " << i << " kept " << kept << " of " << ids[i - 1].size();
     }
+}
+
+// The grid map of the pairs of the slice (the vehicle stands in the map): the grid is in the frame of the map, 300 x 300 cells of 0.5 m centred on the
+// vehicle, and is made of the clouds that were given: the first grid is the filter's first frame, so it holds the three values of it, and every
+// obstacle point of the cloud (inside the height limits of the node, and the map) is a lethal cell.
+TEST(AutowarePerceptionReplay, TheGridMapOfACloudHoldsItsObstaclesAndTheFreeSpaceOfItsRays)
+{
+    const Chain chain = runChain();
+    ASSERT_EQ(chain.grids.size(), 5U);
+    for (size_t i = 0; i < 5; ++i) {
+        const Grid& grid = chain.grids[i];
+        EXPECT_EQ(grid.header.frame_id, "map");
+        EXPECT_EQ(grid.header.stamp.secs, chain.inputs[i].header.stamp.secs);
+        EXPECT_EQ(grid.header.stamp.nsecs, chain.inputs[i].header.stamp.nsecs);
+        EXPECT_EQ(grid.info.width, 300U);
+        EXPECT_EQ(grid.info.height, 300U);
+        EXPECT_FLOAT_EQ(grid.info.resolution, 0.5F);
+        EXPECT_DOUBLE_EQ(grid.info.origin.position.x, -75.0);
+        EXPECT_DOUBLE_EQ(grid.info.origin.position.y, -75.0);
+        ASSERT_EQ(grid.data.size(), 300U * 300U);
+    }
+
+    // the first frame: an obstacle (lethal 255 from the unknown 128 is 242 of 255: 94), a free cell (51 of 255: 20), an unknown one (50)
+    const Grid&           first = chain.grids[0];
+    std::map<int, size_t> histogram;
+    for (const int8_t cell : first.data) {
+        ++histogram[cell];
+    }
+    EXPECT_EQ(histogram.size(), 3U);
+    EXPECT_GT(histogram[20], 10'000U);   // the free space of the rays
+    EXPECT_GT(histogram[94], 500U);      // the obstacles
+    EXPECT_GT(histogram[50], histogram[20]);
+
+    // A lethal cell is where an obstacle point is: each bin of the rays (a tenth of a degree by half a metre) marks the cell of its nearest point,
+    // so the lethal cells are cells with obstacle points, and most of the cells with obstacle points are lethal.
+    std::vector<bool>  has_point(300 * 300, false);
+    const PointCloud2& obstacles = chain.obstacles[0];
+    for (size_t k = 0; k < pointsOf(obstacles); ++k) {
+        const Point point = pointAt(obstacles, k);
+        if (!(point.z >= -1.0F && point.z <= 2.0F)) {
+            continue;   // the height filter of the node
+        }
+        const float column = std::floor((point.x + 75.0F) * 2.0F);
+        const float row = std::floor((point.y + 75.0F) * 2.0F);
+        if (column >= 0.0F && column < 300.0F && row >= 0.0F && row < 300.0F) {
+            has_point[static_cast<size_t>(row) * 300 + static_cast<size_t>(column)] = true;
+        }
+    }
+    size_t lethal_cells = 0, lethal_with_point = 0, cells_with_points = 0;
+    for (size_t i = 0; i < first.data.size(); ++i) {
+        cells_with_points += has_point[i] ? 1 : 0;
+        if (first.data[i] == 94) {
+            ++lethal_cells;
+            lethal_with_point += has_point[i] ? 1 : 0;
+        }
+    }
+    EXPECT_EQ(lethal_with_point, lethal_cells);
+    EXPECT_GT(cells_with_points, 1000U);
+    EXPECT_GE(lethal_cells * 100, cells_with_points * 90);
+
+    // the vehicle stands, so what the first frame saw is seen again: the obstacles that stay are lethal with the evidence of two frames (99)
+    size_t again = 0;
+    for (const int8_t cell : chain.grids[1].data) {
+        again += cell == 99 ? 1 : 0;
+    }
+    EXPECT_GT(again, 300U);
 }
 
 }  // namespace

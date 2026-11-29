@@ -1,0 +1,84 @@
+# The pointcloud_based_occupancy_grid_map: the parameters of autoware_probabilistic_occupancy_grid_map
+# (config/pointcloud_based_occupancy_grid_map.param.yaml and binary_bayes_filter_updater.param.yaml), with their upstream names and values.
+# What the node of upstream does not read is not here (downsample_input_pointcloud, downsample_voxel_size,
+# filter_obstacle_pointcloud_by_raw_pointcloud, the parameters of the projective grid map and of the time keeper): a key that nothing
+# reads is refused.
+
+map_length = 150.0     # [m]
+map_resolution = 0.5   # [m]
+
+enable_single_frame_mode = false
+
+# grid map coordinate
+map_frame = "map"
+base_link_frame = "base_link"
+# center of the grid map
+gridmap_origin_frame = "base_link"
+# ray-tracing center: main sensor frame is preferable like: "velodyne_top"
+scan_origin_frame = "base_link"
+
+grid_map_type = "OccupancyGridMapFixedBlindSpot"
+
+# the filter that merges the grid of a frame into the grid of the node
+updater_type = "binary_bayes_filter"
+v_ratio = 0.1
+
+# debug parameters
+processing_time_tolerance_ms = 50.0                      # [ms]
+processing_time_consecutive_excess_tolerance_ms = 1000.0 # [ms]
+
+# The depth of the input queues, 1 to 3: the depth of the service policy of the clouds (hypha::cloudQos).
+max_queue_size = 3
+# The largest grid, in bytes: the bound of the output's shared memory (added to the upstream parameters). A grid of the size
+# of map_length / map_resolution cells on a side takes the square of it, and a header.
+grid_max_bytes = 1000000
+
+# The topic of the dynamic transforms (not in upstream: its tf2 listener took /tf).
+tf_topic = "/tf"
+
+# the clouds are brought into base_link and cut to the heights
+[height_filter]
+use_height_filter = true
+min_height = -1.0
+max_height = 2.0
+
+[OccupancyGridMapFixedBlindSpot]
+distance_margin = 1.0
+
+[probability_matrix]
+occupied_to_occupied = 0.95
+occupied_to_free = 0.05
+free_to_free = 0.8
+free_to_occupied = 0.2
+
+[node]
+name = "pointcloud_based_occupancy_grid_map"
+
+[log]
+level = "info"
+console = true
+
+# Older than silence_ms after it was sent, a cloud is stale and the node steps without it. The upstream node had no such
+# limit: 1 s is a choice.
+[ports.inputs.raw_pointcloud]
+topic = "~/input/raw_pointcloud"
+silence_ms = 1000
+
+[ports.inputs.obstacle_pointcloud]
+topic = "~/input/obstacle_pointcloud"
+silence_ms = 1000
+
+[ports.outputs.occupancy_grid_map]
+topic = "~/output/occupancy_grid_map"
+
+[ports.outputs.debug_cyclic_time_ms]
+topic = "~/debug/cyclic_time_ms"
+
+[ports.outputs.debug_processing_time_ms]
+topic = "~/debug/processing_time_ms"
+
+[ports.outputs.debug_pipeline_latency_ms]
+topic = "~/debug/pipeline_latency_ms"
+
+[ports.outputs.diagnostics]
+topic = "/diagnostics"

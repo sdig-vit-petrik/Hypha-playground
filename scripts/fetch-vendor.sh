@@ -44,7 +44,7 @@ fetch point_cloud_msg_wrapper \
 # Only the packages of the Autoware stack that the ports are taken from (the repository is large).
 fetch_sparse autoware_universe \
   https://github.com/autowarefoundation/autoware_universe.git 62a5739d4d5a34f27f6aa15702c8ff59fa4d862c \
-  "sensing/autoware_pointcloud_preprocessor perception/autoware_euclidean_cluster perception/autoware_shape_estimation perception/autoware_detected_object_feature_remover perception/autoware_multi_object_tracker localization"
+  "sensing/autoware_pointcloud_preprocessor perception/autoware_euclidean_cluster perception/autoware_shape_estimation perception/autoware_detected_object_feature_remover perception/autoware_multi_object_tracker perception/autoware_probabilistic_occupancy_grid_map localization"
 # gnss_poser: the messages of the Autoware stack, the projection of its map (Lanelet2 and the extension of Autoware).
 fetch_sparse autoware_msgs \
   https://github.com/autowarefoundation/autoware_msgs.git bb8e7bf5d97168663e0e7b357929e4fcdbd3a967 \

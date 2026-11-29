@@ -16,7 +16,7 @@ function(autoware_replay_test name source)
 endfunction()
 
 autoware_replay_test(autoware_perception_replay_test test_perception_replay.cpp
-  crop_box_filter_node ground_filter_node cluster_node shape_node remover_node tracker_node)
+  crop_box_filter_node ground_filter_node cluster_node shape_node remover_node tracker_node occupancy_grid_node)
 
 autoware_replay_test(autoware_localization_replay_test test_localization_replay.cpp
   applanix_replay_node loader_node isuzu_initializer_core gyro_odometer_node gnss_poser_node ekf_node gnss_poser_geography_utils)
