@@ -1,0 +1,7 @@
+# concatenate_test.toml with the advanced matching: the clouds of the three lidars come 40 ms apart, 10 ms of noise.
+include = ["concatenate_test.toml"]
+
+[matching_strategy]
+type = "advanced"
+lidar_timestamp_offsets = [0.0, 0.04, 0.08]
+lidar_timestamp_noise_window = [0.01, 0.01, 0.01]

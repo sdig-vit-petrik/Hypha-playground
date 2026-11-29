@@ -1,0 +1,9 @@
+# concatenate_test.toml with the motion compensation, from a twist.
+include = ["concatenate_test.toml"]
+
+is_motion_compensated = true
+input_twist_topic_type = "twist"
+
+[ports.inputs.twist]
+topic = "/concatenate_test/twist"
+silence_ms = 1000
