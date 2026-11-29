@@ -52,6 +52,23 @@ YOLOX finds no ROI. So on this data the fusion drops every cluster, and the trac
 instead (the test image of the detector's port, with real weights: the white truck's ROI labels a cluster made behind it, the shape estimation fits it a bounding box,
 the cluster beside it is dropped). Launch with the cameras and the fusion to stress the stack; the tracks of a park are empty.
 
+## What the cameras cost
+
+The whole stack (28 units: the three camera chains with a YOLOX each, the clustering and the rest of the perception, the localization) on the 17.8 s of the route bag with the three
+cameras merged in (the route's cameras: 243 to 251 frames each, 14 Hz), on an Apple M1 Pro (10 cores), in the lockstep of the player, release build, OpenCV 5.1, twice:
+
+| | |
+|---|---|
+| the bag, 17.84 s | played in 36.8 s and 36.3 s: **0.48x and 0.49x** of real time (the slowest node sets the pace: the lockstep waits for it) |
+| the three cameras | 5.1 Hz each at that pace (14 Hz recorded), 243 + 243 + 251 JPEG frames in, the same number of ROI messages out |
+| a camera frame to its ROIs (the compressed image to the detector's output, from the send stamps of `hypha topic delay`) | median 40 ms, p99 61 ms (decompress, rectify, YOLOX-tiny 416 x 416 on the CPU; the detector's own 34 ms median) |
+| rectified image to the resized one | 0.2 ms median |
+| the cloud to its clusters (crop box, ground filter, clustering) | median 23 ms, p99 33 ms |
+| the clusters to the fused clusters | median 68 ms, p99 209 ms: the group waits for the ROIs of the three cameras (the timeout is 300 ms) |
+
+The detector is the cost: three YOLOX-tiny on the CPU, about 35 ms a frame each, are most of what the stack adds, and the pace of the bag is theirs and the clustering's together. The
+numbers are of the Mac, not of the target (aarch64 Linux): the detector there has the GPU of upstream's TensorRT to go back to.
+
 ## Run it
 
 ```
