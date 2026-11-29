@@ -1,0 +1,30 @@
+# The YOLOX detector of Autoware (autoware_tensorrt_yolox) on the CPU: its parameters with their upstream names
+# (config/yolox_tiny.param.yaml and the node's), the values of the tiny model.
+# The official COCO yolox_tiny.onnx of the YOLOX repository (scripts/fetch-vendor.sh puts it in .upstream/autoware_yolox/), and the
+# labels of its 80 classes (this directory), which upstream's own label.txt does not fit.
+model_path = ".upstream/autoware_yolox/yolox_tiny.onnx"
+label_path = "ports/autoware_yolox/config/coco_label.txt"
+roi_remap_path = "ports/autoware_yolox/config/roi_label_remap.csv"
+# The size of the input of the model (upstream reads it from its engine).
+input_width = 416
+input_height = 416
+score_threshold = 0.35
+nms_threshold = 0.7
+# The depth of the image queue, 1 to 2: the depth of the service policy of the images (hypha::imageQos).
+max_queue_size = 2
+# The largest output (the detections), in bytes: the bound of the output's shared memory (added to the upstream parameters).
+output_max_bytes = 1000000
+
+[node]
+name = "yolox"
+
+[log]
+level = "info"
+console = true
+
+[ports.inputs.image]
+topic = "~/in/image"
+silence_ms = 1000
+
+[ports.outputs.objects]
+topic = "~/out/objects"

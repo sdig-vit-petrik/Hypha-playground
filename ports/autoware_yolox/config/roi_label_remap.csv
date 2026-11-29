@@ -1,0 +1,10 @@
+from, to
+# the classes of the COCO model (config/coco_label.txt) as the ObjectClassification of autoware_perception_msgs; -1 is not sent
+PEDESTRIAN, 7
+BICYCLE, 6
+CAR, 1
+MOTORBIKE, 5
+BUS, 3
+TRUCK, 2
+ANIMAL, 8
+OTHER, -1
