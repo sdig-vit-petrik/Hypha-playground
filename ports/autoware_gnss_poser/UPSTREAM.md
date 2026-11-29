@@ -114,5 +114,5 @@ Not ported: the `rclcpp` cases of the upstream node tests (construction with dec
 
 ## The topic of the dynamic transforms (added)
 
-`tf_topic` (default `/tf`) is the topic the node's transform input reads; `/tf_static` stays. `systems/autoware` has only static lookups here and names a
-topic that nobody sends, because a node that reads `/tf` and sends `/tf` waits for its own report in a lockstep replay (see `autoware_crop_box_filter`).
+`tf_topic` (default `/tf`) is the topic the node's transform input reads; `/tf_static` stays. `systems/autoware` has only static lookups here and sets `tf_topic = ""`: the node reads `/tf_static` only and so does not take part in the
+`/tf` it sends (Hypha #404; see `autoware_crop_box_filter`).

@@ -43,9 +43,9 @@ lost between them. The chunks are 20 ms (`ISUZU_CHUNK`), the period of the EKF. 
 four times a lap a node misses a wake-up and the replay stops for 200 ms, then catches up at twice real time (Hypha #439, #440). The
 replay waits for its slowest node, so other load on the machine (a build) shows as pauses too.
 
-No node reads the dynamic transforms (`tf_topic` of the ports, set to a topic that nobody sends): their lookups are static or of one frame,
-and a node that reads `/tf` and publishes it waits for its own report in the lockstep (Hypha #404), while one that steps on sparse clouds
-cannot drain it (Hypha #402).
+No node reads the dynamic transforms (`tf_topic = ""` of the ports: `/tf_static` only): their lookups are static or of one frame,
+and a node that reads `/tf` and publishes it would wait for its own report in the lockstep (Hypha #404), while one that steps on sparse clouds
+would not drain it.
 
 At each loop of the bag every node exits 75 (nothing rewinds in place, Hypha #414) and its unit starts it again; the EKF unit activates it
 as soon as it answers. The restarts take about 0.7 s, set by the clustering: on macOS about 0.3 s of its start, more under load, is dyld

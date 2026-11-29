@@ -3,7 +3,8 @@
 // test writes the parameter file it needs, as upstream's launch files set parameters.
 
 #include <hypha/hypha.h>
-#include <hypha/cycle_transforms.h>
+#include <hypha/tf/transforms.h>
+#include <hypha/tf/testing.h>
 #include <hypha/testing.h>
 
 #include "parameter_file.h"
@@ -449,8 +450,8 @@ TEST_F(RobotStatePublisherStep, ThePr2OfUpstreamsBagIsConnectedAsUpstreamExpects
         {"base_link", "wim_link"},
     };
     hypha::testing::StepHarness listening{listener};
-    listening.deliverStatic(listener.tf, fixed);
-    listening.deliver(listener.tf, moving);
+    hypha::testing::deliverStatic(listening, listener.tf, fixed);
+    hypha::testing::deliver(listening, listener.tf, moving);
     listening.step(listener, stepAt(stamp));
     ASSERT_EQ(listener.answers.size(), listener.asks.size());
 

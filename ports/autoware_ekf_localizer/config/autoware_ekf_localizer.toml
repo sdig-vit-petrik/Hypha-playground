@@ -1,7 +1,7 @@
 # The EKF localizer: the parameters of autoware_ekf_localizer (config/ekf_localizer.param.yaml), with their upstream names
 # and values, in the tables of the yaml groups (`node` also names the node).
 # The topic of the dynamic transforms (not in upstream: its tf2 listener took /tf). A system whose lookups are static or of one frame
-# can point it at a topic that nobody sends (see the UPSTREAM.md of autoware_crop_box_filter).
+# can set it to "" (/tf_static only; see the UPSTREAM.md of autoware_crop_box_filter).
 tf_topic = "/tf"
 
 [node]

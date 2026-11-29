@@ -5,7 +5,8 @@
 
 #include <hypha/hypha.h>
 #include <hypha/message_stamp.h>
-#include <hypha/transform_buffer.h>
+#include <hypha/tf/broadcaster.h>
+#include <hypha/tf/transform_buffer.h>
 
 #include "robot_localization/ros_filter.h"
 

@@ -36,9 +36,8 @@ class GnssPoserNode final : public hypha::CycleNode
     Arrivals<sensor_msgs::NavSatFix>                          fix{*this, "fix", perStep(16)};
     Latest<autoware_map_msgs::MapProjectorInfo>               map_projector_info{*this, "map_projector_info"};
     Latest<autoware_sensing_msgs::GnssInsOrientationStamped>  autoware_orientation{*this, "autoware_orientation", optionalTopic, unsupervised};
-    // The dynamic transforms come from `tf_topic` (default /tf). A system whose lookups are static or of one frame names a topic that
-    // nobody sends: a node that reads /tf and sends /tf waits for its own report in a lockstep replay, and one that steps rarely cannot
-    // drain it (the crop box's UPSTREAM.md).
+    // The dynamic transforms come from `tf_topic` (default /tf). A system whose lookups are static or of one frame sets `tf_topic = ""`:
+    // only /tf_static is read, so the node takes no part in the /tf it sends (the crop box's UPSTREAM.md).
     hypha::Transforms transforms{
         *this, hypha::tf::DEFAULT_CACHE,
         hypha::TransformTopics{.tf = hypha::config().optional<std::string>("tf_topic", std::string("/tf"))}};

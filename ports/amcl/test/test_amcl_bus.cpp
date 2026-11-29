@@ -5,7 +5,8 @@
 // global_localization and request_nomotion_update over the bus.
 
 #include <hypha/hypha.h>
-#include <hypha/transform_buffer.h>
+#include <hypha/tf/broadcaster.h>
+#include <hypha/tf/transform_buffer.h>
 
 #include "amcl/amcl_node.h"
 #include "world.h"

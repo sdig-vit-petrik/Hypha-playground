@@ -7,6 +7,7 @@
 // few keys a test changes.
 
 #include <hypha/hypha.h>
+#include <hypha/tf/testing.h>
 #include <hypha/testing.h>
 #include <sensor_msgs/point_cloud2_iterator.h>
 
@@ -90,8 +91,8 @@ class MoveBaseStep : public ::testing::Test
         this->node = std::make_unique<MoveBaseNode>();
         this->harness = std::make_unique<hypha::testing::StepHarness>(*this->node);
         // the laser is on the base, once and for all: robot_state_publisher's job
-        this->harness->deliverStatic(
-            this->node->transforms,
+        hypha::testing::deliverStatic(
+            *this->harness, this->node->transforms,
             {move_base_test::stamped(
                 move_base_test::planar(move_base_test::kMount), "base_link", "laser", hypha::toRosTime(Time::fromNanos(kStart)))});
         this->robot = Robot(move_base_test::kStart);
@@ -108,8 +109,7 @@ class MoveBaseStep : public ::testing::Test
     {
         this->now += kTick;
         const hypha_msgs::RosTime stamp = hypha::toRosTime(Time::fromNanos(this->now));
-        this->harness->deliver(
-            this->node->transforms,
+        hypha::testing::deliver(*this->harness, this->node->transforms,
             {move_base_test::stamped(move_base_test::planar(move_base_test::kOdomInMap), "map", "odom", stamp),
              move_base_test::stamped(move_base_test::odomToBase(this->robot.pose), "odom", "base_link", stamp)});
         this->harness->deliver(this->node->odom, this->robot.odometry(stamp), Time::fromNanos(this->now));

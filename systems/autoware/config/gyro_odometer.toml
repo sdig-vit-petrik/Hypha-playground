@@ -2,8 +2,7 @@
 # vehicle) and the IMU of the bag (in base_link) into the twist the EKF takes.
 include = ["../../../ports/autoware_gyro_odometer/config/autoware_gyro_odometer.toml"]
 
-# No dynamic transform is read: the lookups are static or of one frame (the topic is one that nobody sends: a node that reads and sends /tf
-# waits for its own report in the lockstep).
+# No dynamic transform is read: the lookups are static or of one frame ("" is /tf_static only).
 tf_topic = ""
 
 [ports.inputs.vehicle_twist_with_covariance]

@@ -34,9 +34,8 @@ class GyroOdometerNode final : public hypha::CycleNode
   public:
     Arrivals<geometry_msgs::TwistWithCovarianceStamped> vehicle_twist{*this, "vehicle_twist_with_covariance", perStep(16)};
     Arrivals<sensor_msgs::Imu>                          imu{*this, "imu", perStep(16)};
-    // The dynamic transforms come from `tf_topic` (default /tf). A system whose lookups are static or of one frame names a topic that
-    // nobody sends: a node that reads /tf and sends /tf waits for its own report in a lockstep replay, and one that steps rarely cannot
-    // drain it (the crop box's UPSTREAM.md).
+    // The dynamic transforms come from `tf_topic` (default /tf). A system whose lookups are static or of one frame sets `tf_topic = ""`:
+    // only /tf_static is read, so the node takes no part in the /tf it sends (the crop box's UPSTREAM.md).
     hypha::Transforms transforms{
         *this, hypha::tf::DEFAULT_CACHE,
         hypha::TransformTopics{.tf = hypha::config().optional<std::string>("tf_topic", std::string("/tf"))}};

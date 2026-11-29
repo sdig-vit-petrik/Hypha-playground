@@ -61,13 +61,17 @@ TEST(Nav2dReplay, SafetyWatchdogReleasesTheLockAndKeepsItReleasedOverTheMission)
     EXPECT_LT(outcome.locks[released_at].first.nanos() * 1e-9, 12.0);
 
     // and then never locked again, while the states last: as the recorded /safety_lock
+    McapReplay golden(nav2d_test::kFixture, hypha::Hz(10.0));
+    hypha::Time statesEnd = hypha::Time::fromNanos(0);
+    for (const auto& item : golden.read<hypha_msgs::NodeState>("/amcl/state")) {
+        statesEnd = std::max(statesEnd, item.logTime);
+    }
     size_t locked_after = 0;
-    for (size_t i = released_at; i < outcome.locks.size() && outcome.locks[i].first.nanos() * 1e-9 < 110.0; ++i) {
+    for (size_t i = released_at; i < outcome.locks.size() && outcome.locks[i].first < statesEnd; ++i) {
         locked_after += outcome.locks[i].second ? 1 : 0;
     }
     EXPECT_EQ(locked_after, 0U);
 
-    McapReplay golden(nav2d_test::kFixture, hypha::Hz(10.0));
     const auto recorded = golden.read<std_msgs::Bool>("/safety_lock");
     ASSERT_FALSE(recorded.empty());
     size_t recorded_locked = 0;

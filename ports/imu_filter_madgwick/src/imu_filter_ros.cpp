@@ -27,7 +27,6 @@
 #include "geometry_msgs/TransformStamped.h"
 #include "geometry_msgs/PoseStamped.h"
 #include <hypha/message_stamp.h>
-#include <hypha/transform_types.h>
 #include <hypha_log/hypha_log.h>
 #include <tf2/LinearMath/Quaternion.h>
 #include <tf2/LinearMath/Matrix3x3.h>

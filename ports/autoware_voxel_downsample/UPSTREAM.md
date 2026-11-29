@@ -84,8 +84,8 @@ build no longer names. The former copy came from `https://github.com/ros2/common
 `jazzy`, commit `a941f14bb318d8d904505ed935ccbb97f24a70a4`, and is in the git history of this file.
 
 The iterator includes `<sensor_msgs/msg/point_cloud2.hpp>`, which the port generates from the SDK's
-`sensor_msgs` types with `hypha_generate_ros2_headers(voxel_ros2_headers PACKAGES sensor_msgs std_msgs)`
-(the SDK's ROS 2 name route). The generated `sensor_msgs::msg::PointCloud2` is a namespace alias of
+`sensor_msgs` types with `ros2_names(voxel_ros2_headers PACKAGES sensor_msgs std_msgs)`
+(`ports/ros2_names`: the SDK has no ROS 2 names since 0.4.0). The generated `sensor_msgs::msg::PointCloud2` is a namespace alias of
 `sensor_msgs::PointCloud2`, the same type; nothing is copied between the two spellings.
 
 ## Files the port writes (not upstream)

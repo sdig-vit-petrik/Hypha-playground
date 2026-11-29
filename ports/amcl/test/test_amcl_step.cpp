@@ -4,6 +4,7 @@
 // one is in the other, which is what it publishes. The parameter file is test/amcl_test.toml.
 
 #include <hypha/hypha.h>
+#include <hypha/tf/testing.h>
 #include <hypha/testing.h>
 
 #include "amcl/amcl_node.h"
@@ -80,8 +81,8 @@ class AmclStep : public ::testing::Test
         this->index = 0;
         this->now = kStart;
         // the laser on the base: static
-        this->harness->deliverStatic(
-            this->node->transforms,
+        hypha::testing::deliverStatic(
+            *this->harness, this->node->transforms,
             {amcl_test::stamped(
                 Transform::fromPlanar(kMount.x, kMount.y, kMount.yaw), "base_link", "laser", stampOf(kStart))});
     }
@@ -112,8 +113,7 @@ class AmclStep : public ::testing::Test
         const Pose& base = this->route.at(k);
         this->now += kScanPeriod;
         const hypha_msgs::RosTime stamp = stampOf(this->now);
-        this->harness->deliver(
-            this->node->transforms,
+        hypha::testing::deliver(*this->harness, this->node->transforms,
             {amcl_test::stamped(amcl_test::odomToBase(base, *odom_in_map), "odom", "base_link", stamp)});
         this->harness->deliver(
             this->node->scan, {amcl_test::scanFrom(this->map, base, kMount, stamp)}, Time::fromNanos(this->now));
@@ -391,8 +391,7 @@ TEST_F(AmclStep, AScanWaitsForTheTransformOfItsStampAndIsThenUsed)
     EXPECT_EQ(this->node->pendingScans(), 1U);
     const size_t tfs = this->tfs.size();
     // the transform comes: the next step, with no scan, uses it
-    this->harness->deliver(
-        this->node->transforms,
+    hypha::testing::deliver(*this->harness, this->node->transforms,
         {amcl_test::stamped(amcl_test::odomToBase(this->route.at(1), kOdomInMap), "odom", "base_link", stamp)});
     this->idle(10 * kMilli);
     EXPECT_EQ(this->node->pendingScans(), 0U);
@@ -427,8 +426,7 @@ TEST_F(AmclStep, AScanWhoseRangesMakeNoSenseIsIgnored)
     this->provideMap();
     this->now += kScanPeriod;
     const hypha_msgs::RosTime stamp = stampOf(this->now);
-    this->harness->deliver(
-        this->node->transforms, {amcl_test::stamped(amcl_test::odomToBase(this->route.at(0), kOdomInMap), "odom", "base_link", stamp)});
+    hypha::testing::deliver(*this->harness, this->node->transforms, {amcl_test::stamped(amcl_test::odomToBase(this->route.at(0), kOdomInMap), "odom", "base_link", stamp)});
     sensor_msgs::LaserScan scan = amcl_test::scanFrom(this->map, this->route.at(0), kMount, stamp);
     scan.range_max = -1.0F;
     this->harness->deliver(this->node->scan, {scan}, Time::fromNanos(this->now));
@@ -442,16 +440,15 @@ TEST_F(AmclStep, ALaserMountedUpsideDownLocalizesAsWell)
     // turned half a turn about x: the scan runs the other way round in the base frame
     // (the laser's z is down; here the mount is a half turn about z, which the filter must undo)
     this->build("");
-    this->harness->deliverStatic(
-        this->node->transforms,
+    hypha::testing::deliverStatic(
+        *this->harness, this->node->transforms,
         {amcl_test::stamped(Transform::fromPlanar(0.1, 0.0, M_PI), "base_link", "laser", stampOf(kStart))});
     this->provideMap();
     for (size_t k = 0; k < this->route.size(); ++k) {
         const Pose& base = this->route.at(k);
         this->now += kScanPeriod;
         const hypha_msgs::RosTime stamp = stampOf(this->now);
-        this->harness->deliver(
-            this->node->transforms,
+        hypha::testing::deliver(*this->harness, this->node->transforms,
             {amcl_test::stamped(amcl_test::odomToBase(base, kOdomInMap), "odom", "base_link", stamp)});
         this->harness->deliver(
             this->node->scan, {amcl_test::scanFrom(this->map, base, {0.1, 0.0, M_PI}, stamp)}, Time::fromNanos(this->now));
@@ -477,7 +474,7 @@ TEST_F(AmclStep, AnOdometryThatDriftsIsCorrectedByTheMapToOdomTransform)
         const Transform drifted({motion.origin().x * 1.06, motion.origin().y * 1.06, 0.0}, motion.rotation());
         this->now += kScanPeriod;
         const hypha_msgs::RosTime stamp = stampOf(this->now);
-        this->harness->deliver(this->node->transforms, {amcl_test::stamped(drifted, "odom", "base_link", stamp)});
+        hypha::testing::deliver(*this->harness, this->node->transforms, {amcl_test::stamped(drifted, "odom", "base_link", stamp)});
         this->harness->deliver(
             this->node->scan, {amcl_test::scanFrom(this->map, base, kMount, stamp)}, Time::fromNanos(this->now));
         this->harness->step(*this->node, at(this->now));

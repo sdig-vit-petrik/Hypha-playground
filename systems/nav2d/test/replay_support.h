@@ -4,9 +4,10 @@
 // first step.
 
 #include <hypha/hypha.h>
+#include <hypha/tf/testing.h>
 #include <hypha/testing.h>
 #include <hypha/testing/mcap_replay.h>
-#include <hypha/cycle_transforms.h>
+#include <hypha/tf/transforms.h>
 
 #include <tf2_msgs/TFMessage.h>
 
@@ -69,7 +70,7 @@ class RecordedTransforms
     void deliverStatic(hypha::testing::StepHarness& harness, hypha::Transforms& port) const
     {
         if (!static_.empty()) {
-            harness.deliverStatic(port, static_);
+            hypha::testing::deliverStatic(harness, port, static_);
         }
     }
 
@@ -82,7 +83,7 @@ class RecordedTransforms
             ++next_;
         }
         if (!batch.empty()) {
-            harness.deliver(port, std::move(batch));
+            hypha::testing::deliver(harness, port, std::move(batch));
         }
     }
 
