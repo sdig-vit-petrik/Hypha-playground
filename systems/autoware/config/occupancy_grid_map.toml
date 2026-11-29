@@ -1,0 +1,15 @@
+# The pointcloud based occupancy grid map of the stack: the concatenated cloud of the bag (what the sensors saw) and the obstacle cloud of the
+# ground filter (what of it is an obstacle) in, the grid in the map out, on the pose that the EKF sends. The grid is 150 m on a side, 0.5 m a
+# cell, centred on the vehicle.
+include = ["../../../ports/autoware_probabilistic_occupancy_grid_map/config/autoware_probabilistic_occupancy_grid_map.toml"]
+
+[ports.inputs.raw_pointcloud]
+topic = "/sensing/lidar/concatenated/pointcloud"
+silence_ms = 1000
+
+[ports.inputs.obstacle_pointcloud]
+topic = "/perception/obstacle_segmentation/pointcloud"
+silence_ms = 1000
+
+[ports.outputs.occupancy_grid_map]
+topic = "/perception/occupancy_grid_map/map"

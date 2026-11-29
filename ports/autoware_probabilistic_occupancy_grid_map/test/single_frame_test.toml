@@ -1,0 +1,4 @@
+# The shipped parameters with the single frame mode on: the grid of a frame is sent as it is made, without the filter that merges the frames.
+include = ["../config/autoware_probabilistic_occupancy_grid_map.toml"]
+
+enable_single_frame_mode = true

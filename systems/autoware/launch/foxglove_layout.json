@@ -99,6 +99,16 @@
     },
     "/studio_script/tracks/boxes": {
      "visible": true
+    },
+    "/perception/occupancy_grid_map/map": {
+     "visible": true,
+     "colorMode": "custom",
+     "minColor": "#06d6a0",
+     "maxColor": "#ef476f",
+     "unknownColor": "#00000000",
+     "invalidColor": "#00000000",
+     "alpha": 0.35,
+     "frameLocked": false
     }
    },
    "layers": {

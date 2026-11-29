@@ -6,13 +6,15 @@ the McapReplay regression tests of both over a slice of the bag.
 ```
 bag ── /sensing/lidar/concatenated/pointcloud ─▶ crop box ─▶ ground filter ─▶ voxel grid based euclidean cluster ─▶ shape estimation ─▶ feature remover ─▶ multi object tracker ─▶ tracks (id, shape, pose, velocity)
                                                                                                                                                               ▲ /tf (map, base_link) from the EKF
+bag ── /sensing/lidar/concatenated/pointcloud ──────────────────────────────────────────┐
+                              ground filter ── /perception/obstacle_segmentation/pointcloud ─▶ occupancy grid map ─▶ /perception/occupancy_grid_map/map (nav_msgs/OccupancyGrid in the map, 150 m, 0.5 m)
 map_projection_loader ── /map/map_projector_info ─┐
 bag ── /lvx_client/gsof/* ─▶ lvx_client ─ fix, orientation ─▶ gnss_poser ─▶ isuzu_initializer ── initialpose ─────────┐
         (Applanix driver)    └─ twist (INS speed) ─▶ gyro_odometer ◀─ IMU ─────────────────────────────────────────┴─▶ ekf_localizer ─▶ kinematic_state, /tf
 ```
 
 The nodes are the ports (`autoware_crop_box_filter`, `autoware_ground_filter`, `autoware_euclidean_cluster`, `autoware_shape_estimation`,
-`autoware_detected_object_feature_remover`, `autoware_multi_object_tracker`, `autoware_map_projection_loader`, `applanix_driver`, `autoware_gnss_poser`, `autoware_gyro_odometer`, `autoware_ekf_localizer`):
+`autoware_detected_object_feature_remover`, `autoware_multi_object_tracker`, `autoware_probabilistic_occupancy_grid_map`, `autoware_map_projection_loader`, `applanix_driver`, `autoware_gnss_poser`, `autoware_gyro_odometer`, `autoware_ekf_localizer`):
 
 - The map projection is `config/map_projector_info.yaml` (no map comes with the bags: a local Cartesian frame about the first fix of the route),
   loaded and latched by the loader.
@@ -28,7 +30,7 @@ the launch calls after each start of the EKF.
 ## Run it
 
 ```
-for p in applanix_driver autoware_map_projection_loader autoware_crop_box_filter autoware_ground_filter autoware_euclidean_cluster autoware_shape_estimation autoware_detected_object_feature_remover autoware_multi_object_tracker autoware_gyro_odometer autoware_gnss_poser autoware_ekf_localizer; do scripts/build.sh $p; done
+for p in applanix_driver autoware_map_projection_loader autoware_crop_box_filter autoware_ground_filter autoware_euclidean_cluster autoware_shape_estimation autoware_detected_object_feature_remover autoware_multi_object_tracker autoware_probabilistic_occupancy_grid_map autoware_gyro_odometer autoware_gnss_poser autoware_ekf_localizer; do scripts/build.sh $p; done
 cmake -S systems/autoware -B build/autoware -DCMAKE_PREFIX_PATH=.sdk && cmake --build build/autoware
 ISUZU_INPUT=<...>/isuzu-localization.mcap systems/autoware/launch/launch.sh up --attach   # the demo: the 18 s of the route, 179 clouds; the bag loops (ISUZU_LOOP= plays it once)
 systems/autoware/launch/launch.sh up --attach          # the slice of fixtures/, the tests' fixture: 5 clouds, then 6 s of GNSS and IMU
@@ -44,11 +46,11 @@ lost between them. The chunks are 20 ms (`ISUZU_CHUNK`), the period of the EKF. 
 four times a lap a node misses a wake-up and the replay stops for 200 ms, then catches up at twice real time (Hypha #439, #440). The
 replay waits for its slowest node, so other load on the machine (a build) shows as pauses too.
 
-No node but the tracker reads the dynamic transforms (`tf_topic = ""` of the ports: `/tf_static` only): their lookups are static or of one frame,
+No node but the tracker and the grid map read the dynamic transforms (`tf_topic = ""` of the ports: `/tf_static` only): their lookups are static or of one frame,
 and a node that reads `/tf` and publishes it would wait for its own report in the lockstep (Hypha #404), while one that steps on sparse clouds
-would not drain it. The tracker needs the pose of the vehicle in the map, the `/tf` of the EKF, and steps on the clouds' objects (10 Hz): it
-does not publish `/tf`, and on the route bag the clouds go on as long as the poses do. On the slice, whose clouds end at 0.5 s while the EKF goes on
-for 6 s, its `/tf` input loses samples (a warning: the input is advisory, the run goes on).
+would not drain it. The tracker and the grid map need the pose of the vehicle in the map, the `/tf` of the EKF, and step on the clouds (10 Hz): they
+do not publish `/tf`, and on the route bag the clouds go on as long as the poses do. On the slice, whose clouds end at 0.5 s while the EKF goes on
+for 6 s, their `/tf` input loses samples (a warning: the input is advisory, the run goes on).
 
 At each loop of the bag every node exits 75 (nothing rewinds in place, Hypha #414) and its unit starts it again; the EKF unit activates it
 as soon as it answers. The restarts take about 0.7 s, set by the clustering: on macOS about 0.3 s of its start, more under load, is dyld
@@ -68,7 +70,16 @@ and `/tf_static` of `isuzu-localization.mcap` (all-sensors bag 4 of the Isuzu da
 |---|---|
 | `autoware_perception_replay_test` | The clouds through crop box, ground filter, clustering, shape estimation, feature remover and tracker, each node on its own harness: the box is empty, the ground is gone, a cluster is a cluster (>= 10 points, centroid inside it); the numbers of the recording within a margin for another libm; the crop and the ground repeat to the bit, the clusters repeat in count and size (the voxel-grid clustering shuffles with a static engine: upstream) |
 | (the same test, the last stages) | The shape estimation's objects through the feature remover (the objects as they are, without their clusters) and the tracker (the vehicle stands in the map): tracks in `map`, one id each, more of them scan by scan, and 8 of 10 ids of a scan are the ids of the next |
+| (the same test, the grid map) | The raw clouds of the bag and the obstacle clouds of the ground filter through the occupancy grid map (the vehicle stands in the map): a grid of 300 x 300 cells of 0.5 m in `map`, at the stamp of the clouds; the first grid holds the free space of the rays, the obstacles and the unknown (three values), every lethal cell has an obstacle point in it and 97 % of the cells with points are lethal; what the first frame saw is seen again by the second; the grids repeat to the bit |
 | `autoware_localization_replay_test` | The loader (the projection of the yaml, once); the GSOF records through the driver (a fix, an orientation and the INS speed for each, on the clock, in `gnss_ins_link`); the poser (poses in the map, headed where the vehicle goes: the frames of the INS orientation); the initializer, the gyro odometer and the EKF (activated by its service): the EKF ends 4 cm from the GNSS, at the INS speed, its diagnostics OK |
+
+## The grid map in Foxglove
+
+`/perception/occupancy_grid_map/map` is a `nav_msgs/OccupancyGrid` in `map`, centred on the vehicle at the cells of its resolution, and the 3D panel of
+the layout draws it under the points (free: teal, occupied: red, at 35 % opacity). The node sends what upstream does: the cost of a cell as a
+probability from 1 to 99, so a cell that nothing has seen is 50, in the middle of the scale, and the filter that merges the frames lets a cell that is not
+seen fade towards it (upstream's `v_ratio`, 0.1). The grid map of upstream's pointcloud based node runs on a GPU: this one runs the same kernels on the CPU
+(`ports/autoware_probabilistic_occupancy_grid_map/UPSTREAM.md`).
 
 ## Boxes in Foxglove
 
