@@ -4,12 +4,12 @@ The Autoware stack of the ports on the Isuzu bags, with no shim: the perception 
 the McapReplay regression tests of both over a slice of the bag.
 
 ```
-bag ── /sensing/lidar/concatenated/pointcloud ─▶ crop box ─▶ ground filter ─▶ voxel grid based euclidean cluster ─▶ objects_with_feature
+bag ── /sensing/lidar/concatenated/pointcloud ─▶ crop box ─▶ ground filter ─▶ voxel grid based euclidean cluster ─▶ shape estimation ─▶ objects (shape, pose)
 bag ── /gnss/fix ─▶ isuzu_adapter ─▶ gnss_poser ─▶ isuzu_initializer ─┬─ initialpose ──────────────────────────────┐
         (clock, frame, map projection)   (pose in the map)            └─ vehicle twist ─▶ gyro_odometer ◀─ IMU ────┴─▶ ekf_localizer ─▶ kinematic_state, /tf
 ```
 
-The nodes are the ports (`autoware_crop_box_filter`, `autoware_ground_filter`, `autoware_euclidean_cluster`, `autoware_gnss_poser`,
+The nodes are the ports (`autoware_crop_box_filter`, `autoware_ground_filter`, `autoware_euclidean_cluster`, `autoware_shape_estimation`, `autoware_gnss_poser`,
 `autoware_gyro_odometer`, `autoware_ekf_localizer`). `app/` has two nodes that are the system's own, because the bag is what it is:
 
 | Node | Why |
@@ -42,8 +42,15 @@ scripts/build.sh autoware        # ctest -L autoware
 
 | Test | What it checks |
 |---|---|
-| `autoware_perception_replay_test` | The clouds through crop box, ground filter and clustering, each node on its own harness: the box is empty, the ground is gone, a cluster is a cluster (>= 10 points, centroid inside it); the numbers of the recording within a margin for another libm; the crop and the ground repeat to the bit, the clusters repeat in count and size (the voxel-grid clustering shuffles with a static engine: upstream) |
+| `autoware_perception_replay_test` | The clouds through crop box, ground filter, clustering and shape estimation, each node on its own harness: the box is empty, the ground is gone, a cluster is a cluster (>= 10 points, centroid inside it); the numbers of the recording within a margin for another libm; the crop and the ground repeat to the bit, the clusters repeat in count and size (the voxel-grid clustering shuffles with a static engine: upstream) |
 | `autoware_localization_replay_test` | The fixes through the adapter (clock, frame, projection), the poser (every pose is the lever arm of the INS from the projected antenna), the initializer (the first pose is the initial pose; the speed), the gyro odometer and the EKF (activated by its service): the EKF ends 3 cm from the GNSS, at the speed of the vehicle, its diagnostics OK |
+
+## Boxes in Foxglove
+
+The clustering has no classes, so every object is UNKNOWN, and the shape estimation fits the convex hull of its points to an UNKNOWN (its box is for a
+vehicle label, which a classifier would give). The layout's user script `shape_estimation_boxes` draws each object as its footprint, extruded to its
+height, and as the smallest oriented box around it (a display aid), in the 3D panel (`/studio_script/shape_estimation/boxes`). Import
+`launch/foxglove_layout.json` again after an update: the script is part of the layout.
 
 ## What is not here
 
