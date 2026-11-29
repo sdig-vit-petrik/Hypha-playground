@@ -1,0 +1,71 @@
+# The concatenate and time sync: the parameters of concatenate_and_time_sync_node of autoware_pointcloud_preprocessor
+# (config/concatenate_and_time_sync_node.param.yaml), with their upstream names and values.
+timeout_sec = 0.2                  # how long a group waits for the clouds that are missing, from its first cloud
+rosbag_length = 10.0               # a cloud older than the last by more than this is the start of a loop of the bag, and is sent
+is_motion_compensated = true
+publish_synchronized_pointcloud = true
+keep_input_frame_in_synchronized_pointcloud = true
+publish_previous_but_late_pointcloud = false
+input_twist_topic_type = "twist"   # "twist" (the input `twist`) or "odom" (the input `odom`): read when is_motion_compensated
+output_frame = "base_link"
+# `input_topics` of upstream is `input_names` here: the names of the cloud inputs, whose topics are in their tables below. The
+# names are what upstream's topics are in the matching strategy (the offsets and noise windows follow this order).
+input_names = ["right", "top", "left"]
+# The depth of the input queues and of the outputs, 1 to 3: the depth of the service policy of the clouds (hypha::cloudQos).
+# Upstream: maximum_queue_size (5).
+max_queue_size = 3
+# The largest output cloud, in bytes: the bound of the outputs' shared memory (added to the upstream parameters).
+cloud_max_bytes = 4000000
+# The topic of the dynamic transforms (not in upstream: its managed transform buffer took /tf). "" is /tf_static only.
+tf_topic = "/tf"
+
+[matching_strategy]
+type = "naive"                     # "naive" or "advanced"
+# lidar_timestamp_offsets = [0.0, 0.0, 0.0]        # advanced: for each input, in the order of input_names
+# lidar_timestamp_noise_window = [0.01, 0.01, 0.01]
+
+[node]
+name = "concatenate_and_time_sync"
+
+[log]
+level = "info"
+console = true
+
+# The clouds, in the layout of PointXYZIRC (x, y, z, intensity, return_type, channel). The limit of each trigger is the longest
+# the input may be silent: a step with no cloud (the fallback) runs after the shortest of them, which is when a group that is not
+# complete is sent if no other cloud comes (upstream: timeout_sec, from the first cloud of the group).
+[ports.inputs.right]
+topic = "/sensing/lidar/right/pointcloud_before_sync"
+silence_ms = 200
+
+[ports.inputs.top]
+topic = "/sensing/lidar/top/pointcloud_before_sync"
+silence_ms = 200
+
+[ports.inputs.left]
+topic = "/sensing/lidar/left/pointcloud_before_sync"
+silence_ms = 200
+
+[ports.inputs.twist]
+topic = "/sensing/vehicle_velocity_converter/twist_with_covariance"
+silence_ms = 1000
+
+[ports.outputs.output]
+topic = "/sensing/lidar/concatenated/pointcloud"
+
+[ports.outputs.output_info]
+topic = "/sensing/lidar/concatenated/pointcloud_info"
+
+# With publish_synchronized_pointcloud: the cloud of each input, in output_frame (or its own frame with
+# keep_input_frame_in_synchronized_pointcloud), with the stamp of the oldest cloud of the group.
+[ports.outputs.right_synchronized]
+topic = "/sensing/lidar/right/pointcloud"
+
+[ports.outputs.top_synchronized]
+topic = "/sensing/lidar/top/pointcloud"
+
+[ports.outputs.left_synchronized]
+topic = "/sensing/lidar/left/pointcloud"
+
+[ports.outputs.diagnostics]
+topic = "/diagnostics"

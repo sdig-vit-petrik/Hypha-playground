@@ -1,0 +1,45 @@
+# The parameters of the node's tests: three clouds, naive matching, no motion compensation, all in base_link.
+timeout_sec = 0.2
+rosbag_length = 10.0
+is_motion_compensated = false
+publish_synchronized_pointcloud = true
+keep_input_frame_in_synchronized_pointcloud = true
+publish_previous_but_late_pointcloud = false
+output_frame = "base_link"
+input_names = ["right", "top", "left"]
+max_queue_size = 3
+cloud_max_bytes = 4000000
+tf_topic = "/tf"
+
+[matching_strategy]
+type = "naive"
+
+[ports.inputs.right]
+topic = "/concatenate_test/right"
+silence_ms = 200
+
+[ports.inputs.top]
+topic = "/concatenate_test/top"
+silence_ms = 200
+
+[ports.inputs.left]
+topic = "/concatenate_test/left"
+silence_ms = 200
+
+[ports.outputs.output]
+topic = "~/output"
+
+[ports.outputs.output_info]
+topic = "~/output_info"
+
+[ports.outputs.right_synchronized]
+topic = "~/right_synchronized"
+
+[ports.outputs.top_synchronized]
+topic = "~/top_synchronized"
+
+[ports.outputs.left_synchronized]
+topic = "~/left_synchronized"
+
+[ports.outputs.diagnostics]
+topic = "~/diagnostics"
