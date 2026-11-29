@@ -1,5 +1,5 @@
 # The Autoware stack of the ports on an Isuzu bag under hypha launch: the perception chain (crop box, ground filter, voxel
-# grid based clustering) on the concatenated cloud, the localization chain (the adapter, the GNSS poser, the initializer, the gyro odometer, the EKF localizer)
+# grid based clustering, shape estimation) on the concatenated cloud, the localization chain (the adapter, the GNSS poser, the initializer, the gyro odometer, the EKF localizer)
 # on the fix, the player of the bag and the Foxglove bridge. One tmux window each. Start it with launch/launch.sh:
 #
 #   systems/autoware/launch/launch.sh up --attach
@@ -34,6 +34,14 @@ name = "euclidean_cluster"
 exec = "/bin/sh"
 restart = "on-failure"
 args = ["-c", 'cd "$AUTOWARE_DIR" && exec autoware_voxel_grid_based_euclidean_cluster config/voxel_grid_based_euclidean_cluster.toml']
+[units.env]
+HYPHA_USE_SIM_TIME = "1"
+
+[[units]]
+name = "shape_estimation"
+exec = "/bin/sh"
+restart = "on-failure"
+args = ["-c", 'cd "$AUTOWARE_DIR" && exec autoware_shape_estimation config/shape_estimation.toml']
 [units.env]
 HYPHA_USE_SIM_TIME = "1"
 
@@ -98,4 +106,4 @@ exec = "/bin/sh"
 restart = "no"
 # Only what the stack reads: the bag's /tf holds the INS's own tree (ned to POS_REF) at 100 Hz, which no node of the stack uses.
 args = ["-c", 'sleep "${ISUZU_DELAY:-4}"; exec hypha play --input "${ISUZU_INPUT}" --clock --rate "${ISUZU_RATE:-1}" ${ISUZU_LOOP:+--loop} --topics /tf_static /gnss/fix /sensing/imu/imu_data /sensing/lidar/concatenated/pointcloud']
-after = ["crop_box_filter", "ground_filter", "euclidean_cluster", "isuzu_adapter", "isuzu_initializer", "gyro_odometer", "gnss_poser", "ekf_localizer"]
+after = ["crop_box_filter", "ground_filter", "euclidean_cluster", "shape_estimation", "isuzu_adapter", "isuzu_initializer", "gyro_odometer", "gnss_poser", "ekf_localizer"]
