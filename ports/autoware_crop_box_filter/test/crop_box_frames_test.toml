@@ -1,0 +1,23 @@
+# As crop_box_test.toml, with the cloud in the frame `sensor`, the box in `base_link`, the output in `map`.
+min_x = -1.0
+min_y = -1.0
+min_z = -1.0
+max_x = 1.0
+max_y = 1.0
+max_z = 1.0
+negative = false
+input_pointcloud_frame = "sensor"
+input_frame = "base_link"
+output_frame = "map"
+max_queue_size = 3
+cloud_max_bytes = 4000000
+
+[ports.inputs.input]
+topic = "/crop_box_test/input"
+silence_ms = 1000
+
+[ports.outputs.output]
+topic = "~/output"
+
+[ports.outputs.crop_box_polygon]
+topic = "~/crop_box_polygon"
