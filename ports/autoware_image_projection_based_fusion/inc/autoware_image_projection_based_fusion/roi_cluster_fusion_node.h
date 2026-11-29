@@ -11,11 +11,13 @@
 /// - transforms: the frame of the clusters to the frame of a camera's ROIs (its optical frame), at the stamp of the ROIs.
 /// - output: the fused clusters, with the header of the input.
 /// The synchronisation is upstream's "advanced" strategy of its collectors, reduced to what a cycle needs: a group is the clusters
-/// of one message; a camera's ROI message joins it when its stamp is within `rois_timestamp_noise_window` of the clusters' stamp plus the
+/// of one message (at most `max_queue_size` wait: when a cluster message finds that many waiting, the oldest group is fused with the
+/// cameras that have joined it); a camera's ROI message joins it when its stamp is within `rois_timestamp_noise_window` of the clusters' stamp plus the
 /// camera's `rois_timestamp_offsets`; the group is fused when every camera has joined or none can (the newest ROI of the camera is
 /// past the window), or when it has waited `msg3d_timeout_sec` from its arrival (UPSTREAM.md, edit 2).
 
 #include <hypha/hypha.h>
+#include <hypha/qos.h>
 #include <hypha/tf/transforms.h>
 
 #include "autoware/image_projection_based_fusion/camera_projection.hpp"
@@ -30,6 +32,15 @@
 #include <optional>
 #include <string>
 #include <vector>
+
+// The service policy of the objects with a feature of the stack: the clusters, the ROIs and the fused clusters are this one type, and a topic
+// refuses a port that names another policy than the node that made it (the name and the limits are those of the cluster node's own: its
+// qos.h, the shape estimation's and the feature remover's).
+template <>
+struct hypha::QosOf<tier4_perception_msgs::DetectedObjectsWithFeature>
+{
+    static constexpr hypha::Qos value{.name = "cluster_objects", .publishers = 1, .subscribers = 2, .maxDepth = 3};
+};
 
 namespace autoware_image_projection_based_fusion {
 
@@ -70,6 +81,7 @@ class RoiClusterFusionNode final : public hypha::CycleNode
     Arrivals<Objects> clusters{
         *this, "clusters",
         perStep(hypha::config().required<uint32_t>("max_queue_size", hypha::constraints::range(1, 3)))};
+    // a step fuses at most max_queue_size groups (the depth of the policy): one that is ready and over the bound waits for the next step
     Output<Objects> output{
         *this, "output",
         perStep(hypha::config().required<uint32_t>("max_queue_size", hypha::constraints::range(1, 3))),
@@ -95,6 +107,7 @@ class RoiClusterFusionNode final : public hypha::CycleNode
     std::list<Camera>                                          cameras_;
     std::deque<Group>                                          groups_;
     double                                                     timeout_sec_;
+    size_t                                                     max_groups_;
     float                                                      cell_width_;
     float                                                      cell_height_;
 };
