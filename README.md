@@ -136,6 +136,17 @@ Runs the released ROS Noetic node and the Hypha port on the same synthetic input
 container on the same CPUs, and writes `build/compare/<port>/report.md`: whether the outputs agree,
 output rate, latency, CPU and memory. The per-port inputs and probes are in `compare/<port>/`.
 
+## What Hypha costs in a system
+
+```sh
+perf/profile.sh nav2d build/perf/nav2d      # where each node's CPU goes: Hypha, its SDK headers, the application
+B_ENV='WRAP_ENV=DYLD_LIBRARY_PATH=…' perf/ab.sh nav2d 3 build/perf/ab      # did a change of Hypha make it cheaper
+```
+
+Runs a system outside the lockstep and measures each node's instructions, CPU, heap allocations and copies, and how
+much of them is Hypha's (macOS for now). [`perf/README.md`](perf/README.md) says how to build for it, what each script
+gives, and the traps; Hypha #357 holds the first results.
+
 ## A port
 
 ```
