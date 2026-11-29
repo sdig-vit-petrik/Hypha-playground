@@ -1,0 +1,23 @@
+# The detected object feature remover: the parameters of autoware_detected_object_feature_remover (the node's `run_convex_hull_conversion`,
+# declared with the default false and set by no config file of upstream), with its upstream name.
+run_convex_hull_conversion = false
+
+# The depth of the input queue, 1 to 3: the depth of the service policy of the objects with features (added to the upstream parameters).
+max_queue_size = 3
+# The largest output (the objects without their clusters), in bytes: the bound of the output's shared memory (added).
+output_max_bytes = 2000000
+
+[node]
+name = "detected_object_feature_remover"
+
+[log]
+level = "info"
+console = true
+
+# Older than silence_ms after it was sent, the input is stale. The upstream node had no such limit: 1 s is a choice.
+[ports.inputs.input]
+topic = "~/input"
+silence_ms = 1000
+
+[ports.outputs.output]
+topic = "~/output"
