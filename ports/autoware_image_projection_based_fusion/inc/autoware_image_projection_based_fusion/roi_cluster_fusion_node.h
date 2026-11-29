@@ -36,9 +36,9 @@
 // The service policy of the objects with a feature of the stack, as the cluster node declares it (a topic refuses a port that names another
 // policy than the node that made it): the same name and limits, as an option of the ports, since a specialisation for the type is the
 // cluster node's own (autoware_euclidean_cluster/qos.h) and two of them do not meet in one translation unit.
-inline constexpr hypha::Qos kObjectsQos{.name = "cluster_objects", .publishers = 1, .subscribers = 2, .maxDepth = 3};
-
 namespace autoware_image_projection_based_fusion {
+
+inline constexpr hypha::Qos kObjectsQos{.name = "cluster_objects", .publishers = 1, .subscribers = 2, .maxDepth = 3};
 
 class RoiClusterFusionNode final : public hypha::CycleNode
 {
