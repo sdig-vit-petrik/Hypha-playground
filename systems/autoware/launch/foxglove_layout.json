@@ -1,249 +1,1840 @@
 {
- "configById": {
-  "3D!slice-a": {
-   "cameraState": {
-    "perspective": true,
-    "distance": 55,
-    "phi": 55,
-    "thetaOffset": 135,
-    "targetOffset": [
-     4,
-     0,
-     0
-    ],
-    "target": [
-     0,
-     0,
-     0
-    ],
-    "targetOrientation": [
-     0,
-     0,
-     0,
-     1
-    ],
-    "fovy": 45,
-    "near": 0.1,
-    "far": 5000
-   },
-   "followTf": "base_link",
-   "followMode": "follow-position",
-   "scene": {
-    "backgroundColor": "#20242c",
-    "transforms": {
-     "showLabel": false,
-     "axisScale": 0.6,
-     "enablePreloading": false
+  "configById": {
+    "3D!drive": {
+      "cameraState": {
+        "perspective": true,
+        "distance": 38,
+        "phi": 62,
+        "thetaOffset": 180,
+        "targetOffset": [
+          10,
+          0,
+          0
+        ],
+        "target": [
+          0,
+          0,
+          0
+        ],
+        "targetOrientation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "fovy": 45,
+        "near": 0.1,
+        "far": 5000
+      },
+      "followTf": "base_link",
+      "followMode": "follow-pose",
+      "scene": {
+        "backgroundColor": "#0a0e14",
+        "labelScaleFactor": 0.9,
+        "transforms": {
+          "showLabel": false,
+          "axisScale": 0.5,
+          "enablePreloading": false
+        }
+      },
+      "transforms": {
+        "frame:map": {
+          "visible": false
+        },
+        "frame:base_link": {
+          "visible": false
+        },
+        "frame:gnss_base_link": {
+          "visible": false
+        },
+        "frame:gnss_ins_link": {
+          "visible": false
+        },
+        "frame:sensor_kit_base_link": {
+          "visible": false
+        },
+        "frame:ned": {
+          "visible": false
+        },
+        "frame:POS_REF": {
+          "visible": false
+        },
+        "frame:camera_left/camera_link": {
+          "visible": false
+        },
+        "frame:camera_left/camera_optical_link": {
+          "visible": false
+        },
+        "frame:camera_top/camera_link": {
+          "visible": false
+        },
+        "frame:camera_top/camera_optical_link": {
+          "visible": false
+        },
+        "frame:camera_right/camera_link": {
+          "visible": false
+        },
+        "frame:camera_right/camera_optical_link": {
+          "visible": false
+        },
+        "frame:velodyne_front": {
+          "visible": false
+        },
+        "frame:velodyne_front_base_link": {
+          "visible": false
+        },
+        "frame:velodyne_left": {
+          "visible": false
+        },
+        "frame:velodyne_left_base_link": {
+          "visible": false
+        },
+        "frame:velodyne_right": {
+          "visible": false
+        },
+        "frame:velodyne_right_base_link": {
+          "visible": false
+        }
+      },
+      "topics": {
+        "/sensing/lidar/concatenated/pointcloud": {
+          "visible": true,
+          "pointSize": 2.0,
+          "pointShape": "circle",
+          "decayTime": 0,
+          "colorMode": "colormap",
+          "colorField": "z",
+          "colorMap": "turbo",
+          "minValue": -0.5,
+          "maxValue": 4.0,
+          "explicitAlpha": 1
+        },
+        "/perception/obstacle_segmentation/pointcloud": {
+          "visible": false,
+          "pointSize": 3,
+          "pointShape": "circle",
+          "decayTime": 0,
+          "colorMode": "flat",
+          "flatColor": "#00e5ff"
+        },
+        "/perception/occupancy_grid_map/map": {
+          "visible": true,
+          "colorMode": "custom",
+          "minColor": "#00e5ff",
+          "maxColor": "#ff2e88",
+          "unknownColor": "#00000000",
+          "invalidColor": "#00000000",
+          "alpha": 0.22,
+          "frameLocked": false
+        },
+        "/studio_script/car_body": {
+          "visible": true
+        },
+        "/studio_script/ekf_trail": {
+          "visible": true
+        },
+        "/studio_script/tracks/boxes": {
+          "visible": true
+        },
+        "/studio_script/shape_estimation/boxes": {
+          "visible": false
+        },
+        "/localization/pose_twist_fusion_filter/kinematic_state": {
+          "visible": false
+        },
+        "/lucid_vision/camera_1/camera_info": {
+          "visible": true,
+          "distance": 2.0,
+          "width": 1.5,
+          "color": "#00e5ff",
+          "planarProjectionFactor": 0
+        },
+        "/lucid_vision/camera_0/camera_info": {
+          "visible": true,
+          "distance": 2.0,
+          "width": 1.5,
+          "color": "#00e5ff",
+          "planarProjectionFactor": 0
+        },
+        "/lucid_vision/camera_2/camera_info": {
+          "visible": true,
+          "distance": 2.0,
+          "width": 1.5,
+          "color": "#00e5ff",
+          "planarProjectionFactor": 0
+        }
+      },
+      "layers": {
+        "grid": {
+          "visible": true,
+          "frameLocked": true,
+          "label": "Grid, 5 m",
+          "instanceId": "grid",
+          "layerId": "foxglove.Grid",
+          "frameId": "base_link",
+          "size": 160,
+          "divisions": 32,
+          "lineWidth": 1,
+          "color": "#00e5ff26",
+          "position": [
+            0,
+            0,
+            -0.02
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "order": 1
+        }
+      },
+      "foxglovePanelTitle": "DRIVE \u00b7 lidar by height \u00b7 tracks \u00b7 occupancy"
+    },
+    "Image!drive-left": {
+      "imageMode": {
+        "imageTopic": "/sensing/camera/left/image_resized",
+        "annotations": {
+          "/studio_script/boxes/left/image_resized": {
+            "visible": true
+          }
+        },
+        "synchronize": false
+      },
+      "scene": {
+        "backgroundColor": "#0a0e14"
+      },
+      "foxglovePanelTitle": "CAM LEFT"
+    },
+    "Image!drive-top": {
+      "imageMode": {
+        "imageTopic": "/sensing/camera/top/image_resized",
+        "annotations": {
+          "/studio_script/boxes/top/image_resized": {
+            "visible": true
+          }
+        },
+        "synchronize": false
+      },
+      "scene": {
+        "backgroundColor": "#0a0e14"
+      },
+      "foxglovePanelTitle": "CAM TOP"
+    },
+    "Image!drive-right": {
+      "imageMode": {
+        "imageTopic": "/sensing/camera/right/image_resized",
+        "annotations": {
+          "/studio_script/boxes/right/image_resized": {
+            "visible": true
+          }
+        },
+        "synchronize": false
+      },
+      "scene": {
+        "backgroundColor": "#0a0e14"
+      },
+      "foxglovePanelTitle": "CAM RIGHT"
+    },
+    "Gauge!drive-speed": {
+      "path": "/localization/pose_twist_fusion_filter/kinematic_state.twist.twist.linear.x",
+      "minValue": 0,
+      "maxValue": 15,
+      "colorMode": "gradient",
+      "gradient": [
+        "#00e5ff",
+        "#ff2e88"
+      ],
+      "reverse": false,
+      "foxglovePanelTitle": "SPEED m/s"
+    },
+    "map!drive": {
+      "customTileUrl": "",
+      "disabledTopics": [],
+      "followTopic": "/applanix/lvx_client/gnss/fix",
+      "layer": "satellite",
+      "topicColors": {
+        "/applanix/lvx_client/gnss/fix": "#9d7bff"
+      },
+      "zoomLevel": 17,
+      "pointRadius": 4,
+      "foxglovePanelTitle": "GNSS"
+    },
+    "Indicator!drive-stack": {
+      "path": "/studio_script/node_board.worst",
+      "style": "background",
+      "fallbackColor": "#ff4d6d",
+      "fallbackLabel": "DEGRADED",
+      "rules": [
+        {
+          "operator": "=",
+          "rawValue": "0",
+          "color": "#2fdc82",
+          "label": "STACK NOMINAL"
+        },
+        {
+          "operator": "=",
+          "rawValue": "1",
+          "color": "#ffb000",
+          "label": "WAITING FOR INPUTS"
+        }
+      ],
+      "foxglovePanelTitle": "STACK"
+    },
+    "3D!perception": {
+      "cameraState": {
+        "perspective": true,
+        "distance": 32,
+        "phi": 50,
+        "thetaOffset": 200,
+        "targetOffset": [
+          10,
+          0,
+          0
+        ],
+        "target": [
+          0,
+          0,
+          0
+        ],
+        "targetOrientation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "fovy": 45,
+        "near": 0.1,
+        "far": 5000
+      },
+      "followTf": "base_link",
+      "followMode": "follow-pose",
+      "scene": {
+        "backgroundColor": "#0a0e14",
+        "labelScaleFactor": 0.9,
+        "transforms": {
+          "showLabel": false,
+          "axisScale": 0.5,
+          "enablePreloading": false
+        }
+      },
+      "transforms": {
+        "frame:map": {
+          "visible": false
+        },
+        "frame:base_link": {
+          "visible": false
+        },
+        "frame:gnss_base_link": {
+          "visible": false
+        },
+        "frame:gnss_ins_link": {
+          "visible": false
+        },
+        "frame:sensor_kit_base_link": {
+          "visible": false
+        },
+        "frame:ned": {
+          "visible": false
+        },
+        "frame:POS_REF": {
+          "visible": false
+        },
+        "frame:camera_left/camera_link": {
+          "visible": false
+        },
+        "frame:camera_left/camera_optical_link": {
+          "visible": false
+        },
+        "frame:camera_top/camera_link": {
+          "visible": false
+        },
+        "frame:camera_top/camera_optical_link": {
+          "visible": false
+        },
+        "frame:camera_right/camera_link": {
+          "visible": false
+        },
+        "frame:camera_right/camera_optical_link": {
+          "visible": false
+        },
+        "frame:velodyne_front": {
+          "visible": false
+        },
+        "frame:velodyne_front_base_link": {
+          "visible": false
+        },
+        "frame:velodyne_left": {
+          "visible": false
+        },
+        "frame:velodyne_left_base_link": {
+          "visible": false
+        },
+        "frame:velodyne_right": {
+          "visible": false
+        },
+        "frame:velodyne_right_base_link": {
+          "visible": false
+        }
+      },
+      "topics": {
+        "/sensing/lidar/concatenated/pointcloud": {
+          "visible": false,
+          "pointSize": 1.5,
+          "pointShape": "circle",
+          "decayTime": 0,
+          "colorMode": "flat",
+          "flatColor": "#8a93a666"
+        },
+        "/sensing/lidar/self_cropped/pointcloud": {
+          "visible": false,
+          "pointSize": 1.5,
+          "pointShape": "circle",
+          "decayTime": 0,
+          "colorMode": "flat",
+          "flatColor": "#00e5ff55"
+        },
+        "/perception/obstacle_segmentation/pointcloud": {
+          "visible": true,
+          "pointSize": 2.5,
+          "pointShape": "circle",
+          "decayTime": 0,
+          "colorMode": "colormap",
+          "colorField": "z",
+          "colorMap": "turbo",
+          "minValue": -0.5,
+          "maxValue": 4.0,
+          "explicitAlpha": 1
+        },
+        "/perception/object_recognition/detection/clustering/debug/clusters": {
+          "visible": true,
+          "pointSize": 4,
+          "pointShape": "circle",
+          "decayTime": 0,
+          "colorMode": "rgb",
+          "colorField": "rgb"
+        },
+        "/studio_script/shape_estimation/boxes": {
+          "visible": true
+        },
+        "/studio_script/tracks/boxes": {
+          "visible": true
+        },
+        "/studio_script/car_body": {
+          "visible": true
+        },
+        "/perception/occupancy_grid_map/map": {
+          "visible": false,
+          "colorMode": "custom",
+          "minColor": "#00e5ff",
+          "maxColor": "#ff2e88",
+          "unknownColor": "#00000000",
+          "invalidColor": "#00000000",
+          "alpha": 0.22,
+          "frameLocked": false
+        },
+        "/lucid_vision/camera_1/camera_info": {
+          "visible": true,
+          "distance": 2.0,
+          "width": 1.5,
+          "color": "#00e5ff",
+          "planarProjectionFactor": 0
+        },
+        "/lucid_vision/camera_0/camera_info": {
+          "visible": true,
+          "distance": 2.0,
+          "width": 1.5,
+          "color": "#00e5ff",
+          "planarProjectionFactor": 0
+        },
+        "/lucid_vision/camera_2/camera_info": {
+          "visible": true,
+          "distance": 2.0,
+          "width": 1.5,
+          "color": "#00e5ff",
+          "planarProjectionFactor": 0
+        }
+      },
+      "layers": {
+        "grid": {
+          "visible": true,
+          "frameLocked": true,
+          "label": "Grid, 5 m",
+          "instanceId": "grid",
+          "layerId": "foxglove.Grid",
+          "frameId": "base_link",
+          "size": 160,
+          "divisions": 32,
+          "lineWidth": 1,
+          "color": "#00e5ff26",
+          "position": [
+            0,
+            0,
+            -0.02
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "order": 1
+        }
+      },
+      "foxglovePanelTitle": "PERCEPTION \u00b7 every stage a layer"
+    },
+    "Image!perception-left": {
+      "imageMode": {
+        "imageTopic": "/sensing/camera/left/image_rect",
+        "annotations": {
+          "/studio_script/boxes/left/image_rect": {
+            "visible": true
+          }
+        },
+        "synchronize": false
+      },
+      "scene": {
+        "backgroundColor": "#0a0e14"
+      },
+      "foxglovePanelTitle": "YOLOX LEFT"
+    },
+    "Image!perception-top": {
+      "imageMode": {
+        "imageTopic": "/sensing/camera/top/image_rect",
+        "annotations": {
+          "/studio_script/boxes/top/image_rect": {
+            "visible": true
+          }
+        },
+        "synchronize": false
+      },
+      "scene": {
+        "backgroundColor": "#0a0e14"
+      },
+      "foxglovePanelTitle": "YOLOX TOP"
+    },
+    "Image!perception-right": {
+      "imageMode": {
+        "imageTopic": "/sensing/camera/right/image_rect",
+        "annotations": {
+          "/studio_script/boxes/right/image_rect": {
+            "visible": true
+          }
+        },
+        "synchronize": false
+      },
+      "scene": {
+        "backgroundColor": "#0a0e14"
+      },
+      "foxglovePanelTitle": "YOLOX RIGHT"
+    },
+    "Plot!perception-points": {
+      "paths": [
+        {
+          "value": "/sensing/lidar/concatenated/pointcloud.width",
+          "label": "lidar",
+          "enabled": true,
+          "timestampMethod": "receiveTime",
+          "color": "#8a93a6"
+        },
+        {
+          "value": "/sensing/lidar/self_cropped/pointcloud.width",
+          "label": "cropped",
+          "enabled": true,
+          "timestampMethod": "receiveTime",
+          "color": "#00e5ff"
+        },
+        {
+          "value": "/perception/obstacle_segmentation/pointcloud.width",
+          "label": "non-ground",
+          "enabled": true,
+          "timestampMethod": "receiveTime",
+          "color": "#ff2e88"
+        }
+      ],
+      "showLegend": true,
+      "legendDisplay": "floating",
+      "showXAxisLabels": true,
+      "showYAxisLabels": true,
+      "xAxisVal": "timestamp",
+      "followingViewWidth": 20,
+      "foxglovePanelTitle": "POINTS PER STAGE"
+    },
+    "Plot!perception-objects": {
+      "paths": [
+        {
+          "value": "/perception/object_recognition/detection/clustering/objects.objects.@length",
+          "label": "clusters",
+          "enabled": true,
+          "timestampMethod": "receiveTime",
+          "color": "#00e5ff"
+        },
+        {
+          "value": "/perception/object_recognition/detection/clustering/camera_lidar_fusion/clusters.feature_objects.@length",
+          "label": "fused",
+          "enabled": true,
+          "timestampMethod": "receiveTime",
+          "color": "#9d7bff"
+        },
+        {
+          "value": "/perception/object_recognition/detection/clustering/shape_estimation/objects.feature_objects.@length",
+          "label": "shapes",
+          "enabled": true,
+          "timestampMethod": "receiveTime",
+          "color": "#5eead4"
+        },
+        {
+          "value": "/perception/object_recognition/tracking/objects.objects.@length",
+          "label": "tracks",
+          "enabled": true,
+          "timestampMethod": "receiveTime",
+          "color": "#ffb000"
+        },
+        {
+          "value": "/perception/object_recognition/detection/rois_left.feature_objects.@length",
+          "label": "ROIs left",
+          "enabled": true,
+          "timestampMethod": "receiveTime",
+          "color": "#ff2e88"
+        },
+        {
+          "value": "/perception/object_recognition/detection/rois_top.feature_objects.@length",
+          "label": "ROIs top",
+          "enabled": true,
+          "timestampMethod": "receiveTime",
+          "color": "#ff2e88"
+        },
+        {
+          "value": "/perception/object_recognition/detection/rois_right.feature_objects.@length",
+          "label": "ROIs right",
+          "enabled": true,
+          "timestampMethod": "receiveTime",
+          "color": "#ff2e88"
+        }
+      ],
+      "showLegend": true,
+      "legendDisplay": "floating",
+      "showXAxisLabels": true,
+      "showYAxisLabels": true,
+      "xAxisVal": "timestamp",
+      "followingViewWidth": 20,
+      "foxglovePanelTitle": "OBJECTS PER STAGE"
+    },
+    "3D!localization": {
+      "cameraState": {
+        "perspective": false,
+        "distance": 90,
+        "phi": 0,
+        "thetaOffset": 0,
+        "targetOffset": [
+          0,
+          0,
+          0
+        ],
+        "target": [
+          0,
+          0,
+          0
+        ],
+        "targetOrientation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "fovy": 45,
+        "near": 0.1,
+        "far": 5000
+      },
+      "followTf": "base_link",
+      "followMode": "follow-position",
+      "scene": {
+        "backgroundColor": "#0a0e14",
+        "labelScaleFactor": 0.9,
+        "transforms": {
+          "showLabel": false,
+          "axisScale": 0.5,
+          "enablePreloading": false
+        }
+      },
+      "transforms": {
+        "frame:map": {
+          "visible": false
+        },
+        "frame:base_link": {
+          "visible": false
+        },
+        "frame:gnss_base_link": {
+          "visible": false
+        },
+        "frame:gnss_ins_link": {
+          "visible": false
+        },
+        "frame:sensor_kit_base_link": {
+          "visible": false
+        },
+        "frame:ned": {
+          "visible": false
+        },
+        "frame:POS_REF": {
+          "visible": false
+        },
+        "frame:camera_left/camera_link": {
+          "visible": false
+        },
+        "frame:camera_left/camera_optical_link": {
+          "visible": false
+        },
+        "frame:camera_top/camera_link": {
+          "visible": false
+        },
+        "frame:camera_top/camera_optical_link": {
+          "visible": false
+        },
+        "frame:camera_right/camera_link": {
+          "visible": false
+        },
+        "frame:camera_right/camera_optical_link": {
+          "visible": false
+        },
+        "frame:velodyne_front": {
+          "visible": false
+        },
+        "frame:velodyne_front_base_link": {
+          "visible": false
+        },
+        "frame:velodyne_left": {
+          "visible": false
+        },
+        "frame:velodyne_left_base_link": {
+          "visible": false
+        },
+        "frame:velodyne_right": {
+          "visible": false
+        },
+        "frame:velodyne_right_base_link": {
+          "visible": false
+        }
+      },
+      "topics": {
+        "/studio_script/ekf_trail": {
+          "visible": true
+        },
+        "/studio_script/gnss_trail": {
+          "visible": true
+        },
+        "/studio_script/car_body": {
+          "visible": true
+        },
+        "/sensing/gnss/pose_with_covariance": {
+          "visible": true,
+          "type": "arrow",
+          "arrowScale": [
+            1.5,
+            0.15,
+            0.15
+          ],
+          "color": "#9d7bff",
+          "showCovariance": true,
+          "covarianceColor": "#9d7bff40"
+        },
+        "/sensing/lidar/concatenated/pointcloud": {
+          "visible": true,
+          "pointSize": 1.2,
+          "pointShape": "circle",
+          "decayTime": 0,
+          "colorMode": "flat",
+          "flatColor": "#8a93a633"
+        }
+      },
+      "layers": {
+        "grid": {
+          "visible": true,
+          "frameLocked": true,
+          "label": "Grid, 5 m",
+          "instanceId": "grid",
+          "layerId": "foxglove.Grid",
+          "frameId": "base_link",
+          "size": 160,
+          "divisions": 32,
+          "lineWidth": 1,
+          "color": "#00e5ff26",
+          "position": [
+            0,
+            0,
+            -0.02
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "order": 1
+        }
+      },
+      "foxglovePanelTitle": "TRACK \u00b7 EKF amber \u00b7 GNSS violet"
+    },
+    "map!localization": {
+      "customTileUrl": "",
+      "disabledTopics": [],
+      "followTopic": "/applanix/lvx_client/gnss/fix",
+      "layer": "satellite",
+      "topicColors": {
+        "/applanix/lvx_client/gnss/fix": "#9d7bff"
+      },
+      "zoomLevel": 18,
+      "pointRadius": 4,
+      "foxglovePanelTitle": "GNSS ON THE MAP"
+    },
+    "Indicator!gnss-fixed": {
+      "path": "/sensing/gnss/is_fixed.data",
+      "style": "background",
+      "fallbackColor": "#ff4d6d",
+      "fallbackLabel": "NO FIX",
+      "rules": [
+        {
+          "operator": "=",
+          "rawValue": "true",
+          "color": "#2fdc82",
+          "label": "GNSS FIXED"
+        }
+      ],
+      "foxglovePanelTitle": "GNSS"
+    },
+    "Plot!loc-speed": {
+      "paths": [
+        {
+          "value": "/localization/pose_twist_fusion_filter/kinematic_state.twist.twist.linear.x",
+          "label": "EKF",
+          "enabled": true,
+          "timestampMethod": "receiveTime",
+          "color": "#ffb000"
+        },
+        {
+          "value": "/localization/twist_estimator/twist_with_covariance.twist.twist.linear.x",
+          "label": "gyro odometer",
+          "enabled": true,
+          "timestampMethod": "receiveTime",
+          "color": "#00e5ff"
+        },
+        {
+          "value": "/applanix/lvx_client/twist_with_covariance.twist.twist.linear.x",
+          "label": "Applanix",
+          "enabled": true,
+          "timestampMethod": "receiveTime",
+          "color": "#9d7bff"
+        }
+      ],
+      "showLegend": true,
+      "legendDisplay": "floating",
+      "showXAxisLabels": true,
+      "showYAxisLabels": true,
+      "xAxisVal": "timestamp",
+      "followingViewWidth": 20,
+      "foxglovePanelTitle": "SPEED m/s"
+    },
+    "Plot!loc-yaw-rate": {
+      "paths": [
+        {
+          "value": "/localization/pose_twist_fusion_filter/kinematic_state.twist.twist.angular.z",
+          "label": "EKF",
+          "enabled": true,
+          "timestampMethod": "receiveTime",
+          "color": "#ffb000"
+        },
+        {
+          "value": "/sensing/imu/imu_data.angular_velocity.z",
+          "label": "IMU",
+          "enabled": true,
+          "timestampMethod": "receiveTime",
+          "color": "#00e5ff"
+        }
+      ],
+      "showLegend": true,
+      "legendDisplay": "floating",
+      "showXAxisLabels": true,
+      "showYAxisLabels": true,
+      "xAxisVal": "timestamp",
+      "followingViewWidth": 20,
+      "foxglovePanelTitle": "YAW RATE rad/s"
+    },
+    "Plot!loc-yaw-bias": {
+      "paths": [
+        {
+          "value": "/localization/pose_twist_fusion_filter/estimated_yaw_bias.data",
+          "label": "yaw bias",
+          "enabled": true,
+          "timestampMethod": "receiveTime",
+          "color": "#ff2e88"
+        }
+      ],
+      "showLegend": true,
+      "legendDisplay": "floating",
+      "showXAxisLabels": true,
+      "showYAxisLabels": true,
+      "xAxisVal": "timestamp",
+      "followingViewWidth": 60,
+      "foxglovePanelTitle": "EKF YAW BIAS rad"
+    },
+    "Plot!loc-ekf-time": {
+      "paths": [
+        {
+          "value": "/localization/pose_twist_fusion_filter/debug/processing_time_ms.data",
+          "label": "processing",
+          "enabled": true,
+          "timestampMethod": "receiveTime",
+          "color": "#2fdc82"
+        }
+      ],
+      "showLegend": true,
+      "legendDisplay": "floating",
+      "showXAxisLabels": true,
+      "showYAxisLabels": true,
+      "xAxisVal": "timestamp",
+      "followingViewWidth": 20,
+      "foxglovePanelTitle": "EKF STEP ms"
+    },
+    "Indicator!node-crop_box_filter": {
+      "path": "/studio_script/node_board.levels.crop_box_filter",
+      "style": "bulb",
+      "fallbackColor": "#ff4d6d",
+      "fallbackLabel": "crop_box_filter: down",
+      "rules": [
+        {
+          "operator": "=",
+          "rawValue": "0",
+          "color": "#2fdc82",
+          "label": "crop_box_filter"
+        },
+        {
+          "operator": "=",
+          "rawValue": "1",
+          "color": "#ffb000",
+          "label": "crop_box_filter: waiting"
+        }
+      ],
+      "foxglovePanelTitle": "crop box filter"
+    },
+    "Indicator!node-detected_object_feature_remover": {
+      "path": "/studio_script/node_board.levels.detected_object_feature_remover",
+      "style": "bulb",
+      "fallbackColor": "#ff4d6d",
+      "fallbackLabel": "detected_object_feature_remover: down",
+      "rules": [
+        {
+          "operator": "=",
+          "rawValue": "0",
+          "color": "#2fdc82",
+          "label": "detected_object_feature_remover"
+        },
+        {
+          "operator": "=",
+          "rawValue": "1",
+          "color": "#ffb000",
+          "label": "detected_object_feature_remover: waiting"
+        }
+      ],
+      "foxglovePanelTitle": "detected object feature remover"
+    },
+    "Indicator!node-ekf_localizer": {
+      "path": "/studio_script/node_board.levels.ekf_localizer",
+      "style": "bulb",
+      "fallbackColor": "#ff4d6d",
+      "fallbackLabel": "ekf_localizer: down",
+      "rules": [
+        {
+          "operator": "=",
+          "rawValue": "0",
+          "color": "#2fdc82",
+          "label": "ekf_localizer"
+        },
+        {
+          "operator": "=",
+          "rawValue": "1",
+          "color": "#ffb000",
+          "label": "ekf_localizer: waiting"
+        }
+      ],
+      "foxglovePanelTitle": "ekf localizer"
+    },
+    "Indicator!node-gnss_poser": {
+      "path": "/studio_script/node_board.levels.gnss_poser",
+      "style": "bulb",
+      "fallbackColor": "#ff4d6d",
+      "fallbackLabel": "gnss_poser: down",
+      "rules": [
+        {
+          "operator": "=",
+          "rawValue": "0",
+          "color": "#2fdc82",
+          "label": "gnss_poser"
+        },
+        {
+          "operator": "=",
+          "rawValue": "1",
+          "color": "#ffb000",
+          "label": "gnss_poser: waiting"
+        }
+      ],
+      "foxglovePanelTitle": "gnss poser"
+    },
+    "Indicator!node-ground_filter": {
+      "path": "/studio_script/node_board.levels.ground_filter",
+      "style": "bulb",
+      "fallbackColor": "#ff4d6d",
+      "fallbackLabel": "ground_filter: down",
+      "rules": [
+        {
+          "operator": "=",
+          "rawValue": "0",
+          "color": "#2fdc82",
+          "label": "ground_filter"
+        },
+        {
+          "operator": "=",
+          "rawValue": "1",
+          "color": "#ffb000",
+          "label": "ground_filter: waiting"
+        }
+      ],
+      "foxglovePanelTitle": "ground filter"
+    },
+    "Indicator!node-gyro_odometer": {
+      "path": "/studio_script/node_board.levels.gyro_odometer",
+      "style": "bulb",
+      "fallbackColor": "#ff4d6d",
+      "fallbackLabel": "gyro_odometer: down",
+      "rules": [
+        {
+          "operator": "=",
+          "rawValue": "0",
+          "color": "#2fdc82",
+          "label": "gyro_odometer"
+        },
+        {
+          "operator": "=",
+          "rawValue": "1",
+          "color": "#ffb000",
+          "label": "gyro_odometer: waiting"
+        }
+      ],
+      "foxglovePanelTitle": "gyro odometer"
+    },
+    "Indicator!node-image_proc_rectify_left": {
+      "path": "/studio_script/node_board.levels.image_proc_rectify_left",
+      "style": "bulb",
+      "fallbackColor": "#ff4d6d",
+      "fallbackLabel": "image_proc_rectify_left: down",
+      "rules": [
+        {
+          "operator": "=",
+          "rawValue": "0",
+          "color": "#2fdc82",
+          "label": "image_proc_rectify_left"
+        },
+        {
+          "operator": "=",
+          "rawValue": "1",
+          "color": "#ffb000",
+          "label": "image_proc_rectify_left: waiting"
+        }
+      ],
+      "foxglovePanelTitle": "image proc rectify left"
+    },
+    "Indicator!node-image_proc_rectify_right": {
+      "path": "/studio_script/node_board.levels.image_proc_rectify_right",
+      "style": "bulb",
+      "fallbackColor": "#ff4d6d",
+      "fallbackLabel": "image_proc_rectify_right: down",
+      "rules": [
+        {
+          "operator": "=",
+          "rawValue": "0",
+          "color": "#2fdc82",
+          "label": "image_proc_rectify_right"
+        },
+        {
+          "operator": "=",
+          "rawValue": "1",
+          "color": "#ffb000",
+          "label": "image_proc_rectify_right: waiting"
+        }
+      ],
+      "foxglovePanelTitle": "image proc rectify right"
+    },
+    "Indicator!node-image_proc_rectify_top": {
+      "path": "/studio_script/node_board.levels.image_proc_rectify_top",
+      "style": "bulb",
+      "fallbackColor": "#ff4d6d",
+      "fallbackLabel": "image_proc_rectify_top: down",
+      "rules": [
+        {
+          "operator": "=",
+          "rawValue": "0",
+          "color": "#2fdc82",
+          "label": "image_proc_rectify_top"
+        },
+        {
+          "operator": "=",
+          "rawValue": "1",
+          "color": "#ffb000",
+          "label": "image_proc_rectify_top: waiting"
+        }
+      ],
+      "foxglovePanelTitle": "image proc rectify top"
+    },
+    "Indicator!node-image_proc_resize_left": {
+      "path": "/studio_script/node_board.levels.image_proc_resize_left",
+      "style": "bulb",
+      "fallbackColor": "#ff4d6d",
+      "fallbackLabel": "image_proc_resize_left: down",
+      "rules": [
+        {
+          "operator": "=",
+          "rawValue": "0",
+          "color": "#2fdc82",
+          "label": "image_proc_resize_left"
+        },
+        {
+          "operator": "=",
+          "rawValue": "1",
+          "color": "#ffb000",
+          "label": "image_proc_resize_left: waiting"
+        }
+      ],
+      "foxglovePanelTitle": "image proc resize left"
+    },
+    "Indicator!node-image_proc_resize_right": {
+      "path": "/studio_script/node_board.levels.image_proc_resize_right",
+      "style": "bulb",
+      "fallbackColor": "#ff4d6d",
+      "fallbackLabel": "image_proc_resize_right: down",
+      "rules": [
+        {
+          "operator": "=",
+          "rawValue": "0",
+          "color": "#2fdc82",
+          "label": "image_proc_resize_right"
+        },
+        {
+          "operator": "=",
+          "rawValue": "1",
+          "color": "#ffb000",
+          "label": "image_proc_resize_right: waiting"
+        }
+      ],
+      "foxglovePanelTitle": "image proc resize right"
+    },
+    "Indicator!node-image_proc_resize_top": {
+      "path": "/studio_script/node_board.levels.image_proc_resize_top",
+      "style": "bulb",
+      "fallbackColor": "#ff4d6d",
+      "fallbackLabel": "image_proc_resize_top: down",
+      "rules": [
+        {
+          "operator": "=",
+          "rawValue": "0",
+          "color": "#2fdc82",
+          "label": "image_proc_resize_top"
+        },
+        {
+          "operator": "=",
+          "rawValue": "1",
+          "color": "#ffb000",
+          "label": "image_proc_resize_top: waiting"
+        }
+      ],
+      "foxglovePanelTitle": "image proc resize top"
+    },
+    "Indicator!node-image_transport_decompressor_left": {
+      "path": "/studio_script/node_board.levels.image_transport_decompressor_left",
+      "style": "bulb",
+      "fallbackColor": "#ff4d6d",
+      "fallbackLabel": "image_transport_decompressor_left: down",
+      "rules": [
+        {
+          "operator": "=",
+          "rawValue": "0",
+          "color": "#2fdc82",
+          "label": "image_transport_decompressor_left"
+        },
+        {
+          "operator": "=",
+          "rawValue": "1",
+          "color": "#ffb000",
+          "label": "image_transport_decompressor_left: waiting"
+        }
+      ],
+      "foxglovePanelTitle": "image transport decompressor left"
+    },
+    "Indicator!node-image_transport_decompressor_right": {
+      "path": "/studio_script/node_board.levels.image_transport_decompressor_right",
+      "style": "bulb",
+      "fallbackColor": "#ff4d6d",
+      "fallbackLabel": "image_transport_decompressor_right: down",
+      "rules": [
+        {
+          "operator": "=",
+          "rawValue": "0",
+          "color": "#2fdc82",
+          "label": "image_transport_decompressor_right"
+        },
+        {
+          "operator": "=",
+          "rawValue": "1",
+          "color": "#ffb000",
+          "label": "image_transport_decompressor_right: waiting"
+        }
+      ],
+      "foxglovePanelTitle": "image transport decompressor right"
+    },
+    "Indicator!node-image_transport_decompressor_top": {
+      "path": "/studio_script/node_board.levels.image_transport_decompressor_top",
+      "style": "bulb",
+      "fallbackColor": "#ff4d6d",
+      "fallbackLabel": "image_transport_decompressor_top: down",
+      "rules": [
+        {
+          "operator": "=",
+          "rawValue": "0",
+          "color": "#2fdc82",
+          "label": "image_transport_decompressor_top"
+        },
+        {
+          "operator": "=",
+          "rawValue": "1",
+          "color": "#ffb000",
+          "label": "image_transport_decompressor_top: waiting"
+        }
+      ],
+      "foxglovePanelTitle": "image transport decompressor top"
+    },
+    "Indicator!node-isuzu_initializer": {
+      "path": "/studio_script/node_board.levels.isuzu_initializer",
+      "style": "bulb",
+      "fallbackColor": "#ff4d6d",
+      "fallbackLabel": "isuzu_initializer: down",
+      "rules": [
+        {
+          "operator": "=",
+          "rawValue": "0",
+          "color": "#2fdc82",
+          "label": "isuzu_initializer"
+        },
+        {
+          "operator": "=",
+          "rawValue": "1",
+          "color": "#ffb000",
+          "label": "isuzu_initializer: waiting"
+        }
+      ],
+      "foxglovePanelTitle": "isuzu initializer"
+    },
+    "Indicator!node-lvx_client": {
+      "path": "/studio_script/node_board.levels.lvx_client",
+      "style": "bulb",
+      "fallbackColor": "#ff4d6d",
+      "fallbackLabel": "lvx_client: down",
+      "rules": [
+        {
+          "operator": "=",
+          "rawValue": "0",
+          "color": "#2fdc82",
+          "label": "lvx_client"
+        },
+        {
+          "operator": "=",
+          "rawValue": "1",
+          "color": "#ffb000",
+          "label": "lvx_client: waiting"
+        }
+      ],
+      "foxglovePanelTitle": "lvx client"
+    },
+    "Indicator!node-map_projection_loader": {
+      "path": "/studio_script/node_board.levels.map_projection_loader",
+      "style": "bulb",
+      "fallbackColor": "#ff4d6d",
+      "fallbackLabel": "map_projection_loader: down",
+      "rules": [
+        {
+          "operator": "=",
+          "rawValue": "0",
+          "color": "#2fdc82",
+          "label": "map_projection_loader"
+        },
+        {
+          "operator": "=",
+          "rawValue": "1",
+          "color": "#ffb000",
+          "label": "map_projection_loader: waiting"
+        }
+      ],
+      "foxglovePanelTitle": "map projection loader"
+    },
+    "Indicator!node-multi_object_tracker": {
+      "path": "/studio_script/node_board.levels.multi_object_tracker",
+      "style": "bulb",
+      "fallbackColor": "#ff4d6d",
+      "fallbackLabel": "multi_object_tracker: down",
+      "rules": [
+        {
+          "operator": "=",
+          "rawValue": "0",
+          "color": "#2fdc82",
+          "label": "multi_object_tracker"
+        },
+        {
+          "operator": "=",
+          "rawValue": "1",
+          "color": "#ffb000",
+          "label": "multi_object_tracker: waiting"
+        }
+      ],
+      "foxglovePanelTitle": "multi object tracker"
+    },
+    "Indicator!node-pointcloud_based_occupancy_grid_map": {
+      "path": "/studio_script/node_board.levels.pointcloud_based_occupancy_grid_map",
+      "style": "bulb",
+      "fallbackColor": "#ff4d6d",
+      "fallbackLabel": "pointcloud_based_occupancy_grid_map: down",
+      "rules": [
+        {
+          "operator": "=",
+          "rawValue": "0",
+          "color": "#2fdc82",
+          "label": "pointcloud_based_occupancy_grid_map"
+        },
+        {
+          "operator": "=",
+          "rawValue": "1",
+          "color": "#ffb000",
+          "label": "pointcloud_based_occupancy_grid_map: waiting"
+        }
+      ],
+      "foxglovePanelTitle": "pointcloud based occupancy grid map"
+    },
+    "Indicator!node-roi_cluster_fusion": {
+      "path": "/studio_script/node_board.levels.roi_cluster_fusion",
+      "style": "bulb",
+      "fallbackColor": "#ff4d6d",
+      "fallbackLabel": "roi_cluster_fusion: down",
+      "rules": [
+        {
+          "operator": "=",
+          "rawValue": "0",
+          "color": "#2fdc82",
+          "label": "roi_cluster_fusion"
+        },
+        {
+          "operator": "=",
+          "rawValue": "1",
+          "color": "#ffb000",
+          "label": "roi_cluster_fusion: waiting"
+        }
+      ],
+      "foxglovePanelTitle": "roi cluster fusion"
+    },
+    "Indicator!node-shape_estimation": {
+      "path": "/studio_script/node_board.levels.shape_estimation",
+      "style": "bulb",
+      "fallbackColor": "#ff4d6d",
+      "fallbackLabel": "shape_estimation: down",
+      "rules": [
+        {
+          "operator": "=",
+          "rawValue": "0",
+          "color": "#2fdc82",
+          "label": "shape_estimation"
+        },
+        {
+          "operator": "=",
+          "rawValue": "1",
+          "color": "#ffb000",
+          "label": "shape_estimation: waiting"
+        }
+      ],
+      "foxglovePanelTitle": "shape estimation"
+    },
+    "Indicator!node-voxel_grid_based_euclidean_cluster": {
+      "path": "/studio_script/node_board.levels.voxel_grid_based_euclidean_cluster",
+      "style": "bulb",
+      "fallbackColor": "#ff4d6d",
+      "fallbackLabel": "voxel_grid_based_euclidean_cluster: down",
+      "rules": [
+        {
+          "operator": "=",
+          "rawValue": "0",
+          "color": "#2fdc82",
+          "label": "voxel_grid_based_euclidean_cluster"
+        },
+        {
+          "operator": "=",
+          "rawValue": "1",
+          "color": "#ffb000",
+          "label": "voxel_grid_based_euclidean_cluster: waiting"
+        }
+      ],
+      "foxglovePanelTitle": "voxel grid based euclidean cluster"
+    },
+    "Indicator!node-yolox_left": {
+      "path": "/studio_script/node_board.levels.yolox_left",
+      "style": "bulb",
+      "fallbackColor": "#ff4d6d",
+      "fallbackLabel": "yolox_left: down",
+      "rules": [
+        {
+          "operator": "=",
+          "rawValue": "0",
+          "color": "#2fdc82",
+          "label": "yolox_left"
+        },
+        {
+          "operator": "=",
+          "rawValue": "1",
+          "color": "#ffb000",
+          "label": "yolox_left: waiting"
+        }
+      ],
+      "foxglovePanelTitle": "yolox left"
+    },
+    "Indicator!node-yolox_right": {
+      "path": "/studio_script/node_board.levels.yolox_right",
+      "style": "bulb",
+      "fallbackColor": "#ff4d6d",
+      "fallbackLabel": "yolox_right: down",
+      "rules": [
+        {
+          "operator": "=",
+          "rawValue": "0",
+          "color": "#2fdc82",
+          "label": "yolox_right"
+        },
+        {
+          "operator": "=",
+          "rawValue": "1",
+          "color": "#ffb000",
+          "label": "yolox_right: waiting"
+        }
+      ],
+      "foxglovePanelTitle": "yolox right"
+    },
+    "Indicator!node-yolox_top": {
+      "path": "/studio_script/node_board.levels.yolox_top",
+      "style": "bulb",
+      "fallbackColor": "#ff4d6d",
+      "fallbackLabel": "yolox_top: down",
+      "rules": [
+        {
+          "operator": "=",
+          "rawValue": "0",
+          "color": "#2fdc82",
+          "label": "yolox_top"
+        },
+        {
+          "operator": "=",
+          "rawValue": "1",
+          "color": "#ffb000",
+          "label": "yolox_top: waiting"
+        }
+      ],
+      "foxglovePanelTitle": "yolox top"
+    },
+    "Table!nodes": {
+      "topicPath": "/studio_script/node_board.nodes",
+      "foxglovePanelTitle": "NODES \u00b7 state and step times"
+    },
+    "StateTransitions!groups": {
+      "paths": [
+        {
+          "value": "/studio_script/node_board.groups.sensing",
+          "timestampMethod": "receiveTime",
+          "label": "sensing"
+        },
+        {
+          "value": "/studio_script/node_board.groups.localization",
+          "timestampMethod": "receiveTime",
+          "label": "localization"
+        },
+        {
+          "value": "/studio_script/node_board.groups.perception",
+          "timestampMethod": "receiveTime",
+          "label": "perception"
+        },
+        {
+          "value": "/studio_script/node_board.groups.cameras",
+          "timestampMethod": "receiveTime",
+          "label": "cameras"
+        }
+      ],
+      "isSynced": true,
+      "foxglovePanelTitle": "HEALTH OVER TIME \u00b7 0 usable 1 waiting 2 down"
+    },
+    "Plot!system-times": {
+      "paths": [
+        {
+          "value": "/perception/object_recognition/detection/clustering/debug/processing_time_ms.data",
+          "label": "clustering",
+          "enabled": true,
+          "timestampMethod": "receiveTime",
+          "color": "#00e5ff"
+        },
+        {
+          "value": "/perception/object_recognition/detection/clustering/shape_estimation/debug/processing_time_ms.data",
+          "label": "shape estimation",
+          "enabled": true,
+          "timestampMethod": "receiveTime",
+          "color": "#5eead4"
+        },
+        {
+          "value": "/pointcloud_based_occupancy_grid_map/debug/processing_time_ms.data",
+          "label": "grid map",
+          "enabled": true,
+          "timestampMethod": "receiveTime",
+          "color": "#ff2e88"
+        },
+        {
+          "value": "/localization/pose_twist_fusion_filter/debug/processing_time_ms.data",
+          "label": "EKF",
+          "enabled": true,
+          "timestampMethod": "receiveTime",
+          "color": "#ffb000"
+        },
+        {
+          "value": "/perception/object_recognition/detection/clustering/debug/pipeline_latency_ms.data",
+          "label": "clustering latency",
+          "enabled": true,
+          "timestampMethod": "receiveTime",
+          "color": "#9d7bff"
+        },
+        {
+          "value": "/pointcloud_based_occupancy_grid_map/debug/pipeline_latency_ms.data",
+          "label": "grid map latency",
+          "enabled": true,
+          "timestampMethod": "receiveTime",
+          "color": "#ff4d6d"
+        }
+      ],
+      "showLegend": true,
+      "legendDisplay": "floating",
+      "showXAxisLabels": true,
+      "showYAxisLabels": true,
+      "xAxisVal": "timestamp",
+      "followingViewWidth": 60,
+      "foxglovePanelTitle": "STAGE TIME ms"
+    },
+    "DiagnosticSummary!system": {
+      "minLevel": 0,
+      "pinnedIds": [],
+      "topicToRender": "/diagnostics",
+      "sortByLevel": true,
+      "hardwareIdFilter": "",
+      "foxglovePanelTitle": "DIAGNOSTICS"
+    },
+    "Tab!main": {
+      "activeTabIdx": 0,
+      "tabs": [
+        {
+          "title": "Drive",
+          "layout": {
+            "first": {
+              "first": "Image!drive-left",
+              "second": {
+                "first": "Image!drive-top",
+                "second": "Image!drive-right",
+                "direction": "row",
+                "splitPercentage": 50.0
+              },
+              "direction": "row",
+              "splitPercentage": 33.33
+            },
+            "second": {
+              "first": "3D!drive",
+              "second": {
+                "first": "Gauge!drive-speed",
+                "second": {
+                  "first": "map!drive",
+                  "second": "Indicator!drive-stack",
+                  "direction": "column",
+                  "splitPercentage": 80.0
+                },
+                "direction": "column",
+                "splitPercentage": 37.5
+              },
+              "direction": "row",
+              "splitPercentage": 74.0
+            },
+            "direction": "column",
+            "splitPercentage": 28.0
+          }
+        },
+        {
+          "title": "Perception",
+          "layout": {
+            "first": "3D!perception",
+            "second": {
+              "first": {
+                "first": "Image!perception-left",
+                "second": {
+                  "first": "Image!perception-top",
+                  "second": "Image!perception-right",
+                  "direction": "column",
+                  "splitPercentage": 50.0
+                },
+                "direction": "column",
+                "splitPercentage": 33.33
+              },
+              "second": {
+                "first": "Plot!perception-points",
+                "second": "Plot!perception-objects",
+                "direction": "column",
+                "splitPercentage": 50.0
+              },
+              "direction": "column",
+              "splitPercentage": 62.0
+            },
+            "direction": "row",
+            "splitPercentage": 62.0
+          }
+        },
+        {
+          "title": "Localization",
+          "layout": {
+            "first": {
+              "first": "map!localization",
+              "second": "3D!localization",
+              "direction": "column",
+              "splitPercentage": 50.0
+            },
+            "second": {
+              "first": "Indicator!gnss-fixed",
+              "second": {
+                "first": "Plot!loc-speed",
+                "second": {
+                  "first": "Plot!loc-yaw-rate",
+                  "second": {
+                    "first": "Plot!loc-yaw-bias",
+                    "second": "Plot!loc-ekf-time",
+                    "direction": "column",
+                    "splitPercentage": 50.0
+                  },
+                  "direction": "column",
+                  "splitPercentage": 33.33
+                },
+                "direction": "column",
+                "splitPercentage": 25.0
+              },
+              "direction": "column",
+              "splitPercentage": 7.69
+            },
+            "direction": "row",
+            "splitPercentage": 55.0
+          }
+        },
+        {
+          "title": "System",
+          "layout": {
+            "first": {
+              "first": {
+                "first": "Indicator!node-crop_box_filter",
+                "second": {
+                  "first": "Indicator!node-detected_object_feature_remover",
+                  "second": {
+                    "first": "Indicator!node-ekf_localizer",
+                    "second": {
+                      "first": "Indicator!node-gnss_poser",
+                      "second": {
+                        "first": "Indicator!node-ground_filter",
+                        "second": {
+                          "first": "Indicator!node-gyro_odometer",
+                          "second": "Indicator!node-image_proc_rectify_left",
+                          "direction": "row",
+                          "splitPercentage": 50.0
+                        },
+                        "direction": "row",
+                        "splitPercentage": 33.33
+                      },
+                      "direction": "row",
+                      "splitPercentage": 25.0
+                    },
+                    "direction": "row",
+                    "splitPercentage": 20.0
+                  },
+                  "direction": "row",
+                  "splitPercentage": 16.67
+                },
+                "direction": "row",
+                "splitPercentage": 14.29
+              },
+              "second": {
+                "first": {
+                  "first": "Indicator!node-image_proc_rectify_right",
+                  "second": {
+                    "first": "Indicator!node-image_proc_rectify_top",
+                    "second": {
+                      "first": "Indicator!node-image_proc_resize_left",
+                      "second": {
+                        "first": "Indicator!node-image_proc_resize_right",
+                        "second": {
+                          "first": "Indicator!node-image_proc_resize_top",
+                          "second": {
+                            "first": "Indicator!node-image_transport_decompressor_left",
+                            "second": "Indicator!node-image_transport_decompressor_right",
+                            "direction": "row",
+                            "splitPercentage": 50.0
+                          },
+                          "direction": "row",
+                          "splitPercentage": 33.33
+                        },
+                        "direction": "row",
+                        "splitPercentage": 25.0
+                      },
+                      "direction": "row",
+                      "splitPercentage": 20.0
+                    },
+                    "direction": "row",
+                    "splitPercentage": 16.67
+                  },
+                  "direction": "row",
+                  "splitPercentage": 14.29
+                },
+                "second": {
+                  "first": {
+                    "first": "Indicator!node-image_transport_decompressor_top",
+                    "second": {
+                      "first": "Indicator!node-isuzu_initializer",
+                      "second": {
+                        "first": "Indicator!node-lvx_client",
+                        "second": {
+                          "first": "Indicator!node-map_projection_loader",
+                          "second": {
+                            "first": "Indicator!node-multi_object_tracker",
+                            "second": {
+                              "first": "Indicator!node-pointcloud_based_occupancy_grid_map",
+                              "second": "Indicator!node-roi_cluster_fusion",
+                              "direction": "row",
+                              "splitPercentage": 50.0
+                            },
+                            "direction": "row",
+                            "splitPercentage": 33.33
+                          },
+                          "direction": "row",
+                          "splitPercentage": 25.0
+                        },
+                        "direction": "row",
+                        "splitPercentage": 20.0
+                      },
+                      "direction": "row",
+                      "splitPercentage": 16.67
+                    },
+                    "direction": "row",
+                    "splitPercentage": 14.29
+                  },
+                  "second": {
+                    "first": "Indicator!node-shape_estimation",
+                    "second": {
+                      "first": "Indicator!node-voxel_grid_based_euclidean_cluster",
+                      "second": {
+                        "first": "Indicator!node-yolox_left",
+                        "second": {
+                          "first": "Indicator!node-yolox_right",
+                          "second": "Indicator!node-yolox_top",
+                          "direction": "row",
+                          "splitPercentage": 50.0
+                        },
+                        "direction": "row",
+                        "splitPercentage": 33.33
+                      },
+                      "direction": "row",
+                      "splitPercentage": 25.0
+                    },
+                    "direction": "row",
+                    "splitPercentage": 20.0
+                  },
+                  "direction": "column",
+                  "splitPercentage": 50.0
+                },
+                "direction": "column",
+                "splitPercentage": 33.33
+              },
+              "direction": "column",
+              "splitPercentage": 25.0
+            },
+            "second": {
+              "first": {
+                "first": "Table!nodes",
+                "second": "StateTransitions!groups",
+                "direction": "row",
+                "splitPercentage": 62.0
+              },
+              "second": {
+                "first": "Plot!system-times",
+                "second": "DiagnosticSummary!system",
+                "direction": "row",
+                "splitPercentage": 62.0
+              },
+              "direction": "column",
+              "splitPercentage": 54.05
+            },
+            "direction": "column",
+            "splitPercentage": 26.0
+          }
+        }
+      ]
     }
-   },
-   "transforms": {
-    "frame:ned": {
-     "visible": false
-    },
-    "frame:POS_REF": {
-     "visible": false
-    },
-    "frame:gnss_base_link": {
-     "visible": false
-    }
-   },
-   "topics": {
-    "/sensing/lidar/concatenated/pointcloud": {
-     "visible": true,
-     "pointSize": 1.5,
-     "pointShape": "circle",
-     "decayTime": 0,
-     "colorMode": "flat",
-     "flatColor": "#9aa3b566"
-    },
-    "/perception/obstacle_segmentation/pointcloud": {
-     "visible": false,
-     "pointSize": 7,
-     "pointShape": "circle",
-     "decayTime": 0,
-     "colorMode": "flat",
-     "flatColor": "#2ec4b6"
-    },
-    "/sensing/gnss/pose_with_covariance": {
-     "visible": false,
-     "type": "arrow",
-     "arrowScale": [
-      1.5,
-      0.15,
-      0.15
-     ],
-     "color": "#4cc9f0aa",
-     "showCovariance": true,
-     "covarianceColor": "#4cc9f044"
-    },
-    "/localization/pose_twist_fusion_filter/kinematic_state": {
-     "visible": true,
-     "type": "arrow",
-     "arrowScale": [
-      3,
-      0.3,
-      0.3
-     ],
-     "color": "#ffd166"
-    },
-    "/perception/object_recognition/detection/clustering/debug/clusters": {
-     "visible": false,
-     "pointSize": 3,
-     "pointShape": "circle",
-     "decayTime": 0,
-     "colorMode": "rgb",
-     "colorField": "rgb"
-    },
-    "/studio_script/shape_estimation/boxes": {
-     "visible": false
-    },
-    "/studio_script/tracks/boxes": {
-     "visible": true
-    },
-    "/perception/occupancy_grid_map/map": {
-     "visible": true,
-     "colorMode": "custom",
-     "minColor": "#06d6a0",
-     "maxColor": "#ef476f",
-     "unknownColor": "#00000000",
-     "invalidColor": "#00000000",
-     "alpha": 0.35,
-     "frameLocked": false
-    }
-   },
-   "layers": {
-    "slice-a-grid": {
-     "visible": true,
-     "frameLocked": true,
-     "label": "Grid, 5 m",
-     "instanceId": "slice-a-grid",
-     "layerId": "foxglove.Grid",
-     "frameId": "base_link",
-     "size": 120,
-     "divisions": 24,
-     "lineWidth": 1,
-     "color": "#3c4454",
-     "position": [
-      0,
-      0,
-      0
-     ],
-     "rotation": [
-      0,
-      0,
-      0
-     ],
-     "order": 1
-    }
-   }
   },
-  "Plot!slice-a-ground": {
-   "title": "Ground filter: points per frame",
-   "paths": [
-    {
-     "value": "/sensing/lidar/concatenated/pointcloud.width",
-     "label": "lidar in",
-     "enabled": true,
-     "timestampMethod": "receiveTime"
+  "globalVariables": {},
+  "userNodes": {
+    "car-body": {
+      "name": "car_body",
+      "sourceCode": "// The car: a body box locked to base_link, its edges, and an arrow along its heading. A display aid: the crop box's self-filter\n// is 6 x 3 m around base_link, and this body is drawn a little inside it, not to the measured size of the vehicle.\nimport { LineType, SceneUpdate } from \"@foxglove/schemas\";\n\nexport const inputs = [\"/localization/pose_twist_fusion_filter/kinematic_state\"];\nexport const output = \"/studio_script/car_body\";\n\ntype Odometry = { header: { stamp: { sec: number; nsec: number } } };\n\nconst LENGTH = 5.4;\nconst WIDTH = 2.0;\nconst HEIGHT = 2.0;\nconst AMBER = { r: 1.0, g: 0.69, b: 0.0, a: 1 };\nconst CYAN = { r: 0.0, g: 0.9, b: 1.0, a: 1 };\nconst ORIGIN = { position: { x: 0, y: 0, z: 0 }, orientation: { x: 0, y: 0, z: 0, w: 1 } };\n\n// The 12 edges of the body, as point pairs.\nfunction edges(): { x: number; y: number; z: number }[] {\n  const corner = (i: number) => ({\n    x: (i & 1 ? 0.5 : -0.5) * LENGTH,\n    y: (i & 2 ? 0.5 : -0.5) * WIDTH,\n    z: i & 4 ? HEIGHT : 0,\n  });\n  const pairs: [number, number][] = [];\n  for (let i = 0; i < 8; i++) {\n    for (const bit of [1, 2, 4]) {\n      if (!(i & bit)) {\n        pairs.push([i, i | bit]);\n      }\n    }\n  }\n  return pairs.flatMap(([a, b]) => [corner(a), corner(b)]);\n}\n\nexport default function script(event: { message: Odometry }): SceneUpdate {\n  const timestamp = event.message.header.stamp;\n  return {\n    deletions: [],\n    entities: [\n      {\n        timestamp,\n        frame_id: \"base_link\",\n        id: \"car\",\n        lifetime: { sec: 0, nsec: 0 },\n        frame_locked: true,\n        metadata: [],\n        arrows: [\n          {\n            pose: { position: { x: LENGTH / 2 + 0.3, y: 0, z: 0.4 }, orientation: { x: 0, y: 0, z: 0, w: 1 } },\n            shaft_length: 2.2, shaft_diameter: 0.18, head_length: 0.8, head_diameter: 0.6, color: CYAN,\n          },\n        ],\n        cubes: [\n          {\n            pose: { position: { x: 0, y: 0, z: HEIGHT / 2 }, orientation: { x: 0, y: 0, z: 0, w: 1 } },\n            size: { x: LENGTH, y: WIDTH, z: HEIGHT },\n            color: { ...AMBER, a: 0.22 },\n          },\n        ],\n        spheres: [],\n        cylinders: [],\n        lines: [\n          {\n            type: LineType.LINE_LIST, pose: ORIGIN, thickness: 2, scale_invariant: true,\n            points: edges(), color: AMBER, colors: [], indices: [],\n          },\n        ],\n        triangles: [],\n        texts: [],\n        models: [],\n      },\n    ],\n  };\n}\n"
     },
-    {
-     "value": "/perception/obstacle_segmentation/pointcloud.width",
-     "label": "non-ground out",
-     "enabled": true,
-     "timestampMethod": "receiveTime"
+    "ekf-trail": {
+      "name": "ekf_trail",
+      "sourceCode": "// The EKF's path: the positions of the car in map, a point every 0.2 m, the last 3000 of them. When the stamp goes back\n// (the bag loops) the trail starts again, so no line is drawn across the map.\nimport { LineType, SceneUpdate } from \"@foxglove/schemas\";\n\nexport const inputs = [\"/localization/pose_twist_fusion_filter/kinematic_state\"];\nexport const output = \"/studio_script/ekf_trail\";\n\ntype Vec3 = { x: number; y: number; z: number };\ntype Odometry = { header: { stamp: { sec: number; nsec: number } }; pose: { pose: { position: Vec3 } } };\n\nconst MAX_POINTS = 3000;\nconst STEP = 0.2; // [m] the least distance between two points\nconst AMBER = { r: 1.0, g: 0.69, b: 0.0, a: 0.9 };\n\nconst points: Vec3[] = [];\nlet newest = -Infinity;\n\nexport default function script(event: { message: Odometry }): SceneUpdate | undefined {\n  const message = event.message;\n  const time = message.header.stamp.sec + message.header.stamp.nsec * 1e-9;\n  const { x, y, z } = message.pose.pose.position;\n  if (time < newest) {\n    points.length = 0;\n  }\n  newest = time;\n  const last = points[points.length - 1];\n  if (last && Math.hypot(x - last.x, y - last.y) < STEP) {\n    return undefined;\n  }\n  points.push({ x, y, z });\n  if (points.length > MAX_POINTS) {\n    points.splice(0, points.length - MAX_POINTS);\n  }\n  return {\n    deletions: [],\n    entities: [\n      {\n        timestamp: message.header.stamp,\n        frame_id: \"map\",\n        id: \"trail\",\n        lifetime: { sec: 0, nsec: 0 },\n        frame_locked: false,\n        metadata: [],\n        arrows: [],\n        cubes: [],\n        spheres: [],\n        cylinders: [],\n        lines: [\n          {\n            type: LineType.LINE_STRIP,\n            pose: { position: { x: 0, y: 0, z: 0 }, orientation: { x: 0, y: 0, z: 0, w: 1 } },\n            thickness: 3, scale_invariant: true, points: [...points], color: AMBER, colors: [], indices: [],\n          },\n        ],\n        triangles: [],\n        texts: [],\n        models: [],\n      },\n    ],\n  };\n}\n"
+    },
+    "gnss-trail": {
+      "name": "gnss_trail",
+      "sourceCode": "// The GNSS poser's path: the antenna's positions in map, a point every 0.2 m, the last 3000 of them. When the stamp goes back\n// (the bag loops) the trail starts again, so no line is drawn across the map.\nimport { LineType, SceneUpdate } from \"@foxglove/schemas\";\n\nexport const inputs = [\"/sensing/gnss/pose_with_covariance\"];\nexport const output = \"/studio_script/gnss_trail\";\n\ntype Vec3 = { x: number; y: number; z: number };\ntype Odometry = { header: { stamp: { sec: number; nsec: number } }; pose: { pose: { position: Vec3 } } };\n\nconst MAX_POINTS = 3000;\nconst STEP = 0.2; // [m] the least distance between two points\nconst AMBER = { r: 0.62, g: 0.48, b: 1.0, a: 0.9 }; // violet\n\nconst points: Vec3[] = [];\nlet newest = -Infinity;\n\nexport default function script(event: { message: Odometry }): SceneUpdate | undefined {\n  const message = event.message;\n  const time = message.header.stamp.sec + message.header.stamp.nsec * 1e-9;\n  const { x, y, z } = message.pose.pose.position;\n  if (time < newest) {\n    points.length = 0;\n  }\n  newest = time;\n  const last = points[points.length - 1];\n  if (last && Math.hypot(x - last.x, y - last.y) < STEP) {\n    return undefined;\n  }\n  points.push({ x, y, z });\n  if (points.length > MAX_POINTS) {\n    points.splice(0, points.length - MAX_POINTS);\n  }\n  return {\n    deletions: [],\n    entities: [\n      {\n        timestamp: message.header.stamp,\n        frame_id: \"map\",\n        id: \"trail\",\n        lifetime: { sec: 0, nsec: 0 },\n        frame_locked: false,\n        metadata: [],\n        arrows: [],\n        cubes: [],\n        spheres: [],\n        cylinders: [],\n        lines: [\n          {\n            type: LineType.LINE_STRIP,\n            pose: { position: { x: 0, y: 0, z: 0 }, orientation: { x: 0, y: 0, z: 0, w: 1 } },\n            thickness: 3, scale_invariant: true, points: [...points], color: AMBER, colors: [], indices: [],\n          },\n        ],\n        triangles: [],\n        texts: [],\n        models: [],\n      },\n    ],\n  };\n}\n"
+    },
+    "node-board": {
+      "name": "node_board",
+      "sourceCode": "// The health of every node of the stack, from its ~/state (every second): a row per node with its state and the median and the\n// 99th percentile of its recent steps, the worst level of each group of the stack, and the worst of all. A level is 0 usable,\n// 1 waiting, 2 degraded; a node not heard for over 3 s (of receive time, against the newest state) is stale, and one never\n// heard is unseen: both are 2, so a node that stopped never shows as usable.\n\nexport const inputs = [\n  \"/crop_box_filter/state\", \"/detected_object_feature_remover/state\", \"/ekf_localizer/state\", \"/gnss_poser/state\",\n  \"/ground_filter/state\", \"/gyro_odometer/state\", \"/image_proc_rectify_left/state\", \"/image_proc_rectify_right/state\",\n  \"/image_proc_rectify_top/state\", \"/image_proc_resize_left/state\", \"/image_proc_resize_right/state\",\n  \"/image_proc_resize_top/state\", \"/image_transport_decompressor_left/state\", \"/image_transport_decompressor_right/state\",\n  \"/image_transport_decompressor_top/state\", \"/isuzu_initializer/state\", \"/lvx_client/state\", \"/map_projection_loader/state\",\n  \"/multi_object_tracker/state\", \"/pointcloud_based_occupancy_grid_map/state\", \"/roi_cluster_fusion/state\",\n  \"/shape_estimation/state\", \"/voxel_grid_based_euclidean_cluster/state\", \"/yolox_left/state\", \"/yolox_right/state\",\n  \"/yolox_top/state\",\n];\nexport const output = \"/studio_script/node_board\";\n\ntype Time = { sec: number; nsec: number };\n// uint64 fields arrive as bigint or number, depending on the reader\ntype Count = bigint | number;\ntype NodeState = {\n  state: number;\n  cycles: { steps: Count; recent_step_p50_nanos: Count; recent_step_p99_nanos: Count }[];\n};\n\ntype Row = { node: string; state: string; level: number; p50_ms: string; p99_ms: string; steps: number };\n// The level of each node by name, for a status light per node (a message path into an object, not a filter).\ntype Levels = {\n  crop_box_filter: number;\n  detected_object_feature_remover: number;\n  ekf_localizer: number;\n  gnss_poser: number;\n  ground_filter: number;\n  gyro_odometer: number;\n  image_proc_rectify_left: number;\n  image_proc_rectify_right: number;\n  image_proc_rectify_top: number;\n  image_proc_resize_left: number;\n  image_proc_resize_right: number;\n  image_proc_resize_top: number;\n  image_transport_decompressor_left: number;\n  image_transport_decompressor_right: number;\n  image_transport_decompressor_top: number;\n  isuzu_initializer: number;\n  lvx_client: number;\n  map_projection_loader: number;\n  multi_object_tracker: number;\n  pointcloud_based_occupancy_grid_map: number;\n  roi_cluster_fusion: number;\n  shape_estimation: number;\n  voxel_grid_based_euclidean_cluster: number;\n  yolox_left: number;\n  yolox_right: number;\n  yolox_top: number;\n};\ntype Board = {\n  worst: number;\n  groups: { sensing: number; localization: number; perception: number; cameras: number };\n  nodes: Row[];\n  levels: Levels;\n};\n\nconst GROUPS = {\n  sensing: [\"lvx_client\", \"crop_box_filter\", \"map_projection_loader\"],\n  localization: [\"gnss_poser\", \"gyro_odometer\", \"isuzu_initializer\", \"ekf_localizer\"],\n  perception: [\n    \"ground_filter\", \"voxel_grid_based_euclidean_cluster\", \"roi_cluster_fusion\", \"shape_estimation\",\n    \"detected_object_feature_remover\", \"multi_object_tracker\", \"pointcloud_based_occupancy_grid_map\",\n  ],\n  cameras: [\"top\", \"left\", \"right\"].flatMap((c) => [\n    `image_transport_decompressor_${c}`, `image_proc_rectify_${c}`, `image_proc_resize_${c}`, `yolox_${c}`,\n  ]),\n};\nconst STALE_AFTER = 3; // [s]\nconst STATES = [\"usable\", \"waiting\", \"degraded\"];\n\nconst last = new Map<string, { at: number; message: NodeState }>();\nlet newest = -Infinity;\n\nconst seconds = (t: Time) => t.sec + t.nsec * 1e-9;\nconst milliseconds = (nanos: Count) => `${(Number(nanos) / 1e6).toFixed(2)} ms`;\n\nfunction row(node: string): Row {\n  const seen = last.get(node);\n  if (!seen) {\n    return { node, state: \"unseen\", level: 2, p50_ms: \"\u2014\", p99_ms: \"\u2014\", steps: 0 };\n  }\n  const cycle = seen.message.cycles[0];\n  const stale = newest - seen.at > STALE_AFTER;\n  return {\n    node,\n    state: stale ? \"stale\" : STATES[seen.message.state] ?? `state ${seen.message.state}`,\n    level: stale ? 2 : Math.min(seen.message.state, 2),\n    p50_ms: cycle ? milliseconds(cycle.recent_step_p50_nanos) : \"\u2014\",\n    p99_ms: cycle ? milliseconds(cycle.recent_step_p99_nanos) : \"\u2014\",\n    steps: cycle ? Number(cycle.steps) : 0,\n  };\n}\n\nexport default function script(event: { topic: string; receiveTime: Time; message: NodeState }): Board {\n  const node = event.topic.replace(/^\\//, \"\").replace(/\\/state$/, \"\");\n  const at = seconds(event.receiveTime);\n  newest = Math.max(newest, at);\n  last.set(node, { at, message: event.message });\n  const rows = Object.values(GROUPS).flat().sort().map(row);\n  const level = (names: string[]) => Math.max(...names.map((n) => rows.find((r) => r.node === n)?.level ?? 2));\n  return {\n    worst: Math.max(...rows.map((r) => r.level)),\n    groups: {\n      sensing: level(GROUPS.sensing),\n      localization: level(GROUPS.localization),\n      perception: level(GROUPS.perception),\n      cameras: level(GROUPS.cameras),\n    },\n    nodes: rows,\n    levels: Object.fromEntries(rows.map((r) => [r.node, r.level])) as Levels,\n  };\n}\n"
+    },
+    "boxes-left-image_rect": {
+      "name": "boxes_left_image_rect",
+      "sourceCode": "// YOLOX's detections of the left camera drawn on its image: each ROI as a magenta box with its label and probability. The ROIs\n// are in the pixels of image_rect; SCALE turns them into those of the image shown (0.5 for image_resized). A frame without\n// detections clears the boxes.\nimport { ImageAnnotations, PointsAnnotationType } from \"@foxglove/schemas\";\n\nexport const inputs = [\"/perception/object_recognition/detection/rois_left\"];\nexport const output = \"/studio_script/boxes/left/image_rect\";\n\nconst SCALE = 1;\n\ntype Time = { sec: number; nsec: number };\ntype Rois = {\n  header: { stamp: Time };\n  feature_objects: {\n    object: { classification: { label: number; probability: number }[] };\n    feature: { roi: { x_offset: number; y_offset: number; width: number; height: number } };\n  }[];\n};\n\nconst LABELS = [\"unknown\", \"car\", \"truck\", \"bus\", \"trailer\", \"motorcycle\", \"bicycle\", \"pedestrian\"];\nconst MAGENTA = { r: 1.0, g: 0.18, b: 0.53, a: 1 };\n\nexport function boxes(message: Rois, scale: number): ImageAnnotations {\n  const timestamp = message.header.stamp;\n  const points: ImageAnnotations[\"points\"] = [];\n  const texts: ImageAnnotations[\"texts\"] = [];\n  for (const { object, feature } of message.feature_objects) {\n    const { x_offset, y_offset, width, height } = feature.roi;\n    const x0 = x_offset * scale;\n    const y0 = y_offset * scale;\n    const x1 = (x_offset + width) * scale;\n    const y1 = (y_offset + height) * scale;\n    points.push({\n      timestamp,\n      type: PointsAnnotationType.LINE_LOOP,\n      points: [{ x: x0, y: y0 }, { x: x1, y: y0 }, { x: x1, y: y1 }, { x: x0, y: y1 }],\n      outline_color: MAGENTA,\n      outline_colors: [],\n      fill_color: { ...MAGENTA, a: 0.12 },\n      thickness: 2,\n    });\n    const best = object.classification[0];\n    const name = LABELS[best?.label ?? 0] ?? \"unknown\";\n    texts.push({\n      timestamp,\n      position: { x: x0, y: Math.max(0, y0 - 14 * scale - 4) },\n      text: `${name} ${Math.round((best?.probability ?? 0) * 100)}%`,\n      font_size: 12,\n      text_color: { r: 1, g: 1, b: 1, a: 1 },\n      background_color: { ...MAGENTA, a: 0.75 },\n    });\n  }\n  return { circles: [], points, texts };\n}\n\nexport default function script(event: { message: Rois }): ImageAnnotations {\n  return boxes(event.message, SCALE);\n}\n"
+    },
+    "boxes-left-image_resized": {
+      "name": "boxes_left_image_resized",
+      "sourceCode": "// YOLOX's detections of the left camera drawn on its image: each ROI as a magenta box with its label and probability. The ROIs\n// are in the pixels of image_rect; SCALE turns them into those of the image shown (0.5 for image_resized). A frame without\n// detections clears the boxes.\nimport { ImageAnnotations, PointsAnnotationType } from \"@foxglove/schemas\";\n\nexport const inputs = [\"/perception/object_recognition/detection/rois_left\"];\nexport const output = \"/studio_script/boxes/left/image_resized\";\n\nconst SCALE = 0.5;\n\ntype Time = { sec: number; nsec: number };\ntype Rois = {\n  header: { stamp: Time };\n  feature_objects: {\n    object: { classification: { label: number; probability: number }[] };\n    feature: { roi: { x_offset: number; y_offset: number; width: number; height: number } };\n  }[];\n};\n\nconst LABELS = [\"unknown\", \"car\", \"truck\", \"bus\", \"trailer\", \"motorcycle\", \"bicycle\", \"pedestrian\"];\nconst MAGENTA = { r: 1.0, g: 0.18, b: 0.53, a: 1 };\n\nexport function boxes(message: Rois, scale: number): ImageAnnotations {\n  const timestamp = message.header.stamp;\n  const points: ImageAnnotations[\"points\"] = [];\n  const texts: ImageAnnotations[\"texts\"] = [];\n  for (const { object, feature } of message.feature_objects) {\n    const { x_offset, y_offset, width, height } = feature.roi;\n    const x0 = x_offset * scale;\n    const y0 = y_offset * scale;\n    const x1 = (x_offset + width) * scale;\n    const y1 = (y_offset + height) * scale;\n    points.push({\n      timestamp,\n      type: PointsAnnotationType.LINE_LOOP,\n      points: [{ x: x0, y: y0 }, { x: x1, y: y0 }, { x: x1, y: y1 }, { x: x0, y: y1 }],\n      outline_color: MAGENTA,\n      outline_colors: [],\n      fill_color: { ...MAGENTA, a: 0.12 },\n      thickness: 2,\n    });\n    const best = object.classification[0];\n    const name = LABELS[best?.label ?? 0] ?? \"unknown\";\n    texts.push({\n      timestamp,\n      position: { x: x0, y: Math.max(0, y0 - 14 * scale - 4) },\n      text: `${name} ${Math.round((best?.probability ?? 0) * 100)}%`,\n      font_size: 12,\n      text_color: { r: 1, g: 1, b: 1, a: 1 },\n      background_color: { ...MAGENTA, a: 0.75 },\n    });\n  }\n  return { circles: [], points, texts };\n}\n\nexport default function script(event: { message: Rois }): ImageAnnotations {\n  return boxes(event.message, SCALE);\n}\n"
+    },
+    "boxes-top-image_rect": {
+      "name": "boxes_top_image_rect",
+      "sourceCode": "// YOLOX's detections of the top camera drawn on its image: each ROI as a magenta box with its label and probability. The ROIs\n// are in the pixels of image_rect; SCALE turns them into those of the image shown (0.5 for image_resized). A frame without\n// detections clears the boxes.\nimport { ImageAnnotations, PointsAnnotationType } from \"@foxglove/schemas\";\n\nexport const inputs = [\"/perception/object_recognition/detection/rois_top\"];\nexport const output = \"/studio_script/boxes/top/image_rect\";\n\nconst SCALE = 1;\n\ntype Time = { sec: number; nsec: number };\ntype Rois = {\n  header: { stamp: Time };\n  feature_objects: {\n    object: { classification: { label: number; probability: number }[] };\n    feature: { roi: { x_offset: number; y_offset: number; width: number; height: number } };\n  }[];\n};\n\nconst LABELS = [\"unknown\", \"car\", \"truck\", \"bus\", \"trailer\", \"motorcycle\", \"bicycle\", \"pedestrian\"];\nconst MAGENTA = { r: 1.0, g: 0.18, b: 0.53, a: 1 };\n\nexport function boxes(message: Rois, scale: number): ImageAnnotations {\n  const timestamp = message.header.stamp;\n  const points: ImageAnnotations[\"points\"] = [];\n  const texts: ImageAnnotations[\"texts\"] = [];\n  for (const { object, feature } of message.feature_objects) {\n    const { x_offset, y_offset, width, height } = feature.roi;\n    const x0 = x_offset * scale;\n    const y0 = y_offset * scale;\n    const x1 = (x_offset + width) * scale;\n    const y1 = (y_offset + height) * scale;\n    points.push({\n      timestamp,\n      type: PointsAnnotationType.LINE_LOOP,\n      points: [{ x: x0, y: y0 }, { x: x1, y: y0 }, { x: x1, y: y1 }, { x: x0, y: y1 }],\n      outline_color: MAGENTA,\n      outline_colors: [],\n      fill_color: { ...MAGENTA, a: 0.12 },\n      thickness: 2,\n    });\n    const best = object.classification[0];\n    const name = LABELS[best?.label ?? 0] ?? \"unknown\";\n    texts.push({\n      timestamp,\n      position: { x: x0, y: Math.max(0, y0 - 14 * scale - 4) },\n      text: `${name} ${Math.round((best?.probability ?? 0) * 100)}%`,\n      font_size: 12,\n      text_color: { r: 1, g: 1, b: 1, a: 1 },\n      background_color: { ...MAGENTA, a: 0.75 },\n    });\n  }\n  return { circles: [], points, texts };\n}\n\nexport default function script(event: { message: Rois }): ImageAnnotations {\n  return boxes(event.message, SCALE);\n}\n"
+    },
+    "boxes-top-image_resized": {
+      "name": "boxes_top_image_resized",
+      "sourceCode": "// YOLOX's detections of the top camera drawn on its image: each ROI as a magenta box with its label and probability. The ROIs\n// are in the pixels of image_rect; SCALE turns them into those of the image shown (0.5 for image_resized). A frame without\n// detections clears the boxes.\nimport { ImageAnnotations, PointsAnnotationType } from \"@foxglove/schemas\";\n\nexport const inputs = [\"/perception/object_recognition/detection/rois_top\"];\nexport const output = \"/studio_script/boxes/top/image_resized\";\n\nconst SCALE = 0.5;\n\ntype Time = { sec: number; nsec: number };\ntype Rois = {\n  header: { stamp: Time };\n  feature_objects: {\n    object: { classification: { label: number; probability: number }[] };\n    feature: { roi: { x_offset: number; y_offset: number; width: number; height: number } };\n  }[];\n};\n\nconst LABELS = [\"unknown\", \"car\", \"truck\", \"bus\", \"trailer\", \"motorcycle\", \"bicycle\", \"pedestrian\"];\nconst MAGENTA = { r: 1.0, g: 0.18, b: 0.53, a: 1 };\n\nexport function boxes(message: Rois, scale: number): ImageAnnotations {\n  const timestamp = message.header.stamp;\n  const points: ImageAnnotations[\"points\"] = [];\n  const texts: ImageAnnotations[\"texts\"] = [];\n  for (const { object, feature } of message.feature_objects) {\n    const { x_offset, y_offset, width, height } = feature.roi;\n    const x0 = x_offset * scale;\n    const y0 = y_offset * scale;\n    const x1 = (x_offset + width) * scale;\n    const y1 = (y_offset + height) * scale;\n    points.push({\n      timestamp,\n      type: PointsAnnotationType.LINE_LOOP,\n      points: [{ x: x0, y: y0 }, { x: x1, y: y0 }, { x: x1, y: y1 }, { x: x0, y: y1 }],\n      outline_color: MAGENTA,\n      outline_colors: [],\n      fill_color: { ...MAGENTA, a: 0.12 },\n      thickness: 2,\n    });\n    const best = object.classification[0];\n    const name = LABELS[best?.label ?? 0] ?? \"unknown\";\n    texts.push({\n      timestamp,\n      position: { x: x0, y: Math.max(0, y0 - 14 * scale - 4) },\n      text: `${name} ${Math.round((best?.probability ?? 0) * 100)}%`,\n      font_size: 12,\n      text_color: { r: 1, g: 1, b: 1, a: 1 },\n      background_color: { ...MAGENTA, a: 0.75 },\n    });\n  }\n  return { circles: [], points, texts };\n}\n\nexport default function script(event: { message: Rois }): ImageAnnotations {\n  return boxes(event.message, SCALE);\n}\n"
+    },
+    "boxes-right-image_rect": {
+      "name": "boxes_right_image_rect",
+      "sourceCode": "// YOLOX's detections of the right camera drawn on its image: each ROI as a magenta box with its label and probability. The ROIs\n// are in the pixels of image_rect; SCALE turns them into those of the image shown (0.5 for image_resized). A frame without\n// detections clears the boxes.\nimport { ImageAnnotations, PointsAnnotationType } from \"@foxglove/schemas\";\n\nexport const inputs = [\"/perception/object_recognition/detection/rois_right\"];\nexport const output = \"/studio_script/boxes/right/image_rect\";\n\nconst SCALE = 1;\n\ntype Time = { sec: number; nsec: number };\ntype Rois = {\n  header: { stamp: Time };\n  feature_objects: {\n    object: { classification: { label: number; probability: number }[] };\n    feature: { roi: { x_offset: number; y_offset: number; width: number; height: number } };\n  }[];\n};\n\nconst LABELS = [\"unknown\", \"car\", \"truck\", \"bus\", \"trailer\", \"motorcycle\", \"bicycle\", \"pedestrian\"];\nconst MAGENTA = { r: 1.0, g: 0.18, b: 0.53, a: 1 };\n\nexport function boxes(message: Rois, scale: number): ImageAnnotations {\n  const timestamp = message.header.stamp;\n  const points: ImageAnnotations[\"points\"] = [];\n  const texts: ImageAnnotations[\"texts\"] = [];\n  for (const { object, feature } of message.feature_objects) {\n    const { x_offset, y_offset, width, height } = feature.roi;\n    const x0 = x_offset * scale;\n    const y0 = y_offset * scale;\n    const x1 = (x_offset + width) * scale;\n    const y1 = (y_offset + height) * scale;\n    points.push({\n      timestamp,\n      type: PointsAnnotationType.LINE_LOOP,\n      points: [{ x: x0, y: y0 }, { x: x1, y: y0 }, { x: x1, y: y1 }, { x: x0, y: y1 }],\n      outline_color: MAGENTA,\n      outline_colors: [],\n      fill_color: { ...MAGENTA, a: 0.12 },\n      thickness: 2,\n    });\n    const best = object.classification[0];\n    const name = LABELS[best?.label ?? 0] ?? \"unknown\";\n    texts.push({\n      timestamp,\n      position: { x: x0, y: Math.max(0, y0 - 14 * scale - 4) },\n      text: `${name} ${Math.round((best?.probability ?? 0) * 100)}%`,\n      font_size: 12,\n      text_color: { r: 1, g: 1, b: 1, a: 1 },\n      background_color: { ...MAGENTA, a: 0.75 },\n    });\n  }\n  return { circles: [], points, texts };\n}\n\nexport default function script(event: { message: Rois }): ImageAnnotations {\n  return boxes(event.message, SCALE);\n}\n"
+    },
+    "boxes-right-image_resized": {
+      "name": "boxes_right_image_resized",
+      "sourceCode": "// YOLOX's detections of the right camera drawn on its image: each ROI as a magenta box with its label and probability. The ROIs\n// are in the pixels of image_rect; SCALE turns them into those of the image shown (0.5 for image_resized). A frame without\n// detections clears the boxes.\nimport { ImageAnnotations, PointsAnnotationType } from \"@foxglove/schemas\";\n\nexport const inputs = [\"/perception/object_recognition/detection/rois_right\"];\nexport const output = \"/studio_script/boxes/right/image_resized\";\n\nconst SCALE = 0.5;\n\ntype Time = { sec: number; nsec: number };\ntype Rois = {\n  header: { stamp: Time };\n  feature_objects: {\n    object: { classification: { label: number; probability: number }[] };\n    feature: { roi: { x_offset: number; y_offset: number; width: number; height: number } };\n  }[];\n};\n\nconst LABELS = [\"unknown\", \"car\", \"truck\", \"bus\", \"trailer\", \"motorcycle\", \"bicycle\", \"pedestrian\"];\nconst MAGENTA = { r: 1.0, g: 0.18, b: 0.53, a: 1 };\n\nexport function boxes(message: Rois, scale: number): ImageAnnotations {\n  const timestamp = message.header.stamp;\n  const points: ImageAnnotations[\"points\"] = [];\n  const texts: ImageAnnotations[\"texts\"] = [];\n  for (const { object, feature } of message.feature_objects) {\n    const { x_offset, y_offset, width, height } = feature.roi;\n    const x0 = x_offset * scale;\n    const y0 = y_offset * scale;\n    const x1 = (x_offset + width) * scale;\n    const y1 = (y_offset + height) * scale;\n    points.push({\n      timestamp,\n      type: PointsAnnotationType.LINE_LOOP,\n      points: [{ x: x0, y: y0 }, { x: x1, y: y0 }, { x: x1, y: y1 }, { x: x0, y: y1 }],\n      outline_color: MAGENTA,\n      outline_colors: [],\n      fill_color: { ...MAGENTA, a: 0.12 },\n      thickness: 2,\n    });\n    const best = object.classification[0];\n    const name = LABELS[best?.label ?? 0] ?? \"unknown\";\n    texts.push({\n      timestamp,\n      position: { x: x0, y: Math.max(0, y0 - 14 * scale - 4) },\n      text: `${name} ${Math.round((best?.probability ?? 0) * 100)}%`,\n      font_size: 12,\n      text_color: { r: 1, g: 1, b: 1, a: 1 },\n      background_color: { ...MAGENTA, a: 0.75 },\n    });\n  }\n  return { circles: [], points, texts };\n}\n\nexport default function script(event: { message: Rois }): ImageAnnotations {\n  return boxes(event.message, SCALE);\n}\n"
+    },
+    "shape-estimation-boxes": {
+      "name": "shape_estimation_boxes",
+      "sourceCode": "// The shape estimation's objects (autoware_perception_msgs/Shape), as Foxglove shows no autoware_perception_msgs. The clustering\n// has no classes: every object is UNKNOWN, whose shape is the convex hull of its points (a footprint). Each object is drawn as\n// that footprint, extruded to the height of its shape, and as the smallest oriented box around it (a display aid: the box of\n// the shape estimation itself is for a vehicle label). A box or a cylinder of the shape is drawn as it is.\nimport { LineType, SceneUpdate } from \"@foxglove/schemas\";\n\nexport const inputs = [\"/perception/object_recognition/detection/clustering/shape_estimation/objects\"];\nexport const output = \"/studio_script/shape_estimation/boxes\";\n\ntype Vec3 = { x: number; y: number; z: number };\ntype Quat = { x: number; y: number; z: number; w: number };\ntype Obj = {\n  object: {\n    classification: { label: number }[];\n    kinematics: { pose_with_covariance: { pose: { position: Vec3; orientation: Quat } } };\n    shape: { type: number; footprint: { points: Vec3[] }; dimensions: Vec3 };\n  };\n};\ntype Objects = { header: { stamp: { sec: number; nsec: number }; frame_id: string }; feature_objects: Obj[] };\n\nconst BOX = 0;\nconst CYLINDER = 1;\nconst COLORS: { [label: number]: { r: number; g: number; b: number; a: number } } = {\n  0: { r: 0.2, g: 0.85, b: 0.9, a: 1 }, // unknown\n  1: { r: 0.3, g: 0.5, b: 1.0, a: 1 }, // car\n  2: { r: 0.6, g: 0.4, b: 1.0, a: 1 }, // truck\n  3: { r: 0.9, g: 0.4, b: 0.9, a: 1 }, // bus\n  7: { r: 1.0, g: 0.6, b: 0.2, a: 1 }, // pedestrian\n};\n\n// The smallest rectangle around a footprint, its angle searched in 1 degree steps: centre, angle, size.\nfunction rectangle(points: Vec3[]): { cx: number; cy: number; angle: number; length: number; width: number } {\n  let best = { area: Infinity, a: 0, u0: 0, u1: 0, v0: 0, v1: 0 };\n  for (let degrees = 0; degrees < 90; degrees++) {\n    const a = (degrees * Math.PI) / 180;\n    const c = Math.cos(a);\n    const s = Math.sin(a);\n    let u0 = Infinity, u1 = -Infinity, v0 = Infinity, v1 = -Infinity;\n    for (const p of points) {\n      const u = p.x * c + p.y * s;\n      const v = -p.x * s + p.y * c;\n      u0 = Math.min(u0, u); u1 = Math.max(u1, u);\n      v0 = Math.min(v0, v); v1 = Math.max(v1, v);\n    }\n    const area = (u1 - u0) * (v1 - v0);\n    if (area < best.area) {\n      best = { area, a, u0, u1, v0, v1 };\n    }\n  }\n  const c = Math.cos(best.a);\n  const s = Math.sin(best.a);\n  const u = (best.u0 + best.u1) / 2;\n  const v = (best.v0 + best.v1) / 2;\n  return { cx: u * c - v * s, cy: u * s + v * c, angle: best.a, length: best.u1 - best.u0, width: best.v1 - best.v0 };\n}\n\nfunction yawToQuat(yaw: number): Quat {\n  return { x: 0, y: 0, z: Math.sin(yaw / 2), w: Math.cos(yaw / 2) };\n}\n\nfunction rotate(q: Quat, p: Vec3): Vec3 {\n  // the point turned by the quaternion\n  const tx = 2 * (q.y * p.z - q.z * p.y);\n  const ty = 2 * (q.z * p.x - q.x * p.z);\n  const tz = 2 * (q.x * p.y - q.y * p.x);\n  return {\n    x: p.x + q.w * tx + (q.y * tz - q.z * ty),\n    y: p.y + q.w * ty + (q.z * tx - q.x * tz),\n    z: p.z + q.w * tz + (q.x * ty - q.y * tx),\n  };\n}\n\nexport default function script(event: { message: Objects }): SceneUpdate {\n  const message = event.message;\n  const entities = message.feature_objects.map((fo, index) => {\n    const o = fo.object;\n    const pose = o.kinematics.pose_with_covariance.pose;\n    const d = o.shape.dimensions;\n    const color = COLORS[o.classification[0]?.label ?? 0] ?? COLORS[0]!;\n    const base = {\n      timestamp: message.header.stamp,\n      frame_id: message.header.frame_id,\n      id: String(index),\n      lifetime: { sec: 0, nsec: 0 }, // no expiry: the next message replaces them all,\n      frame_locked: false,\n      metadata: [],\n      arrows: [],\n      cubes: [] as any[],\n      spheres: [],\n      cylinders: [] as any[],\n      lines: [] as any[],\n      triangles: [],\n      texts: [],\n      models: [],\n    };\n    if (o.shape.type === BOX) {\n      base.cubes.push({ pose, size: { x: d.x, y: d.y, z: d.z }, color: { ...color, a: 0.35 } });\n    } else if (o.shape.type === CYLINDER) {\n      base.cylinders.push({ pose, size: { x: d.x, y: d.x, z: d.z }, bottom_scale: 1, top_scale: 1, color: { ...color, a: 0.35 } });\n    } else {\n      const points = o.shape.footprint.points;\n      if (points.length >= 3) {\n        // the footprint, at the bottom and the top of the object\n        const q = pose.orientation;\n        const world = (p: Vec3, z: number): Vec3 => {\n          const r = rotate(q, { x: p.x, y: p.y, z });\n          return { x: r.x + pose.position.x, y: r.y + pose.position.y, z: r.z + pose.position.z };\n        };\n        for (const z of [-d.z / 2, d.z / 2]) {\n          base.lines.push({\n            type: LineType.LINE_LOOP, pose: { position: { x: 0, y: 0, z: 0 }, orientation: { x: 0, y: 0, z: 0, w: 1 } },\n            thickness: 2, scale_invariant: true, points: points.map((p) => world(p, z)), color, colors: [], indices: [],\n          });\n        }\n        // the oriented box around it\n        const world2d = points.map((p) => world(p, 0));\n        const r = rectangle(world2d);\n        base.cubes.push({\n          pose: { position: { x: r.cx, y: r.cy, z: pose.position.z }, orientation: yawToQuat(r.angle) },\n          size: { x: r.length, y: r.width, z: d.z },\n          color: { ...color, a: 0.18 },\n        });\n      }\n    }\n    return base;\n  });\n  // every update clears the objects of the one before (type 1: all) and draws these\n  return { deletions: [{ timestamp: message.header.stamp, type: 1, id: \"\" }], entities };\n}\n"
+    },
+    "tracks-boxes": {
+      "name": "tracks_boxes",
+      "sourceCode": "// The tracker's tracks (autoware_perception_msgs/TrackedObjects), as Foxglove shows no autoware_perception_msgs: each track is drawn as its\n// shape (a box, a cylinder, or the footprint of a polygon, extruded to the height of the shape), with its id (the first bytes of the\n// uuid) and its speed above it, and an arrow along its velocity, as long as the distance that it goes in one second. The twist of a track\n// is in its own frame (x along the object), so the arrow is the velocity turned by the orientation of the pose. A track that stands\n// (under 0.3 m/s) has no arrow. The colour is the label of the track: the clustering has no classes, so most are UNKNOWN.\nimport { LineType, SceneUpdate } from \"@foxglove/schemas\";\n\nexport const inputs = [\"/perception/object_recognition/tracking/objects\"];\nexport const output = \"/studio_script/tracks/boxes\";\n\ntype Vec3 = { x: number; y: number; z: number };\ntype Quat = { x: number; y: number; z: number; w: number };\ntype Track = {\n  object_id: { uuid: number[] };\n  existence_probability: number;\n  classification: { label: number }[];\n  kinematics: {\n    pose_with_covariance: { pose: { position: Vec3; orientation: Quat } };\n    twist_with_covariance: { twist: { linear: Vec3 } };\n  };\n  shape: { type: number; footprint: { points: Vec3[] }; dimensions: Vec3 };\n};\ntype Tracks = { header: { stamp: { sec: number; nsec: number }; frame_id: string }; objects: Track[] };\n\nconst BOX = 0;\nconst CYLINDER = 1;\nconst COLORS: { [label: number]: { r: number; g: number; b: number; a: number } } = {\n  0: { r: 0.2, g: 0.85, b: 0.9, a: 1 }, // unknown\n  1: { r: 0.3, g: 0.5, b: 1.0, a: 1 }, // car\n  2: { r: 0.6, g: 0.4, b: 1.0, a: 1 }, // truck\n  3: { r: 0.9, g: 0.4, b: 0.9, a: 1 }, // bus\n  7: { r: 1.0, g: 0.6, b: 0.2, a: 1 }, // pedestrian\n};\nconst ARROW = { r: 1.0, g: 0.85, b: 0.2, a: 1 };\nconst STANDS = 0.3; // [m/s] under it a track has no arrow\n\nfunction rotate(q: Quat, p: Vec3): Vec3 {\n  // the point turned by the quaternion\n  const tx = 2 * (q.y * p.z - q.z * p.y);\n  const ty = 2 * (q.z * p.x - q.x * p.z);\n  const tz = 2 * (q.x * p.y - q.y * p.x);\n  return {\n    x: p.x + q.w * tx + (q.y * tz - q.z * ty),\n    y: p.y + q.w * ty + (q.z * tx - q.x * tz),\n    z: p.z + q.w * tz + (q.x * ty - q.y * tx),\n  };\n}\n\nfunction idOf(uuid: number[]): string {\n  return uuid.slice(0, 2).map((b) => b.toString(16).padStart(2, \"0\")).join(\"\");\n}\n\nexport default function script(event: { message: Tracks }): SceneUpdate {\n  const message = event.message;\n  const entities = message.objects.map((track) => {\n    const pose = track.kinematics.pose_with_covariance.pose;\n    const d = track.shape.dimensions;\n    const color = COLORS[track.classification[0]?.label ?? 0] ?? COLORS[0]!;\n    const velocity = rotate(pose.orientation, track.kinematics.twist_with_covariance.twist.linear);\n    const speed = Math.hypot(velocity.x, velocity.y);\n    const id = idOf(track.object_id.uuid);\n    const base = {\n      timestamp: message.header.stamp,\n      frame_id: message.header.frame_id,\n      id,\n      lifetime: { sec: 0, nsec: 0 }, // no expiry: the next message replaces them all\n      frame_locked: false,\n      metadata: [],\n      arrows: [] as any[],\n      cubes: [] as any[],\n      spheres: [],\n      cylinders: [] as any[],\n      lines: [] as any[],\n      triangles: [],\n      texts: [] as any[],\n      models: [],\n    };\n    if (track.shape.type === BOX) {\n      base.cubes.push({ pose, size: { x: d.x, y: d.y, z: d.z }, color: { ...color, a: 0.35 } });\n    } else if (track.shape.type === CYLINDER) {\n      base.cylinders.push({ pose, size: { x: d.x, y: d.x, z: d.z }, bottom_scale: 1, top_scale: 1, color: { ...color, a: 0.35 } });\n    } else {\n      const points = track.shape.footprint.points;\n      if (points.length >= 3) {\n        const world = (p: Vec3, z: number): Vec3 => {\n          const r = rotate(pose.orientation, { x: p.x, y: p.y, z });\n          return { x: r.x + pose.position.x, y: r.y + pose.position.y, z: r.z + pose.position.z };\n        };\n        for (const z of [-d.z / 2, d.z / 2]) {\n          base.lines.push({\n            type: LineType.LINE_LOOP, pose: { position: { x: 0, y: 0, z: 0 }, orientation: { x: 0, y: 0, z: 0, w: 1 } },\n            thickness: 2, scale_invariant: true, points: points.map((p) => world(p, z)), color, colors: [], indices: [],\n          });\n        }\n      }\n    }\n    base.texts.push({\n      pose: { position: { x: pose.position.x, y: pose.position.y, z: pose.position.z + d.z / 2 + 0.5 }, orientation: { x: 0, y: 0, z: 0, w: 1 } },\n      billboard: true, font_size: 14, scale_invariant: true, color: { r: 1, g: 1, b: 1, a: 1 },\n      text: `${id} ${speed.toFixed(1)} m/s`,\n    });\n    if (speed >= STANDS) {\n      const yaw = Math.atan2(velocity.y, velocity.x);\n      base.arrows.push({\n        pose: { position: pose.position, orientation: { x: 0, y: 0, z: Math.sin(yaw / 2), w: Math.cos(yaw / 2) } },\n        shaft_length: speed, shaft_diameter: 0.2, head_length: 0.6, head_diameter: 0.5, color: ARROW,\n      });\n    }\n    return base;\n  });\n  // every update clears the tracks of the one before (type 1: all) and draws these\n  return { deletions: [{ timestamp: message.header.stamp, type: 1, id: \"\" }], entities };\n}\n"
     }
-   ],
-   "showLegend": true,
-   "legendDisplay": "floating",
-   "showXAxisLabels": true,
-   "showYAxisLabels": true,
-   "xAxisVal": "timestamp",
-   "followingViewWidth": 20
   },
-  "Plot!slice-a-objects": {
-   "title": "Clusters and tracks per cloud",
-   "paths": [
-    {
-     "value": "/perception/object_recognition/detection/clustering/objects_with_feature.feature_objects.@length",
-     "label": "clusters",
-     "enabled": true,
-     "timestampMethod": "receiveTime"
-    },
-    {
-     "value": "/perception/object_recognition/tracking/objects.objects.@length",
-     "label": "tracks",
-     "enabled": true,
-     "timestampMethod": "receiveTime"
-    }
-   ],
-   "showLegend": true,
-   "legendDisplay": "floating",
-   "showXAxisLabels": true,
-   "showYAxisLabels": true,
-   "xAxisVal": "timestamp",
-   "followingViewWidth": 20
+  "playbackConfig": {
+    "speed": 1
   },
-  "RawMessages!slice-a-diagnostics": {
-   "topicPath": "/diagnostics",
-   "diffEnabled": false
-  },
-  "Plot!isuzu-speed": {
-   "title": "EKF speed and yaw rate",
-   "paths": [
-    {
-     "value": "/localization/pose_twist_fusion_filter/kinematic_state.twist.twist.linear.x",
-     "label": "speed [m/s]",
-     "enabled": true,
-     "timestampMethod": "receiveTime"
-    },
-    {
-     "value": "/localization/pose_twist_fusion_filter/kinematic_state.twist.twist.angular.z",
-     "label": "yaw rate [rad/s]",
-     "enabled": true,
-     "timestampMethod": "receiveTime"
-    }
-   ],
-   "showLegend": true,
-   "legendDisplay": "floating",
-   "showXAxisLabels": true,
-   "showYAxisLabels": true,
-   "xAxisVal": "timestamp",
-   "followingViewWidth": 20
-  }
- },
- "globalVariables": {},
- "userNodes": {
-  "shape-estimation-boxes": {
-   "name": "shape_estimation_boxes",
-   "sourceCode": "// The shape estimation's objects (autoware_perception_msgs/Shape), as Foxglove shows no autoware_perception_msgs. The clustering\n// has no classes: every object is UNKNOWN, whose shape is the convex hull of its points (a footprint). Each object is drawn as\n// that footprint, extruded to the height of its shape, and as the smallest oriented box around it (a display aid: the box of\n// the shape estimation itself is for a vehicle label). A box or a cylinder of the shape is drawn as it is.\nimport { LineType, SceneUpdate } from \"@foxglove/schemas\";\n\nexport const inputs = [\"/perception/object_recognition/detection/clustering/shape_estimation/objects\"];\nexport const output = \"/studio_script/shape_estimation/boxes\";\n\ntype Vec3 = { x: number; y: number; z: number };\ntype Quat = { x: number; y: number; z: number; w: number };\ntype Obj = {\n  object: {\n    classification: { label: number }[];\n    kinematics: { pose_with_covariance: { pose: { position: Vec3; orientation: Quat } } };\n    shape: { type: number; footprint: { points: Vec3[] }; dimensions: Vec3 };\n  };\n};\ntype Objects = { header: { stamp: { sec: number; nsec: number }; frame_id: string }; feature_objects: Obj[] };\n\nconst BOX = 0;\nconst CYLINDER = 1;\nconst COLORS: { [label: number]: { r: number; g: number; b: number; a: number } } = {\n  0: { r: 0.2, g: 0.85, b: 0.9, a: 1 }, // unknown\n  1: { r: 0.3, g: 0.5, b: 1.0, a: 1 }, // car\n  2: { r: 0.6, g: 0.4, b: 1.0, a: 1 }, // truck\n  3: { r: 0.9, g: 0.4, b: 0.9, a: 1 }, // bus\n  7: { r: 1.0, g: 0.6, b: 0.2, a: 1 }, // pedestrian\n};\n\n// The smallest rectangle around a footprint, its angle searched in 1 degree steps: centre, angle, size.\nfunction rectangle(points: Vec3[]): { cx: number; cy: number; angle: number; length: number; width: number } {\n  let best = { area: Infinity, a: 0, u0: 0, u1: 0, v0: 0, v1: 0 };\n  for (let degrees = 0; degrees < 90; degrees++) {\n    const a = (degrees * Math.PI) / 180;\n    const c = Math.cos(a);\n    const s = Math.sin(a);\n    let u0 = Infinity, u1 = -Infinity, v0 = Infinity, v1 = -Infinity;\n    for (const p of points) {\n      const u = p.x * c + p.y * s;\n      const v = -p.x * s + p.y * c;\n      u0 = Math.min(u0, u); u1 = Math.max(u1, u);\n      v0 = Math.min(v0, v); v1 = Math.max(v1, v);\n    }\n    const area = (u1 - u0) * (v1 - v0);\n    if (area < best.area) {\n      best = { area, a, u0, u1, v0, v1 };\n    }\n  }\n  const c = Math.cos(best.a);\n  const s = Math.sin(best.a);\n  const u = (best.u0 + best.u1) / 2;\n  const v = (best.v0 + best.v1) / 2;\n  return { cx: u * c - v * s, cy: u * s + v * c, angle: best.a, length: best.u1 - best.u0, width: best.v1 - best.v0 };\n}\n\nfunction yawToQuat(yaw: number): Quat {\n  return { x: 0, y: 0, z: Math.sin(yaw / 2), w: Math.cos(yaw / 2) };\n}\n\nfunction rotate(q: Quat, p: Vec3): Vec3 {\n  // the point turned by the quaternion\n  const tx = 2 * (q.y * p.z - q.z * p.y);\n  const ty = 2 * (q.z * p.x - q.x * p.z);\n  const tz = 2 * (q.x * p.y - q.y * p.x);\n  return {\n    x: p.x + q.w * tx + (q.y * tz - q.z * ty),\n    y: p.y + q.w * ty + (q.z * tx - q.x * tz),\n    z: p.z + q.w * tz + (q.x * ty - q.y * tx),\n  };\n}\n\nexport default function script(event: { message: Objects }): SceneUpdate {\n  const message = event.message;\n  const entities = message.feature_objects.map((fo, index) => {\n    const o = fo.object;\n    const pose = o.kinematics.pose_with_covariance.pose;\n    const d = o.shape.dimensions;\n    const color = COLORS[o.classification[0]?.label ?? 0] ?? COLORS[0]!;\n    const base = {\n      timestamp: message.header.stamp,\n      frame_id: message.header.frame_id,\n      id: String(index),\n      lifetime: { sec: 0, nsec: 0 }, // no expiry: the next message replaces them all,\n      frame_locked: false,\n      metadata: [],\n      arrows: [],\n      cubes: [] as any[],\n      spheres: [],\n      cylinders: [] as any[],\n      lines: [] as any[],\n      triangles: [],\n      texts: [],\n      models: [],\n    };\n    if (o.shape.type === BOX) {\n      base.cubes.push({ pose, size: { x: d.x, y: d.y, z: d.z }, color: { ...color, a: 0.35 } });\n    } else if (o.shape.type === CYLINDER) {\n      base.cylinders.push({ pose, size: { x: d.x, y: d.x, z: d.z }, bottom_scale: 1, top_scale: 1, color: { ...color, a: 0.35 } });\n    } else {\n      const points = o.shape.footprint.points;\n      if (points.length >= 3) {\n        // the footprint, at the bottom and the top of the object\n        const q = pose.orientation;\n        const world = (p: Vec3, z: number): Vec3 => {\n          const r = rotate(q, { x: p.x, y: p.y, z });\n          return { x: r.x + pose.position.x, y: r.y + pose.position.y, z: r.z + pose.position.z };\n        };\n        for (const z of [-d.z / 2, d.z / 2]) {\n          base.lines.push({\n            type: LineType.LINE_LOOP, pose: { position: { x: 0, y: 0, z: 0 }, orientation: { x: 0, y: 0, z: 0, w: 1 } },\n            thickness: 2, scale_invariant: true, points: points.map((p) => world(p, z)), color, colors: [], indices: [],\n          });\n        }\n        // the oriented box around it\n        const world2d = points.map((p) => world(p, 0));\n        const r = rectangle(world2d);\n        base.cubes.push({\n          pose: { position: { x: r.cx, y: r.cy, z: pose.position.z }, orientation: yawToQuat(r.angle) },\n          size: { x: r.length, y: r.width, z: d.z },\n          color: { ...color, a: 0.18 },\n        });\n      }\n    }\n    return base;\n  });\n  // every update clears the objects of the one before (type 1: all) and draws these\n  return { deletions: [{ timestamp: message.header.stamp, type: 1, id: \"\" }], entities };\n}\n"
-  },
-  "tracks-boxes": {
-   "name": "tracks_boxes",
-   "sourceCode": "// The tracker's tracks (autoware_perception_msgs/TrackedObjects), as Foxglove shows no autoware_perception_msgs: each track is drawn as its\n// shape (a box, a cylinder, or the footprint of a polygon, extruded to the height of the shape), with its id (the first bytes of the\n// uuid) and its speed above it, and an arrow along its velocity, as long as the distance that it goes in one second. The twist of a track\n// is in its own frame (x along the object), so the arrow is the velocity turned by the orientation of the pose. A track that stands\n// (under 0.3 m/s) has no arrow. The colour is the label of the track: the clustering has no classes, so most are UNKNOWN.\nimport { LineType, SceneUpdate } from \"@foxglove/schemas\";\n\nexport const inputs = [\"/perception/object_recognition/tracking/objects\"];\nexport const output = \"/studio_script/tracks/boxes\";\n\ntype Vec3 = { x: number; y: number; z: number };\ntype Quat = { x: number; y: number; z: number; w: number };\ntype Track = {\n  object_id: { uuid: number[] };\n  existence_probability: number;\n  classification: { label: number }[];\n  kinematics: {\n    pose_with_covariance: { pose: { position: Vec3; orientation: Quat } };\n    twist_with_covariance: { twist: { linear: Vec3 } };\n  };\n  shape: { type: number; footprint: { points: Vec3[] }; dimensions: Vec3 };\n};\ntype Tracks = { header: { stamp: { sec: number; nsec: number }; frame_id: string }; objects: Track[] };\n\nconst BOX = 0;\nconst CYLINDER = 1;\nconst COLORS: { [label: number]: { r: number; g: number; b: number; a: number } } = {\n  0: { r: 0.2, g: 0.85, b: 0.9, a: 1 }, // unknown\n  1: { r: 0.3, g: 0.5, b: 1.0, a: 1 }, // car\n  2: { r: 0.6, g: 0.4, b: 1.0, a: 1 }, // truck\n  3: { r: 0.9, g: 0.4, b: 0.9, a: 1 }, // bus\n  7: { r: 1.0, g: 0.6, b: 0.2, a: 1 }, // pedestrian\n};\nconst ARROW = { r: 1.0, g: 0.85, b: 0.2, a: 1 };\nconst STANDS = 0.3; // [m/s] under it a track has no arrow\n\nfunction rotate(q: Quat, p: Vec3): Vec3 {\n  // the point turned by the quaternion\n  const tx = 2 * (q.y * p.z - q.z * p.y);\n  const ty = 2 * (q.z * p.x - q.x * p.z);\n  const tz = 2 * (q.x * p.y - q.y * p.x);\n  return {\n    x: p.x + q.w * tx + (q.y * tz - q.z * ty),\n    y: p.y + q.w * ty + (q.z * tx - q.x * tz),\n    z: p.z + q.w * tz + (q.x * ty - q.y * tx),\n  };\n}\n\nfunction idOf(uuid: number[]): string {\n  return uuid.slice(0, 2).map((b) => b.toString(16).padStart(2, \"0\")).join(\"\");\n}\n\nexport default function script(event: { message: Tracks }): SceneUpdate {\n  const message = event.message;\n  const entities = message.objects.map((track) => {\n    const pose = track.kinematics.pose_with_covariance.pose;\n    const d = track.shape.dimensions;\n    const color = COLORS[track.classification[0]?.label ?? 0] ?? COLORS[0]!;\n    const velocity = rotate(pose.orientation, track.kinematics.twist_with_covariance.twist.linear);\n    const speed = Math.hypot(velocity.x, velocity.y);\n    const id = idOf(track.object_id.uuid);\n    const base = {\n      timestamp: message.header.stamp,\n      frame_id: message.header.frame_id,\n      id,\n      lifetime: { sec: 0, nsec: 0 }, // no expiry: the next message replaces them all\n      frame_locked: false,\n      metadata: [],\n      arrows: [] as any[],\n      cubes: [] as any[],\n      spheres: [],\n      cylinders: [] as any[],\n      lines: [] as any[],\n      triangles: [],\n      texts: [] as any[],\n      models: [],\n    };\n    if (track.shape.type === BOX) {\n      base.cubes.push({ pose, size: { x: d.x, y: d.y, z: d.z }, color: { ...color, a: 0.35 } });\n    } else if (track.shape.type === CYLINDER) {\n      base.cylinders.push({ pose, size: { x: d.x, y: d.x, z: d.z }, bottom_scale: 1, top_scale: 1, color: { ...color, a: 0.35 } });\n    } else {\n      const points = track.shape.footprint.points;\n      if (points.length >= 3) {\n        const world = (p: Vec3, z: number): Vec3 => {\n          const r = rotate(pose.orientation, { x: p.x, y: p.y, z });\n          return { x: r.x + pose.position.x, y: r.y + pose.position.y, z: r.z + pose.position.z };\n        };\n        for (const z of [-d.z / 2, d.z / 2]) {\n          base.lines.push({\n            type: LineType.LINE_LOOP, pose: { position: { x: 0, y: 0, z: 0 }, orientation: { x: 0, y: 0, z: 0, w: 1 } },\n            thickness: 2, scale_invariant: true, points: points.map((p) => world(p, z)), color, colors: [], indices: [],\n          });\n        }\n      }\n    }\n    base.texts.push({\n      pose: { position: { x: pose.position.x, y: pose.position.y, z: pose.position.z + d.z / 2 + 0.5 }, orientation: { x: 0, y: 0, z: 0, w: 1 } },\n      billboard: true, font_size: 14, scale_invariant: true, color: { r: 1, g: 1, b: 1, a: 1 },\n      text: `${id} ${speed.toFixed(1)} m/s`,\n    });\n    if (speed >= STANDS) {\n      const yaw = Math.atan2(velocity.y, velocity.x);\n      base.arrows.push({\n        pose: { position: pose.position, orientation: { x: 0, y: 0, z: Math.sin(yaw / 2), w: Math.cos(yaw / 2) } },\n        shaft_length: speed, shaft_diameter: 0.2, head_length: 0.6, head_diameter: 0.5, color: ARROW,\n      });\n    }\n    return base;\n  });\n  // every update clears the tracks of the one before (type 1: all) and draws these\n  return { deletions: [{ timestamp: message.header.stamp, type: 1, id: \"\" }], entities };\n}\n"
-  }
- },
- "playbackConfig": {
-  "speed": 1
- },
- "layout": {
-  "first": "3D!slice-a",
-  "second": {
-   "first": "Plot!isuzu-speed",
-   "second": {
-    "first": "Plot!slice-a-objects",
-    "second": {
-     "first": "Plot!slice-a-ground",
-     "second": "RawMessages!slice-a-diagnostics",
-     "direction": "column",
-     "splitPercentage": 55
-    },
-    "direction": "column",
-    "splitPercentage": 33
-   },
-   "direction": "column",
-   "splitPercentage": 25
-  },
-  "direction": "row",
-  "splitPercentage": 70
- }
+  "layout": "Tab!main"
 }
