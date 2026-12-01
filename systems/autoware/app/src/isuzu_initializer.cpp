@@ -21,6 +21,18 @@ void IsuzuInitializerNode::step(const hypha::CycleTime&)
                            message.header.frame_id);
         }
     }
+    if (const auto result = activate_ekf.result()) {
+        ekf_activated_ = result->ok() && result->response().success;
+        if (ekf_activated_) {
+            HYPHA_LOG_INFO("the EKF is activated");
+        } else {
+            HYPHA_LOG_WARN("the EKF is not activated yet ({}); calling it again", hypha::describe(*result));
+        }
+    }
+    // Busy while a call is in flight: the next step looks again.
+    if (initial_pose_sent_ && !ekf_activated_) {
+        static_cast<void>(activate_ekf.call({.data = true}));
+    }
 }
 
 }  // namespace autoware_system

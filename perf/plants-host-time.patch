@@ -14,7 +14,7 @@ index aec2674..161880d 100644
    if (driver.participants.empty()) {
      throw hypha::ConfigError("nav2d_sim: [clock] participants names no node: a clock driver steps before any node joins");
    }
-+  // perf/: SIM_HOST_TIME=1 runs the plant as a rate cycle on host time, without /clock (Hypha #453)
++  // perf/: SIM_HOST_TIME=1 runs the plant as a rate cycle on host time, without /clock, as on a robot
 +  if (std::getenv("SIM_HOST_TIME") != nullptr) {
 +    return;
 +  }
@@ -37,7 +37,7 @@ index 364a86f..e46efc1 100644
    if (driver.participants.empty()) {
      throw hypha::ConfigError("ur5e_sim: [clock] participants names no node: a clock driver steps before any node joins");
    }
-+  // perf/: SIM_HOST_TIME=1 runs the plant as a rate cycle on host time, without /clock (Hypha #453)
++  // perf/: SIM_HOST_TIME=1 runs the plant as a rate cycle on host time, without /clock, as on a robot
 +  if (std::getenv("SIM_HOST_TIME") != nullptr) {
 +    return;
 +  }
