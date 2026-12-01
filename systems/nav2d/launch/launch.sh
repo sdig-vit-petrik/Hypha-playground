@@ -1,17 +1,14 @@
 #!/usr/bin/env bash
 # Usage: launch.sh [up [--attach] | attach | down]
-# The 2D navigation stack under hypha launch (launch/nav2d.toml). It builds nothing: build the ports it runs and
-# the system's own nodes first:
-#   for p in nav2d_sim robot_state_publisher robot_localization map_server amcl move_base twist_mux \
-#            safety_watchdog diagnostic_aggregator; do scripts/build.sh $p; done
-#   cmake -S systems/nav2d -B build/nav2d -DCMAKE_PREFIX_PATH=.sdk && cmake --build build/nav2d --target nav2d_mission nav2d_map
+# The 2D navigation stack under hypha launch (launch/nav2d.toml). It builds nothing: `./build.sh nav2d` builds the
+# ports it runs (systems/nav2d/ports) and the system's own nodes.
 # On a machine that cannot build map_server (macOS: no SDL_image 1.2) the stand-in nav2d_map is run in its place.
 set -euo pipefail
 
 here=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)
 root=$here/../../..
 path="$root/build/nav2d/app"
-for port in nav2d_sim robot_state_publisher robot_localization map_server amcl move_base twist_mux safety_watchdog diagnostic_aggregator; do
+for port in $(cat "$here/../ports"); do
   path="$path:$root/build/$port"
 done
 export PATH="$path:${HYPHA_PREFIX:-$root/.sdk}/bin:$PATH"

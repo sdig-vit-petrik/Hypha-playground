@@ -17,7 +17,7 @@ ur5e_sim ──/clock, /joint_states, /tcp_pose──▶ ur5e_control ──/joi
 ## Run it
 
 ```sh
-for p in ur5e_demo robot_state_publisher safety_watchdog diagnostic_aggregator; do scripts/build.sh $p; done
+./build.sh arm6dof                                # the ports of systems/arm6dof/ports
 systems/arm6dof/launch/launch.sh up --attach      # one tmux window each; Ctrl-b w lists them
 systems/arm6dof/launch/launch.sh down
 ```
