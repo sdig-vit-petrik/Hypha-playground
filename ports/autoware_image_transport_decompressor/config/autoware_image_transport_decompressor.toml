@@ -1,0 +1,25 @@
+# The image_transport_decompressor of Autoware (autoware_image_transport_decompressor): its parameter,
+# with the upstream name and value (config/image_transport_decompressor.param.yaml).
+# "default" keeps the encoding the camera named, "rgb8" and "bgr8" force it.
+encoding = "default"
+# The depth of the input queue, 1 to 2: the depth of the service policy of the images (hypha::imageQos).
+max_queue_size = 2
+# The largest decoded image, in bytes: the bound of the output's shared memory (added to the upstream
+# parameters; the ROS node had no bound). 2 MB holds 720 x 465 x 3 (1 MB) with room.
+image_max_bytes = 2000000
+
+[node]
+name = "image_transport_decompressor"
+
+[log]
+level = "info"
+console = true
+
+# A cycle that runs on the samples of this input. Older than silence_ms after it was sent, the
+# input is stale and the node sends nothing. The upstream node had no such limit: 1 s is a choice.
+[ports.inputs.input]
+topic = "~/input/compressed_image"
+silence_ms = 1000
+
+[ports.outputs.output]
+topic = "~/output/raw_image"
