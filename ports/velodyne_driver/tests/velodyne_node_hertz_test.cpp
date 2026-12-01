@@ -1,12 +1,14 @@
 // The hertz tests of ros-drivers/velodyne (tests/pcap_node_hertz.test, pcap_32e_node_hertz.test
 // and pcap_vlp16_node_hertz.test), one per model. velodyne_node runs on a capture of the
 // sensor's data port, and this process measures the rate of velodyne_packets with the
-// upstream values: 10 Hz within 3 Hz, over 5 s after a wait of 2 s.
+// upstream values: 10 Hz within 3 Hz, over 5 s after a wait of 2 s. The diagnostics cases of the
+// same files measure diagnostics: 1 Hz within 0.5 Hz, with the status of velodyne_packets.
 //
 // The upstream tests replay downloaded captures (class.pcap, 32e.pcap, vlp16.pcap). Those are
 // large and not in the repository, so the capture is generated here: Ethernet, IPv4 and UDP
 // frames to port 2368, each carrying one Velodyne packet of 1206 bytes.
 
+#include <diagnostic_msgs/DiagnosticArray.h>
 #include <hypha/hypha.h>
 #include <velodyne_msgs/VelodyneScan.h>
 
@@ -39,6 +41,8 @@ constexpr double kHz = 10.0;                 // the upstream rate of the scans
 constexpr double kHzError = 3.0;             // the upstream tolerance
 constexpr double kWaitTime = 2.0;            // seconds before the window
 constexpr double kTestDuration = 5.0;        // seconds of the window
+constexpr double kDiagnosticsHz = 1.0;       // the upstream rate of the diagnostics
+constexpr double kDiagnosticsHzError = 0.5;  // its tolerance
 
 std::string gModel;
 
@@ -138,6 +142,41 @@ class ScanCounter
     std::size_t count_ = 0;
 };
 
+/// Counts the diagnostic arrays, and those with the status of velodyne_packets.
+class DiagnosticsCounter
+{
+  public:
+    void onArray(const hypha::MessagePtr<diagnostic_msgs::DiagnosticArray>& array)
+    {
+        ++this->arrays_;
+        for (const diagnostic_msgs::DiagnosticStatus& status : array->status) {
+            if (status.name.find("velodyne_packets") != std::string::npos && status.hardware_id.starts_with("Velodyne ")) {
+                ++this->withTopic_;
+            }
+        }
+    }
+
+    void reset()
+    {
+        this->arrays_ = 0;
+        this->withTopic_ = 0;
+    }
+
+    std::size_t arrays() const
+    {
+        return this->arrays_;
+    }
+
+    std::size_t withTopic() const
+    {
+        return this->withTopic_;
+    }
+
+  private:
+    std::size_t arrays_ = 0;
+    std::size_t withTopic_ = 0;
+};
+
 /// Starts velodyne_node with @p parameterFile. The child inherits this process's environment
 /// (the test model and capture) and its bus domain.
 pid_t startNode(const std::string& parameterFile)
@@ -178,7 +217,8 @@ int stopNode(pid_t pid)
 
 }  // namespace
 
-// The hztest of the upstream node: the scan rate after the wait, within the tolerance.
+// The hztests of the upstream node: the scan rate and the diagnostics rate after the wait, within
+// the tolerance.
 TEST(VelodyneNodeHertz, ScanRateIsTenHertz)
 {
     const std::filesystem::path capture = std::filesystem::absolute("synthetic_" + gModel + ".pcap");
@@ -192,17 +232,28 @@ TEST(VelodyneNodeHertz, ScanRateIsTenHertz)
         node.subscribe<velodyne_msgs::VelodyneScan>(
             hypha::Topic{"/velodyne_packets"}, hypha::bind<&ScanCounter::onScan>(counter)
         );
+    DiagnosticsCounter diagnostics;
+    const hypha::Subscriber<diagnostic_msgs::DiagnosticArray> diagnosticsSubscriber =
+        node.subscribe<diagnostic_msgs::DiagnosticArray>(
+            hypha::Topic{"/diagnostics"}, hypha::bind<&DiagnosticsCounter::onArray>(diagnostics)
+        );
 
     const pid_t pid = startNode(VELODYNE_TEST_CONFIG);
     EXPECT_TRUE(node.runFor(hypha::Duration::fromSeconds(kWaitTime)).ok());
     counter.reset();
+    diagnostics.reset();
     EXPECT_TRUE(node.runFor(hypha::Duration::fromSeconds(kTestDuration)).ok());
     const std::size_t scans = counter.count();
+    const std::size_t arrays = diagnostics.arrays();
     const int exitStatus = stopNode(pid);
 
     const double hz = static_cast<double>(scans) / kTestDuration;
     EXPECT_GE(hz, kHz - kHzError) << gModel << ": " << scans << " scans in " << kTestDuration << " s";
     EXPECT_LE(hz, kHz + kHzError) << gModel << ": " << scans << " scans in " << kTestDuration << " s";
+    const double diagnosticsHz = static_cast<double>(arrays) / kTestDuration;
+    EXPECT_GE(diagnosticsHz, kDiagnosticsHz - kDiagnosticsHzError) << gModel << ": " << arrays << " arrays in " << kTestDuration << " s";
+    EXPECT_LE(diagnosticsHz, kDiagnosticsHz + kDiagnosticsHzError) << gModel << ": " << arrays << " arrays in " << kTestDuration << " s";
+    EXPECT_EQ(diagnostics.withTopic(), arrays) << "each array has the status of velodyne_packets";
     EXPECT_EQ(exitStatus, 0) << "velodyne_node did not stop cleanly";
 }
 

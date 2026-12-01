@@ -102,10 +102,10 @@ VelodyneDriver::VelodyneDriver()
       HYPHA_LOG_ERROR("unknown Velodyne LIDAR model: {}", config_.model);
       packet_rate = 2600.0;
     }
-  std::string deviceName(std::string("Velodyne ") + model_full_name);
+  device_name_ = std::string("Velodyne ") + model_full_name;
 
   config_.rpm = hypha::config().required<double>("rpm", hypha::constraints::positive());
-  HYPHA_LOG_INFO("{} rotating at {} RPM", deviceName, config_.rpm);
+  HYPHA_LOG_INFO("{} rotating at {} RPM", device_name_, config_.rpm);
   double frequency = (config_.rpm / 60.0);     // expected Hz rate
 
   // default number of packets for each scan is a single revolution
@@ -145,9 +145,15 @@ VelodyneDriver::VelodyneDriver()
   int udp_port = hypha::config().required<int>("port", hypha::constraints::range(1, 65535));
 
   // the parameters are read once: no dynamic reconfigure server (by design)
-  // initialize diagnostics: not ported
+  // initialize diagnostics (the updater and the topic diagnostic are made in setup(), with their
+  // publisher)
   const double diag_freq = packet_rate/config_.npackets;
+  diag_max_freq_ = diag_freq;
+  diag_min_freq_ = diag_freq;
   HYPHA_LOG_INFO("expected frequency: {:.3f} (Hz)", diag_freq);
+
+  diagnostic_frequency_tolerance_ = hypha::config().required<double>(
+      "diagnostic_frequency_tolerance", hypha::constraints::nonNegative());
 
   config_.time_offset = hypha::config().required<double>("time_offset", hypha::constraints::range(-1.0, 1.0));
   config_.enabled = hypha::config().required<bool>("enabled");
@@ -179,6 +185,15 @@ void VelodyneDriver::setup(hypha::Node& node)
 {
   // raw packet output topic
   this->output_ = node.advertise<velodyne_msgs::VelodyneScan>("velodyne_packets");
+
+  // diagnostics: the rate and the stamp age of the scans, as upstream
+  this->diagnostics_output_ = node.advertise<diagnostic_msgs::DiagnosticArray>("diagnostics");
+  this->diagnostics_.emplace(this->diagnostics_output_);
+  this->diagnostics_->setHardwareID(device_name_);
+  this->diag_topic_.emplace("velodyne_packets", *this->diagnostics_,
+                            hypha::FrequencyStatusParam(&diag_min_freq_, &diag_max_freq_,
+                                                        diagnostic_frequency_tolerance_, 10),
+                            hypha::TimeStampStatusParam());
 }
 
 void VelodyneDriver::started(hypha::Node& /*node*/)
@@ -195,6 +210,8 @@ void VelodyneDriver::readLoop()
       bool polled_ = this->poll();
       if (!polled_)
         HYPHA_LOG_ERROR_THROTTLE(1.0, "Velodyne - Failed to poll device.");
+      // upstream's diagnostics timer: an update when the period has passed, also without scans
+      this->diagnostics_->update();
     } catch (const std::exception& error) {
       // an exception that leaves a thread ends the process: fail the run instead
       this->failRun(error.what());
@@ -230,7 +247,10 @@ bool VelodyneDriver::poll(void)
         int rc = input_->getPacket(&tmp_packet, config_.time_offset);
         if (rc == 1) break;       // got a full packet?
         if (rc < 0) return false; // end of file reached?
-        if (rc == 0) continue;    //timeout?
+        if (rc == 0) {            //timeout?
+          this->diagnostics_->update();  // upstream's diagnostics timer, while no packet comes
+          continue;
+        }
       }
       scan->packets.push_back(tmp_packet);
 
@@ -266,7 +286,10 @@ bool VelodyneDriver::poll(void)
           int rc = input_->getPacket(&scan->packets[i], config_.time_offset);
           if (rc == 1) break;       // got a full packet?
           if (rc < 0) return false; // end of file reached?
-          if (rc == 0) continue;    //timeout?
+          if (rc == 0) {            //timeout?
+            this->diagnostics_->update();  // upstream's diagnostics timer, while no packet comes
+            continue;
+          }
         }
     }
   }
@@ -284,8 +307,10 @@ bool VelodyneDriver::poll(void)
     HYPHA_LOG_WARN_THROTTLE(1.0, "scan not sent: {}", this->output_.lastPublishStatus().name());
   }
 
-  // notify diagnostics that a message has been published, updating its status:
-  // not ported
+  // notify diagnostics that a message has been published, updating
+  // its status
+  diag_topic_->tick(scan->header.stamp);
+  diagnostics_->update();
 
   return true;
 }

@@ -39,8 +39,12 @@
 #include "robot_localization/measurement_preparation.h"
 #include "robot_localization/ros_filter_utilities.h"
 
+#include <hypha/diagnostic_functions.h>
+#include <hypha/diagnostic_updater.h>
 #include <hypha/hypha.h>
 #include <hypha/tf/transforms.h>
+
+#include <diagnostic_msgs/DiagnosticArray.h>
 
 #include <geometry_msgs/AccelWithCovarianceStamped.h>
 #include <geometry_msgs/PoseWithCovarianceStamped.h>
@@ -55,6 +59,7 @@
 #include <Eigen/Dense>
 
 #include <deque>
+#include <optional>
 #include <queue>
 #include <string>
 #include <vector>
@@ -174,6 +179,9 @@ class RosEkf : public hypha::CycleNode
 
     //! @brief The optional acceleration output (publish_acceleration in ROS 1)
     hypha::Output<geometry_msgs::AccelWithCovarianceStamped> accel_filtered{*this, "accel_filtered", optionalTopic};
+
+    //! @brief The diagnostics: the rate of odometry/filtered (print_diagnostics in ROS 1)
+    hypha::Output<diagnostic_msgs::DiagnosticArray> diagnostics{*this, "diagnostics", optionalTopic};
 
     //! @brief Constructor
     //!
@@ -371,6 +379,23 @@ class RosEkf : public hypha::CycleNode
     //! @brief The frequency of the run loop
     //!
     double frequency_ = 30.0;
+
+    //! @brief Whether to publish the diagnostics (print_diagnostics)
+    //!
+    bool printDiagnostics_ = true;
+
+    //! @brief The diagnostics of the node, sent on the diagnostics output
+    //!
+    hypha::DiagnosticUpdater diagnosticUpdater_{diagnostics};
+
+    //! @brief The limits of the rate of odometry/filtered: frequency_ - 2 and frequency_ + 2
+    //!
+    double minFrequency_ = 0.0;
+    double maxFrequency_ = 0.0;
+
+    //! @brief The rate of odometry/filtered, with print_diagnostics
+    //!
+    std::optional<hypha::HeaderlessTopicDiagnostic> freqDiag_;
 
     //! @brief What is the acceleration in Z due to gravity (m/s^2)? Default is +9.80665.
     //!

@@ -105,3 +105,6 @@ topic = "/tf"
 
 [ports.outputs.accel_filtered]
 topic = ""
+
+[ports.outputs.diagnostics]
+topic = "/diagnostics"

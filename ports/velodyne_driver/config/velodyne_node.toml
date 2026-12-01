@@ -12,6 +12,7 @@ timestamp_first_packet = false
 gps_time = false             # stamp each packet from the GPS time it carries
 device_ip = ""               # accept packets only from this sensor IP; empty accepts any
 pcap = ""                    # replay this capture file instead of the socket; empty reads the socket
+diagnostic_frequency_tolerance = 0.1  # the scan rate is OK within this fraction of the expected one
 # npackets: packets per scan. Left out, it is one revolution of the model at rpm.
 # read_once, read_fast, repeat_delay and pcap_time are read only when pcap is set.
 
@@ -20,6 +21,9 @@ name = "velodyne_node"
 
 [ports.outputs.velodyne_packets]
 topic = "/velodyne_packets"
+
+[ports.outputs.diagnostics]
+topic = "/diagnostics"
 
 [log]
 level = "info"
