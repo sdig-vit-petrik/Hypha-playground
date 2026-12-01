@@ -26,9 +26,10 @@ int64_t stampNanos(const hypha_msgs::RosTime& stamp)
 // The constructor of EuclideanClusterNode (euclidean_cluster_node.cpp): the parameters by their names.
 std::shared_ptr<autoware::euclidean_cluster::EuclideanCluster> EuclideanClustering::make()
 {
+    const constraints::IntegerRange count = constraints::range(1, 100'000'000);  // a number of points or voxels
     const bool use_height = hypha::config().required<bool>("use_height");
-    const int  min_points_per_cluster = static_cast<int>(hypha::config().required<int64_t>("min_points_per_cluster", constraints::range(1, 100'000'000)));
-    const int  max_cluster_size = static_cast<int>(hypha::config().required<int64_t>("max_cluster_size", constraints::range(1, 100'000'000)));
+    const int  min_points_per_cluster = static_cast<int>(hypha::config().required<int64_t>("min_points_per_cluster", count));
+    const int  max_cluster_size = static_cast<int>(hypha::config().required<int64_t>("max_cluster_size", count));
     const float tolerance = static_cast<float>(hypha::config().required<double>("tolerance_m", constraints::positive()));
     return std::make_shared<autoware::euclidean_cluster::EuclideanCluster>(use_height, min_points_per_cluster, max_cluster_size, tolerance);
 }
@@ -53,14 +54,15 @@ void EuclideanClustering::cluster(autoware::euclidean_cluster::EuclideanCluster&
 // The constructor of VoxelGridBasedEuclideanClusterNode: the parameters by their names.
 std::shared_ptr<autoware::euclidean_cluster::VoxelGridBasedEuclideanCluster> VoxelGridBasedClustering::make()
 {
+    const constraints::IntegerRange count = constraints::range(1, 100'000'000);  // a number of points or voxels
     const bool  use_height = hypha::config().required<bool>("use_height");
-    const int   min_points_per_cluster = static_cast<int>(hypha::config().required<int64_t>("min_points_per_cluster", constraints::range(1, 100'000'000)));
+    const int   min_points_per_cluster = static_cast<int>(hypha::config().required<int64_t>("min_points_per_cluster", count));
     const float tolerance = static_cast<float>(hypha::config().required<double>("tolerance_m", constraints::positive()));
     const float voxel_leaf_size = static_cast<float>(hypha::config().required<double>("voxel_leaf_size_m", constraints::positive()));
-    const int   min_points_per_voxel = static_cast<int>(hypha::config().required<int64_t>("min_points_per_voxel", constraints::range(1, 100'000'000)));
-    const int   large_cluster_voxel_count_threshold = static_cast<int>(hypha::config().required<int64_t>("large_cluster_voxel_count_threshold", constraints::range(1, 100'000'000)));
-    const int   large_cluster_max_points_per_voxel = static_cast<int>(hypha::config().required<int64_t>("large_cluster_max_points_per_voxel", constraints::range(1, 100'000'000)));
-    const int   max_voxels_per_cluster = static_cast<int>(hypha::config().required<int64_t>("max_voxels_per_cluster", constraints::range(1, 100'000'000)));
+    const int   min_points_per_voxel = static_cast<int>(hypha::config().required<int64_t>("min_points_per_voxel", count));
+    const int   large_cluster_voxel_count_threshold = static_cast<int>(hypha::config().required<int64_t>("large_cluster_voxel_count_threshold", count));
+    const int   large_cluster_max_points_per_voxel = static_cast<int>(hypha::config().required<int64_t>("large_cluster_max_points_per_voxel", count));
+    const int   max_voxels_per_cluster = static_cast<int>(hypha::config().required<int64_t>("max_voxels_per_cluster", count));
     return std::make_shared<autoware::euclidean_cluster::VoxelGridBasedEuclideanCluster>(
         use_height, min_points_per_cluster, tolerance, voxel_leaf_size, min_points_per_voxel,
         large_cluster_voxel_count_threshold, large_cluster_max_points_per_voxel, max_voxels_per_cluster);

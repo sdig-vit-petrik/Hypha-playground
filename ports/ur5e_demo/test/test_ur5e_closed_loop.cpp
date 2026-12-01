@@ -22,6 +22,7 @@
 #include <cmath>
 #include <cstdint>
 #include <cstdlib>
+#include <expected>
 #include <fstream>
 #include <memory>
 #include <sstream>
@@ -141,6 +142,13 @@ TEST_F(Ur5eClosedLoop, TheControllerStepsOncePerClockStepAndTheSimulatedToolReac
     for (size_t i = 1; i < commands.size(); ++i) {
         ASSERT_EQ(commands[i] - commands[i - 1], 1'000'000) << "command " << i;
     }
+    // and the cycle's own counters say so: no period missed, no step failed, no send refused
+    const std::expected<hypha::CycleHealth, hypha::Status> health = control.health();
+    ASSERT_TRUE(health.has_value()) << health.error().name();
+    EXPECT_GE(health->iterations, commands.size());
+    EXPECT_EQ(health->missed_periods, 0U);
+    EXPECT_EQ(health->callback_failures, 0U);
+    EXPECT_EQ(health->output_failures, 0U);
 
     // The arm stood at waypoint k until the next target was sent: the simulated tool is there, to
     // 3 mm. The servos of the model are PD with a time constant of kd / kp = 0.2 s, so after the 0.5 s
