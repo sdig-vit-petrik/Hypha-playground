@@ -1,4 +1,5 @@
-# The parameters of the node's tests: three clouds, naive matching, no motion compensation, all in base_link.
+# The parameters of the node's tests: three clouds, naive matching, no motion compensation, all in base_link. The silence of an
+# input (2 s) is far past timeout_sec, so a group that times out is sent by the step's deadline, not by a fallback step.
 timeout_sec = 0.2
 rosbag_length = 10.0
 is_motion_compensated = false
@@ -16,15 +17,15 @@ type = "naive"
 
 [ports.inputs.right]
 topic = "/concatenate_test/right"
-silence_ms = 200
+silence_ms = 2000
 
 [ports.inputs.top]
 topic = "/concatenate_test/top"
-silence_ms = 200
+silence_ms = 2000
 
 [ports.inputs.left]
 topic = "/concatenate_test/left"
-silence_ms = 200
+silence_ms = 2000
 
 [ports.outputs.output]
 topic = "~/output"

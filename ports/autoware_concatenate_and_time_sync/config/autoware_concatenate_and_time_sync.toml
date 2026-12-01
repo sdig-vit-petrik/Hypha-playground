@@ -32,19 +32,19 @@ level = "info"
 console = true
 
 # The clouds, in the layout of PointXYZIRC (x, y, z, intensity, return_type, channel). The limit of each trigger is the longest
-# the input may be silent: a step with no cloud (the fallback) runs after the shortest of them, which is when a group that is not
-# complete is sent if no other cloud comes (upstream: timeout_sec, from the first cloud of the group).
+# the lidar may be silent (5 of its periods at 10 Hz). A group that is not complete is sent timeout_sec after its first cloud, at a
+# step the node asks for (a step deadline), also if no other cloud comes (upstream: the timer of its collector).
 [ports.inputs.right]
 topic = "/sensing/lidar/right/pointcloud_before_sync"
-silence_ms = 200
+silence_ms = 500
 
 [ports.inputs.top]
 topic = "/sensing/lidar/top/pointcloud_before_sync"
-silence_ms = 200
+silence_ms = 500
 
 [ports.inputs.left]
 topic = "/sensing/lidar/left/pointcloud_before_sync"
-silence_ms = 200
+silence_ms = 500
 
 [ports.inputs.twist]
 topic = "/sensing/vehicle_velocity_converter/twist_with_covariance"

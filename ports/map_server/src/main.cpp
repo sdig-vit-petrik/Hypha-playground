@@ -55,30 +55,34 @@ int main(int argc, char **argv)
     // Loaded first and alone: a file that is missing or does not parse is a configuration
     // fault, which a restart cannot fix.
     const hypha::ConfigContext configuration(argv[1]);
-    hypha::Node node("map_server", argv[1]);
     const std::string fname = hypha::config().required<std::string>("map_file");
-    // The deprecated two-argument interface has no hypha form: res is 0.0.
-    MapServer ms(node, fname, 0.0);
+    // Simulated time went back (a backward seek, a loop of the bag): the run ends with ClockRewound, and the node and
+    // the server are built again in this process, as hypha::runNode does.
+    while (true)
+    {
+      hypha::Node node("map_server", argv[1]);
+      // The deprecated two-argument interface has no hypha form: res is 0.0.
+      MapServer ms(node, fname, 0.0);
 
-    // runNode refuses a key nothing read; a custom main() checks it itself.
-    const std::vector<std::string> unread = hypha::config().unreadKeys();
-    if (!unread.empty())
-    {
-      HYPHA_LOG_ERROR("unread parameter(s): {}", unread.front());
-      return hypha::kExitConfiguration;
-    }
+      // runNode refuses a key nothing read; a custom main() checks it itself.
+      const std::vector<std::string> unread = hypha::config().unreadKeys();
+      if (!unread.empty())
+      {
+        HYPHA_LOG_ERROR("unread parameter(s): {}", unread.front());
+        return hypha::kExitConfiguration;
+      }
 
-    const hypha::RunResult result = node.run();
-    // Simulated time went back: exit 75, so the supervisor starts the node again.
-    const bool rewound = result.status() == hypha::Status::ClockRewound;
-    if (rewound)
-    {
-      return hypha::kExitRewind;
-    }
-    if (!result.ok())
-    {
-      HYPHA_LOG_ERROR("the run failed: {}", result.status().name());
-      return hypha::kExitRuntime;
+      const hypha::RunResult result = node.run();
+      if (result.status() != hypha::Status::ClockRewound)
+      {
+        if (!result.ok())
+        {
+          HYPHA_LOG_ERROR("the run failed: {}", result.status().name());
+          return hypha::kExitRuntime;
+        }
+        break;
+      }
+      HYPHA_LOG_INFO("simulated time went back; starting the node again in this process");
     }
     return hypha::kExitClean;
   }

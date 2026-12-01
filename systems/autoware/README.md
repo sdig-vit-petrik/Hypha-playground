@@ -94,9 +94,8 @@ would not drain it. The tracker and the grid map need the pose of the vehicle in
 do not publish `/tf`, and on the route bag the clouds go on as long as the poses do. On the slice, whose clouds end at 0.5 s while the EKF goes on
 for 6 s, their `/tf` input loses samples (a warning: the input is advisory, the run goes on).
 
-At each loop of the bag every node exits 75 (nothing rewinds in place, Hypha #414) and its unit starts it again; the EKF unit activates it
-as soon as it answers. The restarts take about 0.7 s, set by the clustering: on macOS about 0.3 s of its start, more under load, is dyld
-binding the C++ symbols of PCL before `main`. Foxglove: `ws://localhost:8768`, layout `launch/foxglove_layout.json` (import it again
+At each loop of the bag every node on `/clock` builds its node again in its own process (nothing rewinds in place, Hypha #414 and #443),
+and the initializer activates the EKF again once it has sent the initial pose. Foxglove: `ws://localhost:8768`, layout `launch/foxglove_layout.json` (import it again
 after an update: the box drawing is a user script of the layout).
 
 ## Test it

@@ -15,6 +15,8 @@ name = "ur5e_sim"
 exec = "/bin/sh"
 restart = "no"
 args = ["-c", 'cd "$ARM6DOF_DIR" && exec ur5e_sim config/ur5e_sim.toml']
+[units.env]
+HYPHA_ENABLE_LOCKSTEP = "1"
 
 [[units]]
 name = "ur5e_control"
@@ -24,6 +26,7 @@ args = ["-c", 'cd "$ARM6DOF_DIR" && exec ur5e_control config/ur5e_control.toml']
 after = ["ur5e_sim"]
 [units.env]
 HYPHA_USE_SIM_TIME = "1"
+HYPHA_ENABLE_LOCKSTEP = "1"
 
 [[units]]
 name = "robot_state_publisher"
@@ -33,6 +36,7 @@ args = ["-c", 'cd "$ARM6DOF_DIR" && exec robot_state_publisher config/robot_stat
 after = ["ur5e_sim"]
 [units.env]
 HYPHA_USE_SIM_TIME = "1"
+HYPHA_ENABLE_LOCKSTEP = "1"
 
 [[units]]
 name = "safety_watchdog"
@@ -42,6 +46,7 @@ args = ["-c", 'cd "$ARM6DOF_DIR" && exec safety_watchdog config/safety_watchdog.
 after = ["ur5e_control"]
 [units.env]
 HYPHA_USE_SIM_TIME = "1"
+HYPHA_ENABLE_LOCKSTEP = "1"
 
 [[units]]
 name = "diagnostic_aggregator"

@@ -10,7 +10,9 @@ HYPHA_LOG_MODULE_INIT("concatenate_and_time_sync")
 
 #include <algorithm>
 #include <chrono>
+#include <cmath>
 #include <limits>
+#include <optional>
 #include <utility>
 
 namespace autoware_concatenate_and_time_sync {
@@ -110,6 +112,7 @@ ConcatenateAndTimeSyncNode::ConcatenateAndTimeSyncNode()
     for (size_t i = 0; i < kCollectors; ++i) {
         collectors_.emplace_back(input_names_.size(), timeout_sec_);
     }
+    group_started_.assign(kCollectors, 0.0);
 }
 
 void ConcatenateAndTimeSyncNode::setup(hypha::Node&)
@@ -148,6 +151,21 @@ void ConcatenateAndTimeSyncNode::step(const hypha::CycleTime& time)
             this->cloudCallback(input.name, cloud, now);
         }
     }
+
+    // The next step comes when the oldest group still waiting has waited `timeout_sec`, also if no cloud comes (upstream: the timer
+    // of its collector). 1 µs after it, so that the step's clock, a whole number of nanoseconds, has passed it.
+    std::optional<double> due;
+    for (size_t index = 0; index < collectors_.size(); ++index) {
+        if (collectors_[index].status() == CollectorStatus::Processing) {
+            const double at = group_started_[index] + timeout_sec_;
+            due = due ? std::min(*due, at) : at;
+        }
+    }
+    if (due) {
+        this->setDeadline(hypha::Time::fromNanos(std::llround((*due + 1e-6) * 1e9)));
+    } else {
+        this->clearDeadline();
+    }
 }
 
 void ConcatenateAndTimeSyncNode::cloudCallback(const std::string& topic, const PointCloud2ConstPtr& cloud, double arrival_time)
@@ -175,11 +193,12 @@ void ConcatenateAndTimeSyncNode::cloudCallback(const std::string& topic, const P
 
     Collector& selected = this->selectCollector(topic, cloud, arrival_time);
     // A cloud that completes its group is concatenated in this step, where it is read in place. One that has to wait for the others
-    // outlives the step: it is copied here, as hypha/view.h asks for a view that is kept (the SDK would copy it at the end of the
-    // step and log it as an error).
+    // outlives the step, held on purpose (hypha::keep): the cycle copies its bytes when the step returns, without a warning.
     const bool completes = !selected.has_topic(topic) && selected.topic_to_cloud_map().size() + 1 == selected.num_of_clouds();
-    const CollectorAddResult added = selected.add(
-        topic, completes ? cloud : PointCloud2ConstPtr(std::make_shared<const PointCloud2>(hypha::toMessage(*cloud))), arrival_time);
+    const CollectorAddResult added = selected.add(topic, completes ? cloud : hypha::keep(cloud), arrival_time);
+    if (added.started) {
+        group_started_[static_cast<size_t>(&selected - collectors_.data())] = arrival_time;
+    }
     if (added.duplicate_topic) {
         // Shouldn't happen if the parameter 'lidar_timestamp_noise_window' is set correctly.
         HYPHA_LOG_WARN_THROTTLE(10.0, "Topic '{}' already exists in the collector. Check the timestamp of the pointcloud.", topic);

@@ -117,6 +117,8 @@ class ConcatenateAndTimeSyncNode final : public hypha::CycleNode
     // upstream: num_of_collectors, the groups that wait for their clouds at one time
     static constexpr size_t     kCollectors = 3;
     std::vector<Collector>      collectors_;
+    /// The arrival time of the first cloud of each collector's group: its timeout runs from it.
+    std::vector<double>         group_started_;
     double                      latest_concatenate_cloud_timestamp_{0.0};
 };
 

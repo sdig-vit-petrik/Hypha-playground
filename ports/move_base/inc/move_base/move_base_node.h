@@ -91,7 +91,7 @@ public:
   hypha::Arrivals<geometry_msgs::PoseStamped> goal{*this, "goal", hypha::optionalTopic, hypha::advisory, hypha::unsupervised};
   hypha::Arrivals<std_msgs::Empty>            cancel{*this, "cancel", hypha::optionalTopic, hypha::advisory, hypha::unsupervised};
   hypha::Latest<nav_msgs::Odometry>           odom{*this, "odom", hypha::advisory};
-  hypha::Arrivals<nav_msgs::OccupancyGrid>    map{*this, "map", hypha::optionalTopic, hypha::advisory, hypha::unsupervised};
+  hypha::Arrivals<nav_msgs::OccupancyGrid>    map{*this, "map", hypha::optionalTopic, hypha::advisory, hypha::unsupervised, hypha::perStep(2)};
   hypha::Arrivals<geometry_msgs::Polygon>     global_footprint{*this, "global_footprint", hypha::optionalTopic, hypha::advisory, hypha::unsupervised};
   hypha::Arrivals<geometry_msgs::Polygon>     local_footprint{*this, "local_footprint", hypha::optionalTopic, hypha::advisory, hypha::unsupervised};
   hypha::Transforms                           transforms{*this};

@@ -97,7 +97,7 @@ public:
 
   hypha::Arrivals<sensor_msgs::LaserScan>                      scan{*this, "scan"};
   hypha::Arrivals<geometry_msgs::PoseWithCovarianceStamped>    initialpose{*this, "initialpose", optionalTopic, advisory, unsupervised};
-  hypha::Arrivals<nav_msgs::OccupancyGrid>                     map_topic{*this, "map", optionalTopic, advisory, unsupervised};
+  hypha::Arrivals<nav_msgs::OccupancyGrid>                     map_topic{*this, "map", optionalTopic, advisory, unsupervised, perStep(2)};
   hypha::Transforms                                            transforms{*this};
 
   // A step processes at most kMaxScansPerStep scans, and sends at most that many of each.

@@ -7,6 +7,7 @@ HYPHA_LOG_MODULE_INIT("ground_filter")
 #include <autoware_utils_math/unit_conversion.hpp>
 
 #include <cmath>
+#include <optional>
 
 namespace autoware_ground_filter {
 
@@ -73,27 +74,18 @@ void GroundFilterNode::step(const hypha::CycleTime&)
 
 void GroundFilterNode::inputCallback(const PointCloud2ConstPtr& cloud)
 {
-    // The non-ground points are written into a loan of the output: they are at most the input's, and the send shrinks the
-    // loan to those written. When the output has no slot free, a message as before.
+    // The non-ground points are written in place, into a loan of the output (memory of its own when no slot is free): they are
+    // at most the input's, and the send takes the bytes written. A cloud the filter refuses is logged and sends nothing.
     PointCloud2 head;
     head.header = cloud->header;
     head.fields = cloud->fields;
-    if (auto loan = output.loan(std::move(head), cloud->data.size())) {
-        if (auto written = ground_filter_->filter(cloud, loan->message(), loan->data()); !written) {
+    static_cast<void>(output.sendInPlace(head, cloud->data.size(), [&](hypha::Loan<PointCloud2>& loan) -> std::optional<size_t> {
+        if (auto written = ground_filter_->filter(cloud, loan.message(), loan.data()); !written) {
             HYPHA_LOG_ERROR("[input_callback] {}", written.error());
-            return;
+            return std::nullopt;
         }
-        const size_t used = loan->message().row_step;
-        output.send(std::move(*loan), used);
-        return;
-    }
-    // Call filter function for core logic
-    auto result = ground_filter_->filter(cloud);
-    if (!result) {
-        HYPHA_LOG_ERROR("[input_callback] {}", result.error());
-        return;
-    }
-    output.send(std::move(result.value()));
+        return loan.message().row_step;
+    }));
 }
 
 }  // namespace autoware_ground_filter

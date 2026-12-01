@@ -72,8 +72,8 @@ runs the node under rclcpp with a TF broadcaster): they are the ROS node. `launc
 - The crop box polygon is sent on every cloud when its topic is configured, as the bus has no subscriber count here
   (upstream sent it when there were subscribers).
 - Not taken: the processing-time and pipeline-latency debug topics and the published-time topic of `autoware_utils_debug`.
-- The output is written into a loan of the output (edit 4), as in `autoware_voxel_downsample`; when the output has no
-  slot free, the core's message is sent instead. The polygon is sent after the cloud.
+- The output is written into a loan of the output (edit 4), with one path (`Output::sendInPlace`): when the output has no
+  slot free, the same bytes are written into memory of their own and sent as a message. The polygon is sent after the cloud.
 
 ## The topic of the dynamic transforms (added)
 

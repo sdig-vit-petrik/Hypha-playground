@@ -146,35 +146,23 @@ void PointcloudBasedOccupancyGridMapNode::setup(hypha::Node&)
 void PointcloudBasedOccupancyGridMapNode::step(const hypha::CycleTime& time)
 {
     // obstaclePointcloudCallback and rawPointcloudCallback: the cloud is kept, and when the two of a stamp are there, the grid is made.
-    // The clouds of this step are taken in the order of their stamps (the raw cloud of a stamp before the obstacle cloud that is made of it).
-    struct Arrived
-    {
-        int64_t                  stamp;
-        int                      port;  // 0: raw, 1: obstacle
-        const PointCloud2ConstPtr* cloud;
-    };
-    std::vector<Arrived> arrived;
-    for (const PointCloud2ConstPtr& cloud : raw_pointcloud.samples()) {
-        arrived.push_back({stampNanos(cloud->header.stamp), 0, &cloud});
-    }
-    for (const PointCloud2ConstPtr& cloud : obstacle_pointcloud.samples()) {
-        arrived.push_back({stampNanos(cloud->header.stamp), 1, &cloud});
-    }
-    std::stable_sort(arrived.begin(), arrived.end(), [](const Arrived& a, const Arrived& b) {
-        return a.stamp != b.stamp ? a.stamp < b.stamp : a.port < b.port;
-    });
-    for (const Arrived& item : arrived) {
-        if (item.port == 0) {
-            raw_pointcloud_.fromMsg(**item.cloud);
-            has_raw_ = true;
-        } else {
-            obstacle_pointcloud_.fromMsg(**item.cloud);
-            has_obstacle_ = true;
-        }
-        if (has_raw_ && has_obstacle_ && obstacle_pointcloud_.header.stamp == raw_pointcloud_.header.stamp) {
-            this->onPointcloudWithObstacleAndRaw(time);
-        }
-    }
+    // The clouds of this step are taken in the order of their stamps, the raw cloud of a stamp before the obstacle cloud that is made of it
+    // (the order of the ports for equal stamps).
+    hypha::visitArrivalsInOrder(
+        [](const PointCloud2ConstPtr& cloud) { return stampNanos(cloud->header.stamp); },
+        [this, &time](auto port, const PointCloud2ConstPtr& cloud) {
+            if constexpr (decltype(port)::value == 0) {
+                raw_pointcloud_.fromMsg(*cloud);
+                has_raw_ = true;
+            } else {
+                obstacle_pointcloud_.fromMsg(*cloud);
+                has_obstacle_ = true;
+            }
+            if (has_raw_ && has_obstacle_ && obstacle_pointcloud_.header.stamp == raw_pointcloud_.header.stamp) {
+                this->onPointcloudWithObstacleAndRaw(time);
+            }
+        },
+        raw_pointcloud, obstacle_pointcloud);
     diagnostic_updater_.update(time.now);
 }
 
