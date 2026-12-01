@@ -101,6 +101,36 @@ stack; **Perception**, each stage of the chain as a 3D layer, the rectified came
 **Localization**, the GNSS on the map, the EKF and GNSS tracks from above, and the EKF against the GNSS, the gyro odometer and the IMU; **System**, a light
 for each node (from its `~/state`: a node not heard for 3 s is down), their states and step times, health over time, stage times and the diagnostics.
 
+## A city: the CMHT drive
+
+The Isuzu bags look at a park. A drive of the CMHT autonomous dataset (McMaster University, CC0, https://doi.org/10.20383/103.01024; one MCAP a
+drive in `Voxel51/cmht-autonomous-driving` on Hugging Face) has the streets of Hamilton (Ontario) at dusk: a retail parking lot, suburban
+roads with traffic lights and traffic (30 to 150 s), a parkway up the escarpment with cars and trucks (180 to 390 s) and the city again,
+8 km in 9 minutes, with a Velodyne HDL-32E (10 Hz), a front camera (1280 x 720, 10 Hz) and the GNSS of the lidar.
+
+```
+pip install mcap mcap-ros2-support numpy pillow kiss-icp
+curl -L -o dusk_clear_0.mcap https://huggingface.co/datasets/Voxel51/cmht-autonomous-driving/resolve/main/data/dusk_clear_0.mcap   # 25 GB
+systems/autoware/fixtures/make_cmht_bag.py dusk_clear_0.mcap cmht.db3          # [start_s [duration_s]] for a part of it; about 6 min for all
+hypha convert --xyzirc /sensing/lidar/concatenated/pointcloud -o cmht.mcap cmht.db3   # 3.7 GB
+CMHT_INPUT=<...>/cmht.mcap systems/autoware/launch/launch.sh up --attach        # CMHT_START=2024-03-24T22:46:15Z starts on the roads
+```
+
+`launch/cmht.toml` is the stack of `launch/autoware.toml` on it, with the configs of `config/cmht/` where the drive differs:
+
+- **One camera.** Its chain (decompressor, rectify, resize, YOLOX) is the stack's top camera, so the layout's top panels show it; the left and
+  right panels stay empty. The fusion has the one camera, keeps the clusters that no ROI labels (as UNKNOWN: the camera sees only ahead) and
+  gives a vehicle's label at an IoU of 0.35 (the 32 rings of the lidar cover less of a car than a camera box does: `config/cmht/roi_cluster_fusion.toml`).
+- **No GNSS/INS chain.** The GNSS of the dataset gives a new position about every 4 s and its IMU is not calibrated. Upstream's EKF fuses a
+  scan matcher's pose (NDT on a map); the converter runs a lidar odometry (KISS-ICP) on the clouds and records its pose and its twist where
+  the EKF takes them, and the initializer starts the EKF on its first pose. The fix is in the bag for the map panel.
+
+What the converter does to the dataset's MCAP (its header says why): the stamps (every header is `sec: 1`) from the log times, a scan at its
+start; the cloud in `base_link` on the ground below the lidar (1.68 m, its tilt fitted to the ground); the camera as JPEG with a camera info
+fitted to the dataset's 2D labels, which are projections of its 3D labels (a pinhole: 0.01 px); a tf_static once a second; the odometry,
+planar, turned onto the GNSS track. The radar, the thermal camera and the labels are left out. On the M1 Pro the stack plays it at about
+0.5x real time.
+
 ## Test it
 
 ```
@@ -140,3 +170,4 @@ shape estimation's objects, as before (`/studio_script/shape_estimation/boxes`, 
 - The bag has no vehicle velocity report and no map: the INS speed and a projection file stand in (see above); the pose initializer is the
   system's initializer.
 - `concatenate_and_time_sync` (the bag's cloud is already concatenated) and the pose initializer are not ported.
+- The CMHT drive has no map either, and no scan matcher is ported: its pose is the converter's lidar odometry (see above).

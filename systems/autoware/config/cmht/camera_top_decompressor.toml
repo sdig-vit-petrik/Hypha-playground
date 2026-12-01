@@ -1,0 +1,17 @@
+# The decompressor of the front camera of the CMHT drive (fixtures/make_cmht_bag.py), in the place of the top camera of the Isuzu bags, so the
+# stack's chain, fusion and layout of the top camera take it. A copy of ../camera_top_decompressor.toml on the CMHT topic.
+# The decompressor of the top camera of the Isuzu bag (the first, camera_0): its JPEG images back to raw ones, in the encoding the camera named.
+include = ["../../../../ports/autoware_image_transport_decompressor/config/autoware_image_transport_decompressor.toml"]
+
+# a frame of the CMHT camera is 1280 x 720 bgr8, 2.76 MB (the port's bound, 2 MB, is for the Isuzu cameras)
+image_max_bytes = 3000000
+
+[node]
+name = "image_transport_decompressor_top"
+
+[ports.inputs.input]
+topic = "/sensing/camera/front/image_raw/compressed"
+silence_ms = 1000
+
+[ports.outputs.output]
+topic = "/sensing/camera/top/image_raw"
