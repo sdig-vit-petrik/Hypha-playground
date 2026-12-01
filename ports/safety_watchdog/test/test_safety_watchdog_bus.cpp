@@ -2,7 +2,9 @@
 // `~/state` is watched (alpha and beta say it ten times a second here, once a second in a node); the
 // watchdog is the installed binary, in a process of its own, as it runs on a robot. A velocity command
 // goes to twist_mux, which forwards it unless its lock `safety` (the watchdog's /safety_lock) is set. A
-// node that degrades or goes silent, or a watchdog that dies, stops the velocity.
+// node that degrades or goes silent, or a watchdog that dies, stops the velocity. twist_mux's own
+// state and wiring are read in the process (hypha::nodeState(), hypha::introspect()): they are what
+// the watchdog reads of a node on the bus.
 
 #include <hypha/hypha.h>
 
@@ -13,6 +15,7 @@
 #include <signal.h>
 #include <sys/wait.h>
 
+#include <algorithm>
 #include <chrono>
 #include <memory>
 #include <optional>
@@ -81,6 +84,17 @@ class SafetyWatchdogBus : public ::testing::Test
         this->node.reset();
     }
 
+    /// The verdict of twist_mux's required input on @p topic, as its own `~/state` judges it now.
+    static std::optional<uint8_t> verdictOf(const NodeState& state, const std::string& topic)
+    {
+        for (const hypha_msgs::RequiredInput& input : state.inputs) {
+            if (input.topic == topic) {
+                return input.verdict;
+            }
+        }
+        return std::nullopt;
+    }
+
     NodeState stateOf(const std::string& name, uint8_t state) const
     {
         NodeState message;
@@ -144,6 +158,41 @@ TEST_F(SafetyWatchdogBus, TwistMuxForwardsTheVelocityWhileTheWatchedNodesAreHeal
     ASSERT_TRUE(this->lockValue.has_value());
     EXPECT_FALSE(*this->lockValue);
     EXPECT_TRUE(this->flows(milliseconds(400)));
+
+    // the lock that the table [ports.inputs.safety] makes: a required input on /safety_lock with its silence limit
+    const auto introspection = hypha::introspect();
+    ASSERT_TRUE(introspection.has_value());
+    const auto lock = std::ranges::find(introspection->input_bindings, std::string("/safety_lock"), &hypha_msgs::IntrospectedInput::topic);
+    ASSERT_NE(lock, introspection->input_bindings.end());
+    EXPECT_TRUE(lock->required);
+    EXPECT_EQ(lock->mode, hypha_msgs::IntrospectedInput::MODE_LATEST);
+    EXPECT_EQ(lock->silence_nanos, 500'000'000U);
+    EXPECT_TRUE(std::ranges::any_of(introspection->publishers, [](const hypha_msgs::IntrospectedEndpoint& endpoint) {
+        return endpoint.topic == "/cmd_vel_out";
+    }));
+
+    const auto state = hypha::nodeState();
+    ASSERT_TRUE(state.has_value());
+    EXPECT_EQ(state->state, NodeState::INPUTS_USABLE);
+    EXPECT_EQ(verdictOf(*state, "/safety_lock"), hypha_msgs::RequiredInput::USABLE);
+
+    // the watchdog process's own manifest (~/introspection, latched): it reads the state of each watched node and
+    // sends the lock
+    std::optional<hypha_msgs::NodeIntrospection> manifest;
+    const auto manifestSubscriber = this->node->subscribe<hypha_msgs::NodeIntrospection>(
+        hypha::Topic{"/safety_watchdog/introspection"},
+        [&manifest](const hypha::Subscriber<hypha_msgs::NodeIntrospection>::ConstPtr& message) { manifest = *message; });
+    for (int turn = 0; turn < 200 && !manifest.has_value(); ++turn) {
+        ASSERT_TRUE(this->node->runFor(10_ms).ok());
+    }
+    ASSERT_TRUE(manifest.has_value()) << "no manifest from the watchdog";
+    const auto has = [](const std::vector<hypha_msgs::IntrospectedEndpoint>& endpoints, const std::string& topic) {
+        return std::ranges::any_of(endpoints, [&topic](const hypha_msgs::IntrospectedEndpoint& endpoint) { return endpoint.topic == topic; });
+    };
+    EXPECT_EQ(manifest->pid, static_cast<int32_t>(this->child));
+    EXPECT_TRUE(has(manifest->subscribers, "/alpha/state"));
+    EXPECT_TRUE(has(manifest->subscribers, "/beta/state"));
+    EXPECT_TRUE(has(manifest->publishers, "/safety_lock"));
 }
 
 // A node that degrades locks twist_mux: no velocity passes, until it is healthy again and the lock is released.
@@ -184,4 +233,10 @@ TEST_F(SafetyWatchdogBus, ADeadWatchdogStopsTheVelocityBecauseTheLockExpires)
     this->stopWatchdog();
     this->run(milliseconds(800));  // the lock input of the test file expires in 500 ms
     EXPECT_FALSE(this->flows(milliseconds(400)));
+
+    // twist_mux's own state says why: its lock input is stale
+    const auto state = hypha::nodeState();
+    ASSERT_TRUE(state.has_value());
+    EXPECT_EQ(state->state, NodeState::DEGRADED);
+    EXPECT_EQ(verdictOf(*state, "/safety_lock"), hypha_msgs::RequiredInput::STALE);
 }
