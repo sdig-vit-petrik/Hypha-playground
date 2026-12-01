@@ -90,21 +90,16 @@ void CropBoxFilterNode::inputCallback(const PointCloud2ConstPtr& cloud, const hy
         return;
     }
 
-    // The kept points are written into a loan of the output: they are at most the input's, and the send shrinks the loan to
-    // those written. When the output has no slot free, a message as before.
+    // The kept points are written in place, into a loan of the output (memory of its own when no slot is free): they are at most
+    // the input's, and the send takes the bytes written.
     PointCloud2 head;
     head.header.frame_id = crop_box_filter_->output_frame_id().value_or(cloud->header.frame_id);
     head.fields = cloud->fields;
     int skipped_nan_count = 0;
-    if (auto loan = output.loan(std::move(head), cloud->data.size())) {
-        skipped_nan_count = crop_box_filter_->filter(*cloud, loan->message(), loan->data());
-        const size_t used = loan->message().row_step;
-        output.send(std::move(*loan), used);
-    } else {
-        auto filter_result = crop_box_filter_->filter(*cloud);
-        skipped_nan_count = filter_result.skipped_nan_count;
-        output.send(std::move(filter_result.pointcloud));
-    }
+    static_cast<void>(output.sendInPlace(head, cloud->data.size(), [&](hypha::Loan<PointCloud2>& loan) {
+        skipped_nan_count = crop_box_filter_->filter(*cloud, loan.message(), loan.data());
+        return static_cast<size_t>(loan.message().row_step);
+    }));
 
     if (skipped_nan_count > 0) {
         HYPHA_LOG_WARN_THROTTLE(1.0, "{} points contained NaN values and have been ignored", skipped_nan_count);

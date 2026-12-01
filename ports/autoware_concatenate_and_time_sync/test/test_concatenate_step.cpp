@@ -165,7 +165,7 @@ TEST(ConcatenateStep, AGroupThatWaitedTheTimeoutIsSentWithTheCloudsItHas)
 
     rig.step(150);
     EXPECT_TRUE(rig.output.empty()) << "timeout_sec is 0.2 s from the first cloud";
-    // the fallback step of the triggers: no cloud, 200 ms after the first one
+    // the step at the group's deadline: no cloud, 200 ms after the first one
     rig.step(205);
     ASSERT_EQ(rig.output.size(), 1U);
     EXPECT_EQ(rig.output[0].width, 2U);

@@ -110,7 +110,7 @@ TEST(ConcatenateBus, TheCloudsOfTheThreeInputsComeOutAsOneCloud)
     EXPECT_EQ(points, (Points{{1.0F, 0.0F, 0.0F}, {2.0F, 0.0F, 0.0F}, {2.5F, 0.0F, 0.0F}, {3.0F, 0.0F, 0.0F}}));
 }
 
-TEST(ConcatenateBus, AGroupThatWaitedTheTimeoutIsSentByTheFallbackStepWithoutAnotherCloud)
+TEST(ConcatenateBus, AGroupThatWaitedTheTimeoutIsSentAtItsDeadlineWithoutAnotherCloud)
 {
     const std::string domain = "t_" + std::to_string(::getpid()) + "_concat_timeout";
     ASSERT_EQ(::setenv("HYPHA_DOMAIN", domain.c_str(), 1), 0);
@@ -136,7 +136,8 @@ TEST(ConcatenateBus, AGroupThatWaitedTheTimeoutIsSentByTheFallbackStepWithoutAno
         ASSERT_TRUE(runFor(node, 30));
         EXPECT_TRUE(received.empty());
 
-        // timeout_sec is 0.2 s of the clock, from the first cloud
+        // timeout_sec is 0.2 s of the clock, from the first cloud; the inputs' silence_ms is 2 s, so only the step's deadline
+        // sends the group
         ASSERT_TRUE(hypha::advanceSimTime(hypha::Duration::fromMillis(300)));
         ASSERT_TRUE(runUntilCount(node, received, 1));
         EXPECT_EQ(output.missingSequences(), 0U);

@@ -96,5 +96,5 @@ The node (`ground_filter_node.{hpp,cpp}`) and the integration test (`test_ground
 - `publish_processing_time_detail` is not offered (the time keeper of edit 3 keeps nothing), nor are the debug topics
   (cyclic and processing time) and the published-time topic.
 - The vehicle is two parameters, not the vehicle description.
-- The output is written into a loan of the output (edit 11), as in `autoware_voxel_downsample`; when the output has no slot
-  free, the core's message is sent instead.
+- The output is written into a loan of the output (edit 11), with one path (`Output::sendInPlace`): when the output has no
+  slot free, the same bytes are written into memory of their own and sent as a message. A cloud the core refuses sends nothing.

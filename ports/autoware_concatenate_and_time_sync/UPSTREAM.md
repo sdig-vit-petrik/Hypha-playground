@@ -89,10 +89,9 @@ Messages, as they are (the SDK generates the types; the directory is shared, `po
   `lidar_timestamp_noise_window`. The synchronized clouds are the outputs `<name>_synchronized` (upstream: the topic with its last element
   replaced by `synchronized_pointcloud_postfix`), when `publish_synchronized_pointcloud` is true.
 - **The timeout is checked in each step**, not by a timer of each collector. Every cloud steps the node (all the clouds are triggers) and
-  the first step at or after `timeout_sec` from the first cloud of a group sends it; with no cloud, the fallback step of the triggers runs
-  after the shortest `silence_ms` of the inputs since the last step, which is when a group that is not complete is sent if no other cloud
-  comes. `silence_ms` of the inputs is therefore a choice of the file that bounds the delay of a group (200 ms with `timeout_sec = 0.2`),
-  and a cloud that arrives later than its `silence_ms` after it was sent is not delivered. The collector's arrival time is the step's time.
+  the first step at or after `timeout_sec` from the first cloud of a group sends it. Each step asks for a step of its own at the timeout of
+  the oldest group still waiting (`Cycle::setDeadline`, 1 µs after it), so a group that is not complete is sent on time when no other cloud
+  comes; `silence_ms` of the inputs only supervises the lidars. The collector's arrival time is the step's time.
 - **The twist (or odom) is read in the step before the clouds of it**; upstream's callbacks ran in the order they came.
 - **The transform of a cloud's frame into `output_frame`** is looked up from the cycle's `Transforms` port when the cloud arrives, at its
   stamp, and cached by the core as upstream's (the latest per frame: the extrinsics are static); upstream waited one second for it. A frame
@@ -104,8 +103,8 @@ Messages, as they are (the SDK generates the types; the directory is shared, `po
   of `autoware_utils_debug`, and the published-time topic.
 - **The output is the core's result, copied into the output**: the loan path of `autoware_voxel_downsample` is not used (the core builds the
   XYZIRC cloud, a transformed one and a compensated one before it appends to the concatenation). A cloud that waits in a collector for the
-  others of its group outlives its step, so the node copies it (`hypha::toMessage`, as `hypha/view.h` asks for a view that is kept) when the collector
-  keeps it; a cloud that completes its group in its own step is read in place and never copied.
+  others of its group outlives its step: the node holds it on purpose (`hypha::keep`), and the cycle copies its bytes when the step returns,
+  without a warning; a cloud that completes its group in its own step is read in place and never copied.
 - **A group is freed when it is sent**, not by the next cloud (`manage_collector_list`): its clouds are not held past the step. A cloud that is
   late for a group starts a group of its own either way (upstream does not join a finished collector); with three collectors the one that
   was second best for it could be chosen instead of the free one, which only differs when two groups overlap.
