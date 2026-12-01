@@ -23,7 +23,8 @@
 ///   out  /target_pose    geometry_msgs/PoseStamped, latched: the pose it is moving to.
 ///   out  /tool_path      nav_msgs/Path: the trail of the tool (forward kinematics of the measured arm), the last
 ///                        `trail_points` of them, one each `trail_period_s`.
-///   out  /diagnostics    the tracking error of the arm, the step time and the missed steps, once a second.
+///   out  /diagnostics    the tracking error of the arm, the step time, and the steps missed and the sends failed
+///                        (the cycle's own counters, CycleNode::health()), once a second.
 ///
 /// Four services, each answered in the step that reads it:
 ///   home         std_srvs/Trigger    the arm goes to the joint positions `home` of the parameter file.
@@ -195,7 +196,7 @@ private:
   double                 step_max_us_{0.0};
   double                 step_total_us_{0.0};
   uint64_t               steps_{0};
-  uint64_t               window_missed_{0};
+  hypha::CycleHealth     reported_health_{};  ///< the cycle's counters at the last report
 };
 
 }  // namespace ur5e_demo

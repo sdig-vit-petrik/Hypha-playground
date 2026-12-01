@@ -261,7 +261,6 @@ void Ur5eControl::step(const hypha::CycleTime& time)
   step_max_us_ = std::max(step_max_us_, micros);
   step_total_us_ += micros;
   ++steps_;
-  window_missed_ += time.missed;
   diagnostic_updater_.update(time.now);
 }
 
@@ -366,11 +365,17 @@ void Ur5eControl::trail(const hypha::CycleTime& time)
 void Ur5eControl::trackingDiagnostics(hypha::DiagnosticStatusWrapper& status)
 {
   const char* phase = phase_ == Phase::WaitingForState ? "waiting for the arm" : phase_ == Phase::Moving ? "moving" : "standing";
+  // the cycle's own counters since the last report; a harness runs no cycle and has none
+  const hypha::CycleHealth health = this->health().value_or(reported_health_);
+  const uint64_t missed = health.missed_periods - reported_health_.missed_periods;
+  const uint64_t failed_sends = health.output_failures - reported_health_.output_failures;
+  reported_health_ = health;
   status.add("tracking_error_rad", tracking_error_);
   status.add("tracking_warn_rad", tracking_warn_rad_);
   status.add("step_mean_us", steps_ == 0 ? 0.0 : step_total_us_ / static_cast<double>(steps_));
   status.add("step_max_us", step_max_us_);
-  status.add("missed_steps", static_cast<double>(window_missed_));
+  status.add("missed_steps", static_cast<double>(missed));
+  status.add("failed_sends", static_cast<double>(failed_sends));
   status.add("phase", std::string(phase));
   status.add("paused", std::string(paused_ ? "yes" : "no"));
   status.add("locked", std::string(locked_ ? "yes" : "no"));
@@ -379,8 +384,10 @@ void Ur5eControl::trackingDiagnostics(hypha::DiagnosticStatusWrapper& status)
 
   if (phase_ == Phase::WaitingForState) {
     status.summary(diagnostic_msgs::DiagnosticStatus::WARN, "No joint state yet");
-  } else if (window_missed_ > 0) {
+  } else if (missed > 0) {
     status.summary(diagnostic_msgs::DiagnosticStatus::WARN, "Steps were missed");
+  } else if (failed_sends > 0) {
+    status.summary(diagnostic_msgs::DiagnosticStatus::WARN, "Sends failed");
   } else if (locked_) {
     status.summary(diagnostic_msgs::DiagnosticStatus::WARN, "Halted by the safety lock");
   } else if (tracking_error_ > tracking_warn_rad_) {
@@ -393,7 +400,6 @@ void Ur5eControl::trackingDiagnostics(hypha::DiagnosticStatusWrapper& status)
   step_max_us_ = 0.0;
   step_total_us_ = 0.0;
   steps_ = 0;
-  window_missed_ = 0;
 }
 
 void Ur5eControl::send(const hypha::CycleTime& time)

@@ -106,6 +106,7 @@ AmclNode::AmclNode()
 {
   // Grab params off the parameter file
   const hypha::ConfigView p = params();
+  const constraints::Number probability = constraints::range(0.0, 1.0);  // a probability, a weight or a mix
   use_map_topic_ = p.optional<bool>("use_map_topic", false);
   first_map_only_ = p.optional<bool>("first_map_only", false);
 
@@ -114,8 +115,8 @@ AmclNode::AmclNode()
   max_beams_ = static_cast<int>(p.optional<int64_t>("laser_max_beams", 30, constraints::range(0, 250)));
   min_particles_ = static_cast<int>(p.optional<int64_t>("min_particles", 100, constraints::range(0, 1000)));
   max_particles_ = static_cast<int>(p.optional<int64_t>("max_particles", 5000, constraints::range(0, 10000)));
-  pf_err_ = p.optional<double>("kld_err", 0.01, constraints::range(0.0, 1.0));
-  pf_z_ = p.optional<double>("kld_z", 0.99, constraints::range(0.0, 1.0));
+  pf_err_ = p.optional<double>("kld_err", 0.01, probability);
+  pf_z_ = p.optional<double>("kld_z", 0.99, probability);
   alpha1_ = p.optional<double>("odom_alpha1", 0.2, constraints::range(0.0, 10.0));
   alpha2_ = p.optional<double>("odom_alpha2", 0.2, constraints::range(0.0, 10.0));
   alpha3_ = p.optional<double>("odom_alpha3", 0.2, constraints::range(0.0, 10.0));
@@ -124,13 +125,13 @@ AmclNode::AmclNode()
 
   do_beamskip_ = p.optional<bool>("do_beamskip", false);
   beam_skip_distance_ = p.optional<double>("beam_skip_distance", 0.5, constraints::range(0.0, 2.0));
-  beam_skip_threshold_ = p.optional<double>("beam_skip_threshold", 0.3, constraints::range(0.0, 1.0));
-  beam_skip_error_threshold_ = p.optional<double>("beam_skip_error_threshold", 0.9, constraints::range(0.0, 1.0));
+  beam_skip_threshold_ = p.optional<double>("beam_skip_threshold", 0.3, probability);
+  beam_skip_error_threshold_ = p.optional<double>("beam_skip_error_threshold", 0.9, probability);
 
-  z_hit_ = p.optional<double>("laser_z_hit", 0.95, constraints::range(0.0, 1.0));
-  z_short_ = p.optional<double>("laser_z_short", 0.1, constraints::range(0.0, 1.0));
-  z_max_ = p.optional<double>("laser_z_max", 0.05, constraints::range(0.0, 1.0));
-  z_rand_ = p.optional<double>("laser_z_rand", 0.05, constraints::range(0.0, 1.0));
+  z_hit_ = p.optional<double>("laser_z_hit", 0.95, probability);
+  z_short_ = p.optional<double>("laser_z_short", 0.1, probability);
+  z_max_ = p.optional<double>("laser_z_max", 0.05, probability);
+  z_rand_ = p.optional<double>("laser_z_rand", 0.05, probability);
   sigma_hit_ = p.optional<double>("laser_sigma_hit", 0.2, constraints::range(0.0, 10.0));
   lambda_short_ = p.optional<double>("laser_lambda_short", 0.1, constraints::range(0.0, 10.0));
   laser_likelihood_max_dist_ = p.optional<double>("laser_likelihood_max_dist", 2.0, constraints::range(0.0, 20.0));
@@ -167,7 +168,7 @@ AmclNode::AmclNode()
   selective_resampling_ = p.optional<bool>("selective_resampling", false);
   transform_tolerance_ = hypha::Duration::fromSeconds(p.optional<double>("transform_tolerance", 0.1, constraints::range(0.0, 2.0)));
   alpha_slow_ = p.optional<double>("recovery_alpha_slow", 0.001, constraints::range(0.0, 0.5));
-  alpha_fast_ = p.optional<double>("recovery_alpha_fast", 0.1, constraints::range(0.0, 1.0));
+  alpha_fast_ = p.optional<double>("recovery_alpha_fast", 0.1, probability);
   tf_broadcast_ = p.optional<bool>("tf_broadcast", true);
   force_update_after_initialpose_ = p.optional<bool>("force_update_after_initialpose", false);
   force_update_after_set_map_ = p.optional<bool>("force_update_after_set_map", false);
