@@ -110,10 +110,12 @@ roads with traffic lights and traffic (30 to 150 s), a parkway up the escarpment
 
 ```
 pip install mcap mcap-ros2-support numpy pillow kiss-icp
+mkdir -p data/cmht && cd data/cmht                                             # data/ of the repository: ignored by git (too large)
 curl -L -o dusk_clear_0.mcap https://huggingface.co/datasets/Voxel51/cmht-autonomous-driving/resolve/main/data/dusk_clear_0.mcap   # 25 GB
-systems/autoware/fixtures/make_cmht_bag.py dusk_clear_0.mcap cmht.db3          # [start_s [duration_s]] for a part of it; about 6 min for all
-hypha convert --xyzirc /sensing/lidar/concatenated/pointcloud -o cmht.mcap cmht.db3   # 3.7 GB
-CMHT_INPUT=<...>/cmht.mcap systems/autoware/launch/launch.sh up --attach        # CMHT_START=2024-03-24T22:46:15Z starts on the roads
+../../systems/autoware/fixtures/make_cmht_bag.py dusk_clear_0.mcap cmht_dusk_clear_0.db3   # [start_s [duration_s]] for a part of it; about 6 min for all
+hypha convert --xyzirc /sensing/lidar/concatenated/pointcloud -o cmht_dusk_clear_0.mcap cmht_dusk_clear_0.db3 && rm cmht_dusk_clear_0.db3   # 3.7 GB
+cd ../..
+CMHT_INPUT=data/cmht/cmht_dusk_clear_0.mcap systems/autoware/launch/launch.sh up --attach   # CMHT_START=2024-03-24T22:45:41Z skips the parking lot
 ```
 
 `launch/cmht.toml` is the stack of `launch/autoware.toml` on it, with the configs of `config/cmht/` where the drive differs:

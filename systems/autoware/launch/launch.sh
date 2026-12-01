@@ -29,6 +29,8 @@ export ISUZU_INPUT="${ISUZU_INPUT:-$AUTOWARE_DIR/fixtures/isuzu_slice.mcap}"
 export CMHT_LOOP="${CMHT_LOOP-1}"
 launch_file=launch/autoware.toml
 if [ -n "${CMHT_INPUT:-}" ]; then
+  # absolute: the units run in systems/autoware
+  CMHT_INPUT="$(cd -- "$(dirname -- "$CMHT_INPUT")" && pwd -P)/$(basename -- "$CMHT_INPUT")"
   export CMHT_INPUT
   launch_file=launch/cmht.toml
 fi
