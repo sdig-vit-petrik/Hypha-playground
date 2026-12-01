@@ -1,0 +1,46 @@
+diff --git a/ports/nav2d_sim/src/nav2d_sim.cpp b/ports/nav2d_sim/src/nav2d_sim.cpp
+index aec2674..161880d 100644
+--- a/ports/nav2d_sim/src/nav2d_sim.cpp
++++ b/ports/nav2d_sim/src/nav2d_sim.cpp
+@@ -3,6 +3,7 @@
+ #include <hypha_log/hypha_log.h>
+ 
+ #include <cmath>
++#include <cstdlib>
+ #include <limits>
+ #include <stdexcept>
+ 
+@@ -174,6 +175,10 @@ Nav2dSim::Nav2dSim()
+   if (driver.participants.empty()) {
+     throw hypha::ConfigError("nav2d_sim: [clock] participants names no node: a clock driver steps before any node joins");
+   }
++  // perf/: SIM_HOST_TIME=1 runs the plant as a rate cycle on host time, without /clock (Hypha #453)
++  if (std::getenv("SIM_HOST_TIME") != nullptr) {
++    return;
++  }
+   this->setClockDriver(driver);
+ }
+ 
+diff --git a/ports/ur5e_demo/src/ur5e_sim.cpp b/ports/ur5e_demo/src/ur5e_sim.cpp
+index 364a86f..e46efc1 100644
+--- a/ports/ur5e_demo/src/ur5e_sim.cpp
++++ b/ports/ur5e_demo/src/ur5e_sim.cpp
+@@ -4,6 +4,7 @@
+ 
+ #include <algorithm>
+ #include <cmath>
++#include <cstdlib>
+ #include <filesystem>
+ #include <fstream>
+ #include <iterator>
+@@ -130,6 +131,10 @@ Ur5eSim::Ur5eSim()
+   if (driver.participants.empty()) {
+     throw hypha::ConfigError("ur5e_sim: [clock] participants names no node: a clock driver steps before any node joins");
+   }
++  // perf/: SIM_HOST_TIME=1 runs the plant as a rate cycle on host time, without /clock (Hypha #453)
++  if (std::getenv("SIM_HOST_TIME") != nullptr) {
++    return;
++  }
+   this->setClockDriver(driver);
+ }
+ 

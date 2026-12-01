@@ -11,7 +11,8 @@
 # The image is the local ghcr.io/sdig-vit-petrik/hypha-builder:<tag>; for a port with a
 # Dockerfile (FROM ARG BUILDER, adding its system libraries), the image that file builds;
 # or $IN_CONTAINER_IMAGE.
-# Environment: HYPHA_CHECKOUT (default <repo>/../Hypha; read only), CMAKE_BUILD_TYPE.
+# Environment: HYPHA_CHECKOUT (default <repo>/../Hypha; read only), CMAKE_BUILD_TYPE, CMAKE_BUILD_PARALLEL_LEVEL (the jobs
+# of the build: the shape estimation and the other PCL ports need about 1.5 GB each, so a Docker VM of 8 GB wants 4).
 set -euo pipefail
 
 if [ "$#" -lt 1 ]; then
@@ -48,7 +49,8 @@ if ! docker run --rm -v "$sdk_volume:/sdk:ro" "$builder" test -e "/sdk/$commit/d
     /repo/compare/hypha/build-sdk.sh "$commit"
 fi
 
-docker run --rm -e CMAKE_BUILD_TYPE="${CMAKE_BUILD_TYPE:-Release}" -v "$sdk_volume:/sdk" \
+docker run --rm -e CMAKE_BUILD_TYPE="${CMAKE_BUILD_TYPE:-Release}" -e CMAKE_BUILD_PARALLEL_LEVEL \
+  -v "$sdk_volume:/sdk" \
   -v "$root:/repo:ro" "$image" /repo/compare/hypha/build-port.sh "$commit" "$port"
 
 if [ "$#" -gt 0 ]; then

@@ -1,0 +1,15 @@
+# The parameters of the rectify node's tests: the production values, the inputs on absolute topics.
+interpolation = 1
+max_queue_size = 2
+image_max_bytes = 2000000
+
+[ports.inputs.image]
+topic = "/image_proc_test/image"
+silence_ms = 1000
+
+[ports.inputs.camera_info]
+topic = "/image_proc_test/camera_info"
+silence_ms = 0
+
+[ports.outputs.image_rect]
+topic = "~/image_rect"

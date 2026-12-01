@@ -1,0 +1,23 @@
+# The parameters of the resize node's tests: half the size of the image, the inputs on absolute topics.
+interpolation = 1
+use_scale = true
+scale_height = 0.5
+scale_width = 0.5
+height = -1
+width = -1
+max_queue_size = 2
+image_max_bytes = 2000000
+
+[ports.inputs.image]
+topic = "/image_proc_test/image"
+silence_ms = 1000
+
+[ports.inputs.camera_info]
+topic = "/image_proc_test/camera_info"
+silence_ms = 0
+
+[ports.outputs.image_out]
+topic = "~/resize/image_raw"
+
+[ports.outputs.camera_info_out]
+topic = "~/resize/camera_info"
