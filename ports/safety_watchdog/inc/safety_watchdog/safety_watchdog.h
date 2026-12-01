@@ -17,8 +17,9 @@
 ///   out  /safety_lock    std_msgs/Bool, latched, in every step: true is locked (twist_mux's lock `safety`)
 ///   out  /diagnostics    one task, "Watched nodes": ERROR while locked, with the nodes and why
 ///
-/// A node is a problem when its state is DEGRADED (an input stale, or a check at ERROR or STALE: the
-/// rule of `~/state`), or WAITING with `lock_on_waiting`, or has said nothing for `state_timeout_s`
+/// A node is a problem when its state is DEGRADED (an input stale or stagnant, or a check at ERROR or
+/// STALE: the rule of `~/state`), or WAITING with `lock_on_waiting`, and the problem names the inputs
+/// and the check that make it so. It is also a problem when it has said nothing for `state_timeout_s`
 /// (a node publishes `~/state` every second), or is not alive in the registry, or, for a node of
 /// `watch`, has not reported in `startup_grace_s` of the start. The lock is set in the step that
 /// finds a problem and released after `release_after_s` with none (a lock that flaps is no lock).
@@ -89,6 +90,7 @@ private:
     hypha::Time first;
     hypha::Time last;
     std::vector<hypha_msgs::NodeCheck> checks;
+    std::vector<hypha_msgs::RequiredInput> inputs;
   };
 
   void ingest(const hypha_msgs::NodeState& state, const hypha::CycleTime& time);

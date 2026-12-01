@@ -30,6 +30,36 @@ double seconds(hypha::Duration d)
 {
   return static_cast<double>(d.nanos()) * 1e-9;
 }
+
+// The inputs that make a node WAITING or DEGRADED, as its `~/state` judged them: never arrived, stale or
+// stagnant. An ignored input has its fault overridden: it is not one of them.
+std::vector<std::string> faultyInputs(const std::vector<hypha_msgs::RequiredInput>& inputs)
+{
+  std::vector<std::string> named;
+  for (const hypha_msgs::RequiredInput& input : inputs) {
+    if (input.ignored) {
+      continue;
+    }
+    if (input.verdict == hypha_msgs::RequiredInput::NEVER_ARRIVED) {
+      named.push_back("input " + input.topic + " never arrived");
+    } else if (input.verdict == hypha_msgs::RequiredInput::STALE) {
+      named.push_back("input " + input.topic + " stale");
+    } else if (input.stagnant) {
+      named.push_back("input " + input.topic + " stagnant");
+    }
+  }
+  return named;
+}
+
+// `is <state>`, with what makes it so in brackets when there is anything to say.
+std::string stateWith(const char* state, const std::vector<std::string>& reasons)
+{
+  std::string text = std::string("is ") + state;
+  for (size_t i = 0; i < reasons.size(); ++i) {
+    text += (i == 0 ? " (" : ", ") + reasons[i];
+  }
+  return reasons.empty() ? text : text + ")";
+}
 }  // namespace
 
 SafetyWatchdog::SafetyWatchdog()
@@ -91,6 +121,7 @@ void SafetyWatchdog::ingest(const hypha_msgs::NodeState& state, const hypha::Cyc
   record.state = state.state;
   record.last = time.now;
   record.checks = state.checks;
+  record.inputs = state.inputs;
 }
 
 void SafetyWatchdog::pollRegistry(const hypha::CycleTime& time)
@@ -136,18 +167,18 @@ std::optional<std::string> SafetyWatchdog::judge(const std::string& node, const 
     return std::format("has been silent for {:.1f} s", silent);
   }
   if (record.state == hypha_msgs::NodeState::DEGRADED) {
-    std::string why = "is DEGRADED";
+    std::vector<std::string> reasons = faultyInputs(record.inputs);
     for (const hypha_msgs::NodeCheck& check : record.checks) {
       // the checks at ERROR or STALE are what makes it so (hypha_msgs/NodeCheck levels of diagnostic_msgs)
       if (check.level >= diagnostic_msgs::DiagnosticStatus::ERROR) {
-        why += " (" + check.name + ": " + check.message + ")";
+        reasons.push_back(check.name + ": " + check.message);
         break;
       }
     }
-    return why;
+    return stateWith("DEGRADED", reasons);
   }
   if (record.state == hypha_msgs::NodeState::WAITING && lock_on_waiting_) {
-    return std::string("is WAITING");
+    return stateWith("WAITING", faultyInputs(record.inputs));
   }
   return std::nullopt;
 }

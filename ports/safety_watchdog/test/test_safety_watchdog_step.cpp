@@ -40,6 +40,16 @@ NodeState stateOf(const std::string& node, uint8_t state = NodeState::INPUTS_USA
     return message;
 }
 
+hypha_msgs::RequiredInput inputOf(const std::string& topic, uint8_t verdict, bool stagnant = false, bool ignored = false)
+{
+    hypha_msgs::RequiredInput input;
+    input.topic = topic;
+    input.verdict = verdict;
+    input.stagnant = stagnant;
+    input.ignored = ignored;
+    return input;
+}
+
 class SafetyWatchdogStep : public ::testing::Test
 {
   protected:
@@ -156,12 +166,19 @@ TEST_F(SafetyWatchdogStep, ItIsLockedUntilTheNodesHaveBeenHealthyForReleaseAfter
     EXPECT_TRUE(this->node->problems().empty());
 }
 
-TEST_F(SafetyWatchdogStep, ADegradedNodeLocksAtOnceAndNamesTheCheck)
+TEST_F(SafetyWatchdogStep, ADegradedNodeLocksAtOnceAndNamesTheInputsAndTheCheck)
 {
     this->run(2.0, this->healthy());
     ASSERT_FALSE(this->node->locked());
 
     NodeState degraded = stateOf("alpha", NodeState::DEGRADED);
+    using hypha_msgs::RequiredInput;
+    degraded.inputs = {
+        inputOf("/odom", RequiredInput::USABLE),
+        inputOf("/scan", RequiredInput::STALE),
+        inputOf("/fix", RequiredInput::USABLE, true),
+        inputOf("/imu", RequiredInput::STALE, false, true),  // ignored: its fault does not count
+    };
     hypha_msgs::NodeCheck check;
     check.name = "laser";
     check.level = diagnostic_msgs::DiagnosticStatus::ERROR;
@@ -171,7 +188,7 @@ TEST_F(SafetyWatchdogStep, ADegradedNodeLocksAtOnceAndNamesTheCheck)
     EXPECT_TRUE(this->node->locked());
     EXPECT_TRUE(this->lockSent());
     ASSERT_EQ(this->node->problems().size(), 1U);
-    EXPECT_EQ(this->node->problems()[0], "alpha is DEGRADED (laser: no scan)");
+    EXPECT_EQ(this->node->problems()[0], "alpha is DEGRADED (input /scan stale, input /fix stagnant, laser: no scan)");
 
     // the diagnostics say the same: one task, at ERROR
     const auto& diagnostics = this->harness->sent(this->node->diagnostics);
@@ -275,6 +292,13 @@ TEST_F(SafetyWatchdogStep, AWaitingNodeLocksOnlyWithLockOnWaiting)
     this->tick({stateOf("alpha", NodeState::WAITING), stateOf("beta")});
     EXPECT_TRUE(this->node->locked());
     EXPECT_EQ(this->node->problems().at(0), "alpha is WAITING");
+
+    // the inputs that never arrived are named
+    NodeState waiting = stateOf("alpha", NodeState::WAITING);
+    waiting.inputs = {inputOf("/map", hypha_msgs::RequiredInput::NEVER_ARRIVED),
+                      inputOf("/odom", hypha_msgs::RequiredInput::USABLE)};
+    this->tick({waiting, stateOf("beta")});
+    EXPECT_EQ(this->node->problems().at(0), "alpha is WAITING (input /map never arrived)");
 }
 
 TEST_F(SafetyWatchdogStep, WithWatchAllEveryNodeOfTheBusCountsExceptTheIgnoredOnes)
