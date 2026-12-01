@@ -175,6 +175,24 @@ TEST_F(SafetyWatchdogBus, TwistMuxForwardsTheVelocityWhileTheWatchedNodesAreHeal
     ASSERT_TRUE(state.has_value());
     EXPECT_EQ(state->state, NodeState::INPUTS_USABLE);
     EXPECT_EQ(verdictOf(*state, "/safety_lock"), hypha_msgs::RequiredInput::USABLE);
+
+    // the watchdog process's own manifest (~/introspection, latched): it reads the state of each watched node and
+    // sends the lock
+    std::optional<hypha_msgs::NodeIntrospection> manifest;
+    const auto manifestSubscriber = this->node->subscribe<hypha_msgs::NodeIntrospection>(
+        hypha::Topic{"/safety_watchdog/introspection"},
+        [&manifest](const hypha::Subscriber<hypha_msgs::NodeIntrospection>::ConstPtr& message) { manifest = *message; });
+    for (int turn = 0; turn < 200 && !manifest.has_value(); ++turn) {
+        ASSERT_TRUE(this->node->runFor(10_ms).ok());
+    }
+    ASSERT_TRUE(manifest.has_value()) << "no manifest from the watchdog";
+    const auto has = [](const std::vector<hypha_msgs::IntrospectedEndpoint>& endpoints, const std::string& topic) {
+        return std::ranges::any_of(endpoints, [&topic](const hypha_msgs::IntrospectedEndpoint& endpoint) { return endpoint.topic == topic; });
+    };
+    EXPECT_EQ(manifest->pid, static_cast<int32_t>(this->child));
+    EXPECT_TRUE(has(manifest->subscribers, "/alpha/state"));
+    EXPECT_TRUE(has(manifest->subscribers, "/beta/state"));
+    EXPECT_TRUE(has(manifest->publishers, "/safety_lock"));
 }
 
 // A node that degrades locks twist_mux: no velocity passes, until it is healthy again and the lock is released.

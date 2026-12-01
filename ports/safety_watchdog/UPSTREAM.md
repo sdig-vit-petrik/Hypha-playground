@@ -43,7 +43,8 @@ installed binary as a process of its own, `twist_mux` and the fake nodes in the 
 flows while the nodes are healthy; stops when one degrades, and again when it is healthy; stops when
 one goes silent; stops when the watchdog is killed. `hypha::introspect()` shows twist_mux's lock as a
 required input on `/safety_lock` with its silence limit, and `hypha::nodeState()` shows that input usable,
-then stale once the watchdog is dead).
+then stale once the watchdog is dead; the watchdog process's own manifest, latched on `~/introspection`, shows
+that it reads the state of each watched node and sends the lock).
 
 A process reads one parameter file and one node name, so the bus test runs the watchdog as a child
 process and cannot host both in one.
