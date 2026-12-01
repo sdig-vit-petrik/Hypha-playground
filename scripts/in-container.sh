@@ -8,9 +8,9 @@
 # directory (the port's tests write there) and /work (build/in-container/<port> on the host) a
 # writable directory; /repo is the repository, read only.
 #
-# The image is the local ghcr.io/sdig-vit-petrik/hypha-builder:<tag>; for a port with a
-# Dockerfile (FROM ARG BUILDER, adding its system libraries), the image that file builds;
-# or $IN_CONTAINER_IMAGE.
+# The image is the playground's builder image (scripts/builder-image.sh: Hypha's builder with the
+# ports' shared libraries); for a port with a Dockerfile (FROM ARG BUILDER, adding its own system
+# libraries), the image that file builds on it; or $IN_CONTAINER_IMAGE.
 # Environment: HYPHA_CHECKOUT (default <repo>/../Hypha; read only), CMAKE_BUILD_TYPE, CMAKE_BUILD_PARALLEL_LEVEL (the jobs
 # of the build: the shape estimation and the other PCL ports need about 1.5 GB each, so a Docker VM of 8 GB wants 4).
 set -euo pipefail
@@ -28,12 +28,7 @@ commit="$(tr -d '[:space:]' < "$root/HYPHA_COMMIT")"
 sdk_volume=hypha-playground-sdk
 work="$root/build/in-container/$port"
 
-builder_tag="$(git -C "$checkout" rev-parse --short=12 "$commit:docker")-$(uname -m | sed 's/x86_64/amd64/;s/aarch64/arm64/')"
-builder="ghcr.io/sdig-vit-petrik/hypha-builder:$builder_tag"
-if ! docker image inspect "$builder" > /dev/null 2>&1; then
-  echo "in-container.sh: no image $builder; build it in $checkout with docker/build.sh builder" >&2
-  exit 1
-fi
+builder="$(HYPHA_CHECKOUT="$checkout" HYPHA_COMMIT="$commit" "$root/scripts/builder-image.sh")"
 image="${IN_CONTAINER_IMAGE:-$builder}"
 if [ -z "${IN_CONTAINER_IMAGE:-}" ] && [ -f "$root/ports/$port/Dockerfile" ]; then
   image="hypha-playground-port:$port"
