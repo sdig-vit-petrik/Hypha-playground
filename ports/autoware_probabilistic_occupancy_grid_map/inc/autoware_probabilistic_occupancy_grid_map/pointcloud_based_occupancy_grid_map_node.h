@@ -28,7 +28,6 @@
 #include "autoware/probabilistic_occupancy_grid_map/costmap_2d/occupancy_grid_map_base.hpp"
 #include "autoware/probabilistic_occupancy_grid_map/updater/ogm_updater_interface.hpp"
 #include "autoware/probabilistic_occupancy_grid_map/utils/host_pointcloud.hpp"
-#include "autoware_probabilistic_occupancy_grid_map/qos.h"
 
 #include <chrono>
 #include <cstdint>
