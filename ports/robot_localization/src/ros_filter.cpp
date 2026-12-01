@@ -421,6 +421,17 @@ namespace RobotLocalization
     double sensorTimeout = params.optional<double>("sensor_timeout", 1.0 / frequency_, hypha::constraints::positive());
     filter_.setSensorTimeout(sensorTimeout);
 
+    // Set up the frequency diagnostic (the filter's own diagnostic task is not ported: UPSTREAM.md)
+    printDiagnostics_ = params.optional<bool>("print_diagnostics", true);
+    diagnosticUpdater_.setHardwareID("none");
+    minFrequency_ = frequency_ - 2;
+    maxFrequency_ = frequency_ + 2;
+    if (printDiagnostics_)
+    {
+      freqDiag_.emplace("odometry/filtered", diagnosticUpdater_,
+                        hypha::FrequencyStatusParam(&minFrequency_, &maxFrequency_, 0.1, 10));
+    }
+
     // Determine if we're in 2D mode
     twoDMode_ = params.optional<bool>("two_d_mode", false);
 
@@ -1058,8 +1069,7 @@ namespace RobotLocalization
   void RosEkf::periodicUpdate(const hypha::CycleTime &time)
   {
     // The filter is always enabled and always processing: the enable and toggle services are not
-    // ported (issue #132). The diagnostics (print_diagnostics, the frequency diagnostic) are not
-    // ported either (issue #217).
+    // ported (issue #132).
     hypha::Time curTime = time.now;
 
     // Now we'll integrate any measurements we've received, and update angular acceleration.
@@ -1172,6 +1182,11 @@ namespace RobotLocalization
 
       // Retain the last published stamp so we can detect repeated transforms in future cycles
       lastPublishedStamp_ = filteredStamp;
+
+      if (freqDiag_)
+      {
+        freqDiag_->tick();
+      }
     }
 
     // Publish the acceleration if desired and filter is initialized
@@ -1179,6 +1194,12 @@ namespace RobotLocalization
     if (accel_filtered.enabled() && getFilteredAccelMessage(filteredAcceleration) && !corrected_data)
     {
       accel_filtered.send(filteredAcceleration);
+    }
+
+    // The diagnostics, once a period; a time that went back (a bag played again) starts it again
+    if (printDiagnostics_)
+    {
+      diagnosticUpdater_.update(curTime);
     }
   }
 

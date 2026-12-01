@@ -38,8 +38,13 @@
 #include <string>
 #include <thread>
 
+#include <hypha/diagnostic_functions.h>
+#include <hypha/diagnostic_updater.h>
 #include <hypha/hypha.h>
+#include <diagnostic_msgs/DiagnosticArray.h>
 #include <velodyne_msgs/VelodyneScan.h>
+
+#include <optional>
 
 #include <velodyne_driver/input.h>
 
@@ -86,7 +91,15 @@ private:
   std::atomic<bool> stopping_{false};
   std::thread worker_;
 
-  /* diagnostics updater: not ported */
+  /* diagnostics updater: published on `diagnostics` by the worker, which owns the publisher;
+     made in setup(), where the publisher is */
+  std::string device_name_;
+  double diag_min_freq_;
+  double diag_max_freq_;
+  double diagnostic_frequency_tolerance_;
+  hypha::Publisher<diagnostic_msgs::DiagnosticArray> diagnostics_output_;
+  std::optional<hypha::DiagnosticUpdater> diagnostics_;
+  std::optional<hypha::TopicDiagnostic> diag_topic_;
 };
 
 }  // namespace velodyne_driver

@@ -7,6 +7,7 @@
 
 #include <hypha/hypha.h>
 
+#include <algorithm>
 #include <cmath>
 #include <filesystem>
 #include <fstream>
@@ -103,6 +104,28 @@ TEST_F(RosEkfStep, AUsableInputIsFusedAndTheStateIsSent)
     EXPECT_NEAR(this->rig.filtered.pose.pose.position.z, 2.0, 1e-6);
     EXPECT_EQ(this->rig.filtered.header.frame_id, "odom");
     EXPECT_EQ(this->rig.filtered.child_frame_id, "base_link");
+}
+
+// ---- the diagnostics (print_diagnostics: the rate of odometry/filtered)
+
+TEST_F(RosEkfStep, TheRateOfTheFilteredStateIsADiagnosticOnceASecond)
+{
+    this->rig.publish(this->rig.node->pose_inputs[0].port, kStepPeriod,
+                      [](int64_t stamp) { return poseAt(stamp, 1.0, 0.0, 0.0); });
+    std::vector<diagnostic_msgs::DiagnosticArray> arrays;
+    for (int i = 0; i < 33; ++i) {  // 1.07 s at 30 Hz: the first array leaves one period after the first step
+        this->rig.stepOnce();
+        const std::vector<diagnostic_msgs::DiagnosticArray>& sent = this->rig.harness->sent(this->rig.node->diagnostics);
+        arrays.insert(arrays.end(), sent.begin(), sent.end());
+    }
+    ASSERT_EQ(arrays.size(), 1U);
+    const std::vector<diagnostic_msgs::DiagnosticStatus>& status = arrays.front().status;
+    const auto rate = std::ranges::find_if(status, [](const diagnostic_msgs::DiagnosticStatus& one) {
+        return one.name.find("odometry/filtered") != std::string::npos;
+    });
+    ASSERT_NE(rate, status.end());
+    EXPECT_EQ(rate->level, diagnostic_msgs::DiagnosticStatus::OK) << rate->message;  // 30 Hz within 28 and 32
+    EXPECT_EQ(rate->hardware_id, "none");
 }
 
 TEST_F(RosEkfStep, EveryInputThatNeverArrivedSendsNothing)

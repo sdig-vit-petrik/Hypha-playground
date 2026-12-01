@@ -17,7 +17,9 @@ odom_frame = "odom"
 base_link_frame = "base_link"
 world_frame = "odom"          # "odom": odom -> base_link is sent; "map": map -> odom (needs base_link -> odom)
 
-# Not ported: print_diagnostics and debug (issue #217, the [log] table instead), publish_tf and
+print_diagnostics = true      # the rate of odometry/filtered on diagnostics (the filter's own task is not ported)
+
+# Not ported: debug (the [log] table instead), publish_tf and
 # publish_acceleration (an output with an empty topic sends nothing), use_control and its keys
 # (out of scope), the *_nodelay keys of the inputs (no counterpart), transform_timeout (a lookup
 # of a step never waits).
@@ -130,6 +132,9 @@ topic = "/tf"
 # publish_acceleration: an empty topic sends no acceleration.
 [ports.outputs.accel_filtered]
 topic = ""
+
+[ports.outputs.diagnostics]
+topic = "/diagnostics"
 
 [log]
 level = "info"
