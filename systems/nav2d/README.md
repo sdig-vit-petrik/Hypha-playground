@@ -21,9 +21,7 @@ crate) and drives to two goals, (8.5, 3.5) and (1.5, 6.5): some 100 s of simulat
 ## Run it
 
 ```sh
-for p in nav2d_sim robot_state_publisher robot_localization map_server amcl move_base twist_mux \
-         safety_watchdog diagnostic_aggregator; do scripts/build.sh $p; done
-cmake -S systems/nav2d -B build/nav2d -DCMAKE_PREFIX_PATH=.sdk && cmake --build build/nav2d
+./build.sh nav2d                                  # the ports of systems/nav2d/ports, then the system
 systems/nav2d/launch/launch.sh up --attach        # one tmux window each; Ctrl-b w lists them
 systems/nav2d/launch/launch.sh down
 ```
@@ -59,7 +57,7 @@ and `up` again.
 ## The tests
 
 ```sh
-scripts/build.sh nav2d          # builds the libraries of the nodes under test, then ctest -R '^nav2d_'
+./test.sh nav2d                 # builds, then ctest -L nav2d
 ```
 
 `fixtures/mission.mcap` (3 MB) is one run of the mission recorded with `hypha record` (`launch/record.sh`: the

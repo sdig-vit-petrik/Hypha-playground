@@ -72,8 +72,7 @@ numbers are of the Mac, not of the target (aarch64 Linux): the detector there ha
 ## Run it
 
 ```
-for p in applanix_driver autoware_map_projection_loader autoware_crop_box_filter autoware_ground_filter autoware_euclidean_cluster autoware_shape_estimation autoware_detected_object_feature_remover autoware_multi_object_tracker autoware_probabilistic_occupancy_grid_map autoware_gyro_odometer autoware_gnss_poser autoware_ekf_localizer; do scripts/build.sh $p; done
-cmake -S systems/autoware -B build/autoware -DCMAKE_PREFIX_PATH=.sdk && cmake --build build/autoware
+./build.sh autoware             # the ports of systems/autoware/ports, then the system
 ISUZU_INPUT=<...>/isuzu-localization.mcap systems/autoware/launch/launch.sh up --attach   # the demo: the 18 s of the route, 179 clouds; the bag loops (ISUZU_LOOP= plays it once)
 systems/autoware/launch/launch.sh up --attach          # the slice of fixtures/, the tests' fixture: 5 clouds, then 6 s of GNSS and IMU
 systems/autoware/launch/launch.sh down
@@ -101,7 +100,7 @@ after an update: the box drawing is a user script of the layout).
 ## Test it
 
 ```
-scripts/build.sh autoware        # ctest -L autoware
+./test.sh autoware              # builds, then ctest -L autoware
 ```
 
 `fixtures/isuzu_slice.mcap` (4.7 MB) is 0.5 s of the concatenated cloud (5 clouds) and 6 s of the GSOF records (INS solution and RMS), the IMU

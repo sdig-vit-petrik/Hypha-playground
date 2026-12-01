@@ -36,7 +36,8 @@ build against an installed SDK only, pinned to the Hypha commit in [`HYPHA_COMMI
 ## Systems
 
 A system is nodes of the ports run together, with a recorded run that replays into each node as a regression
-test. `scripts/build.sh <system>` builds and tests it.
+test. `./build.sh <system>` builds it and the ports its launch runs (`systems/<system>/ports`); `./test.sh <system>`
+also runs its tests.
 
 | System | What |
 |---|---|
@@ -94,8 +95,7 @@ no Gazebo or MoveIt.
 
 ```sh
 scripts/fetch-vendor.sh                    # the UR5e model of mujoco_menagerie
-scripts/build.sh robot_state_publisher     # its TF
-scripts/build.sh ur5e_demo                 # builds MuJoCo and Ruckig from source the first time
+./build.sh robot_state_publisher ur5e_demo # its TF; ur5e_demo builds MuJoCo and Ruckig from source the first time
 ports/ur5e_demo/launch/launch.sh up        # needs tmux; `down` stops it
 ```
 
@@ -121,11 +121,15 @@ scripts/test-all.sh twist_mux              # one port
 The first run builds the SDK into the Docker volume `hypha-playground-sdk`; later runs reuse it.
 `scripts/fetch-vendor.sh` fetches the vendor SDKs that `hesai_lidar` and `livox_hap` build from.
 
-To build natively instead, install the SDK into `.sdk/` and build one port:
+To build natively instead, install the SDK into `.sdk/` and use the scripts at the root. Each builds into
+`build/<name>`, every port and system when none is named, and keeps going past a failure:
 
 ```sh
 scripts/install-hypha.sh ../Hypha          # the checkout must be at HYPHA_COMMIT
-scripts/build.sh twist_mux                 # configure, build and ctest in build/twist_mux
+./build.sh                                 # everything; run it again after a HYPHA_COMMIT bump
+./build.sh autoware                        # a system: the ports its launch runs, then the system
+./test.sh twist_mux                        # builds, then ctest in build/twist_mux
+./test.sh autoware                         # builds, then the system's tests (ctest -L autoware)
 ```
 
 ## Compare with ROS 1
