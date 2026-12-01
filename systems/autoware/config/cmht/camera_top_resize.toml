@@ -1,0 +1,24 @@
+# The half-size images of the front camera of the CMHT drive (640 x 360), for the viewers. A copy of ../camera_top_resize.toml on the CMHT topic.
+# The resizing of the rectified images of the top camera to half their size (360 x 232), with the camera info scaled with it: the images
+# for the viewers (Foxglove), at a quarter of the bytes. The detector takes the rectified image at its size.
+include = ["../../../../ports/image_proc/config/image_proc_resize.toml"]
+
+scale_height = 0.5
+scale_width = 0.5
+
+[node]
+name = "image_proc_resize_top"
+
+[ports.inputs.image]
+topic = "/sensing/camera/top/image_rect"
+silence_ms = 1000
+
+[ports.inputs.camera_info]
+topic = "/sensing/camera/front/camera_info"
+silence_ms = 0
+
+[ports.outputs.image_out]
+topic = "/sensing/camera/top/image_resized"
+
+[ports.outputs.camera_info_out]
+topic = "/sensing/camera/top/camera_info_resized"

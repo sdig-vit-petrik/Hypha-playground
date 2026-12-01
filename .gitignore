@@ -1,6 +1,8 @@
 # Installed Hypha SDK (scripts/install-hypha.sh) and upstream clones used while porting.
 /.sdk/
 /.upstream/
+# Recordings too large for git (systems/autoware: the CMHT drive), fetched and converted locally.
+/data/
 build/
 .DS_Store
 /.batch1/

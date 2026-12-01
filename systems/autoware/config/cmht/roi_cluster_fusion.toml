@@ -1,0 +1,78 @@
+# The camera-lidar fusion of the clusters with the ROIs of YOLOX on the one camera of the CMHT drive (its front camera, in the place of the Isuzu
+# bags' top camera): the parameters of the port's file (upstream's) for one camera, which cannot be included, since it declares the ports of
+# three. Three differ:
+# - The camera sees about 80 deg ahead, so the clusters that no ROI labels go on as UNKNOWN (`remove_unknown = false`; upstream drops them,
+#   which with one camera would leave only what is ahead).
+# - The window of the camera's stamp is 60 ms (the camera and the lidar of the dataset are not triggered together: 9.9 and 10 Hz).
+# - The IoU a vehicle's ROI needs with its cluster is 0.35 (upstream 0.65). The HDL-32E puts 32 rings on a car and the ground filter takes
+#   its lowest points, so the box of a near car's cluster in the image is lower than YOLOX's box of the car: on the road of the drive the
+#   IoU of a car with its own cluster was 0.2 to 0.6 (most below 0.5), and at 0.65 no cluster took a vehicle's label. A far car (50 m and
+#   more) has too few points for a cluster, and a parked car is often one cluster with what stands behind it: those stay UNKNOWN.
+fusion_distance = 100.0
+strict_iou_fusion_distance = 100.0
+strict_iou_match_mode = "iou"
+rough_iou_match_mode = "iou_x"
+use_cluster_semantic_type = false
+only_allow_inside_cluster = true
+roi_scale_factor = 1.1
+remove_unknown = false
+# The cameras, in the order of the arrays below: the suffix of their ports (`rois_<name>`, `camera_info_<name>`). Upstream's
+# arrays have six values (its topics are numbered); here there is one for each camera.
+camera_names = ["top"]
+# the stamp of a camera's ROIs minus the clusters' (upstream: how much later a camera is triggered than the lidar)
+rois_timestamp_offsets = [0.0]
+point_project_to_unrectified_image = [false]
+approximate_camera_projection = [true]
+approximation_grid_cell_width = 1.0
+approximation_grid_cell_height = 1.0
+# How long a group of clusters waits for the ROIs of its cameras, from its arrival (upstream: 0.05, for ROIs that a GPU makes).
+msg3d_timeout_sec = 0.3
+# The depth of the queues, 1 to 3, and the largest output (the fused clusters), in bytes: the bound of the output's shared memory
+# (added to the upstream parameters).
+max_queue_size = 3
+output_max_bytes = 8000000
+# The topic of the dynamic transforms: "" is /tf_static only (the frames of the sensors are static).
+tf_topic = ""
+
+[iou_threshold]
+UNKNOWN = 0.1
+CAR = 0.35
+TRUCK = 0.35
+BUS = 0.35
+TRAILER = 0.35
+MOTORCYCLE = 0.65
+BICYCLE = 0.65
+PEDESTRIAN = 0.2
+ANIMAL = 0.1
+HAZARD = 0.1
+
+[pedestrian_size_validation]
+enable = true
+min_width = 0.3
+max_width = 1.0
+
+[matching_strategy]
+# upstream: type = "advanced" with msg3d_noise_window and these: the window of a camera's stamp around the clusters' plus its offset
+rois_timestamp_noise_window = [0.06]
+
+[node]
+name = "roi_cluster_fusion"
+
+[log]
+level = "info"
+console = true
+
+[ports.inputs.clusters]
+topic = "/perception/object_recognition/detection/clustering/objects_with_feature"
+silence_ms = 1000
+
+[ports.inputs.rois_top]
+topic = "/perception/object_recognition/detection/rois_top"
+silence_ms = 1000
+
+[ports.inputs.camera_info_top]
+topic = "/sensing/camera/front/camera_info"
+silence_ms = 0
+
+[ports.outputs.output]
+topic = "/perception/object_recognition/detection/clustering/camera_lidar_fusion/clusters"

@@ -1,0 +1,168 @@
+# The Autoware stack of the ports on a drive of the CMHT dataset (downtown Hamilton, fixtures/make_cmht_bag.py): the perception chain (crop box,
+# ground filter, voxel grid based clustering, the camera-lidar fusion with YOLOX on the front camera, shape estimation, feature remover, multi
+# object tracker, occupancy grid map) on the lidar, and the EKF on the pose of the lidar odometry that the bag records in the place of a scan
+# matcher, started by the initializer; the player of the bag and the Foxglove bridge. The units are those of launch/autoware.toml, with the
+# configs of config/cmht/ where the drive differs: one camera (in the place of the Isuzu top camera, so the layout's top panels show it), and
+# no GNSS/INS driver (the GNSS of the dataset gives a position every 4 s and is in the bag for the map only). Start it with launch/launch.sh:
+#
+#   CMHT_INPUT=<...>/cmht.mcap systems/autoware/launch/launch.sh up --attach
+#   systems/autoware/launch/launch.sh down
+#
+# Every node follows the player's /clock (HYPHA_USE_SIM_TIME=1) and takes part in its lockstep, as in launch/autoware.toml.
+
+[[units]]
+name = "crop_box_filter"
+exec = "/bin/sh"
+restart = "on-failure"
+args = ["-c", 'cd "$AUTOWARE_DIR" && exec autoware_crop_box_filter config/crop_box_filter.toml']
+[units.env]
+HYPHA_USE_SIM_TIME = "1"
+HYPHA_ENABLE_LOCKSTEP = "1"
+
+[[units]]
+name = "ground_filter"
+exec = "/bin/sh"
+restart = "on-failure"
+args = ["-c", 'cd "$AUTOWARE_DIR" && exec autoware_ground_filter config/ground_filter.toml']
+[units.env]
+HYPHA_USE_SIM_TIME = "1"
+HYPHA_ENABLE_LOCKSTEP = "1"
+
+[[units]]
+name = "euclidean_cluster"
+exec = "/bin/sh"
+restart = "on-failure"
+args = ["-c", 'cd "$AUTOWARE_DIR" && exec autoware_voxel_grid_based_euclidean_cluster config/voxel_grid_based_euclidean_cluster.toml']
+[units.env]
+HYPHA_USE_SIM_TIME = "1"
+HYPHA_ENABLE_LOCKSTEP = "1"
+
+[[units]]
+name = "decompressor_top"
+exec = "/bin/sh"
+restart = "on-failure"
+args = ["-c", 'cd "$AUTOWARE_DIR" && exec autoware_image_transport_decompressor config/cmht/camera_top_decompressor.toml']
+[units.env]
+HYPHA_USE_SIM_TIME = "1"
+HYPHA_ENABLE_LOCKSTEP = "1"
+
+[[units]]
+name = "rectify_top"
+exec = "/bin/sh"
+restart = "on-failure"
+args = ["-c", 'cd "$AUTOWARE_DIR" && exec image_proc_rectify config/cmht/camera_top_rectify.toml']
+[units.env]
+HYPHA_USE_SIM_TIME = "1"
+HYPHA_ENABLE_LOCKSTEP = "1"
+
+[[units]]
+name = "resize_top"
+exec = "/bin/sh"
+restart = "on-failure"
+args = ["-c", 'cd "$AUTOWARE_DIR" && exec image_proc_resize config/cmht/camera_top_resize.toml']
+[units.env]
+HYPHA_USE_SIM_TIME = "1"
+HYPHA_ENABLE_LOCKSTEP = "1"
+
+[[units]]
+name = "yolox_top"
+exec = "/bin/sh"
+restart = "on-failure"
+args = ["-c", 'cd "$AUTOWARE_DIR" && exec autoware_yolox config/camera_top_yolox.toml']
+[units.env]
+HYPHA_USE_SIM_TIME = "1"
+HYPHA_ENABLE_LOCKSTEP = "1"
+
+[[units]]
+name = "roi_cluster_fusion"
+exec = "/bin/sh"
+restart = "on-failure"
+args = ["-c", 'cd "$AUTOWARE_DIR" && exec autoware_roi_cluster_fusion config/cmht/roi_cluster_fusion.toml']
+[units.env]
+HYPHA_USE_SIM_TIME = "1"
+HYPHA_ENABLE_LOCKSTEP = "1"
+
+[[units]]
+name = "shape_estimation"
+exec = "/bin/sh"
+restart = "on-failure"
+args = ["-c", 'cd "$AUTOWARE_DIR" && exec autoware_shape_estimation config/shape_estimation.toml']
+[units.env]
+HYPHA_USE_SIM_TIME = "1"
+HYPHA_ENABLE_LOCKSTEP = "1"
+
+[[units]]
+name = "detected_object_feature_remover"
+exec = "/bin/sh"
+restart = "on-failure"
+args = ["-c", 'cd "$AUTOWARE_DIR" && exec autoware_detected_object_feature_remover config/detected_object_feature_remover.toml']
+[units.env]
+HYPHA_USE_SIM_TIME = "1"
+HYPHA_ENABLE_LOCKSTEP = "1"
+
+[[units]]
+name = "multi_object_tracker"
+exec = "/bin/sh"
+restart = "on-failure"
+args = ["-c", 'cd "$AUTOWARE_DIR" && exec autoware_multi_object_tracker config/multi_object_tracker.toml']
+[units.env]
+HYPHA_USE_SIM_TIME = "1"
+HYPHA_ENABLE_LOCKSTEP = "1"
+
+[[units]]
+name = "occupancy_grid_map"
+exec = "/bin/sh"
+restart = "on-failure"
+args = ["-c", 'cd "$AUTOWARE_DIR" && exec autoware_probabilistic_occupancy_grid_map config/occupancy_grid_map.toml']
+[units.env]
+HYPHA_USE_SIM_TIME = "1"
+HYPHA_ENABLE_LOCKSTEP = "1"
+
+[[units]]
+name = "isuzu_initializer"
+exec = "/bin/sh"
+restart = "on-failure"
+args = ["-c", 'cd "$AUTOWARE_DIR" && exec autoware_isuzu_initializer config/cmht/isuzu_initializer.toml']
+[units.env]
+HYPHA_USE_SIM_TIME = "1"
+HYPHA_ENABLE_LOCKSTEP = "1"
+
+[[units]]
+name = "ekf_localizer"
+exec = "/bin/sh"
+restart = "on-failure"
+# The EKF starts deactivated, as upstream's does: the initializer activates it through its service once it has sent the initial pose, as
+# upstream's pose initializer does, also after a loop of the bag, where both nodes are built again in their processes.
+args = ["-c", 'cd "$AUTOWARE_DIR" && exec autoware_ekf_localizer config/cmht/ekf_localizer.toml']
+[units.env]
+HYPHA_USE_SIM_TIME = "1"
+HYPHA_ENABLE_LOCKSTEP = "${AUTOWARE_EKF_LOCKSTEP:-1}"
+# The EKF takes part in the lockstep like every node (a 50 Hz rate cycle behind nodes that step at 100 Hz, Hypha #405).
+# AUTOWARE_EKF_LOCKSTEP=0 takes it out: it then follows /clock alone, and its delay compensation (extend_state_step: 1 s) takes the
+# measurements that come after its step.
+
+# Foxglove Studio or ASUlyzer: connect to ws://localhost:8768 and import launch/foxglove_layout.json (four tabs: drive, perception,
+# localization, system); the bag starts ISUZU_DELAY seconds after the
+# launch (4 by default: set it to 30 to have time to connect) (the bridge of arm6dof is on 8767, nav2d's on 8766, the UR5e demo's on 8765:
+# change it to run two systems). The bridge sees the bus domain of this system (HYPHA_DOMAIN, set by launch.sh), and runs on
+# host time at a lower priority, as nav2d's does.
+
+[[units]]
+name = "foxglove_bridge"
+exec = "/bin/sh"
+args = ["-c", 'if command -v taskpolicy >/dev/null 2>&1; then exec taskpolicy -c utility hypha foxglove --port 8768; else exec nice -n 5 hypha foxglove --port 8768; fi']
+restart = "on-failure"
+
+# The player sends /clock, on host time. When the bag ends the player exits and the stack stops where it was; with ISUZU_LOOP (launch.sh
+# sets it) it starts again: nothing rewinds in place, so every node on /clock builds its node again in its process at the loop.
+
+# The player sends /clock, on host time; with CMHT_LOOP (launch.sh sets it) it starts again at the end of the bag. CMHT_START (a UTC time,
+# e.g. 2024-03-24T22:46:15Z) starts it there.
+[[units]]
+name = "player"
+exec = "/bin/sh"
+restart = "no"
+args = ["-c", 'sleep "${CMHT_DELAY:-4}"; exec hypha play --input "${CMHT_INPUT}" --clock --chunk "${CMHT_CHUNK:-20}" --rate "${CMHT_RATE:-1}" ${CMHT_LOOP:+--loop} ${CMHT_START:+--start-utc "$CMHT_START"} --topics /tf_static /sensing/lidar/concatenated/pointcloud /sensing/camera/front/image_raw/compressed /sensing/camera/front/camera_info /sensing/gnss/fix /localization/pose_estimator/pose_with_covariance /localization/twist_estimator/twist_with_covariance']
+after = ["decompressor_top", "rectify_top", "resize_top", "yolox_top", "roi_cluster_fusion", "crop_box_filter", "ground_filter", "euclidean_cluster", "shape_estimation", "detected_object_feature_remover", "multi_object_tracker", "occupancy_grid_map", "isuzu_initializer", "ekf_localizer"]
+[units.env]
+HYPHA_ENABLE_LOCKSTEP = "1"

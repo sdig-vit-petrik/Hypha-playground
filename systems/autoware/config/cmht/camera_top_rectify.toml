@@ -1,0 +1,21 @@
+# The rectification of the front camera of the CMHT drive with the camera info of fixtures/make_cmht_bag.py (no distortion: the image goes
+# through as the camera of the dataset sends it). A copy of ../camera_top_rectify.toml on the CMHT topic.
+# The rectification of the images of the top camera with the calibration that the bag sends beside them.
+include = ["../../../../ports/image_proc/config/image_proc_rectify.toml"]
+
+# a frame of the CMHT camera is 1280 x 720 bgr8, 2.76 MB (the port's bound, 2 MB, is for the Isuzu cameras)
+image_max_bytes = 3000000
+
+[node]
+name = "image_proc_rectify_top"
+
+[ports.inputs.image]
+topic = "/sensing/camera/top/image_raw"
+silence_ms = 1000
+
+[ports.inputs.camera_info]
+topic = "/sensing/camera/front/camera_info"
+silence_ms = 0
+
+[ports.outputs.image_rect]
+topic = "/sensing/camera/top/image_rect"
