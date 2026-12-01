@@ -38,7 +38,6 @@
 #include "hesai_ros_driver/UdpFrame.h"
 #include "hesai_ros_driver/UdpPacket.h"
 
-#include "hesai_lidar/handover.h"
 #include "hesai_lidar/qos.h"
 #include "hesai_lidar/read_driver_param.h"
 #include "hesai_lidar/to_ros_msg.h"
@@ -61,7 +60,7 @@ namespace {
 using namespace hesai::lidar;
 
 // What the SDK's threads hand to the worker: a message for one of the publishers.
-using Handover = hesai_lidar::Handover<
+using Handover = hypha::Handover<
     sensor_msgs::PointCloud2, sensor_msgs::Imu, hesai_ros_driver::LossPacket, hesai_ros_driver::Ptp,
     std_msgs::UInt8MultiArray, hesai_ros_driver::UdpFrame, hesai_ros_driver::UdpPacket>;
 
@@ -79,15 +78,16 @@ class HesaiDriverNode final : public hypha::ApplicationNode
               hypha::config().optional<int>("pcap_end_wait_s", 3, hypha::constraints::range(1, 3600))
           ))
         , handover_(
-              hypha::config().required<uint32_t>("handover_depth", hypha::constraints::range(1, 1024))
+              hypha::config().required<uint32_t>("handover_depth", hypha::constraints::range(1, 1024)),
+              this->stopToken()
           )
     {
     }
 
-    // Stops the worker, then (the last member) the SDK's threads.
+    // The stop of the run (requested before this destructor) ends the worker's wait for a message;
+    // then the SDK's threads stop (the last member).
     ~HesaiDriverNode() override
     {
-        this->handover_.stop();
         // A Start() still waiting for the first packet returns when the init is stopped. The
         // SDK's init thread takes the stop back when it only begins after it (it sets
         // init_running again), so the stop is repeated until Start() has returned.
@@ -185,48 +185,37 @@ class HesaiDriverNode final : public hypha::ApplicationNode
     // Used to publish the imu packet through 'imu'
     void onImu(const LidarImuData& msg)
     {
-        this->handOver(hesai_lidar::ToRosMsg(msg, this->frame_id_));
+        this->handover_.push(hesai_lidar::ToRosMsg(msg, this->frame_id_));
     }
 
     // Used to publish the original packets of a frame through 'packets'
     void onPacketFrame(const UdpFrame_t& msg, double timestamp)
     {
-        this->handOver(hesai_lidar::ToRosMsg(msg, timestamp, this->frame_id_));
+        this->handover_.push(hesai_lidar::ToRosMsg(msg, timestamp, this->frame_id_));
     }
 
     // Publish raw data packets, sending them one by one through 'every_packet'
     void onPacket(const UdpPacket& msg, double timestamp)
     {
-        this->handOver(hesai_lidar::ToRosMsg(msg, timestamp));
+        this->handover_.push(hesai_lidar::ToRosMsg(msg, timestamp));
     }
 
     // Used to publish the Packet loss condition through 'packet_loss'
     void onPacketLoss(const uint32_t& total_packet_count, const uint32_t& total_packet_loss_count)
     {
-        this->handOver(hesai_lidar::ToRosMsg(total_packet_count, total_packet_loss_count));
+        this->handover_.push(hesai_lidar::ToRosMsg(total_packet_count, total_packet_loss_count));
     }
 
     // Used to publish the Correction file through 'correction'
     void onCorrection(const u8Array_t& msg)
     {
-        this->handOver(hesai_lidar::ToRosMsg(msg));
+        this->handover_.push(hesai_lidar::ToRosMsg(msg));
     }
 
     // Used to publish the PTP lock offset and status through 'ptp'
     void onPtp(const uint8_t& ptp_lock_offset, const u8Array_t& ptp_status)
     {
-        this->handOver(hesai_lidar::ToRosMsg(ptp_lock_offset, ptp_status));
-    }
-
-    // The SDK's thread. Never waits: a full queue drops the oldest message of its kind.
-    void handOver(Handover::Item message)
-    {
-        const bool displaced = this->handover_.push(std::move(message));
-        if (displaced) {
-            HYPHA_LOG_WARN_THROTTLE(
-                1.0, "hand-over full: dropped the oldest message ({} so far)", this->handover_.dropped()
-            );
-        }
+        this->handover_.push(hesai_lidar::ToRosMsg(ptp_lock_offset, ptp_status));
     }
 
     // The worker: the only user of the publishers once it runs. Start() waits for the first

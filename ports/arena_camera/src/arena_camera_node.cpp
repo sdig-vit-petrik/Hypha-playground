@@ -37,7 +37,6 @@
 #include "arena_camera/camera_info.h"
 #include "arena_camera/qos.h"
 #include "arena_camera/service_policy.h"
-#include "arena_camera/stop_sleep.h"
 
 HYPHA_LOG_MODULE_INIT("arena_camera")
 
@@ -376,8 +375,8 @@ bool ArenaCameraNode::waitForCamera(ArenaDevice& device, std::stop_token stop)
                 HYPHA_LOG_WARN("No camera present. Keep waiting ...");
                 end = std::chrono::steady_clock::now() + 15s;
             }
-            if (!device_found) {
-                sleepFor(stop, 2s);
+            if (!device_found && !hypha::sleepFor(stop, 2s)) {
+                break;
             }
         }
     } else {
@@ -394,8 +393,7 @@ bool ArenaCameraNode::spin(ArenaDevice& device, std::stop_token stop)
         this->ready_ = false;
         this->refuseCommands("the camera has been removed");
         device.close();
-        sleepFor(stop, 500ms);  // sleep for half a second
-        if (!this->init(device, stop)) {
+        if (!hypha::sleepFor(stop, 500ms) || !this->init(device, stop)) {  // half a second, unless the node stops
             return false;
         }
         this->ready_ = true;

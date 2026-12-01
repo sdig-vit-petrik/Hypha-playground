@@ -48,7 +48,6 @@
 #include <stdexcept>
 
 #include "arena_camera/encoding_conversions.h"
-#include "arena_camera/stop_sleep.h"
 
 HYPHA_LOG_MODULE_INIT("arena_camera")
 
@@ -491,7 +490,7 @@ bool ArenaDevice::retry(std::chrono::seconds timeout, const std::function<bool()
     const auto deadline = std::chrono::steady_clock::now() + timeout;
     while (!attempt()) {
         const bool timedOut = std::chrono::steady_clock::now() > deadline;
-        if (timedOut || !sleepFor(stop_, std::chrono::milliseconds(100))) {
+        if (timedOut || !hypha::sleepFor(stop_, std::chrono::milliseconds(100))) {
             return false;
         }
     }

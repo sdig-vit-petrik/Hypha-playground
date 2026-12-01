@@ -28,7 +28,7 @@ Ported (derived files keep the upstream licence header, and the expressions, ord
 | `src/arena_camera_node.cpp`: `init`, `initAndRegister`, `spin`, `setupInitialCameraInfo`, the seven `set*Callback` functions, `setSleepingCallback`, `isSleeping`, and `CameraInfoManager::setCameraInfoService` of `camera_info_manager` (ros-perception/image_common); `src/main.cpp` (67) | `src/arena_camera_node.cpp`, `inc/arena_camera/arena_camera_node.h` (`ArenaCameraNode`, one `hypha::ApplicationNode`, `run` is the loop of `main`), `src/camera_info.cpp`, `src/main.cpp` |
 | `src/arena_camera_parameter.cpp` (493), `include/arena_camera/arena_camera_parameter.h` (335) | `src/camera_parameter.cpp`, `inc/arena_camera/camera_parameter.h` |
 
-New, with no upstream counterpart: `inc/arena_camera/qos.h`, `inc/arena_camera/stop_sleep.h`, `inc/arena_camera/service_policy.h`, the reader of `camera_info_url` and the writer of the camera info file in `src/camera_info.cpp`, `cmake/ArenaSdk.cmake`, `CMakeLists.txt`, `config/arena_camera.toml`, `launch/arena_camera_units.toml`, and everything in `test/`.
+New, with no upstream counterpart: `inc/arena_camera/qos.h`, `inc/arena_camera/service_policy.h`, the reader of `camera_info_url` and the writer of the camera info file in `src/camera_info.cpp`, `cmake/ArenaSdk.cmake`, `CMakeLists.txt`, `config/arena_camera.toml`, `launch/arena_camera_units.toml`, and everything in `test/`. The worker's sleeps end at the node's stop (`hypha::sleepFor`).
 
 Not taken, with the reason:
 
