@@ -95,8 +95,12 @@ do not publish `/tf`, and on the route bag the clouds go on as long as the poses
 for 6 s, their `/tf` input loses samples (a warning: the input is advisory, the run goes on).
 
 At each loop of the bag every node on `/clock` builds its node again in its own process (nothing rewinds in place, Hypha #414 and #443),
-and the initializer activates the EKF again once it has sent the initial pose. Foxglove: `ws://localhost:8768`, layout `launch/foxglove_layout.json` (import it again
-after an update: the box drawing is a user script of the layout).
+and the initializer activates the EKF again once it has sent the initial pose. Foxglove or ASUlyzer: `ws://localhost:8768`, layout `launch/foxglove_layout.json`
+(import it again after an update: its drawings are user scripts of the layout). Its four tabs: **Drive**, the chase view (the lidar by height, the car and
+its EKF trail, the tracks, the grid map, the camera frustums), the three cameras with YOLOX's boxes, the speed, the GNSS on a map and one light for the
+stack; **Perception**, each stage of the chain as a 3D layer, the rectified cameras with their boxes and the points and objects each stage passes on;
+**Localization**, the GNSS on the map, the EKF and GNSS tracks from above, and the EKF against the GNSS, the gyro odometer and the IMU; **System**, a light
+for each node (from its `~/state`: a node not heard for 3 s is down), their states and step times, health over time, stage times and the diagnostics.
 
 ## Test it
 
@@ -117,7 +121,7 @@ and `/tf_static` of `isuzu-localization.mcap` (all-sensors bag 4 of the Isuzu da
 ## The grid map in Foxglove
 
 `/perception/occupancy_grid_map/map` is a `nav_msgs/OccupancyGrid` in `map`, centred on the vehicle at the cells of its resolution, and the 3D panel of
-the layout draws it under the points (free: teal, occupied: red, at 35 % opacity). The node sends what upstream does: the cost of a cell as a
+the layout draws it under the points (free: cyan, occupied: magenta, at 22 % opacity). The node sends what upstream does: the cost of a cell as a
 probability from 1 to 99, so a cell that nothing has seen is 50, in the middle of the scale, and the filter that merges the frames lets a cell that is not
 seen fade towards it (upstream's `v_ratio`, 0.1). The grid map of upstream's pointcloud based node runs on a GPU: this one runs the same kernels on the CPU
 (`ports/autoware_probabilistic_occupancy_grid_map/UPSTREAM.md`).
