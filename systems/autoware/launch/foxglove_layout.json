@@ -5,7 +5,7 @@
         "perspective": true,
         "distance": 38,
         "phi": 62,
-        "thetaOffset": 180,
+        "thetaOffset": 90,
         "targetOffset": [
           10,
           0,
@@ -189,6 +189,7 @@
           "order": 1
         }
       },
+      "lichtblickPanelTitle": "DRIVE \u00b7 lidar by height \u00b7 tracks \u00b7 occupancy",
       "foxglovePanelTitle": "DRIVE \u00b7 lidar by height \u00b7 tracks \u00b7 occupancy"
     },
     "Image!drive-left": {
@@ -204,6 +205,7 @@
       "scene": {
         "backgroundColor": "#0a0e14"
       },
+      "lichtblickPanelTitle": "CAM LEFT",
       "foxglovePanelTitle": "CAM LEFT"
     },
     "Image!drive-top": {
@@ -219,6 +221,7 @@
       "scene": {
         "backgroundColor": "#0a0e14"
       },
+      "lichtblickPanelTitle": "CAM TOP",
       "foxglovePanelTitle": "CAM TOP"
     },
     "Image!drive-right": {
@@ -234,6 +237,7 @@
       "scene": {
         "backgroundColor": "#0a0e14"
       },
+      "lichtblickPanelTitle": "CAM RIGHT",
       "foxglovePanelTitle": "CAM RIGHT"
     },
     "Gauge!drive-speed": {
@@ -246,6 +250,7 @@
         "#ff2e88"
       ],
       "reverse": false,
+      "lichtblickPanelTitle": "SPEED m/s",
       "foxglovePanelTitle": "SPEED m/s"
     },
     "map!drive": {
@@ -258,6 +263,7 @@
       },
       "zoomLevel": 17,
       "pointRadius": 4,
+      "lichtblickPanelTitle": "GNSS",
       "foxglovePanelTitle": "GNSS"
     },
     "Indicator!drive-stack": {
@@ -279,6 +285,7 @@
           "label": "WAITING FOR INPUTS"
         }
       ],
+      "lichtblickPanelTitle": "STACK",
       "foxglovePanelTitle": "STACK"
     },
     "3D!perception": {
@@ -286,7 +293,7 @@
         "perspective": true,
         "distance": 32,
         "phi": 50,
-        "thetaOffset": 200,
+        "thetaOffset": 110,
         "targetOffset": [
           10,
           0,
@@ -480,6 +487,7 @@
           "order": 1
         }
       },
+      "lichtblickPanelTitle": "PERCEPTION \u00b7 every stage a layer",
       "foxglovePanelTitle": "PERCEPTION \u00b7 every stage a layer"
     },
     "Image!perception-left": {
@@ -495,6 +503,7 @@
       "scene": {
         "backgroundColor": "#0a0e14"
       },
+      "lichtblickPanelTitle": "YOLOX LEFT",
       "foxglovePanelTitle": "YOLOX LEFT"
     },
     "Image!perception-top": {
@@ -510,6 +519,7 @@
       "scene": {
         "backgroundColor": "#0a0e14"
       },
+      "lichtblickPanelTitle": "YOLOX TOP",
       "foxglovePanelTitle": "YOLOX TOP"
     },
     "Image!perception-right": {
@@ -525,6 +535,7 @@
       "scene": {
         "backgroundColor": "#0a0e14"
       },
+      "lichtblickPanelTitle": "YOLOX RIGHT",
       "foxglovePanelTitle": "YOLOX RIGHT"
     },
     "Plot!perception-points": {
@@ -557,6 +568,7 @@
       "showYAxisLabels": true,
       "xAxisVal": "timestamp",
       "followingViewWidth": 20,
+      "lichtblickPanelTitle": "POINTS PER STAGE",
       "foxglovePanelTitle": "POINTS PER STAGE"
     },
     "Plot!perception-objects": {
@@ -617,6 +629,7 @@
       "showYAxisLabels": true,
       "xAxisVal": "timestamp",
       "followingViewWidth": 20,
+      "lichtblickPanelTitle": "OBJECTS PER STAGE",
       "foxglovePanelTitle": "OBJECTS PER STAGE"
     },
     "3D!localization": {
@@ -771,6 +784,7 @@
           "order": 1
         }
       },
+      "lichtblickPanelTitle": "TRACK \u00b7 EKF amber \u00b7 GNSS violet",
       "foxglovePanelTitle": "TRACK \u00b7 EKF amber \u00b7 GNSS violet"
     },
     "map!localization": {
@@ -783,6 +797,7 @@
       },
       "zoomLevel": 18,
       "pointRadius": 4,
+      "lichtblickPanelTitle": "GNSS ON THE MAP",
       "foxglovePanelTitle": "GNSS ON THE MAP"
     },
     "Indicator!gnss-fixed": {
@@ -798,6 +813,7 @@
           "label": "GNSS FIXED"
         }
       ],
+      "lichtblickPanelTitle": "GNSS",
       "foxglovePanelTitle": "GNSS"
     },
     "Plot!loc-speed": {
@@ -830,6 +846,7 @@
       "showYAxisLabels": true,
       "xAxisVal": "timestamp",
       "followingViewWidth": 20,
+      "lichtblickPanelTitle": "SPEED m/s",
       "foxglovePanelTitle": "SPEED m/s"
     },
     "Plot!loc-yaw-rate": {
@@ -855,6 +872,7 @@
       "showYAxisLabels": true,
       "xAxisVal": "timestamp",
       "followingViewWidth": 20,
+      "lichtblickPanelTitle": "YAW RATE rad/s",
       "foxglovePanelTitle": "YAW RATE rad/s"
     },
     "Plot!loc-yaw-bias": {
@@ -873,6 +891,7 @@
       "showYAxisLabels": true,
       "xAxisVal": "timestamp",
       "followingViewWidth": 60,
+      "lichtblickPanelTitle": "EKF YAW BIAS rad",
       "foxglovePanelTitle": "EKF YAW BIAS rad"
     },
     "Plot!loc-ekf-time": {
@@ -891,6 +910,7 @@
       "showYAxisLabels": true,
       "xAxisVal": "timestamp",
       "followingViewWidth": 20,
+      "lichtblickPanelTitle": "EKF STEP ms",
       "foxglovePanelTitle": "EKF STEP ms"
     },
     "Indicator!node-crop_box_filter": {
@@ -912,6 +932,7 @@
           "label": "crop_box_filter: waiting"
         }
       ],
+      "lichtblickPanelTitle": "crop box filter",
       "foxglovePanelTitle": "crop box filter"
     },
     "Indicator!node-detected_object_feature_remover": {
@@ -933,6 +954,7 @@
           "label": "detected_object_feature_remover: waiting"
         }
       ],
+      "lichtblickPanelTitle": "detected object feature remover",
       "foxglovePanelTitle": "detected object feature remover"
     },
     "Indicator!node-ekf_localizer": {
@@ -954,6 +976,7 @@
           "label": "ekf_localizer: waiting"
         }
       ],
+      "lichtblickPanelTitle": "ekf localizer",
       "foxglovePanelTitle": "ekf localizer"
     },
     "Indicator!node-gnss_poser": {
@@ -975,6 +998,7 @@
           "label": "gnss_poser: waiting"
         }
       ],
+      "lichtblickPanelTitle": "gnss poser",
       "foxglovePanelTitle": "gnss poser"
     },
     "Indicator!node-ground_filter": {
@@ -996,6 +1020,7 @@
           "label": "ground_filter: waiting"
         }
       ],
+      "lichtblickPanelTitle": "ground filter",
       "foxglovePanelTitle": "ground filter"
     },
     "Indicator!node-gyro_odometer": {
@@ -1017,6 +1042,7 @@
           "label": "gyro_odometer: waiting"
         }
       ],
+      "lichtblickPanelTitle": "gyro odometer",
       "foxglovePanelTitle": "gyro odometer"
     },
     "Indicator!node-image_proc_rectify_left": {
@@ -1038,6 +1064,7 @@
           "label": "image_proc_rectify_left: waiting"
         }
       ],
+      "lichtblickPanelTitle": "image proc rectify left",
       "foxglovePanelTitle": "image proc rectify left"
     },
     "Indicator!node-image_proc_rectify_right": {
@@ -1059,6 +1086,7 @@
           "label": "image_proc_rectify_right: waiting"
         }
       ],
+      "lichtblickPanelTitle": "image proc rectify right",
       "foxglovePanelTitle": "image proc rectify right"
     },
     "Indicator!node-image_proc_rectify_top": {
@@ -1080,6 +1108,7 @@
           "label": "image_proc_rectify_top: waiting"
         }
       ],
+      "lichtblickPanelTitle": "image proc rectify top",
       "foxglovePanelTitle": "image proc rectify top"
     },
     "Indicator!node-image_proc_resize_left": {
@@ -1101,6 +1130,7 @@
           "label": "image_proc_resize_left: waiting"
         }
       ],
+      "lichtblickPanelTitle": "image proc resize left",
       "foxglovePanelTitle": "image proc resize left"
     },
     "Indicator!node-image_proc_resize_right": {
@@ -1122,6 +1152,7 @@
           "label": "image_proc_resize_right: waiting"
         }
       ],
+      "lichtblickPanelTitle": "image proc resize right",
       "foxglovePanelTitle": "image proc resize right"
     },
     "Indicator!node-image_proc_resize_top": {
@@ -1143,6 +1174,7 @@
           "label": "image_proc_resize_top: waiting"
         }
       ],
+      "lichtblickPanelTitle": "image proc resize top",
       "foxglovePanelTitle": "image proc resize top"
     },
     "Indicator!node-image_transport_decompressor_left": {
@@ -1164,6 +1196,7 @@
           "label": "image_transport_decompressor_left: waiting"
         }
       ],
+      "lichtblickPanelTitle": "image transport decompressor left",
       "foxglovePanelTitle": "image transport decompressor left"
     },
     "Indicator!node-image_transport_decompressor_right": {
@@ -1185,6 +1218,7 @@
           "label": "image_transport_decompressor_right: waiting"
         }
       ],
+      "lichtblickPanelTitle": "image transport decompressor right",
       "foxglovePanelTitle": "image transport decompressor right"
     },
     "Indicator!node-image_transport_decompressor_top": {
@@ -1206,6 +1240,7 @@
           "label": "image_transport_decompressor_top: waiting"
         }
       ],
+      "lichtblickPanelTitle": "image transport decompressor top",
       "foxglovePanelTitle": "image transport decompressor top"
     },
     "Indicator!node-isuzu_initializer": {
@@ -1227,6 +1262,7 @@
           "label": "isuzu_initializer: waiting"
         }
       ],
+      "lichtblickPanelTitle": "isuzu initializer",
       "foxglovePanelTitle": "isuzu initializer"
     },
     "Indicator!node-lvx_client": {
@@ -1248,6 +1284,7 @@
           "label": "lvx_client: waiting"
         }
       ],
+      "lichtblickPanelTitle": "lvx client",
       "foxglovePanelTitle": "lvx client"
     },
     "Indicator!node-map_projection_loader": {
@@ -1269,6 +1306,7 @@
           "label": "map_projection_loader: waiting"
         }
       ],
+      "lichtblickPanelTitle": "map projection loader",
       "foxglovePanelTitle": "map projection loader"
     },
     "Indicator!node-multi_object_tracker": {
@@ -1290,6 +1328,7 @@
           "label": "multi_object_tracker: waiting"
         }
       ],
+      "lichtblickPanelTitle": "multi object tracker",
       "foxglovePanelTitle": "multi object tracker"
     },
     "Indicator!node-pointcloud_based_occupancy_grid_map": {
@@ -1311,6 +1350,7 @@
           "label": "pointcloud_based_occupancy_grid_map: waiting"
         }
       ],
+      "lichtblickPanelTitle": "pointcloud based occupancy grid map",
       "foxglovePanelTitle": "pointcloud based occupancy grid map"
     },
     "Indicator!node-roi_cluster_fusion": {
@@ -1332,6 +1372,7 @@
           "label": "roi_cluster_fusion: waiting"
         }
       ],
+      "lichtblickPanelTitle": "roi cluster fusion",
       "foxglovePanelTitle": "roi cluster fusion"
     },
     "Indicator!node-shape_estimation": {
@@ -1353,6 +1394,7 @@
           "label": "shape_estimation: waiting"
         }
       ],
+      "lichtblickPanelTitle": "shape estimation",
       "foxglovePanelTitle": "shape estimation"
     },
     "Indicator!node-voxel_grid_based_euclidean_cluster": {
@@ -1374,6 +1416,7 @@
           "label": "voxel_grid_based_euclidean_cluster: waiting"
         }
       ],
+      "lichtblickPanelTitle": "voxel grid based euclidean cluster",
       "foxglovePanelTitle": "voxel grid based euclidean cluster"
     },
     "Indicator!node-yolox_left": {
@@ -1395,6 +1438,7 @@
           "label": "yolox_left: waiting"
         }
       ],
+      "lichtblickPanelTitle": "yolox left",
       "foxglovePanelTitle": "yolox left"
     },
     "Indicator!node-yolox_right": {
@@ -1416,6 +1460,7 @@
           "label": "yolox_right: waiting"
         }
       ],
+      "lichtblickPanelTitle": "yolox right",
       "foxglovePanelTitle": "yolox right"
     },
     "Indicator!node-yolox_top": {
@@ -1437,10 +1482,12 @@
           "label": "yolox_top: waiting"
         }
       ],
+      "lichtblickPanelTitle": "yolox top",
       "foxglovePanelTitle": "yolox top"
     },
     "Table!nodes": {
       "topicPath": "/studio_script/node_board.nodes",
+      "lichtblickPanelTitle": "NODES \u00b7 state and step times",
       "foxglovePanelTitle": "NODES \u00b7 state and step times"
     },
     "StateTransitions!groups": {
@@ -1467,6 +1514,7 @@
         }
       ],
       "isSynced": true,
+      "lichtblickPanelTitle": "HEALTH OVER TIME \u00b7 0 usable 1 waiting 2 down",
       "foxglovePanelTitle": "HEALTH OVER TIME \u00b7 0 usable 1 waiting 2 down"
     },
     "Plot!system-times": {
@@ -1520,7 +1568,14 @@
       "showYAxisLabels": true,
       "xAxisVal": "timestamp",
       "followingViewWidth": 60,
+      "lichtblickPanelTitle": "STAGE TIME ms",
       "foxglovePanelTitle": "STAGE TIME ms"
+    },
+    "RawMessages!replay-clock": {
+      "topicPath": "/clock.clock",
+      "diffEnabled": false,
+      "lichtblickPanelTitle": "REPLAY CLOCK \u00b7 the player's /clock",
+      "foxglovePanelTitle": "REPLAY CLOCK \u00b7 the player's /clock"
     },
     "DiagnosticSummary!system": {
       "minLevel": 0,
@@ -1528,6 +1583,7 @@
       "topicToRender": "/diagnostics",
       "sortByLevel": true,
       "hardwareIdFilter": "",
+      "lichtblickPanelTitle": "DIAGNOSTICS",
       "foxglovePanelTitle": "DIAGNOSTICS"
     },
     "Tab!main": {
@@ -1570,30 +1626,30 @@
         {
           "title": "Perception",
           "layout": {
-            "first": "3D!perception",
-            "second": {
-              "first": {
-                "first": "Image!perception-left",
-                "second": {
-                  "first": "Image!perception-top",
-                  "second": "Image!perception-right",
-                  "direction": "column",
-                  "splitPercentage": 50.0
-                },
-                "direction": "column",
-                "splitPercentage": 33.33
-              },
+            "first": {
+              "first": "3D!perception",
               "second": {
                 "first": "Plot!perception-points",
                 "second": "Plot!perception-objects",
                 "direction": "column",
                 "splitPercentage": 50.0
               },
-              "direction": "column",
+              "direction": "row",
               "splitPercentage": 62.0
             },
-            "direction": "row",
-            "splitPercentage": 62.0
+            "second": {
+              "first": "Image!perception-left",
+              "second": {
+                "first": "Image!perception-top",
+                "second": "Image!perception-right",
+                "direction": "row",
+                "splitPercentage": 50.0
+              },
+              "direction": "row",
+              "splitPercentage": 33.33
+            },
+            "direction": "column",
+            "splitPercentage": 56.0
           }
         },
         {
@@ -1768,7 +1824,12 @@
               },
               "second": {
                 "first": "Plot!system-times",
-                "second": "DiagnosticSummary!system",
+                "second": {
+                  "first": "RawMessages!replay-clock",
+                  "second": "DiagnosticSummary!system",
+                  "direction": "column",
+                  "splitPercentage": 22.0
+                },
                 "direction": "row",
                 "splitPercentage": 62.0
               },
@@ -1790,11 +1851,11 @@
     },
     "ekf-trail": {
       "name": "ekf_trail",
-      "sourceCode": "// The EKF's path: the positions of the car in map, a point every 0.2 m, the last 3000 of them. When the stamp goes back\n// (the bag loops) the trail starts again, so no line is drawn across the map.\nimport { LineType, SceneUpdate } from \"@foxglove/schemas\";\n\nexport const inputs = [\"/localization/pose_twist_fusion_filter/kinematic_state\"];\nexport const output = \"/studio_script/ekf_trail\";\n\ntype Vec3 = { x: number; y: number; z: number };\ntype Odometry = { header: { stamp: { sec: number; nsec: number } }; pose: { pose: { position: Vec3 } } };\n\nconst MAX_POINTS = 3000;\nconst STEP = 0.2; // [m] the least distance between two points\nconst AMBER = { r: 1.0, g: 0.69, b: 0.0, a: 0.9 };\n\nconst points: Vec3[] = [];\nlet newest = -Infinity;\n\nexport default function script(event: { message: Odometry }): SceneUpdate | undefined {\n  const message = event.message;\n  const time = message.header.stamp.sec + message.header.stamp.nsec * 1e-9;\n  const { x, y, z } = message.pose.pose.position;\n  if (time < newest) {\n    points.length = 0;\n  }\n  newest = time;\n  const last = points[points.length - 1];\n  if (last && Math.hypot(x - last.x, y - last.y) < STEP) {\n    return undefined;\n  }\n  points.push({ x, y, z });\n  if (points.length > MAX_POINTS) {\n    points.splice(0, points.length - MAX_POINTS);\n  }\n  return {\n    deletions: [],\n    entities: [\n      {\n        timestamp: message.header.stamp,\n        frame_id: \"map\",\n        id: \"trail\",\n        lifetime: { sec: 0, nsec: 0 },\n        frame_locked: false,\n        metadata: [],\n        arrows: [],\n        cubes: [],\n        spheres: [],\n        cylinders: [],\n        lines: [\n          {\n            type: LineType.LINE_STRIP,\n            pose: { position: { x: 0, y: 0, z: 0 }, orientation: { x: 0, y: 0, z: 0, w: 1 } },\n            thickness: 3, scale_invariant: true, points: [...points], color: AMBER, colors: [], indices: [],\n          },\n        ],\n        triangles: [],\n        texts: [],\n        models: [],\n      },\n    ],\n  };\n}\n"
+      "sourceCode": "// The EKF's path: the positions of the car in map, a point every 0.2 m, the last 3000 of them. When the stamp goes back\n// (the bag loops) the trail starts again, so no line is drawn across the map. A message that adds no point answers with an\n// empty update, which leaves the strip as it is (returning nothing would raise the viewer's \"did not produce a message\" alert).\nimport { LineType, SceneUpdate } from \"@foxglove/schemas\";\n\nexport const inputs = [\"/localization/pose_twist_fusion_filter/kinematic_state\"];\nexport const output = \"/studio_script/ekf_trail\";\n\ntype Vec3 = { x: number; y: number; z: number };\ntype Odometry = { header: { stamp: { sec: number; nsec: number } }; pose: { pose: { position: Vec3 } } };\n\nconst MAX_POINTS = 3000;\nconst STEP = 0.2; // [m] the least distance between two points\nconst AMBER = { r: 1.0, g: 0.69, b: 0.0, a: 0.9 };\n\nconst points: Vec3[] = [];\nlet newest = -Infinity;\n\nexport default function script(event: { message: Odometry }): SceneUpdate {\n  const message = event.message;\n  const time = message.header.stamp.sec + message.header.stamp.nsec * 1e-9;\n  const { x, y, z } = message.pose.pose.position;\n  if (time < newest) {\n    points.length = 0;\n  }\n  newest = time;\n  const last = points[points.length - 1];\n  if (last && Math.hypot(x - last.x, y - last.y) < STEP) {\n    return { deletions: [], entities: [] };\n  }\n  points.push({ x, y, z });\n  if (points.length > MAX_POINTS) {\n    points.splice(0, points.length - MAX_POINTS);\n  }\n  return {\n    deletions: [],\n    entities: [\n      {\n        timestamp: message.header.stamp,\n        frame_id: \"map\",\n        id: \"trail\",\n        lifetime: { sec: 0, nsec: 0 },\n        frame_locked: false,\n        metadata: [],\n        arrows: [],\n        cubes: [],\n        spheres: [],\n        cylinders: [],\n        lines: [\n          {\n            type: LineType.LINE_STRIP,\n            pose: { position: { x: 0, y: 0, z: 0 }, orientation: { x: 0, y: 0, z: 0, w: 1 } },\n            thickness: 3, scale_invariant: true, points: [...points], color: AMBER, colors: [], indices: [],\n          },\n        ],\n        triangles: [],\n        texts: [],\n        models: [],\n      },\n    ],\n  };\n}\n"
     },
     "gnss-trail": {
       "name": "gnss_trail",
-      "sourceCode": "// The GNSS poser's path: the antenna's positions in map, a point every 0.2 m, the last 3000 of them. When the stamp goes back\n// (the bag loops) the trail starts again, so no line is drawn across the map.\nimport { LineType, SceneUpdate } from \"@foxglove/schemas\";\n\nexport const inputs = [\"/sensing/gnss/pose_with_covariance\"];\nexport const output = \"/studio_script/gnss_trail\";\n\ntype Vec3 = { x: number; y: number; z: number };\ntype Odometry = { header: { stamp: { sec: number; nsec: number } }; pose: { pose: { position: Vec3 } } };\n\nconst MAX_POINTS = 3000;\nconst STEP = 0.2; // [m] the least distance between two points\nconst AMBER = { r: 0.62, g: 0.48, b: 1.0, a: 0.9 }; // violet\n\nconst points: Vec3[] = [];\nlet newest = -Infinity;\n\nexport default function script(event: { message: Odometry }): SceneUpdate | undefined {\n  const message = event.message;\n  const time = message.header.stamp.sec + message.header.stamp.nsec * 1e-9;\n  const { x, y, z } = message.pose.pose.position;\n  if (time < newest) {\n    points.length = 0;\n  }\n  newest = time;\n  const last = points[points.length - 1];\n  if (last && Math.hypot(x - last.x, y - last.y) < STEP) {\n    return undefined;\n  }\n  points.push({ x, y, z });\n  if (points.length > MAX_POINTS) {\n    points.splice(0, points.length - MAX_POINTS);\n  }\n  return {\n    deletions: [],\n    entities: [\n      {\n        timestamp: message.header.stamp,\n        frame_id: \"map\",\n        id: \"trail\",\n        lifetime: { sec: 0, nsec: 0 },\n        frame_locked: false,\n        metadata: [],\n        arrows: [],\n        cubes: [],\n        spheres: [],\n        cylinders: [],\n        lines: [\n          {\n            type: LineType.LINE_STRIP,\n            pose: { position: { x: 0, y: 0, z: 0 }, orientation: { x: 0, y: 0, z: 0, w: 1 } },\n            thickness: 3, scale_invariant: true, points: [...points], color: AMBER, colors: [], indices: [],\n          },\n        ],\n        triangles: [],\n        texts: [],\n        models: [],\n      },\n    ],\n  };\n}\n"
+      "sourceCode": "// The GNSS poser's path: the antenna's positions in map, a point every 0.2 m, the last 3000 of them. When the stamp goes back\n// (the bag loops) the trail starts again, so no line is drawn across the map. A message that adds no point answers with an\n// empty update, which leaves the strip as it is (returning nothing would raise the viewer's \"did not produce a message\" alert).\nimport { LineType, SceneUpdate } from \"@foxglove/schemas\";\n\nexport const inputs = [\"/sensing/gnss/pose_with_covariance\"];\nexport const output = \"/studio_script/gnss_trail\";\n\ntype Vec3 = { x: number; y: number; z: number };\ntype Odometry = { header: { stamp: { sec: number; nsec: number } }; pose: { pose: { position: Vec3 } } };\n\nconst MAX_POINTS = 3000;\nconst STEP = 0.2; // [m] the least distance between two points\nconst AMBER = { r: 0.62, g: 0.48, b: 1.0, a: 0.9 }; // violet\n\nconst points: Vec3[] = [];\nlet newest = -Infinity;\n\nexport default function script(event: { message: Odometry }): SceneUpdate {\n  const message = event.message;\n  const time = message.header.stamp.sec + message.header.stamp.nsec * 1e-9;\n  const { x, y, z } = message.pose.pose.position;\n  if (time < newest) {\n    points.length = 0;\n  }\n  newest = time;\n  const last = points[points.length - 1];\n  if (last && Math.hypot(x - last.x, y - last.y) < STEP) {\n    return { deletions: [], entities: [] };\n  }\n  points.push({ x, y, z });\n  if (points.length > MAX_POINTS) {\n    points.splice(0, points.length - MAX_POINTS);\n  }\n  return {\n    deletions: [],\n    entities: [\n      {\n        timestamp: message.header.stamp,\n        frame_id: \"map\",\n        id: \"trail\",\n        lifetime: { sec: 0, nsec: 0 },\n        frame_locked: false,\n        metadata: [],\n        arrows: [],\n        cubes: [],\n        spheres: [],\n        cylinders: [],\n        lines: [\n          {\n            type: LineType.LINE_STRIP,\n            pose: { position: { x: 0, y: 0, z: 0 }, orientation: { x: 0, y: 0, z: 0, w: 1 } },\n            thickness: 3, scale_invariant: true, points: [...points], color: AMBER, colors: [], indices: [],\n          },\n        ],\n        triangles: [],\n        texts: [],\n        models: [],\n      },\n    ],\n  };\n}\n"
     },
     "node-board": {
       "name": "node_board",
@@ -1802,27 +1863,27 @@
     },
     "boxes-left-image_rect": {
       "name": "boxes_left_image_rect",
-      "sourceCode": "// YOLOX's detections of the left camera drawn on its image: each ROI as a magenta box with its label and probability. The ROIs\n// are in the pixels of image_rect; SCALE turns them into those of the image shown (0.5 for image_resized). A frame without\n// detections clears the boxes.\nimport { ImageAnnotations, PointsAnnotationType } from \"@foxglove/schemas\";\n\nexport const inputs = [\"/perception/object_recognition/detection/rois_left\"];\nexport const output = \"/studio_script/boxes/left/image_rect\";\n\nconst SCALE = 1;\n\ntype Time = { sec: number; nsec: number };\ntype Rois = {\n  header: { stamp: Time };\n  feature_objects: {\n    object: { classification: { label: number; probability: number }[] };\n    feature: { roi: { x_offset: number; y_offset: number; width: number; height: number } };\n  }[];\n};\n\nconst LABELS = [\"unknown\", \"car\", \"truck\", \"bus\", \"trailer\", \"motorcycle\", \"bicycle\", \"pedestrian\"];\nconst MAGENTA = { r: 1.0, g: 0.18, b: 0.53, a: 1 };\n\nexport function boxes(message: Rois, scale: number): ImageAnnotations {\n  const timestamp = message.header.stamp;\n  const points: ImageAnnotations[\"points\"] = [];\n  const texts: ImageAnnotations[\"texts\"] = [];\n  for (const { object, feature } of message.feature_objects) {\n    const { x_offset, y_offset, width, height } = feature.roi;\n    const x0 = x_offset * scale;\n    const y0 = y_offset * scale;\n    const x1 = (x_offset + width) * scale;\n    const y1 = (y_offset + height) * scale;\n    points.push({\n      timestamp,\n      type: PointsAnnotationType.LINE_LOOP,\n      points: [{ x: x0, y: y0 }, { x: x1, y: y0 }, { x: x1, y: y1 }, { x: x0, y: y1 }],\n      outline_color: MAGENTA,\n      outline_colors: [],\n      fill_color: { ...MAGENTA, a: 0.12 },\n      thickness: 2,\n    });\n    const best = object.classification[0];\n    const name = LABELS[best?.label ?? 0] ?? \"unknown\";\n    texts.push({\n      timestamp,\n      position: { x: x0, y: Math.max(0, y0 - 14 * scale - 4) },\n      text: `${name} ${Math.round((best?.probability ?? 0) * 100)}%`,\n      font_size: 12,\n      text_color: { r: 1, g: 1, b: 1, a: 1 },\n      background_color: { ...MAGENTA, a: 0.75 },\n    });\n  }\n  return { circles: [], points, texts };\n}\n\nexport default function script(event: { message: Rois }): ImageAnnotations {\n  return boxes(event.message, SCALE);\n}\n"
+      "sourceCode": "// YOLOX's detections of the left camera drawn on its image: each ROI as a magenta box with its label and probability. The ROIs\n// are in the pixels of image_rect; SCALE turns them into those of the image shown (0.5 for image_resized). A frame without\n// detections clears the boxes. Labels and lines are sized in the pixels of the image, so they keep their size on screen at either scale.\nimport { ImageAnnotations, PointsAnnotationType } from \"@foxglove/schemas\";\n\nexport const inputs = [\"/perception/object_recognition/detection/rois_left\"];\nexport const output = \"/studio_script/boxes/left/image_rect\";\n\nconst SCALE = 1;\n\ntype Time = { sec: number; nsec: number };\ntype Rois = {\n  header: { stamp: Time };\n  feature_objects: {\n    object: { classification: { label: number; probability: number }[] };\n    feature: { roi: { x_offset: number; y_offset: number; width: number; height: number } };\n  }[];\n};\n\nconst LABELS = [\"unknown\", \"car\", \"truck\", \"bus\", \"trailer\", \"motorcycle\", \"bicycle\", \"pedestrian\"];\nconst MAGENTA = { r: 1.0, g: 0.18, b: 0.53, a: 1 };\n\nexport function boxes(message: Rois, scale: number): ImageAnnotations {\n  const timestamp = message.header.stamp;\n  const points: ImageAnnotations[\"points\"] = [];\n  const texts: ImageAnnotations[\"texts\"] = [];\n  for (const { object, feature } of message.feature_objects) {\n    const { x_offset, y_offset, width, height } = feature.roi;\n    const x0 = x_offset * scale;\n    const y0 = y_offset * scale;\n    const x1 = (x_offset + width) * scale;\n    const y1 = (y_offset + height) * scale;\n    points.push({\n      timestamp,\n      type: PointsAnnotationType.LINE_LOOP,\n      points: [{ x: x0, y: y0 }, { x: x1, y: y0 }, { x: x1, y: y1 }, { x: x0, y: y1 }],\n      outline_color: MAGENTA,\n      outline_colors: [],\n      fill_color: { ...MAGENTA, a: 0.12 },\n      thickness: 4 * scale,\n    });\n    const best = object.classification[0];\n    const name = LABELS[best?.label ?? 0] ?? \"unknown\";\n    texts.push({\n      timestamp,\n      position: { x: x0, y: Math.max(0, y0 - 30 * scale) },\n      text: `${name} ${Math.round((best?.probability ?? 0) * 100)}%`,\n      font_size: 24 * scale,\n      text_color: { r: 1, g: 1, b: 1, a: 1 },\n      background_color: { ...MAGENTA, a: 0.75 },\n    });\n  }\n  return { circles: [], points, texts };\n}\n\nexport default function script(event: { message: Rois }): ImageAnnotations {\n  return boxes(event.message, SCALE);\n}\n"
     },
     "boxes-left-image_resized": {
       "name": "boxes_left_image_resized",
-      "sourceCode": "// YOLOX's detections of the left camera drawn on its image: each ROI as a magenta box with its label and probability. The ROIs\n// are in the pixels of image_rect; SCALE turns them into those of the image shown (0.5 for image_resized). A frame without\n// detections clears the boxes.\nimport { ImageAnnotations, PointsAnnotationType } from \"@foxglove/schemas\";\n\nexport const inputs = [\"/perception/object_recognition/detection/rois_left\"];\nexport const output = \"/studio_script/boxes/left/image_resized\";\n\nconst SCALE = 0.5;\n\ntype Time = { sec: number; nsec: number };\ntype Rois = {\n  header: { stamp: Time };\n  feature_objects: {\n    object: { classification: { label: number; probability: number }[] };\n    feature: { roi: { x_offset: number; y_offset: number; width: number; height: number } };\n  }[];\n};\n\nconst LABELS = [\"unknown\", \"car\", \"truck\", \"bus\", \"trailer\", \"motorcycle\", \"bicycle\", \"pedestrian\"];\nconst MAGENTA = { r: 1.0, g: 0.18, b: 0.53, a: 1 };\n\nexport function boxes(message: Rois, scale: number): ImageAnnotations {\n  const timestamp = message.header.stamp;\n  const points: ImageAnnotations[\"points\"] = [];\n  const texts: ImageAnnotations[\"texts\"] = [];\n  for (const { object, feature } of message.feature_objects) {\n    const { x_offset, y_offset, width, height } = feature.roi;\n    const x0 = x_offset * scale;\n    const y0 = y_offset * scale;\n    const x1 = (x_offset + width) * scale;\n    const y1 = (y_offset + height) * scale;\n    points.push({\n      timestamp,\n      type: PointsAnnotationType.LINE_LOOP,\n      points: [{ x: x0, y: y0 }, { x: x1, y: y0 }, { x: x1, y: y1 }, { x: x0, y: y1 }],\n      outline_color: MAGENTA,\n      outline_colors: [],\n      fill_color: { ...MAGENTA, a: 0.12 },\n      thickness: 2,\n    });\n    const best = object.classification[0];\n    const name = LABELS[best?.label ?? 0] ?? \"unknown\";\n    texts.push({\n      timestamp,\n      position: { x: x0, y: Math.max(0, y0 - 14 * scale - 4) },\n      text: `${name} ${Math.round((best?.probability ?? 0) * 100)}%`,\n      font_size: 12,\n      text_color: { r: 1, g: 1, b: 1, a: 1 },\n      background_color: { ...MAGENTA, a: 0.75 },\n    });\n  }\n  return { circles: [], points, texts };\n}\n\nexport default function script(event: { message: Rois }): ImageAnnotations {\n  return boxes(event.message, SCALE);\n}\n"
+      "sourceCode": "// YOLOX's detections of the left camera drawn on its image: each ROI as a magenta box with its label and probability. The ROIs\n// are in the pixels of image_rect; SCALE turns them into those of the image shown (0.5 for image_resized). A frame without\n// detections clears the boxes. Labels and lines are sized in the pixels of the image, so they keep their size on screen at either scale.\nimport { ImageAnnotations, PointsAnnotationType } from \"@foxglove/schemas\";\n\nexport const inputs = [\"/perception/object_recognition/detection/rois_left\"];\nexport const output = \"/studio_script/boxes/left/image_resized\";\n\nconst SCALE = 0.5;\n\ntype Time = { sec: number; nsec: number };\ntype Rois = {\n  header: { stamp: Time };\n  feature_objects: {\n    object: { classification: { label: number; probability: number }[] };\n    feature: { roi: { x_offset: number; y_offset: number; width: number; height: number } };\n  }[];\n};\n\nconst LABELS = [\"unknown\", \"car\", \"truck\", \"bus\", \"trailer\", \"motorcycle\", \"bicycle\", \"pedestrian\"];\nconst MAGENTA = { r: 1.0, g: 0.18, b: 0.53, a: 1 };\n\nexport function boxes(message: Rois, scale: number): ImageAnnotations {\n  const timestamp = message.header.stamp;\n  const points: ImageAnnotations[\"points\"] = [];\n  const texts: ImageAnnotations[\"texts\"] = [];\n  for (const { object, feature } of message.feature_objects) {\n    const { x_offset, y_offset, width, height } = feature.roi;\n    const x0 = x_offset * scale;\n    const y0 = y_offset * scale;\n    const x1 = (x_offset + width) * scale;\n    const y1 = (y_offset + height) * scale;\n    points.push({\n      timestamp,\n      type: PointsAnnotationType.LINE_LOOP,\n      points: [{ x: x0, y: y0 }, { x: x1, y: y0 }, { x: x1, y: y1 }, { x: x0, y: y1 }],\n      outline_color: MAGENTA,\n      outline_colors: [],\n      fill_color: { ...MAGENTA, a: 0.12 },\n      thickness: 4 * scale,\n    });\n    const best = object.classification[0];\n    const name = LABELS[best?.label ?? 0] ?? \"unknown\";\n    texts.push({\n      timestamp,\n      position: { x: x0, y: Math.max(0, y0 - 30 * scale) },\n      text: `${name} ${Math.round((best?.probability ?? 0) * 100)}%`,\n      font_size: 24 * scale,\n      text_color: { r: 1, g: 1, b: 1, a: 1 },\n      background_color: { ...MAGENTA, a: 0.75 },\n    });\n  }\n  return { circles: [], points, texts };\n}\n\nexport default function script(event: { message: Rois }): ImageAnnotations {\n  return boxes(event.message, SCALE);\n}\n"
     },
     "boxes-top-image_rect": {
       "name": "boxes_top_image_rect",
-      "sourceCode": "// YOLOX's detections of the top camera drawn on its image: each ROI as a magenta box with its label and probability. The ROIs\n// are in the pixels of image_rect; SCALE turns them into those of the image shown (0.5 for image_resized). A frame without\n// detections clears the boxes.\nimport { ImageAnnotations, PointsAnnotationType } from \"@foxglove/schemas\";\n\nexport const inputs = [\"/perception/object_recognition/detection/rois_top\"];\nexport const output = \"/studio_script/boxes/top/image_rect\";\n\nconst SCALE = 1;\n\ntype Time = { sec: number; nsec: number };\ntype Rois = {\n  header: { stamp: Time };\n  feature_objects: {\n    object: { classification: { label: number; probability: number }[] };\n    feature: { roi: { x_offset: number; y_offset: number; width: number; height: number } };\n  }[];\n};\n\nconst LABELS = [\"unknown\", \"car\", \"truck\", \"bus\", \"trailer\", \"motorcycle\", \"bicycle\", \"pedestrian\"];\nconst MAGENTA = { r: 1.0, g: 0.18, b: 0.53, a: 1 };\n\nexport function boxes(message: Rois, scale: number): ImageAnnotations {\n  const timestamp = message.header.stamp;\n  const points: ImageAnnotations[\"points\"] = [];\n  const texts: ImageAnnotations[\"texts\"] = [];\n  for (const { object, feature } of message.feature_objects) {\n    const { x_offset, y_offset, width, height } = feature.roi;\n    const x0 = x_offset * scale;\n    const y0 = y_offset * scale;\n    const x1 = (x_offset + width) * scale;\n    const y1 = (y_offset + height) * scale;\n    points.push({\n      timestamp,\n      type: PointsAnnotationType.LINE_LOOP,\n      points: [{ x: x0, y: y0 }, { x: x1, y: y0 }, { x: x1, y: y1 }, { x: x0, y: y1 }],\n      outline_color: MAGENTA,\n      outline_colors: [],\n      fill_color: { ...MAGENTA, a: 0.12 },\n      thickness: 2,\n    });\n    const best = object.classification[0];\n    const name = LABELS[best?.label ?? 0] ?? \"unknown\";\n    texts.push({\n      timestamp,\n      position: { x: x0, y: Math.max(0, y0 - 14 * scale - 4) },\n      text: `${name} ${Math.round((best?.probability ?? 0) * 100)}%`,\n      font_size: 12,\n      text_color: { r: 1, g: 1, b: 1, a: 1 },\n      background_color: { ...MAGENTA, a: 0.75 },\n    });\n  }\n  return { circles: [], points, texts };\n}\n\nexport default function script(event: { message: Rois }): ImageAnnotations {\n  return boxes(event.message, SCALE);\n}\n"
+      "sourceCode": "// YOLOX's detections of the top camera drawn on its image: each ROI as a magenta box with its label and probability. The ROIs\n// are in the pixels of image_rect; SCALE turns them into those of the image shown (0.5 for image_resized). A frame without\n// detections clears the boxes. Labels and lines are sized in the pixels of the image, so they keep their size on screen at either scale.\nimport { ImageAnnotations, PointsAnnotationType } from \"@foxglove/schemas\";\n\nexport const inputs = [\"/perception/object_recognition/detection/rois_top\"];\nexport const output = \"/studio_script/boxes/top/image_rect\";\n\nconst SCALE = 1;\n\ntype Time = { sec: number; nsec: number };\ntype Rois = {\n  header: { stamp: Time };\n  feature_objects: {\n    object: { classification: { label: number; probability: number }[] };\n    feature: { roi: { x_offset: number; y_offset: number; width: number; height: number } };\n  }[];\n};\n\nconst LABELS = [\"unknown\", \"car\", \"truck\", \"bus\", \"trailer\", \"motorcycle\", \"bicycle\", \"pedestrian\"];\nconst MAGENTA = { r: 1.0, g: 0.18, b: 0.53, a: 1 };\n\nexport function boxes(message: Rois, scale: number): ImageAnnotations {\n  const timestamp = message.header.stamp;\n  const points: ImageAnnotations[\"points\"] = [];\n  const texts: ImageAnnotations[\"texts\"] = [];\n  for (const { object, feature } of message.feature_objects) {\n    const { x_offset, y_offset, width, height } = feature.roi;\n    const x0 = x_offset * scale;\n    const y0 = y_offset * scale;\n    const x1 = (x_offset + width) * scale;\n    const y1 = (y_offset + height) * scale;\n    points.push({\n      timestamp,\n      type: PointsAnnotationType.LINE_LOOP,\n      points: [{ x: x0, y: y0 }, { x: x1, y: y0 }, { x: x1, y: y1 }, { x: x0, y: y1 }],\n      outline_color: MAGENTA,\n      outline_colors: [],\n      fill_color: { ...MAGENTA, a: 0.12 },\n      thickness: 4 * scale,\n    });\n    const best = object.classification[0];\n    const name = LABELS[best?.label ?? 0] ?? \"unknown\";\n    texts.push({\n      timestamp,\n      position: { x: x0, y: Math.max(0, y0 - 30 * scale) },\n      text: `${name} ${Math.round((best?.probability ?? 0) * 100)}%`,\n      font_size: 24 * scale,\n      text_color: { r: 1, g: 1, b: 1, a: 1 },\n      background_color: { ...MAGENTA, a: 0.75 },\n    });\n  }\n  return { circles: [], points, texts };\n}\n\nexport default function script(event: { message: Rois }): ImageAnnotations {\n  return boxes(event.message, SCALE);\n}\n"
     },
     "boxes-top-image_resized": {
       "name": "boxes_top_image_resized",
-      "sourceCode": "// YOLOX's detections of the top camera drawn on its image: each ROI as a magenta box with its label and probability. The ROIs\n// are in the pixels of image_rect; SCALE turns them into those of the image shown (0.5 for image_resized). A frame without\n// detections clears the boxes.\nimport { ImageAnnotations, PointsAnnotationType } from \"@foxglove/schemas\";\n\nexport const inputs = [\"/perception/object_recognition/detection/rois_top\"];\nexport const output = \"/studio_script/boxes/top/image_resized\";\n\nconst SCALE = 0.5;\n\ntype Time = { sec: number; nsec: number };\ntype Rois = {\n  header: { stamp: Time };\n  feature_objects: {\n    object: { classification: { label: number; probability: number }[] };\n    feature: { roi: { x_offset: number; y_offset: number; width: number; height: number } };\n  }[];\n};\n\nconst LABELS = [\"unknown\", \"car\", \"truck\", \"bus\", \"trailer\", \"motorcycle\", \"bicycle\", \"pedestrian\"];\nconst MAGENTA = { r: 1.0, g: 0.18, b: 0.53, a: 1 };\n\nexport function boxes(message: Rois, scale: number): ImageAnnotations {\n  const timestamp = message.header.stamp;\n  const points: ImageAnnotations[\"points\"] = [];\n  const texts: ImageAnnotations[\"texts\"] = [];\n  for (const { object, feature } of message.feature_objects) {\n    const { x_offset, y_offset, width, height } = feature.roi;\n    const x0 = x_offset * scale;\n    const y0 = y_offset * scale;\n    const x1 = (x_offset + width) * scale;\n    const y1 = (y_offset + height) * scale;\n    points.push({\n      timestamp,\n      type: PointsAnnotationType.LINE_LOOP,\n      points: [{ x: x0, y: y0 }, { x: x1, y: y0 }, { x: x1, y: y1 }, { x: x0, y: y1 }],\n      outline_color: MAGENTA,\n      outline_colors: [],\n      fill_color: { ...MAGENTA, a: 0.12 },\n      thickness: 2,\n    });\n    const best = object.classification[0];\n    const name = LABELS[best?.label ?? 0] ?? \"unknown\";\n    texts.push({\n      timestamp,\n      position: { x: x0, y: Math.max(0, y0 - 14 * scale - 4) },\n      text: `${name} ${Math.round((best?.probability ?? 0) * 100)}%`,\n      font_size: 12,\n      text_color: { r: 1, g: 1, b: 1, a: 1 },\n      background_color: { ...MAGENTA, a: 0.75 },\n    });\n  }\n  return { circles: [], points, texts };\n}\n\nexport default function script(event: { message: Rois }): ImageAnnotations {\n  return boxes(event.message, SCALE);\n}\n"
+      "sourceCode": "// YOLOX's detections of the top camera drawn on its image: each ROI as a magenta box with its label and probability. The ROIs\n// are in the pixels of image_rect; SCALE turns them into those of the image shown (0.5 for image_resized). A frame without\n// detections clears the boxes. Labels and lines are sized in the pixels of the image, so they keep their size on screen at either scale.\nimport { ImageAnnotations, PointsAnnotationType } from \"@foxglove/schemas\";\n\nexport const inputs = [\"/perception/object_recognition/detection/rois_top\"];\nexport const output = \"/studio_script/boxes/top/image_resized\";\n\nconst SCALE = 0.5;\n\ntype Time = { sec: number; nsec: number };\ntype Rois = {\n  header: { stamp: Time };\n  feature_objects: {\n    object: { classification: { label: number; probability: number }[] };\n    feature: { roi: { x_offset: number; y_offset: number; width: number; height: number } };\n  }[];\n};\n\nconst LABELS = [\"unknown\", \"car\", \"truck\", \"bus\", \"trailer\", \"motorcycle\", \"bicycle\", \"pedestrian\"];\nconst MAGENTA = { r: 1.0, g: 0.18, b: 0.53, a: 1 };\n\nexport function boxes(message: Rois, scale: number): ImageAnnotations {\n  const timestamp = message.header.stamp;\n  const points: ImageAnnotations[\"points\"] = [];\n  const texts: ImageAnnotations[\"texts\"] = [];\n  for (const { object, feature } of message.feature_objects) {\n    const { x_offset, y_offset, width, height } = feature.roi;\n    const x0 = x_offset * scale;\n    const y0 = y_offset * scale;\n    const x1 = (x_offset + width) * scale;\n    const y1 = (y_offset + height) * scale;\n    points.push({\n      timestamp,\n      type: PointsAnnotationType.LINE_LOOP,\n      points: [{ x: x0, y: y0 }, { x: x1, y: y0 }, { x: x1, y: y1 }, { x: x0, y: y1 }],\n      outline_color: MAGENTA,\n      outline_colors: [],\n      fill_color: { ...MAGENTA, a: 0.12 },\n      thickness: 4 * scale,\n    });\n    const best = object.classification[0];\n    const name = LABELS[best?.label ?? 0] ?? \"unknown\";\n    texts.push({\n      timestamp,\n      position: { x: x0, y: Math.max(0, y0 - 30 * scale) },\n      text: `${name} ${Math.round((best?.probability ?? 0) * 100)}%`,\n      font_size: 24 * scale,\n      text_color: { r: 1, g: 1, b: 1, a: 1 },\n      background_color: { ...MAGENTA, a: 0.75 },\n    });\n  }\n  return { circles: [], points, texts };\n}\n\nexport default function script(event: { message: Rois }): ImageAnnotations {\n  return boxes(event.message, SCALE);\n}\n"
     },
     "boxes-right-image_rect": {
       "name": "boxes_right_image_rect",
-      "sourceCode": "// YOLOX's detections of the right camera drawn on its image: each ROI as a magenta box with its label and probability. The ROIs\n// are in the pixels of image_rect; SCALE turns them into those of the image shown (0.5 for image_resized). A frame without\n// detections clears the boxes.\nimport { ImageAnnotations, PointsAnnotationType } from \"@foxglove/schemas\";\n\nexport const inputs = [\"/perception/object_recognition/detection/rois_right\"];\nexport const output = \"/studio_script/boxes/right/image_rect\";\n\nconst SCALE = 1;\n\ntype Time = { sec: number; nsec: number };\ntype Rois = {\n  header: { stamp: Time };\n  feature_objects: {\n    object: { classification: { label: number; probability: number }[] };\n    feature: { roi: { x_offset: number; y_offset: number; width: number; height: number } };\n  }[];\n};\n\nconst LABELS = [\"unknown\", \"car\", \"truck\", \"bus\", \"trailer\", \"motorcycle\", \"bicycle\", \"pedestrian\"];\nconst MAGENTA = { r: 1.0, g: 0.18, b: 0.53, a: 1 };\n\nexport function boxes(message: Rois, scale: number): ImageAnnotations {\n  const timestamp = message.header.stamp;\n  const points: ImageAnnotations[\"points\"] = [];\n  const texts: ImageAnnotations[\"texts\"] = [];\n  for (const { object, feature } of message.feature_objects) {\n    const { x_offset, y_offset, width, height } = feature.roi;\n    const x0 = x_offset * scale;\n    const y0 = y_offset * scale;\n    const x1 = (x_offset + width) * scale;\n    const y1 = (y_offset + height) * scale;\n    points.push({\n      timestamp,\n      type: PointsAnnotationType.LINE_LOOP,\n      points: [{ x: x0, y: y0 }, { x: x1, y: y0 }, { x: x1, y: y1 }, { x: x0, y: y1 }],\n      outline_color: MAGENTA,\n      outline_colors: [],\n      fill_color: { ...MAGENTA, a: 0.12 },\n      thickness: 2,\n    });\n    const best = object.classification[0];\n    const name = LABELS[best?.label ?? 0] ?? \"unknown\";\n    texts.push({\n      timestamp,\n      position: { x: x0, y: Math.max(0, y0 - 14 * scale - 4) },\n      text: `${name} ${Math.round((best?.probability ?? 0) * 100)}%`,\n      font_size: 12,\n      text_color: { r: 1, g: 1, b: 1, a: 1 },\n      background_color: { ...MAGENTA, a: 0.75 },\n    });\n  }\n  return { circles: [], points, texts };\n}\n\nexport default function script(event: { message: Rois }): ImageAnnotations {\n  return boxes(event.message, SCALE);\n}\n"
+      "sourceCode": "// YOLOX's detections of the right camera drawn on its image: each ROI as a magenta box with its label and probability. The ROIs\n// are in the pixels of image_rect; SCALE turns them into those of the image shown (0.5 for image_resized). A frame without\n// detections clears the boxes. Labels and lines are sized in the pixels of the image, so they keep their size on screen at either scale.\nimport { ImageAnnotations, PointsAnnotationType } from \"@foxglove/schemas\";\n\nexport const inputs = [\"/perception/object_recognition/detection/rois_right\"];\nexport const output = \"/studio_script/boxes/right/image_rect\";\n\nconst SCALE = 1;\n\ntype Time = { sec: number; nsec: number };\ntype Rois = {\n  header: { stamp: Time };\n  feature_objects: {\n    object: { classification: { label: number; probability: number }[] };\n    feature: { roi: { x_offset: number; y_offset: number; width: number; height: number } };\n  }[];\n};\n\nconst LABELS = [\"unknown\", \"car\", \"truck\", \"bus\", \"trailer\", \"motorcycle\", \"bicycle\", \"pedestrian\"];\nconst MAGENTA = { r: 1.0, g: 0.18, b: 0.53, a: 1 };\n\nexport function boxes(message: Rois, scale: number): ImageAnnotations {\n  const timestamp = message.header.stamp;\n  const points: ImageAnnotations[\"points\"] = [];\n  const texts: ImageAnnotations[\"texts\"] = [];\n  for (const { object, feature } of message.feature_objects) {\n    const { x_offset, y_offset, width, height } = feature.roi;\n    const x0 = x_offset * scale;\n    const y0 = y_offset * scale;\n    const x1 = (x_offset + width) * scale;\n    const y1 = (y_offset + height) * scale;\n    points.push({\n      timestamp,\n      type: PointsAnnotationType.LINE_LOOP,\n      points: [{ x: x0, y: y0 }, { x: x1, y: y0 }, { x: x1, y: y1 }, { x: x0, y: y1 }],\n      outline_color: MAGENTA,\n      outline_colors: [],\n      fill_color: { ...MAGENTA, a: 0.12 },\n      thickness: 4 * scale,\n    });\n    const best = object.classification[0];\n    const name = LABELS[best?.label ?? 0] ?? \"unknown\";\n    texts.push({\n      timestamp,\n      position: { x: x0, y: Math.max(0, y0 - 30 * scale) },\n      text: `${name} ${Math.round((best?.probability ?? 0) * 100)}%`,\n      font_size: 24 * scale,\n      text_color: { r: 1, g: 1, b: 1, a: 1 },\n      background_color: { ...MAGENTA, a: 0.75 },\n    });\n  }\n  return { circles: [], points, texts };\n}\n\nexport default function script(event: { message: Rois }): ImageAnnotations {\n  return boxes(event.message, SCALE);\n}\n"
     },
     "boxes-right-image_resized": {
       "name": "boxes_right_image_resized",
-      "sourceCode": "// YOLOX's detections of the right camera drawn on its image: each ROI as a magenta box with its label and probability. The ROIs\n// are in the pixels of image_rect; SCALE turns them into those of the image shown (0.5 for image_resized). A frame without\n// detections clears the boxes.\nimport { ImageAnnotations, PointsAnnotationType } from \"@foxglove/schemas\";\n\nexport const inputs = [\"/perception/object_recognition/detection/rois_right\"];\nexport const output = \"/studio_script/boxes/right/image_resized\";\n\nconst SCALE = 0.5;\n\ntype Time = { sec: number; nsec: number };\ntype Rois = {\n  header: { stamp: Time };\n  feature_objects: {\n    object: { classification: { label: number; probability: number }[] };\n    feature: { roi: { x_offset: number; y_offset: number; width: number; height: number } };\n  }[];\n};\n\nconst LABELS = [\"unknown\", \"car\", \"truck\", \"bus\", \"trailer\", \"motorcycle\", \"bicycle\", \"pedestrian\"];\nconst MAGENTA = { r: 1.0, g: 0.18, b: 0.53, a: 1 };\n\nexport function boxes(message: Rois, scale: number): ImageAnnotations {\n  const timestamp = message.header.stamp;\n  const points: ImageAnnotations[\"points\"] = [];\n  const texts: ImageAnnotations[\"texts\"] = [];\n  for (const { object, feature } of message.feature_objects) {\n    const { x_offset, y_offset, width, height } = feature.roi;\n    const x0 = x_offset * scale;\n    const y0 = y_offset * scale;\n    const x1 = (x_offset + width) * scale;\n    const y1 = (y_offset + height) * scale;\n    points.push({\n      timestamp,\n      type: PointsAnnotationType.LINE_LOOP,\n      points: [{ x: x0, y: y0 }, { x: x1, y: y0 }, { x: x1, y: y1 }, { x: x0, y: y1 }],\n      outline_color: MAGENTA,\n      outline_colors: [],\n      fill_color: { ...MAGENTA, a: 0.12 },\n      thickness: 2,\n    });\n    const best = object.classification[0];\n    const name = LABELS[best?.label ?? 0] ?? \"unknown\";\n    texts.push({\n      timestamp,\n      position: { x: x0, y: Math.max(0, y0 - 14 * scale - 4) },\n      text: `${name} ${Math.round((best?.probability ?? 0) * 100)}%`,\n      font_size: 12,\n      text_color: { r: 1, g: 1, b: 1, a: 1 },\n      background_color: { ...MAGENTA, a: 0.75 },\n    });\n  }\n  return { circles: [], points, texts };\n}\n\nexport default function script(event: { message: Rois }): ImageAnnotations {\n  return boxes(event.message, SCALE);\n}\n"
+      "sourceCode": "// YOLOX's detections of the right camera drawn on its image: each ROI as a magenta box with its label and probability. The ROIs\n// are in the pixels of image_rect; SCALE turns them into those of the image shown (0.5 for image_resized). A frame without\n// detections clears the boxes. Labels and lines are sized in the pixels of the image, so they keep their size on screen at either scale.\nimport { ImageAnnotations, PointsAnnotationType } from \"@foxglove/schemas\";\n\nexport const inputs = [\"/perception/object_recognition/detection/rois_right\"];\nexport const output = \"/studio_script/boxes/right/image_resized\";\n\nconst SCALE = 0.5;\n\ntype Time = { sec: number; nsec: number };\ntype Rois = {\n  header: { stamp: Time };\n  feature_objects: {\n    object: { classification: { label: number; probability: number }[] };\n    feature: { roi: { x_offset: number; y_offset: number; width: number; height: number } };\n  }[];\n};\n\nconst LABELS = [\"unknown\", \"car\", \"truck\", \"bus\", \"trailer\", \"motorcycle\", \"bicycle\", \"pedestrian\"];\nconst MAGENTA = { r: 1.0, g: 0.18, b: 0.53, a: 1 };\n\nexport function boxes(message: Rois, scale: number): ImageAnnotations {\n  const timestamp = message.header.stamp;\n  const points: ImageAnnotations[\"points\"] = [];\n  const texts: ImageAnnotations[\"texts\"] = [];\n  for (const { object, feature } of message.feature_objects) {\n    const { x_offset, y_offset, width, height } = feature.roi;\n    const x0 = x_offset * scale;\n    const y0 = y_offset * scale;\n    const x1 = (x_offset + width) * scale;\n    const y1 = (y_offset + height) * scale;\n    points.push({\n      timestamp,\n      type: PointsAnnotationType.LINE_LOOP,\n      points: [{ x: x0, y: y0 }, { x: x1, y: y0 }, { x: x1, y: y1 }, { x: x0, y: y1 }],\n      outline_color: MAGENTA,\n      outline_colors: [],\n      fill_color: { ...MAGENTA, a: 0.12 },\n      thickness: 4 * scale,\n    });\n    const best = object.classification[0];\n    const name = LABELS[best?.label ?? 0] ?? \"unknown\";\n    texts.push({\n      timestamp,\n      position: { x: x0, y: Math.max(0, y0 - 30 * scale) },\n      text: `${name} ${Math.round((best?.probability ?? 0) * 100)}%`,\n      font_size: 24 * scale,\n      text_color: { r: 1, g: 1, b: 1, a: 1 },\n      background_color: { ...MAGENTA, a: 0.75 },\n    });\n  }\n  return { circles: [], points, texts };\n}\n\nexport default function script(event: { message: Rois }): ImageAnnotations {\n  return boxes(event.message, SCALE);\n}\n"
     },
     "shape-estimation-boxes": {
       "name": "shape_estimation_boxes",
