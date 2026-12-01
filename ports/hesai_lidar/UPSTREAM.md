@@ -30,7 +30,7 @@ Ported (derived files keep the upstream licence header and the upstream expressi
 
 The point cloud's `ToRosMsg` is split, marked `hypha port:`, into `CloudHead` (the fields, the log line and the stamp) and `WriteCloudPoints` (the points), so that `PublishRosMsg` writes the points once, into the slot of the publisher (`Publisher::loan`, Hypha #255); `ToRosMsg` is the two over a message, as before. `onPointCloud` publishes the cloud from the SDK's thread, which alone publishes clouds, instead of handing it to the worker; a refused loan publishes the message. The bytes on the bus are the same.
 
-New, with no upstream counterpart: `inc/hesai_lidar/handover.h`, `inc/hesai_lidar/qos.h`, `config/hesai_lidar.toml`, `launch/hesai_lidar_units.toml`, `CMakeLists.txt`, and everything in `test/`.
+New, with no upstream counterpart: `inc/hesai_lidar/qos.h`, `config/hesai_lidar.toml`, `launch/hesai_lidar_units.toml`, `CMakeLists.txt`, and everything in `test/`. The SDK's threads hand their messages to the worker through `hypha::Handover` (`handover_depth` messages of each kind), which the node's stop token ends.
 
 Not taken, out of scope or replaced: `src/utility/yaml_reader.hpp` (YAML, replaced by TOML), `config/config.yaml` (its values are in `config/hesai_lidar.toml`), `launch/start.launch` (replaced by `launch/hesai_lidar_units.toml`; its one parameter `config_path` is the argument of `runNode`), `rviz/`, `package.xml`, `CMakeLists.txt` (catkin), `README.md`, `change notes.md`, the ROS 2 files (`src/manager/source_driver_ros2.hpp`, `msg/msg_ros2/`, `launch/*.py`, `node/hesai_ros_driver_node.cu`), and the SDK's own sample programs (`test/test.cc`, `test/multi_test.cc`, `tool/`, `tool_ptc/`: not built, `DISENABLE_TEST_CC`).
 

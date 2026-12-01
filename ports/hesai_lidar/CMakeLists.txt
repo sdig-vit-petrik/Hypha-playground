@@ -61,13 +61,6 @@ target_compile_features(hesai_messages_test PRIVATE cxx_std_23)
 target_compile_options(hesai_messages_test PRIVATE -Wall -Wextra -Wpedantic)
 hypha_add_test(hesai_messages_test)
 
-add_executable(hesai_handover_test test/test_handover.cpp)
-target_include_directories(hesai_handover_test PRIVATE inc)
-target_link_libraries(hesai_handover_test PRIVATE Threads::Threads GTest::gtest_main)
-target_compile_features(hesai_handover_test PRIVATE cxx_std_23)
-target_compile_options(hesai_handover_test PRIVATE -Wall -Wextra -Wpedantic)
-hypha_add_test(hesai_handover_test)
-
 add_executable(hesai_conversion_test test/test_conversions.cpp)
 target_link_libraries(hesai_conversion_test PRIVATE hesai_driver_lib GTest::gtest_main)
 target_compile_options(hesai_conversion_test PRIVATE -Wall -Wextra -Wpedantic)
