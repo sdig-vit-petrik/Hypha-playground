@@ -4,6 +4,7 @@ HYPHA_LOG_MODULE_INIT("gnss_poser")
 
 #include "autoware_gnss_poser/gnss_poser_node.h"
 
+#include <cstdint>
 #include <optional>
 #include <stdexcept>
 #include <utility>
@@ -14,6 +15,17 @@ namespace {
 
 namespace constraints = hypha::constraints;
 using autoware::gnss_poser::GNSSPoser;
+
+// The life sign of a fix: its stamp, which the receiver sets once per measurement. A driver that repeats its last fix
+// repeats the stamp. An invalid stamp is -1, so a repeated one is stagnant too.
+struct FixStamp
+{
+    int64_t operator()(const sensor_msgs::NavSatFix& message) const
+    {
+        const std::optional<hypha::Time> stamp = hypha::fromRosTime(message.header.stamp);
+        return stamp ? stamp->nanos() : -1;
+    }
+};
 
 }  // namespace
 
@@ -48,6 +60,8 @@ GnssPoserNode::GnssPoserNode()
     // hypha port: the quaternion of a ROS 2 message is the identity until it is set; the SDK's is all zero (UPSTREAM.md,
     // edit 3)
     initial_orientation_.orientation.orientation.w = 1.0;
+    // hypha port: the fix comes through the receiver's driver, a relay (UPSTREAM.md, "A life sign on the fix")
+    fix.setAlive(FixStamp{});
 }
 
 void GnssPoserNode::setup(hypha::Node&)
@@ -65,6 +79,10 @@ void GnssPoserNode::step(const hypha::CycleTime&)
     const autoware_sensing_msgs::GnssInsOrientationStamped& orientation =
         autoware_orientation.valueOr(initial_orientation_);
 
+    // hypha port: a fix whose stamp has not changed for `stagnation_ms` is the driver's last one again, not a measurement
+    if (fix.stagnant()) {
+        return;
+    }
     for (const sensor_msgs::NavSatFix& message : fix.samples()) {
         // get_static_transform: the transform of the base link in the antenna frame at the stamp of the fix; none
         // found, or the same frame, is the identity

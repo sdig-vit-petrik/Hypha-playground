@@ -6,7 +6,8 @@
 /// (MGRS, UTM, local Cartesian, transverse Mercator), its height converted to the vertical datum of the map, and the
 /// antenna is put to the base link by the transform between them. The orientation is the one of a GNSS/INS
 /// (`use_gnss_ins_orientation`) or the direction of the motion.
-/// - fix: Arrivals, the trigger; each fix is a pose, in the order they arrived.
+/// - fix: Arrivals, the trigger; each fix is a pose, in the order they arrived. Its stamp is its life sign: while it
+///   does not change for `stagnation_ms`, the fixes are repeats of the driver's last one and make no pose.
 /// - map_projector_info: Latest, what the map projection loader sends once (latched); no silence limit.
 /// - autoware_orientation: Latest, the orientation of the GNSS/INS (optional topic; the last one is kept).
 /// - gnss_pose, gnss_pose_cov: the pose of the base link in the map frame; gnss_fixed: whether the fix was a fix.

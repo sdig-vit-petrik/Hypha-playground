@@ -518,3 +518,21 @@ TEST(GnssPoserStep, SeveralFixesOfOneStepAreSeveralPoses)
     EXPECT_EQ(rig.fixeds(), 10U);
     EXPECT_EQ(rig.tfs(), 10U);
 }
+
+TEST(GnssPoserStep, AStagnantFixMakesNoPoseUntilItsStampChanges)
+{
+    // the driver keeps sending its last fix: once the stamp has not changed for stagnation_ms, the input is stagnant
+    Rig rig;
+    rig.projector(mgrsInfo());
+    rig.send(referenceFix(20.0));
+    ASSERT_EQ(rig.poses(), 1U);
+
+    rig.harness.setStagnant(rig.node.fix, true);
+    rig.send(referenceFix(20.0));
+    EXPECT_EQ(rig.poses() + rig.poseCovs() + rig.fixeds() + rig.tfs(), 4U) << "a stagnant fix sends nothing";
+
+    // a fix with a new stamp ends it
+    rig.harness.setStagnant(rig.node.fix, false);
+    rig.send(referenceFix(20.1));
+    EXPECT_EQ(rig.poses(), 2U);
+}

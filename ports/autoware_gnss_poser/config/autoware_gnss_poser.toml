@@ -19,10 +19,12 @@ level = "info"
 console = true
 
 # Older than silence_ms after it was sent, a fix is stale and the node reports it. The upstream node had no such limit:
-# 5 s is a choice.
+# 5 s is a choice. The stamp of the fix is its life sign: fixes that keep one stamp for stagnation_ms are a driver's
+# repeats of its last fix, and the node makes no pose of them. 2 s is two periods of a 1 Hz receiver.
 [ports.inputs.fix]
 topic = "~/fix"
 silence_ms = 5000
+stagnation_ms = 2000
 
 # What the map projection loader sends once, latched: it never goes stale.
 [ports.inputs.map_projector_info]

@@ -106,7 +106,7 @@ returns. Upstream's `publish_tf` (a `/tf` broadcast of the pose of the base link
 |---|---|
 | `geography_utils/test/*.cpp` | upstream's, as they are: the projections of the four map types, the height conversion |
 | `test/test_gnss_poser.cpp` | upstream's `GNSSPoserHelpersTest` of `test/test_gnss_poser_node.cpp` (`449dfde9`): median, average, the quaternion of a displacement, against the core (edit 2 for the yaw) |
-| `test/test_gnss_poser_step.cpp` | the cases of upstream's `test_gnss_poser_node_characterization.cpp`, through `StepHarness`: the gate (no projector info, a local projector, no fix), the stamp of the flag, the three methods, the buffer, the two sources of the orientation, the antenna transform and its lookup at the stamp, the covariance, the refusal of a value out of range |
+| `test/test_gnss_poser_step.cpp` | the cases of upstream's `test_gnss_poser_node_characterization.cpp`, through `StepHarness`: the gate (no projector info, a local projector, no fix), the stamp of the flag, the three methods, the buffer, the two sources of the orientation, the antenna transform and its lookup at the stamp, the covariance, the refusal of a value out of range; a stagnant fix makes no pose ("A life sign on the fix") |
 | `test/startup_exit_code.cmake` | the node refuses a missing, ill-typed, out-of-range, unread or malformed parameter file with exit 78 and a second argument with exit 2 |
 
 Not ported: the `rclcpp` cases of the upstream node tests (construction with declared parameters, the QoS of the topics,
@@ -116,3 +116,11 @@ Not ported: the `rclcpp` cases of the upstream node tests (construction with dec
 
 `tf_topic` (default `/tf`) is the topic the node's transform input reads; `/tf_static` stays. `systems/autoware` has only static lookups here and sets `tf_topic = ""`: the node reads `/tf_static` only and so does not take part in the
 `/tf` it sends (Hypha #404; see `autoware_crop_box_filter`).
+
+## A life sign on the fix (added)
+
+The fix reaches the node through the receiver's driver, a relay. A driver that keeps sending its last fix after the
+receiver stopped would feed the node fresh samples of an old measurement, and `silence_ms` does not see it. The stamp of a
+fix changes with each measurement, so the port declares it as its life sign (`fix.setAlive(FixStamp{})`), and
+`stagnation_ms = 2000` sets the limit. While the input is stagnant the step makes no pose, and the node's `~/state` reports
+the input as stagnant (Hypha's failure mode FM-19, `docs/failure-analysis.md`). Upstream has no such check.
