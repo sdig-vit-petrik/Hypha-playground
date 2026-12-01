@@ -1,4 +1,4 @@
-# The builder image with map_server's system libraries; scripts/in-container.sh builds it.
+# The playground builder image (docker/Dockerfile) with map_server's system libraries; scripts/in-container.sh builds it.
 ARG BUILDER
 FROM ${BUILDER}
 RUN apt-get update \

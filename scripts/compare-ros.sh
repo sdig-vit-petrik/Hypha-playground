@@ -7,7 +7,8 @@
 # and a report.py if the port needs its own report).
 #
 # Needs Docker, the Hypha checkout at HYPHA_CHECKOUT (default <repo>/../Hypha; read only) and the
-# Hypha builder image of its commit (docker/build.sh builder). Images and volumes it keeps:
+# Hypha builder image of its commit (docker/build.sh builder), which scripts/builder-image.sh extends
+# with the ports' libraries. Images and volumes it keeps:
 #   hypha-playground-ros:<port>   ros:noetic with the released ros-noetic package of the port
 #   hypha-playground-sdk          the Hypha SDK of HYPHA_COMMIT, built from source, and the port
 #
@@ -40,12 +41,7 @@ sdk_volume=hypha-playground-sdk
 ros_image="hypha-playground-ros:$port"
 shm_size=1g
 
-builder_tag="$(git -C "$checkout" rev-parse --short=12 "$commit:docker")-$(uname -m | sed 's/x86_64/amd64/;s/aarch64/arm64/')"
-builder="ghcr.io/sdig-vit-petrik/hypha-builder:$builder_tag"
-if ! docker image inspect "$builder" > /dev/null 2>&1; then
-  echo "compare-ros.sh: no image $builder; build it in $checkout with docker/build.sh builder" >&2
-  exit 1
-fi
+builder="$(HYPHA_CHECKOUT="$checkout" HYPHA_COMMIT="$commit" "$root/scripts/builder-image.sh")"
 
 log() { echo "compare-ros: $*" >&2; }
 

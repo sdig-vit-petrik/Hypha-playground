@@ -1,4 +1,4 @@
-# The builder image with ur5e_demo's system libraries; scripts/in-container.sh builds it. KDL is
+# The playground builder image (docker/Dockerfile) with ur5e_demo's system libraries; scripts/in-container.sh builds it. KDL is
 # the system's; MuJoCo and Ruckig are built from their pinned sources by the port's CMake.
 ARG BUILDER
 FROM ${BUILDER}

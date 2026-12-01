@@ -109,8 +109,10 @@ go on after 2 s. The meshes are `file://` paths: Foxglove must run on the same m
 
 ## Build and test
 
-Everything runs in Hypha's builder image, the same environment as Hypha's own CI. It needs Docker
-and a Hypha checkout next to this one (`../Hypha`, or `HYPHA_CHECKOUT`) that contains `HYPHA_COMMIT`:
+Everything runs in Hypha's builder image, the same environment as Hypha's own CI, with the system
+libraries the ports share (Eigen, Boost, PCL, OpenCV and others; `docker/Dockerfile`) added on top
+by `scripts/builder-image.sh` on first use. It needs Docker and a Hypha checkout next to this one
+(`../Hypha`, or `HYPHA_CHECKOUT`) that contains `HYPHA_COMMIT`:
 
 ```sh
 (cd ../Hypha && docker/build.sh builder)   # once per builder definition
