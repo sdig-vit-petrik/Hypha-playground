@@ -12,7 +12,7 @@ include(GNUInstallDirs)
 
 find_package(hypha CONFIG REQUIRED)
 find_package(PCL REQUIRED COMPONENTS common)
-find_package(OpenCV REQUIRED COMPONENTS core imgproc)
+find_package(OpenCV REQUIRED)  # 4.x of the builder image, or 5.x, which moved convexHull and minEnclosingCircle to its geometry module
 find_package(GTest REQUIRED)
 
 # The messages the objects are sent in, from directories that the ports share (one build may hold them all: systems/autoware).
@@ -36,6 +36,9 @@ target_include_directories(remover_core PUBLIC include inc ${CMAKE_CURRENT_SOURC
 target_include_directories(remover_core SYSTEM PUBLIC ${PCL_INCLUDE_DIRS} ${OpenCV_INCLUDE_DIRS})
 target_compile_definitions(remover_core PUBLIC ${PCL_DEFINITIONS})
 target_link_libraries(remover_core PUBLIC remover_ros2_headers hypha::sdk ${PCL_LIBRARIES} ${OpenCV_LIBS})
+if(OpenCV_VERSION VERSION_GREATER_EQUAL 5)
+  target_compile_options(remover_core PRIVATE -include opencv2/geometry.hpp)  # convexHull and minEnclosingCircle are there since 5.0
+endif()
 target_compile_features(remover_core PUBLIC cxx_std_23)
 target_compile_options(remover_core PRIVATE -Wall -Wextra -Wpedantic)
 

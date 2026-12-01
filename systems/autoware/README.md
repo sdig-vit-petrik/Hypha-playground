@@ -29,12 +29,45 @@ the launch calls after each start of the EKF.
 
 ## The cameras
 
-The three cameras of the bag (`/lucid_vision/camera_{0,1,2}`, 720 x 465 `bgr8`, 14 Hz, with their `camera_info`) have their own chain of ports,
-`autoware_image_transport_decompressor` (JPEG back to raw), `image_proc`'s rectify (the lens distortion of the camera info) and resize
-(half size, the camera info scaled with it), each stage writing its image into a loan of its output: no pixel is copied but by the decoder.
-The bag holds the images raw; `fixtures/isuzu_cameras_slice.mcap` (1.5 MB, 0.5 s) holds them as JPEG `CompressedImage`
-(`fixtures/make_camera_slice.py`, quality 90: what a camera link sends), so the decompressor has something to decompress. The
-`autoware_camera_replay_test` checks each stage against OpenCV on the same bytes. Not in the launch yet.
+The three cameras of the bag (`/lucid_vision/camera_{0,1,2}`: top, left and right, 720 x 465 `bgr8`, 14 Hz, with their `camera_info`) have a chain of ports each:
+`autoware_image_transport_decompressor` (JPEG back to raw), `image_proc`'s rectify (the lens distortion of the camera info), the detector `autoware_yolox` (YOLOX-tiny, the
+official COCO weights, on the CPU, on the rectified image) and `image_proc`'s resize (half size, the camera info scaled with it: the picture for the viewers). Each stage
+writes its image into a loan of its output: no pixel is copied but by the decoder. The ROIs of the three detectors and the clusters of the lidar go into
+`autoware_roi_cluster_fusion`, between the clustering and the shape estimation: a cluster that a ROI labels (a vehicle, a person) goes on with the label, the others are dropped
+(upstream's `remove_unknown`).
+
+```
+bag ── camera_N/raw_image/compressed ─▶ decompressor ─▶ rectify ─▶ YOLOX ── ROIs ─┐
+                                                         └─▶ resize (half size, for Foxglove)  │
+voxel grid based euclidean cluster ── clusters ─────────────────────────────────────────▶ roi cluster fusion ─▶ shape estimation ─▶ ...
+```
+
+The bag holds the images raw and in the frame `camera_*/camera_link`; `fixtures/make_camera_slice.py` cuts them as JPEG `CompressedImage` (quality 90: what a camera link sends,
+so the decompressor has something to decompress) in `camera_*/camera_optical_link`, the optical frame that the projection needs and that the `tf_static` of the bag has.
+`fixtures/isuzu_slice.mcap` holds the cameras of its first 0.5 s (20 frames, 1.5 MB); the whole route needs the 18 s of the cameras merged into `isuzu-localization.mcap`
+(the tool's header says how) and `ISUZU_INPUT` naming the result.
+
+**The scene.** The cameras of these bags look at a park (grass, trees, a path; the frames of all three cameras of bags 1 and 4): there is no vehicle in them, and
+YOLOX finds no ROI. So on this data the fusion drops every cluster, and the tracker has nothing: `autoware_perception_replay_test` checks that, and checks the labelling on a street
+instead (the test image of the detector's port, with real weights: the white truck's ROI labels a cluster made behind it, the shape estimation fits it a bounding box,
+the cluster beside it is dropped). Launch with the cameras and the fusion to stress the stack; the tracks of a park are empty.
+
+## What the cameras cost
+
+The whole stack (28 units: the three camera chains with a YOLOX each, the clustering and the rest of the perception, the localization) on the 17.8 s of the route bag with the three
+cameras merged in (the route's cameras: 243 to 251 frames each, 14 Hz), on an Apple M1 Pro (10 cores), in the lockstep of the player, release build, OpenCV 5.1, twice:
+
+| | |
+|---|---|
+| the bag, 17.84 s | played in 36.8 s and 36.3 s: **0.48x and 0.49x** of real time (the slowest node sets the pace: the lockstep waits for it) |
+| the three cameras | 5.1 Hz each at that pace (14 Hz recorded), 243 + 243 + 251 JPEG frames in, the same number of ROI messages out |
+| a camera frame to its ROIs (the compressed image to the detector's output, from the send stamps of `hypha topic delay`) | median 40 ms, p99 61 ms (decompress, rectify, YOLOX-tiny 416 x 416 on the CPU; the detector's own 34 ms median) |
+| rectified image to the resized one | 0.2 ms median |
+| the cloud to its clusters (crop box, ground filter, clustering) | median 23 ms, p99 33 ms |
+| the clusters to the fused clusters | median 68 ms, p99 209 ms: the group waits for the ROIs of the three cameras (the timeout is 300 ms) |
+
+The detector is the cost: three YOLOX-tiny on the CPU, about 35 ms a frame each, are most of what the stack adds, and the pace of the bag is theirs and the clustering's together. The
+numbers are of the Mac, not of the target (aarch64 Linux): the detector there has the GPU of upstream's TensorRT to go back to.
 
 ## Run it
 

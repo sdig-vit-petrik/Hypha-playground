@@ -1,0 +1,17 @@
+# The YOLOX detector on the rectified images of the top camera: the ROIs of its vehicles and people, in the pixels of the rectified image
+# (the paths are those of the working directory of the launch, systems/autoware).
+include = ["../../../ports/autoware_yolox/config/autoware_yolox.toml"]
+
+model_path = "../../.upstream/autoware_yolox/yolox_tiny.onnx"
+label_path = "../../ports/autoware_yolox/config/coco_label.txt"
+roi_remap_path = "../../ports/autoware_yolox/config/roi_label_remap.csv"
+
+[node]
+name = "yolox_top"
+
+[ports.inputs.image]
+topic = "/sensing/camera/top/image_rect"
+silence_ms = 1000
+
+[ports.outputs.objects]
+topic = "/perception/object_recognition/detection/rois_top"

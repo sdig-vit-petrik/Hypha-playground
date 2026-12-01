@@ -93,6 +93,11 @@ fetch_sparse image_pipeline \
 fetch_sparse vision_opencv \
   https://github.com/ros-perception/vision_opencv.git 49ed4e5e5104f9d53cddec68c87e8f5c8983a361 \
   image_geometry
+# The weights of the YOLOX detector (autoware_yolox): the official COCO yolox_tiny.onnx of the YOLOX repository (Apache 2.0, Megvii),
+# 20 MB, not committed. The directory is the port's name: the container build stages it with the port.
+fetch_file autoware_yolox/yolox_tiny.onnx \
+  https://github.com/Megvii-BaseDetection/YOLOX/releases/download/0.1.1rc0/yolox_tiny.onnx \
+  427cc366d34e27ff7a03e2899b5e3671425c262ea2291f88bb942bc1cc70b0f7
 # Localization of the Isuzu bags: the Applanix driver (its conversion of the GSOF INS solution).
 fetch applanix \
   https://github.com/autowarefoundation/applanix.git 6689c1ba2796b2c6cc77a6e9c5dd1c1507d8f862

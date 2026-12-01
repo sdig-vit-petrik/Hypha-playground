@@ -12,11 +12,17 @@
 #include "autoware_probabilistic_occupancy_grid_map/pointcloud_based_occupancy_grid_map_node.h"
 #include "autoware_euclidean_cluster/cluster_node.h"
 #include "autoware_shape_estimation/shape_estimation_node.h"
+#include "autoware_image_projection_based_fusion/roi_cluster_fusion_node.h"
+#include "autoware_image_transport_decompressor/image_transport_decompressor_node.h"
+#include "autoware_yolox/yolox_node.h"
+#include "image_proc_nodes/rectify_node.h"
 #include "autoware_ground_filter/ground_filter_node.h"
 #include "replay_support.h"
 
 #include <algorithm>
 #include <array>
+#include <opencv2/imgcodecs.hpp>
+#include <filesystem>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
@@ -487,3 +493,286 @@ TEST(AutowarePerceptionReplay, TheGridMapOfACloudHoldsItsObstaclesAndTheFreeSpac
 }
 
 }  // namespace
+
+// The cameras of the slice label the clusters: each camera's JPEG images through the decompressor, the rectification and the detector (YOLOX with the
+// real weights), the ROIs and the clusters of the lidar through the fusion with the static transforms of the bag, and the labelled clusters through
+// the shape estimation.
+namespace camera {
+
+using sensor_msgs::CameraInfo;
+using sensor_msgs::CompressedImage;
+using sensor_msgs::Image;
+
+std::string topicOf(int index, const char* what)
+{
+    return "/lucid_vision/camera_" + std::to_string(index) + "/" + what;
+}
+
+std::vector<CompressedImage> frames(int index)
+{
+    std::vector<CompressedImage> out;
+    McapReplay                   reader(autoware_test::kFixture, hypha::Hz(10.0));
+    for (const auto& frame : reader.read<CompressedImage>(topicOf(index, "raw_image/compressed"))) {
+        out.push_back(frame.message);
+    }
+    return out;
+}
+
+// A process reads one parameter file: each stage makes its node, and ends it, before the next one is made.
+std::vector<Image> decompress(const std::string& name, const std::vector<CompressedImage>& compressed)
+{
+    hypha::Node session("autoware_replay_decompress_" + name, autoware_test::config("camera_" + name + "_decompressor.toml"));
+    autoware_image_transport_decompressor::ImageTransportDecompressorNode node;
+    StepHarness                                                           harness(node);
+    std::vector<Image>                                                    out;
+    int64_t                                                               at = 1'656'075'306'000'000'000LL;
+    for (const CompressedImage& frame : compressed) {
+        harness.deliver(node.input, std::vector<CompressedImage>{frame}, hypha::Time::fromNanos(at));
+        harness.step(node, stepAt(at + 5'000'000));
+        for (const Image& image : harness.sent(node.output)) {
+            out.push_back(image);
+        }
+        at += 100'000'000;
+    }
+    return out;
+}
+
+std::vector<Image> rectify(const std::string& name, int index, const std::vector<Image>& raw)
+{
+    McapReplay                    reader(autoware_test::kFixture, hypha::Hz(10.0));
+    hypha::Node                   session("autoware_replay_rectify_" + name, autoware_test::config("camera_" + name + "_rectify.toml"));
+    image_proc_nodes::RectifyNode node;
+    StepHarness                   harness(node);
+    harness.deliver(node.camera_info, reader.read<CameraInfo>(topicOf(index, "camera_info")).front().message, hypha::Time::fromNanos(0));
+    std::vector<Image> out;
+    int64_t            at = 1'656'075'306'000'000'000LL;
+    for (const Image& image : raw) {
+        harness.deliver(node.image, std::vector<Image>{image}, hypha::Time::fromNanos(at));
+        harness.step(node, stepAt(at + 10'000'000));
+        for (const Image& rect : harness.sent(node.image_rect)) {
+            out.push_back(rect);
+        }
+        at += 100'000'000;
+    }
+    return out;
+}
+
+std::vector<Objects> detect(const std::string& name, const std::vector<Image>& rectified)
+{
+    // the detector loads its model and labels where the launch runs it, in systems/autoware: their paths are relative to it
+    const std::filesystem::path before = std::filesystem::current_path();
+    std::filesystem::current_path(std::filesystem::path(AUTOWARE_CONFIG_DIR).parent_path());
+    hypha::Node               session("autoware_replay_yolox_" + name, autoware_test::config("camera_" + name + "_yolox.toml"));
+    autoware_yolox::YoloXNode node;
+    std::filesystem::current_path(before);
+    StepHarness          harness(node);
+    std::vector<Objects> out;
+    int64_t              at = 1'656'075'306'000'000'000LL;
+    for (const Image& image : rectified) {
+        harness.deliver(node.image, std::vector<Image>{image}, hypha::Time::fromNanos(at));
+        harness.step(node, stepAt(at + 20'000'000));
+        for (const Objects& rois : harness.sent(node.objects)) {
+            out.push_back(rois);
+        }
+        at += 100'000'000;
+    }
+    return out;
+}
+
+/// The ROIs of the frames of camera @p index (named @p name), one message for each frame.
+std::vector<Objects> detections(int index, const std::string& name)
+{
+    return detect(name, rectify(name, index, decompress(name, frames(index))));
+}
+
+double seconds(const std_msgs::Header& header)
+{
+    return static_cast<double>(header.stamp.secs) + static_cast<double>(header.stamp.nsecs) * 1e-9;
+}
+
+/// The clusters of the lidar fused with the ROIs of the three cameras: the ROIs of each camera are delivered with the first cluster message
+/// that is not older than them, then a step 300 ms later lets a group that still waits go with the timeout.
+std::vector<Objects> fuse(const std::vector<Objects>& clusters)
+{
+    const std::array<std::pair<int, std::string>, 3> cameras = {{{0, "top"}, {1, "left"}, {2, "right"}}};
+    McapReplay                                       reader(autoware_test::kFixture, hypha::Hz(10.0));
+    std::vector<std::vector<Objects>>                rois;
+    for (const auto& [index, name] : cameras) {
+        rois.push_back(detections(index, name));
+    }
+    hypha::Node                                      session("autoware_replay_fusion", autoware_test::config("roi_cluster_fusion.toml"));
+    autoware_image_projection_based_fusion::RoiClusterFusionNode node;
+    StepHarness                                                  harness(node);
+
+    std::vector<geometry_msgs::TransformStamped> fixed;
+    for (const auto& item : reader.read<tf2_msgs::TFMessage>("/tf_static")) {
+        fixed.insert(fixed.end(), item.message.transforms.begin(), item.message.transforms.end());
+    }
+    hypha::testing::deliverStatic(harness, node.transforms, fixed);
+
+    auto camera_node = node.cameras().begin();
+    for (const auto& [index, name] : cameras) {
+        static_cast<void>(name);
+        harness.deliver(camera_node->camera_info, reader.read<CameraInfo>(topicOf(index, "camera_info")).front().message,
+                        hypha::Time::fromNanos(0));
+        ++camera_node;
+    }
+
+    std::vector<Objects> out;
+    std::vector<size_t>  next(cameras.size(), 0);
+    int64_t              at = 1'656'075'306'000'000'000LL;
+    const auto           collect = [&] {
+        for (const Objects& result : harness.sent(node.output)) {
+            out.push_back(result);
+        }
+    };
+    for (const Objects& message : clusters) {
+        harness.deliver(node.clusters, std::vector<Objects>{message}, hypha::Time::fromNanos(at));
+        camera_node = node.cameras().begin();
+        for (size_t c = 0; c < cameras.size(); ++c, ++camera_node) {
+            std::vector<Objects> due;
+            while (next[c] < rois[c].size() && seconds(rois[c][next[c]].header) <= seconds(message.header) + 0.05) {
+                due.push_back(rois[c][next[c]++]);
+            }
+            if (!due.empty()) {
+                harness.deliver(camera_node->rois, due, hypha::Time::fromNanos(at));
+            }
+        }
+        harness.step(node, stepAt(at + 20'000'000));
+        collect();
+        at += 100'000'000;
+    }
+    harness.step(node, stepAt(at + 400'000'000));
+    collect();
+    return out;
+}
+
+}  // namespace camera
+
+using autoware_perception_msgs::ObjectClassification;
+
+// The cameras of the Isuzu bags look at a park (grass, trees, a path: bags 1 and 4, all three cameras), where no YOLOX class is: the detector finds no
+// ROI in the frames of the slice, so the fusion has nothing to label with and drops every cluster, as upstream's remove_unknown does. That is what the
+// slice's own scene gives; the labelling is checked on a street below.
+TEST(AutowarePerceptionReplay, TheParkOfTheSliceHasNoRoisSoNoClusterIsLabelled)
+{
+    const Chain chain = runChain();
+    const auto  fused = camera::fuse(chain.objects);
+    ASSERT_EQ(fused.size(), chain.objects.size());
+    size_t total = 0;
+    for (size_t i = 0; i < fused.size(); ++i) {
+        total += chain.objects[i].feature_objects.size();
+        EXPECT_EQ(fused[i].header.stamp.nsecs, chain.objects[i].header.stamp.nsecs);
+        EXPECT_TRUE(fused[i].feature_objects.empty()) << "cloud " << i;
+    }
+    EXPECT_GT(total, 100U);
+    for (const auto& [index, name] : std::array<std::pair<int, const char*>, 3>{{{0, "top"}, {1, "left"}, {2, "right"}}}) {
+        for (const Objects& rois : camera::detections(index, name)) {
+            EXPECT_TRUE(rois.feature_objects.empty()) << name;
+        }
+    }
+}
+
+// A street (the test image of the detector's port: two trucks, a car and a pedestrian): the real weights find the white truck, a cluster of a lidar
+// that is behind its ROI (made here: the ROI's centre ray at 12 m, a box of points of a truck's size, in base_link through a camera that looks
+// along x) is labelled TRUCK by the fusion, and the shape estimation fits a bounding box to it. The cluster that is beside the truck, where no
+// ROI is, is dropped.
+TEST(AutowarePerceptionReplay, ADetectedTruckOfAStreetLabelsTheClusterBehindItAndTheBoxFollows)
+{
+    const cv::Mat bgr = cv::imread(AUTOWARE_STREET_IMAGE, cv::IMREAD_COLOR);
+    ASSERT_FALSE(bgr.empty()) << AUTOWARE_STREET_IMAGE;
+
+    camera::Image image;
+    image.header.frame_id = "camera_top/camera_optical_link";
+    image.header.stamp.secs = 1656075306;
+    image.height = static_cast<uint32_t>(bgr.rows);
+    image.width = static_cast<uint32_t>(bgr.cols);
+    image.encoding = "bgr8";
+    image.step = static_cast<uint32_t>(bgr.cols * 3);
+    image.data.assign(bgr.data, bgr.data + bgr.total() * 3);
+    const std::vector<Objects> detected = camera::detect("top", {image});
+    ASSERT_EQ(detected.size(), 1U);
+
+    // the strongest truck of the picture
+    const tier4_perception_msgs::DetectedObjectWithFeature* truck = nullptr;
+    for (const auto& object : detected.front().feature_objects) {
+        if (object.object.classification.front().label == ObjectClassification::TRUCK
+            && (truck == nullptr || object.object.existence_probability > truck->object.existence_probability)) {
+            truck = &object;
+        }
+    }
+    ASSERT_NE(truck, nullptr);
+
+    // a pinhole camera of the size of the picture; a cluster of 5 x 5 points that projects to the truck's ROI, 12 m ahead
+    camera::CameraInfo info;
+    info.width = image.width;
+    info.height = image.height;
+    info.distortion_model = "plumb_bob";
+    info.D.assign(5, 0.0);
+    const double f = 800.0, cx = 0.5 * image.width, cy = 0.5 * image.height;
+    info.K = {f, 0.0, cx, 0.0, f, cy, 0.0, 0.0, 1.0};
+    info.R = {1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0};
+    info.P = {f, 0.0, cx, 0.0, 0.0, f, cy, 0.0, 0.0, 0.0, 1.0, 0.0};
+    const auto& roi = truck->feature.roi;
+    const double depth = 12.0;
+    const auto   clusterOf = [&](double u0, double v0, double u1, double v1) {
+        tier4_perception_msgs::DetectedObjectWithFeature object;
+        object.object.classification.emplace_back();
+        object.object.classification.back().probability = 1.0F;
+        sensor_msgs::PointCloud2Modifier modifier(object.feature.cluster);
+        modifier.setPointCloud2FieldsByString(1, "xyz");
+        modifier.resize(25);
+        sensor_msgs::PointCloud2Iterator<float> x(object.feature.cluster, "x"), y(object.feature.cluster, "y"), z(object.feature.cluster, "z");
+        for (int i = 0; i < 5; ++i) {
+            for (int j = 0; j < 5; ++j, ++x, ++y, ++z) {
+                const double u = u0 + (u1 - u0) * i / 4.0, v = v0 + (v1 - v0) * j / 4.0;
+                // the pixel's ray at `depth`, optical (right, down, forward) to base_link (forward, left, up)
+                *x = static_cast<float>(depth);
+                *y = static_cast<float>(-(u - cx) * depth / f);
+                *z = static_cast<float>(-(v - cy) * depth / f);
+            }
+        }
+        object.object.kinematics.pose_with_covariance.pose.position.x = depth;
+        return object;
+    };
+    Objects clusters;
+    clusters.header.frame_id = "base_link";
+    clusters.header.stamp = image.header.stamp;
+    clusters.feature_objects.push_back(clusterOf(roi.x_offset, roi.y_offset, roi.x_offset + roi.width, roi.y_offset + roi.height));
+    // beside the truck: the same size, on the other side of the picture
+    const double shift = roi.x_offset < image.width / 2 ? 0.5 * image.width : -0.5 * image.width;
+    clusters.feature_objects.push_back(
+        clusterOf(roi.x_offset + shift, roi.y_offset, roi.x_offset + roi.width + shift, roi.y_offset + roi.height));
+
+    std::vector<Objects> fused;
+    {   // a process reads one parameter file: the fusion ends before the shape estimation starts
+    hypha::Node                                                  session("autoware_replay_street", autoware_test::config("roi_cluster_fusion.toml"));
+    autoware_image_projection_based_fusion::RoiClusterFusionNode node;
+    StepHarness                                                  harness(node);
+    geometry_msgs::TransformStamped                              optical;
+    optical.header.frame_id = "base_link";
+    optical.child_frame_id = "camera_top/camera_optical_link";
+    optical.transform.rotation.x = -0.5;
+    optical.transform.rotation.y = 0.5;
+    optical.transform.rotation.z = -0.5;
+    optical.transform.rotation.w = 0.5;
+    hypha::testing::deliverStatic(harness, node.transforms, {optical});
+    harness.deliver(node.cameras().front().camera_info, info, hypha::Time::fromNanos(0));
+    int64_t at = 1'656'075'306'000'000'000LL;
+    harness.deliver(node.clusters, std::vector<Objects>{clusters}, hypha::Time::fromNanos(at));
+    harness.deliver(node.cameras().front().rois, std::vector<Objects>{detected.front()}, hypha::Time::fromNanos(at));
+    harness.step(node, stepAt(at + 20'000'000));
+    harness.step(node, stepAt(at + 400'000'000));   // the other cameras have no ROIs: the group goes with the timeout
+    fused = harness.sent(node.output);
+    }
+    ASSERT_EQ(fused.size(), 1U);
+    ASSERT_EQ(fused.front().feature_objects.size(), 1U);
+    EXPECT_EQ(fused.front().feature_objects.front().object.classification.front().label, ObjectClassification::TRUCK);
+
+    const auto shaped = estimate(fused);
+    ASSERT_EQ(shaped.size(), 1U);
+    ASSERT_EQ(shaped.front().feature_objects.size(), 1U);
+    const auto& object = shaped.front().feature_objects.front().object;
+    EXPECT_EQ(object.classification.front().label, ObjectClassification::TRUCK);
+    EXPECT_EQ(object.shape.type, autoware_perception_msgs::Shape::BOUNDING_BOX);
+}

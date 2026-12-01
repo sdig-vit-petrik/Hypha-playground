@@ -36,7 +36,7 @@ std::string topicOf(int camera, const char* what)
 std::vector<CompressedImage> compressedImages(int camera)
 {
     std::vector<CompressedImage> out;
-    McapReplay reader(autoware_test::kCameraFixture, hypha::Hz(10.0));
+    McapReplay reader(autoware_test::kFixture, hypha::Hz(10.0));
     for (const auto& item : reader.read<CompressedImage>(topicOf(camera, "raw_image/compressed"))) {
         out.push_back(item.message);
     }
@@ -45,13 +45,13 @@ std::vector<CompressedImage> compressedImages(int camera)
 
 CameraInfo calibrationOf(int camera)
 {
-    McapReplay reader(autoware_test::kCameraFixture, hypha::Hz(10.0));
+    McapReplay reader(autoware_test::kFixture, hypha::Hz(10.0));
     return reader.read<CameraInfo>(topicOf(camera, "camera_info")).front().message;
 }
 
 std::vector<Image> decompress(const std::vector<CompressedImage>& images)
 {
-    hypha::Node session("autoware_replay_decompressor", autoware_test::config("image_transport_decompressor.toml"));
+    hypha::Node session("autoware_replay_decompressor", autoware_test::config("camera_top_decompressor.toml"));
     autoware_image_transport_decompressor::ImageTransportDecompressorNode node;
     StepHarness harness(node);
     std::vector<Image> out;
@@ -69,7 +69,7 @@ std::vector<Image> decompress(const std::vector<CompressedImage>& images)
 
 std::vector<Image> rectify(const std::vector<Image>& images, const CameraInfo& info)
 {
-    hypha::Node session("autoware_replay_rectify", autoware_test::config("image_proc_rectify.toml"));
+    hypha::Node session("autoware_replay_rectify", autoware_test::config("camera_top_rectify.toml"));
     image_proc_nodes::RectifyNode node;
     StepHarness harness(node);
     harness.deliver(node.camera_info, info, hypha::Time::fromNanos(kStart));
@@ -94,7 +94,7 @@ struct Resized
 
 Resized resize(const std::vector<Image>& images, const CameraInfo& info)
 {
-    hypha::Node session("autoware_replay_resize", autoware_test::config("image_proc_resize.toml"));
+    hypha::Node session("autoware_replay_resize", autoware_test::config("camera_top_resize.toml"));
     image_proc_nodes::ResizeNode node;
     StepHarness harness(node);
     harness.deliver(node.camera_info, info, hypha::Time::fromNanos(kStart));

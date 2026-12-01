@@ -1,5 +1,5 @@
 # The Autoware stack of the ports on an Isuzu bag under hypha launch: the perception chain (crop box, ground filter, voxel
-# grid based clustering, shape estimation, feature remover, multi object tracker, occupancy grid map) on the concatenated cloud, the localization chain (the map projection loader, the Applanix
+# grid based clustering, the camera-lidar fusion with the labels of YOLOX on the three cameras (decompressor, rectify, resize, detector for each), shape estimation, feature remover, multi object tracker, occupancy grid map) on the concatenated cloud, the localization chain (the map projection loader, the Applanix
 # driver on the recorded GSOF records, the GNSS poser, the initializer, the gyro odometer, the EKF localizer), the player of the bag and
 # the Foxglove bridge. One tmux window each. Start it with launch/launch.sh:
 #
@@ -35,6 +35,110 @@ name = "euclidean_cluster"
 exec = "/bin/sh"
 restart = "on-failure"
 args = ["-c", 'cd "$AUTOWARE_DIR" && exec autoware_voxel_grid_based_euclidean_cluster config/voxel_grid_based_euclidean_cluster.toml']
+[units.env]
+HYPHA_USE_SIM_TIME = "1"
+
+[[units]]
+name = "decompressor_top"
+exec = "/bin/sh"
+restart = "on-failure"
+args = ["-c", 'cd "$AUTOWARE_DIR" && exec autoware_image_transport_decompressor config/camera_top_decompressor.toml']
+[units.env]
+HYPHA_USE_SIM_TIME = "1"
+
+[[units]]
+name = "rectify_top"
+exec = "/bin/sh"
+restart = "on-failure"
+args = ["-c", 'cd "$AUTOWARE_DIR" && exec image_proc_rectify config/camera_top_rectify.toml']
+[units.env]
+HYPHA_USE_SIM_TIME = "1"
+
+[[units]]
+name = "resize_top"
+exec = "/bin/sh"
+restart = "on-failure"
+args = ["-c", 'cd "$AUTOWARE_DIR" && exec image_proc_resize config/camera_top_resize.toml']
+[units.env]
+HYPHA_USE_SIM_TIME = "1"
+
+[[units]]
+name = "yolox_top"
+exec = "/bin/sh"
+restart = "on-failure"
+args = ["-c", 'cd "$AUTOWARE_DIR" && exec autoware_yolox config/camera_top_yolox.toml']
+[units.env]
+HYPHA_USE_SIM_TIME = "1"
+
+[[units]]
+name = "decompressor_left"
+exec = "/bin/sh"
+restart = "on-failure"
+args = ["-c", 'cd "$AUTOWARE_DIR" && exec autoware_image_transport_decompressor config/camera_left_decompressor.toml']
+[units.env]
+HYPHA_USE_SIM_TIME = "1"
+
+[[units]]
+name = "rectify_left"
+exec = "/bin/sh"
+restart = "on-failure"
+args = ["-c", 'cd "$AUTOWARE_DIR" && exec image_proc_rectify config/camera_left_rectify.toml']
+[units.env]
+HYPHA_USE_SIM_TIME = "1"
+
+[[units]]
+name = "resize_left"
+exec = "/bin/sh"
+restart = "on-failure"
+args = ["-c", 'cd "$AUTOWARE_DIR" && exec image_proc_resize config/camera_left_resize.toml']
+[units.env]
+HYPHA_USE_SIM_TIME = "1"
+
+[[units]]
+name = "yolox_left"
+exec = "/bin/sh"
+restart = "on-failure"
+args = ["-c", 'cd "$AUTOWARE_DIR" && exec autoware_yolox config/camera_left_yolox.toml']
+[units.env]
+HYPHA_USE_SIM_TIME = "1"
+
+[[units]]
+name = "decompressor_right"
+exec = "/bin/sh"
+restart = "on-failure"
+args = ["-c", 'cd "$AUTOWARE_DIR" && exec autoware_image_transport_decompressor config/camera_right_decompressor.toml']
+[units.env]
+HYPHA_USE_SIM_TIME = "1"
+
+[[units]]
+name = "rectify_right"
+exec = "/bin/sh"
+restart = "on-failure"
+args = ["-c", 'cd "$AUTOWARE_DIR" && exec image_proc_rectify config/camera_right_rectify.toml']
+[units.env]
+HYPHA_USE_SIM_TIME = "1"
+
+[[units]]
+name = "resize_right"
+exec = "/bin/sh"
+restart = "on-failure"
+args = ["-c", 'cd "$AUTOWARE_DIR" && exec image_proc_resize config/camera_right_resize.toml']
+[units.env]
+HYPHA_USE_SIM_TIME = "1"
+
+[[units]]
+name = "yolox_right"
+exec = "/bin/sh"
+restart = "on-failure"
+args = ["-c", 'cd "$AUTOWARE_DIR" && exec autoware_yolox config/camera_right_yolox.toml']
+[units.env]
+HYPHA_USE_SIM_TIME = "1"
+
+[[units]]
+name = "roi_cluster_fusion"
+exec = "/bin/sh"
+restart = "on-failure"
+args = ["-c", 'cd "$AUTOWARE_DIR" && exec autoware_roi_cluster_fusion config/roi_cluster_fusion.toml']
 [units.env]
 HYPHA_USE_SIM_TIME = "1"
 
@@ -145,5 +249,5 @@ exec = "/bin/sh"
 restart = "no"
 # Only what the stack reads: the bag's /tf holds the INS's own tree (ned to POS_REF) at 100 Hz, which no node of the stack uses, and
 # /gnss/fix is the driver's fix as recorded (the driver of the stack makes its own from the GSOF records).
-args = ["-c", 'sleep "${ISUZU_DELAY:-4}"; exec hypha play --input "${ISUZU_INPUT}" --clock --chunk "${ISUZU_CHUNK:-20}" --rate "${ISUZU_RATE:-1}" ${ISUZU_LOOP:+--loop} --topics /tf_static /lvx_client/gsof/ins_solution_49 /lvx_client/gsof/ins_solution_rms_50 /sensing/imu/imu_data /sensing/lidar/concatenated/pointcloud']
-after = ["crop_box_filter", "ground_filter", "euclidean_cluster", "shape_estimation", "detected_object_feature_remover", "multi_object_tracker", "occupancy_grid_map", "map_projection_loader", "lvx_client", "isuzu_initializer", "gyro_odometer", "gnss_poser", "ekf_localizer"]
+args = ["-c", 'sleep "${ISUZU_DELAY:-4}"; exec hypha play --input "${ISUZU_INPUT}" --clock --chunk "${ISUZU_CHUNK:-20}" --rate "${ISUZU_RATE:-1}" ${ISUZU_LOOP:+--loop} --topics /tf_static /lvx_client/gsof/ins_solution_49 /lvx_client/gsof/ins_solution_rms_50 /sensing/imu/imu_data /sensing/lidar/concatenated/pointcloud /lucid_vision/camera_0/raw_image/compressed /lucid_vision/camera_0/camera_info /lucid_vision/camera_1/raw_image/compressed /lucid_vision/camera_1/camera_info /lucid_vision/camera_2/raw_image/compressed /lucid_vision/camera_2/camera_info']
+after = ["decompressor_top", "rectify_top", "resize_top", "yolox_top", "decompressor_left", "rectify_left", "resize_left", "yolox_left", "decompressor_right", "rectify_right", "resize_right", "yolox_right", "roi_cluster_fusion", "crop_box_filter", "ground_filter", "euclidean_cluster", "shape_estimation", "detected_object_feature_remover", "multi_object_tracker", "occupancy_grid_map", "map_projection_loader", "lvx_client", "isuzu_initializer", "gyro_odometer", "gnss_poser", "ekf_localizer"]

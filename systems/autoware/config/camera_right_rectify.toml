@@ -1,0 +1,16 @@
+# The rectification of the images of the right camera with the calibration that the bag sends beside them.
+include = ["../../../ports/image_proc/config/image_proc_rectify.toml"]
+
+[node]
+name = "image_proc_rectify_right"
+
+[ports.inputs.image]
+topic = "/sensing/camera/right/image_raw"
+silence_ms = 1000
+
+[ports.inputs.camera_info]
+topic = "/lucid_vision/camera_2/camera_info"
+silence_ms = 0
+
+[ports.outputs.image_rect]
+topic = "/sensing/camera/right/image_rect"
