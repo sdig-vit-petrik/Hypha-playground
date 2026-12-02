@@ -28,6 +28,7 @@
  *              HesaiLidar_ROS_2.0, as one application node
  */
 
+#include <hypha/handover.h>
 #include <hypha/hypha.h>
 
 #include <sensor_msgs/Imu.h>

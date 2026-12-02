@@ -34,6 +34,7 @@
 #include "arena_camera/arena_device.h"
 
 #include <hypha/hypha.h>
+#include <hypha/worker.h>
 
 #include <ArenaApi.h>
 #include <GenApi/GenApi.h>
