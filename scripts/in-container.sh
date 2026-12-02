@@ -12,7 +12,7 @@
 # ports' shared libraries); for a port with a Dockerfile (FROM ARG BUILDER, adding its own system
 # libraries), the image that file builds on it; or $IN_CONTAINER_IMAGE.
 # Environment: HYPHA_CHECKOUT (default <repo>/../Hypha; read only), CMAKE_BUILD_TYPE, CMAKE_BUILD_PARALLEL_LEVEL (the jobs
-# of the build: the shape estimation and the other PCL ports need about 1.5 GB each, so a Docker VM of 8 GB wants 4).
+# of the build; by default scripts/build-jobs.sh: the CPUs, at most one per 2 GB of memory).
 set -euo pipefail
 
 if [ "$#" -lt 1 ]; then

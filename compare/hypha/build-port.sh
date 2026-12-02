@@ -23,15 +23,22 @@ if [ -d "/repo/systems/$port" ] && [ ! -d "/repo/ports/$port" ]; then
   mkdir -p "$playground/systems"
   cp -a "/repo/systems/$port" "$playground/systems/"
 fi
-# The upstream clone of a port that builds a vendor library from it (no git data), at the same
-# relative place as in the repository.
-if [ -d "/repo/.upstream/$port" ]; then
-  mkdir -p "$playground/.upstream"
-  tar -C /repo/.upstream --exclude=.git -cf - "$port" | tar -C "$playground/.upstream" -xf -
+# The upstream clone of a port that builds a vendor library from it, or keeps a file there that its
+# tests read, such as autoware_yolox's model (no git data), at the same relative place as in the
+# repository: of the port, or of a system and every port it runs (systems/<system>/ports).
+upstreams=("$port")
+if [ -f "/repo/systems/$port/ports" ]; then
+  while read -r name; do upstreams+=("$name"); done < "/repo/systems/$port/ports"
 fi
+for name in "${upstreams[@]}"; do
+  if [ -n "$name" ] && [ -d "/repo/.upstream/$name" ]; then
+    mkdir -p "$playground/.upstream"
+    tar -C /repo/.upstream --exclude=.git -cf - "$name" | tar -C "$playground/.upstream" -xf -
+  fi
+done
 HYPHA_PREFIX="$sdk/prefix" "$playground/scripts/build.sh" "$port"
 
 [ -f "/repo/compare/$port/hypha_probe.cpp" ] || exit 0
 cmake -S /repo/compare/hypha -B "$sdk/probe-$port" -DCMAKE_BUILD_TYPE=Release \
   -DCMAKE_PREFIX_PATH="$sdk/prefix" -DPROBE_SOURCE="/repo/compare/$port/hypha_probe.cpp"
-cmake --build "$sdk/probe-$port" --parallel
+cmake --build "$sdk/probe-$port" --parallel "$(/repo/scripts/build-jobs.sh)"
