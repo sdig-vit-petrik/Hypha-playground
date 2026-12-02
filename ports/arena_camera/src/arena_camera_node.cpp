@@ -34,6 +34,8 @@
 
 #include <chrono>
 
+#include <hypha/worker.h>
+
 #include "arena_camera/camera_info.h"
 #include "arena_camera/qos.h"
 #include "arena_camera/service_policy.h"
