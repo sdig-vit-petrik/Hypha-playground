@@ -8,10 +8,13 @@
 # ports. GeographicLib: applanix_driver, autoware_gnss_poser, autoware_map_projection_loader.
 # GoogleMock: autoware_map_projection_loader's tests (GoogleTest is in Hypha's image). PCL,
 # OpenCV (only libopencv-dev ships its CMake config), pugixml, yaml-cpp: the autoware ports.
+# ccache: every build (scripts/build.sh), so that CI and a local rebuild skip unchanged units.
 ARG BUILDER
 FROM ${BUILDER}
-RUN apt-get update \
- && apt-get install -y --no-install-recommends \
+# Retries: a slow mirror drops a fetch now and then, which failed the whole image.
+RUN apt-get -o Acquire::Retries=5 update \
+ && apt-get -o Acquire::Retries=5 install -y --no-install-recommends \
+        ccache \
         libboost-dev \
         libboost-filesystem-dev \
         libboost-regex-dev \

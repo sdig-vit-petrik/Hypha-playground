@@ -27,7 +27,12 @@ if [ ! -f "$source_dir/CMakeLists.txt" ]; then
   exit 2
 fi
 
+# through ccache where there is one (the builder image has it)
+launcher=()
+if command -v ccache > /dev/null; then
+  launcher=(-DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache)
+fi
 cmake -S "$source_dir" -B "$build_dir" -DCMAKE_PREFIX_PATH="$prefix" \
-  -DCMAKE_BUILD_TYPE="${CMAKE_BUILD_TYPE:-Release}"
+  -DCMAKE_BUILD_TYPE="${CMAKE_BUILD_TYPE:-Release}" ${launcher[@]+"${launcher[@]}"}
 cmake --build "$build_dir" --parallel "$("$root/scripts/build-jobs.sh")"
 ctest --test-dir "$build_dir" --output-on-failure ${tests[@]+"${tests[@]}"}
