@@ -116,22 +116,17 @@ class ServicesTest : public ::testing::Test
         return done();
     }
 
-    // Calls @p service from a thread of the test, the way a tool does, while this thread runs the
-    // bus node, which is where the handler of the server runs.
+    // Calls @p service from the bus node, which also runs the handler of the server: the outcome
+    // arrives on a later turn of the run, so the bus is pumped until it does.
     template <typename Srv>
     hypha::CallResult<Srv> call(const std::string& service, const typename Srv::Request& request)
     {
+        auto client = this->bus->template serviceClient<Srv>(hypha::Service{service});
+        EXPECT_TRUE(this->pumpUntil(2.0, [&] { return client.ready(); }));
         std::optional<hypha::CallResult<Srv>> result;
-        std::atomic<bool>                     done{false};
-        std::thread                           caller([&] {
-            auto client = this->bus->template serviceClient<Srv>(hypha::Service{service}, hypha::blocking);
-            EXPECT_TRUE(client.waitForServer(hypha::Duration::fromSeconds(2.0)));
-            result = client.callAndWait(request);
-            done = true;
-        });
-        const bool answered = this->pumpUntil(30.0, [&] { return done.load(); });
-        caller.join();
-        EXPECT_TRUE(answered);
+        EXPECT_EQ(client.call(request, [&](const hypha::CallResult<Srv>& outcome) { result = outcome; }),
+                  hypha::CallStatus::Sent);
+        EXPECT_TRUE(this->pumpUntil(30.0, [&] { return result.has_value(); }));
         return *result;
     }
 
