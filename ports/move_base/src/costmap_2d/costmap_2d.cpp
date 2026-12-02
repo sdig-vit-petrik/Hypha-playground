@@ -37,6 +37,7 @@
  *********************************************************************/
 #include <costmap_2d/costmap_2d.h>
 #include <cstdio>
+#include <hypha_log/hypha_log.h>
 
 using namespace std;
 

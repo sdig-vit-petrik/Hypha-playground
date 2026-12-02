@@ -23,6 +23,7 @@
 //
 
 #include "livox_hap/lidar_pub_handler.h"
+#include <hypha_log/hypha_log.h>
 
 #include <cmath>
 #include <cstring>

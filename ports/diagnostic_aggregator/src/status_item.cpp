@@ -35,6 +35,7 @@
 /**!< \author Kevin Watts */
 
 #include <diagnostic_aggregator/status_item.h>
+#include <hypha_log/hypha_log.h>
 
 using namespace diagnostic_aggregator;
 using namespace std;

@@ -41,6 +41,7 @@
 #include <string>
 #include <algorithm>
 #include <vector>
+#include <hypha_log/hypha_log.h>
 
 using std::vector;
 

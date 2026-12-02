@@ -41,6 +41,7 @@
 #include <costmap_2d/footprint.h>
 #include <mutex>
 #include <stdexcept>
+#include <hypha_log/hypha_log.h>
 
 using costmap_2d::LETHAL_OBSTACLE;
 using costmap_2d::INSCRIBED_INFLATED_OBSTACLE;

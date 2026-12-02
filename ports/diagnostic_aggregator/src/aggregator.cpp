@@ -35,6 +35,7 @@
 /**! \author Kevin Watts */
 
 #include <diagnostic_aggregator/aggregator.h>
+#include <hypha_log/hypha_log.h>
 
 using namespace std;
 using namespace diagnostic_aggregator;

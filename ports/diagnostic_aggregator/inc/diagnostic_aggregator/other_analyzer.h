@@ -41,6 +41,7 @@
 
 #include <string>
 #include "diagnostic_aggregator/generic_analyzer_base.h"
+#include <hypha_log/hypha_log.h>
 
 namespace diagnostic_aggregator {
 

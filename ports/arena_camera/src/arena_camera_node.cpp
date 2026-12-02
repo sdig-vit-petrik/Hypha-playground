@@ -31,6 +31,7 @@
 // application node. The camera and the publishers belong to the worker thread.
 
 #include "arena_camera/arena_camera_node.h"
+#include <hypha_log/hypha_log.h>
 
 #include <chrono>
 

@@ -20,6 +20,7 @@
  */
 
 #include <twist_mux/twist_mux.h>
+#include <hypha_log/hypha_log.h>
 
 #include <algorithm>
 #include <stdexcept>

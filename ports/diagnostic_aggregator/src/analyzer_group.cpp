@@ -39,6 +39,7 @@
 #include "diagnostic_aggregator/discard_analyzer.h"
 #include "diagnostic_aggregator/downgrade_analyzer.h"
 #include "diagnostic_aggregator/ignore_analyzer.h"
+#include <hypha_log/hypha_log.h>
 
 using namespace std;
 using namespace diagnostic_aggregator;

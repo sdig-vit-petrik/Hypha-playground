@@ -32,6 +32,7 @@
 #include <costmap_2d/array_parser.h>
 #include<geometry_msgs/Point32.h>
 #include <optional>
+#include <hypha_log/hypha_log.h>
 
 namespace costmap_2d
 {

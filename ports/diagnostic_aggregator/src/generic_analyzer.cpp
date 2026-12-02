@@ -35,6 +35,7 @@
 /**< \author Kevin Watts */
 
 #include "diagnostic_aggregator/generic_analyzer.h"
+#include <hypha_log/hypha_log.h>
 
 using namespace diagnostic_aggregator;
 using namespace std;

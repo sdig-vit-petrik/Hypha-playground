@@ -22,7 +22,9 @@ using std_msgs::Bool;
 using twist_mux::TwistMux;
 
 constexpr int64_t kMilli = 1'000'000;
-constexpr int64_t kNow = 10'000 * kMilli;  // 10 s
+// 10 h: a sample sent an hour and more before now still has a positive send time (the step
+// harness reads a send time before its epoch as 0)
+constexpr int64_t kNow = 36'000'000 * kMilli;
 
 const std::vector<std::string> kVelocities{"input1", "input2", "input3"};
 const std::vector<std::string> kLocks{"emergency_255", "emergency_10"};
