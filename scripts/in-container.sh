@@ -11,7 +11,8 @@
 # The image is the playground's builder image (scripts/builder-image.sh: Hypha's builder with the
 # ports' shared libraries); for a port with a Dockerfile (FROM ARG BUILDER, adding its own system
 # libraries), the image that file builds on it; or $IN_CONTAINER_IMAGE.
-# Environment: HYPHA_CHECKOUT (default <repo>/../Hypha; read only), CMAKE_BUILD_TYPE, CMAKE_BUILD_PARALLEL_LEVEL (the jobs
+# Environment: HYPHA_CHECKOUT (default <repo>/../Hypha; read only), HYPHA_SDK_DIR (a host directory
+# in place of the volume), CCACHE_MAXSIZE (default 5G), CMAKE_BUILD_TYPE, CMAKE_BUILD_PARALLEL_LEVEL (the jobs
 # of the build; by default scripts/build-jobs.sh: the CPUs, at most one per 2 GB of memory).
 set -euo pipefail
 
@@ -25,7 +26,8 @@ port="$1"
 shift
 checkout="${HYPHA_CHECKOUT:-$root/../Hypha}"
 commit="$(tr -d '[:space:]' < "$root/HYPHA_COMMIT")"
-sdk_volume=hypha-playground-sdk
+# a Docker volume, or the host directory HYPHA_SDK_DIR (CI keeps that one in its cache)
+sdk_volume="${HYPHA_SDK_DIR:-hypha-playground-sdk}"
 work="$root/build/in-container/$port"
 
 builder="$(HYPHA_CHECKOUT="$checkout" HYPHA_COMMIT="$commit" "$root/scripts/builder-image.sh")"
@@ -37,14 +39,16 @@ fi
 
 if ! docker run --rm -v "$sdk_volume:/sdk:ro" "$builder" test -e "/sdk/$commit/done"; then
   echo "in-container: building the Hypha SDK $commit into volume $sdk_volume (first run only)" >&2
-  docker volume create "$sdk_volume" > /dev/null
+  if [ -n "${HYPHA_SDK_DIR:-}" ]; then mkdir -p "$HYPHA_SDK_DIR"; else docker volume create "$sdk_volume" > /dev/null; fi
   git -C "$checkout" archive "$commit" | docker run -i --rm -v "$sdk_volume:/sdk" "$builder" \
     sh -c "mkdir -p /sdk/$commit/src && tar -x -C /sdk/$commit/src"
   docker run --rm -v "$sdk_volume:/sdk" -v "$root:/repo:ro" "$builder" \
     /repo/compare/hypha/build-sdk.sh "$commit"
 fi
 
+# ccache keeps its files beside the SDKs, so a rebuild of an unchanged unit is a copy
 docker run --rm -e CMAKE_BUILD_TYPE="${CMAKE_BUILD_TYPE:-Release}" -e CMAKE_BUILD_PARALLEL_LEVEL \
+  -e CCACHE_DIR=/sdk/ccache -e CCACHE_BASEDIR=/sdk -e CCACHE_MAXSIZE="${CCACHE_MAXSIZE:-5G}" \
   -v "$sdk_volume:/sdk" \
   -v "$root:/repo:ro" "$image" /repo/compare/hypha/build-port.sh "$commit" "$port"
 
