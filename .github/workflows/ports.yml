@@ -43,7 +43,60 @@ jobs:
           echo "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin || true
           hypha/docker/build.sh --pull builder
 
+      # The SDK of the pin (built once per HYPHA_COMMIT) and the compiler cache, kept between runs.
+      # Only the SDK's install and ccache's files: the ports' build trees stay out of the cache.
+      - name: Restore the SDK
+        id: sdk
+        uses: actions/cache/restore@v6
+        with:
+          path: |
+            ${{ runner.temp }}/sdk/${{ env.HYPHA_COMMIT }}/prefix
+            ${{ runner.temp }}/sdk/${{ env.HYPHA_COMMIT }}/done
+          key: sdk-${{ env.HYPHA_COMMIT }}
+
+      - name: Restore the compiler cache
+        uses: actions/cache/restore@v6
+        with:
+          path: ${{ runner.temp }}/sdk/ccache
+          key: ccache-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: ccache-
+
       - name: Build and test the ports
         env:
           HYPHA_CHECKOUT: ${{ github.workspace }}/hypha
+          HYPHA_SDK_DIR: ${{ runner.temp }}/sdk
+          CCACHE_MAXSIZE: 3G
         run: scripts/test-all.sh
+
+      # The container writes as root: the cache action reads the files as the runner.
+      - name: The compiler cache's hits
+        if: always()
+        run: >-
+          docker run --rm -e CCACHE_DIR=/sdk/ccache -e HYPHA_COMMIT -v "$RUNNER_TEMP/sdk:/sdk" "$(scripts/builder-image.sh)"
+          sh -c 'ccache --show-stats; chmod -R a+rX /sdk/ccache "/sdk/$HYPHA_COMMIT/prefix"' || true
+        env:
+          HYPHA_CHECKOUT: ${{ github.workspace }}/hypha
+
+      - name: Whether the SDK was built
+        id: built
+        if: always()
+        run: test -e "$RUNNER_TEMP/sdk/$HYPHA_COMMIT/done" && echo "sdk=true" >> "$GITHUB_OUTPUT" || true
+
+      # Saved after a failed run too: the next run needs the units that did compile.
+      - name: Save the SDK
+        if: always() && steps.sdk.outputs.cache-hit != 'true' && steps.built.outputs.sdk == 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: |
+            ${{ runner.temp }}/sdk/${{ env.HYPHA_COMMIT }}/prefix
+            ${{ runner.temp }}/sdk/${{ env.HYPHA_COMMIT }}/done
+          key: sdk-${{ env.HYPHA_COMMIT }}
+        continue-on-error: true
+
+      - name: Save the compiler cache
+        if: always()
+        uses: actions/cache/save@v6
+        with:
+          path: ${{ runner.temp }}/sdk/ccache
+          key: ccache-${{ github.run_id }}-${{ github.run_attempt }}
+        continue-on-error: true
