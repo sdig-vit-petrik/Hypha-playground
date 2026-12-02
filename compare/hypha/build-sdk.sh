@@ -10,6 +10,6 @@ sdk="/sdk/$1"
 export CARGO_HOME=/sdk/cargo
 cmake -S "$sdk/src" -B "$sdk/build" -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX="$sdk/prefix" \
   -DHYPHA_BUILD_TESTS=OFF -DHYPHA_BUILD_EXAMPLES=OFF
-cmake --build "$sdk/build" --parallel "${CMAKE_BUILD_PARALLEL_LEVEL:-6}"
+cmake --build "$sdk/build" --parallel "$(/repo/scripts/build-jobs.sh)"
 cmake --install "$sdk/build"
 touch "$sdk/done"

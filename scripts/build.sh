@@ -29,5 +29,5 @@ fi
 
 cmake -S "$source_dir" -B "$build_dir" -DCMAKE_PREFIX_PATH="$prefix" \
   -DCMAKE_BUILD_TYPE="${CMAKE_BUILD_TYPE:-Release}"
-cmake --build "$build_dir" --parallel
+cmake --build "$build_dir" --parallel "$("$root/scripts/build-jobs.sh")"
 ctest --test-dir "$build_dir" --output-on-failure ${tests[@]+"${tests[@]}"}

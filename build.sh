@@ -10,6 +10,7 @@ set -uo pipefail
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 prefix="${HYPHA_PREFIX:-$root/.sdk}"
+jobs="$("$root/scripts/build-jobs.sh")"
 
 if [ "$#" -eq 0 ]; then
   for dir in "$root"/ports/*/ "$root"/systems/*/; do set -- "$@" "$(basename "$dir")"; done
@@ -43,7 +44,7 @@ for name in "${projects[@]}"; do
   echo "== $name"
   if cmake -S "$source_dir" -B "$root/build/$name" -DCMAKE_PREFIX_PATH="$prefix" \
        -DCMAKE_BUILD_TYPE="${CMAKE_BUILD_TYPE:-Release}" > /dev/null &&
-     cmake --build "$root/build/$name" --parallel; then
+     cmake --build "$root/build/$name" --parallel "$jobs"; then
     built=$((built + 1))
   else
     failed+=("$name")

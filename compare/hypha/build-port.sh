@@ -34,4 +34,4 @@ HYPHA_PREFIX="$sdk/prefix" "$playground/scripts/build.sh" "$port"
 [ -f "/repo/compare/$port/hypha_probe.cpp" ] || exit 0
 cmake -S /repo/compare/hypha -B "$sdk/probe-$port" -DCMAKE_BUILD_TYPE=Release \
   -DCMAKE_PREFIX_PATH="$sdk/prefix" -DPROBE_SOURCE="/repo/compare/$port/hypha_probe.cpp"
-cmake --build "$sdk/probe-$port" --parallel
+cmake --build "$sdk/probe-$port" --parallel "$(/repo/scripts/build-jobs.sh)"
