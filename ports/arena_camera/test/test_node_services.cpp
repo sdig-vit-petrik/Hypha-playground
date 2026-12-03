@@ -1,8 +1,8 @@
-// The services of the node: the seven setters of arena_camera_ros and set_camera_info, called by a
-// client of a second node (a blocking client on a thread of the test, the way a tool calls) and
-// from the shell with `hypha service call`, against the node as it runs in this process with the
-// test double of the Arena API. The setters are answered by the worker that owns the camera. Each
-// case is a process of its own (a process reads one parameter file).
+// The services of the node: the seven setters of arena_camera_ros and set_camera_info, as request and
+// reply topics (ports/request_reply), called from the bus node of the test and from the shell with
+// `hypha topic pub`, against the node as it runs in this process with the test double of the Arena API.
+// The setters are answered by the worker that owns the camera. Each case is a process of its own (a
+// process reads one parameter file).
 
 #include <gtest/gtest.h>
 
@@ -30,10 +30,12 @@
 #include <optional>
 #include <string>
 #include <thread>
+#include <vector>
+
+#include <request_reply/request_reply.h>
 
 #include "arena_camera/arena_camera_node.h"
 #include "arena_camera/qos.h"
-#include "arena_camera/service_policy.h"
 #include "config_file.h"
 #include "fake_arena.h"
 #include "server_tables.h"
@@ -116,21 +118,34 @@ class ServicesTest : public ::testing::Test
         return done();
     }
 
-    // Calls @p service from the bus node, which also runs the handler of the server: the outcome
-    // arrives on a later turn of the run, so the bus is pumped until it does.
+    // Calls @p service from the bus node: the call on its request topic, and the bus pumped until the reply
+    // of its id is on the reply topic. A setter may take seconds (the retries of the camera).
     template <typename Srv>
-    hypha::CallResult<Srv> call(const std::string& service, const typename Srv::Request& request)
+    request_reply::Reply<Srv> call(const std::string& service, const typename Srv::Request& request)
     {
-        auto client = this->bus->template serviceClient<Srv>(hypha::Service{service});
-        EXPECT_TRUE(this->pumpUntil(2.0, [&] { return client.ready(); }));
-        std::optional<hypha::CallResult<Srv>> result;
-        EXPECT_EQ(client.call(request, [&](const hypha::CallResult<Srv>& outcome) { result = outcome; }),
-                  hypha::CallStatus::Sent);
-        EXPECT_TRUE(this->pumpUntil(30.0, [&] { return result.has_value(); }));
-        return *result;
+        auto calls = this->bus->template advertise<request_reply::Call<Srv>>(hypha::Topic{service + "/request"});
+        std::vector<request_reply::Reply<Srv>> replies;
+        auto subscription = this->bus->template subscribe<request_reply::Reply<Srv>>(
+            hypha::Topic{service + "/reply"},
+            [&replies](const hypha::MessagePtr<request_reply::Reply<Srv>>& reply) { replies.push_back(*reply); });
+        EXPECT_TRUE(this->pumpUntil(2.0, [&] { return calls.subscriberCount().value_or(0) > 0; }));
+        request_reply::Call<Srv> call;
+        call.id = ++this->lastId;
+        call.request = request;
+        EXPECT_TRUE(calls.publish(call));
+        const auto mine = [&] {
+            return std::find_if(replies.begin(), replies.end(), [&](const auto& reply) { return reply.id == call.id; });
+        };
+        EXPECT_TRUE(this->pumpUntil(30.0, [&] { return mine() != replies.end(); }));
+        if (mine() == replies.end()) {
+            request_reply::Reply<Srv> none;
+            none.error = "no reply";
+            return none;
+        }
+        return *mine();
     }
 
-    // What `hypha service <arguments>` printed and its exit code, the shell calling the node.
+    // What `hypha topic <arguments>` printed and its exit code, the shell calling the node.
     struct ToolRun
     {
         std::string out;
@@ -142,7 +157,7 @@ class ServicesTest : public ::testing::Test
         ToolRun           run;
         std::atomic<bool> done{false};
         std::thread       shell([&] {
-            const std::string command = std::string(ARENA_HYPHA_TOOL) + " service " + arguments + " 2>&1";
+            const std::string command = std::string(ARENA_HYPHA_TOOL) + " topic " + arguments + " 2>&1";
             FILE*             pipe = popen(command.c_str(), "r");
             if (pipe != nullptr) {
                 char buffer[256];
@@ -165,6 +180,7 @@ class ServicesTest : public ::testing::Test
     hypha::Subscriber<sensor_msgs::CameraInfo>     info;
     std::atomic<uint64_t>                          images{0};
     sensor_msgs::CameraInfo                        lastInfo;
+    uint64_t                                       lastId = 0;
 };
 
 }  // namespace
@@ -179,21 +195,21 @@ TEST_F(ServicesTest, TheSettersAreAnsweredByTheWorkerWhileItGrabs)
 
     const auto exposure = this->call<camera_control_msgs::SetExposure>(
         std::string(kNode) + "/set_exposure", {.target_exposure = 20000.0F});
-    ASSERT_TRUE(exposure.ok()) << exposure.description();
-    EXPECT_TRUE(exposure.response().success);
-    EXPECT_FLOAT_EQ(exposure.response().reached_exposure, 20000.0F);
+    ASSERT_TRUE(exposure.ok()) << exposure.error;
+    EXPECT_TRUE(exposure.response.success);
+    EXPECT_FLOAT_EQ(exposure.response.reached_exposure, 20000.0F);
 
     const auto gain =
         this->call<camera_control_msgs::SetGain>(std::string(kNode) + "/set_gain", {.target_gain = 0.25F});
-    ASSERT_TRUE(gain.ok()) << gain.description();
-    EXPECT_TRUE(gain.response().success);
-    EXPECT_FLOAT_EQ(gain.response().reached_gain, 12.0F);  // a part of the range [0, 48]
+    ASSERT_TRUE(gain.ok()) << gain.error;
+    EXPECT_TRUE(gain.response.success);
+    EXPECT_FLOAT_EQ(gain.response.reached_gain, 12.0F);  // a part of the range [0, 48]
 
     const auto gamma =
         this->call<camera_control_msgs::SetGamma>(std::string(kNode) + "/set_gamma", {.target_gamma = 2.0F});
-    ASSERT_TRUE(gamma.ok()) << gamma.description();
-    EXPECT_TRUE(gamma.response().success);
-    EXPECT_FLOAT_EQ(gamma.response().reached_gamma, 2.0F);
+    ASSERT_TRUE(gamma.ok()) << gamma.error;
+    EXPECT_TRUE(gamma.response.success);
+    EXPECT_FLOAT_EQ(gamma.response.reached_gamma, 2.0F);
 
     // The camera was written by the worker, in this order.
     const std::vector<std::string> writes = Camera::instance().writes();
@@ -211,14 +227,14 @@ TEST_F(ServicesTest, ATargetOutOfRangeIsMovedToTheLimit)
     this->start();
     const auto high = this->call<camera_control_msgs::SetExposure>(
         std::string(kNode) + "/set_exposure", {.target_exposure = 5.0e6F});
-    ASSERT_TRUE(high.ok()) << high.description();
-    EXPECT_TRUE(high.response().success);
-    EXPECT_FLOAT_EQ(high.response().reached_exposure, 1.0e6F);
+    ASSERT_TRUE(high.ok()) << high.error;
+    EXPECT_TRUE(high.response.success);
+    EXPECT_FLOAT_EQ(high.response.reached_exposure, 1.0e6F);
 
     const auto low =
         this->call<camera_control_msgs::SetGamma>(std::string(kNode) + "/set_gamma", {.target_gamma = 0.0F});
-    ASSERT_TRUE(low.ok()) << low.description();
-    EXPECT_FLOAT_EQ(low.response().reached_gamma, 0.1F);
+    ASSERT_TRUE(low.ok()) << low.error;
+    EXPECT_FLOAT_EQ(low.response.reached_gamma, 0.1F);
 }
 
 // A camera that streams keeps its binning ("does not support binning, will keep the current
@@ -228,10 +244,10 @@ TEST_F(ServicesTest, TheBinningOfAStreamingCameraStaysAndTheAnswerSaysSo)
     this->start();
     const auto binning = this->call<camera_control_msgs::SetBinning>(
         std::string(kNode) + "/set_binning", {.target_binning_x = 2, .target_binning_y = 2});
-    ASSERT_TRUE(binning.ok()) << binning.description();
-    EXPECT_TRUE(binning.response().success);
-    EXPECT_EQ(binning.response().reached_binning_x, 1U);
-    EXPECT_EQ(binning.response().reached_binning_y, 1U);
+    ASSERT_TRUE(binning.ok()) << binning.error;
+    EXPECT_TRUE(binning.response.success);
+    EXPECT_EQ(binning.response.reached_binning_x, 1U);
+    EXPECT_EQ(binning.response.reached_binning_y, 1U);
 }
 
 // upstream's setROI is "TODO: set ROI" and returns true.
@@ -240,9 +256,9 @@ TEST_F(ServicesTest, SetRoiIsTheStubOfUpstream)
     this->start();
     const auto roi = this->call<camera_control_msgs::SetROI>(
         std::string(kNode) + "/set_roi", {.target_roi = {.x_offset = 1, .y_offset = 2, .height = 30, .width = 40}});
-    ASSERT_TRUE(roi.ok()) << roi.description();
-    EXPECT_TRUE(roi.response().success);
-    EXPECT_EQ(roi.response().reached_roi.width, 0U);
+    ASSERT_TRUE(roi.ok()) << roi.error;
+    EXPECT_TRUE(roi.response.success);
+    EXPECT_EQ(roi.response.reached_roi.width, 0U);
 }
 
 TEST_F(ServicesTest, SleepingStopsTheGrabbingAndAwakeningStartsIt)
@@ -253,8 +269,8 @@ TEST_F(ServicesTest, SleepingStopsTheGrabbingAndAwakeningStartsIt)
 
     const auto asleep =
         this->call<camera_control_msgs::SetSleeping>(std::string(kNode) + "/set_sleeping", {.set_sleeping = true});
-    ASSERT_TRUE(asleep.ok()) << asleep.description();
-    EXPECT_TRUE(asleep.response().success);
+    ASSERT_TRUE(asleep.ok()) << asleep.error;
+    EXPECT_TRUE(asleep.response.success);
     this->pump(0.2);  // a frame that was already on its way
     const uint64_t triggers = Camera::instance().triggers();
     const uint64_t images = this->images;
@@ -264,7 +280,7 @@ TEST_F(ServicesTest, SleepingStopsTheGrabbingAndAwakeningStartsIt)
 
     const auto awake =
         this->call<camera_control_msgs::SetSleeping>(std::string(kNode) + "/set_sleeping", {.set_sleeping = false});
-    ASSERT_TRUE(awake.ok()) << awake.description();
+    ASSERT_TRUE(awake.ok()) << awake.error;
     EXPECT_TRUE(this->pumpUntil(2.0, [&] { return this->images >= images + 3; }));
 }
 
@@ -275,10 +291,10 @@ TEST_F(ServicesTest, ABrightnessThatTheImageHasIsReachedAtOnce)
     const auto brightness = this->call<camera_control_msgs::SetBrightness>(
         std::string(kNode) + "/set_brightness",
         {.target_brightness = 128, .brightness_continuous = false, .exposure_auto = true, .gain_auto = true});
-    ASSERT_TRUE(brightness.ok()) << brightness.description();
-    EXPECT_TRUE(brightness.response().success);
-    EXPECT_EQ(brightness.response().reached_brightness, 127);
-    EXPECT_FLOAT_EQ(brightness.response().reached_exposure_time, 10000.0F);  // what the camera has
+    ASSERT_TRUE(brightness.ok()) << brightness.error;
+    EXPECT_TRUE(brightness.response.success);
+    EXPECT_EQ(brightness.response.reached_brightness, 127);
+    EXPECT_FLOAT_EQ(brightness.response.reached_exposure_time, 10000.0F);  // what the camera has
 }
 
 // With both auto functions off the brightness cannot be reached, upstream says so and answers false; with
@@ -289,16 +305,16 @@ TEST_F(ServicesTest, ABrightnessThatCannotBeReachedIsFalse)
     const auto fixed = this->call<camera_control_msgs::SetBrightness>(
         std::string(kNode) + "/set_brightness",
         {.target_brightness = 10, .brightness_continuous = false, .exposure_auto = false, .gain_auto = false});
-    ASSERT_TRUE(fixed.ok()) << fixed.description();
-    EXPECT_FALSE(fixed.response().success);
-    EXPECT_EQ(fixed.response().reached_brightness, 127);
+    ASSERT_TRUE(fixed.ok()) << fixed.error;
+    EXPECT_FALSE(fixed.response.success);
+    EXPECT_EQ(fixed.response.reached_brightness, 127);
 
     const auto searched = this->call<camera_control_msgs::SetBrightness>(
         std::string(kNode) + "/set_brightness",
         {.target_brightness = 10, .brightness_continuous = false, .exposure_auto = true, .gain_auto = false});
-    ASSERT_TRUE(searched.ok()) << searched.description();
-    EXPECT_FALSE(searched.response().success);
-    EXPECT_EQ(searched.response().reached_brightness, 127);
+    ASSERT_TRUE(searched.ok()) << searched.error;
+    EXPECT_FALSE(searched.response.success);
+    EXPECT_EQ(searched.response.reached_brightness, 127);
 }
 
 namespace {
@@ -332,8 +348,8 @@ TEST_F(ServicesTest, TheCameraInfoThatIsSetIsPublishedAndStored)
 
     const auto stored =
         this->call<arena_camera_msgs::SetCameraInfo>(std::string(kNode) + "/set_camera_info", {.camera_info = calibrated()});
-    ASSERT_TRUE(stored.ok()) << stored.description();
-    EXPECT_TRUE(stored.response().success) << stored.response().status_message;
+    ASSERT_TRUE(stored.ok()) << stored.error;
+    EXPECT_TRUE(stored.response.success) << stored.response.status_message;
 
     const uint64_t before = this->images;
     ASSERT_TRUE(this->pumpUntil(2.0, [&] { return this->images >= before + 3 && this->lastInfo.K[0] == 500.0; }));
@@ -356,10 +372,10 @@ TEST_F(ServicesTest, WithoutACameraInfoUrlTheCameraInfoIsTakenAndNotStored)
     ASSERT_TRUE(this->pumpUntil(3.0, [this] { return this->images >= 2; }));
     const auto stored =
         this->call<arena_camera_msgs::SetCameraInfo>(std::string(kNode) + "/set_camera_info", {.camera_info = calibrated()});
-    ASSERT_TRUE(stored.ok()) << stored.description();
-    EXPECT_FALSE(stored.response().success);
-    EXPECT_NE(stored.response().status_message.find("camera_info_url"), std::string::npos)
-        << stored.response().status_message;
+    ASSERT_TRUE(stored.ok()) << stored.error;
+    EXPECT_FALSE(stored.response.success);
+    EXPECT_NE(stored.response.status_message.find("camera_info_url"), std::string::npos)
+        << stored.response.status_message;
     EXPECT_TRUE(this->pumpUntil(2.0, [this] { return this->lastInfo.K[0] == 500.0; }));
 }
 
@@ -371,8 +387,8 @@ TEST_F(ServicesTest, ACameraThatIsNotThereRefusesTheSetters)
     this->pump(0.3);
     const auto exposure = this->call<camera_control_msgs::SetExposure>(
         std::string(kNode) + "/set_exposure", {.target_exposure = 20000.0F});
-    EXPECT_EQ(exposure.outcome(), hypha::CallOutcome::Refused) << exposure.description();
-    EXPECT_NE(exposure.description().find("not ready"), std::string::npos) << exposure.description();
+    EXPECT_FALSE(exposure.ok());
+    EXPECT_NE(exposure.error.find("not ready"), std::string::npos) << exposure.error;
     EXPECT_FALSE(contains(Camera::instance().writes(), "ExposureTime=20000"));
 }
 
@@ -384,66 +400,82 @@ TEST_F(ServicesTest, ARemovedCameraRefusesTheSettersAndAnswersThemAgainWhenItCom
     Camera::instance().unplug();
     ASSERT_TRUE(this->pumpUntil(2.0, [this] { return !this->node->ready(); }));
     const auto refused = this->call<camera_control_msgs::SetGain>(std::string(kNode) + "/set_gain", {.target_gain = 0.5F});
-    EXPECT_EQ(refused.outcome(), hypha::CallOutcome::Refused) << refused.description();
+    EXPECT_FALSE(refused.ok());
+    EXPECT_NE(refused.error.find("not ready"), std::string::npos) << refused.error;
 
     Camera::instance().plug();
     const uint64_t before = this->images;
     ASSERT_TRUE(this->pumpUntil(6.0, [&] { return this->images >= before + 3 && this->node->ready(); }));
     const auto gain = this->call<camera_control_msgs::SetGain>(std::string(kNode) + "/set_gain", {.target_gain = 0.5F});
-    ASSERT_TRUE(gain.ok()) << gain.description();
-    EXPECT_FLOAT_EQ(gain.response().reached_gain, 24.0F);
+    ASSERT_TRUE(gain.ok()) << gain.error;
+    EXPECT_FLOAT_EQ(gain.response.reached_gain, 24.0F);
 }
 
 // The parameter file that the port installs has the tables of every service: a node started with it
-// serves them all.
+// serves them all, each on its request topic.
 TEST_F(ServicesTest, TheInstalledParameterFileServesEverySetter)
 {
     this->startFrom(ARENA_INSTALLED_CONFIG);
     const auto sleeping =
         this->call<camera_control_msgs::SetSleeping>(std::string(kNode) + "/set_sleeping", {.set_sleeping = false});
-    ASSERT_TRUE(sleeping.ok()) << sleeping.description();
-    EXPECT_TRUE(sleeping.response().success);
+    ASSERT_TRUE(sleeping.ok()) << sleeping.error;
+    EXPECT_TRUE(sleeping.response.success);
+    const ToolRun list = this->tool("list -v");
+    EXPECT_EQ(list.code, 0) << list.out;
     for (const char* service : {"set_binning", "set_roi", "set_exposure", "set_gain", "set_gamma", "set_brightness",
                                 "set_sleeping", "set_camera_info"}) {
-        const ToolRun info = this->tool(std::string("info ") + kNode + "/" + service);
-        EXPECT_EQ(info.code, 0) << service << ": " << info.out;
+        EXPECT_NE(list.out.find(std::string(kNode) + "/" + service + "/request"), std::string::npos) << service << ": " << list.out;
     }
 }
 
-// The shell: `hypha service call` encodes a request of a type it was never built with, because the
-// server registered the definitions of its .srv, and prints the response.
+// The shell: `hypha topic pub` takes the type of a request topic from the node's subscription (the
+// definition of the call) and sends the call; the reply of its id is on the reply topic.
 TEST_F(ServicesTest, TheOperatorCallsTheSettersFromTheShell)
 {
     this->start();
     this->listen();
     ASSERT_TRUE(this->pumpUntil(3.0, [this] { return this->images >= 3; }));
+    std::vector<request_reply::Reply<camera_control_msgs::SetExposure>> exposures;
+    auto replies = this->bus->subscribe<request_reply::Reply<camera_control_msgs::SetExposure>>(
+        hypha::Topic{std::string(kNode) + "/set_exposure/reply"},
+        [&exposures](const hypha::MessagePtr<request_reply::Reply<camera_control_msgs::SetExposure>>& reply) {
+            exposures.push_back(*reply);
+        });
 
-    const ToolRun exposure = this->tool(std::string("call ") + kNode + "/set_exposure 'target_exposure = 20000'");
+    const ToolRun exposure =
+        this->tool(std::string("pub ") + kNode + "/set_exposure/request 'id = 7001' 'request.target_exposure = 20000'");
     EXPECT_EQ(exposure.code, 0) << exposure.out;
-    EXPECT_NE(exposure.out.find("reached_exposure = 20000"), std::string::npos) << exposure.out;
-    EXPECT_NE(exposure.out.find("success = true"), std::string::npos) << exposure.out;
+    ASSERT_TRUE(this->pumpUntil(10.0, [&] { return !exposures.empty(); })) << exposure.out;
+    EXPECT_EQ(exposures.front().id, 7001U);
+    EXPECT_TRUE(exposures.front().response.success);
+    EXPECT_FLOAT_EQ(exposures.front().response.reached_exposure, 20000.0F);
     EXPECT_TRUE(contains(Camera::instance().writes(), "ExposureTime=20000"));
 
-    const ToolRun gain = this->tool(std::string("call ") + kNode + "/set_gain 'target_gain = 0.5'");
-    EXPECT_EQ(gain.code, 0) << gain.out;
-    EXPECT_NE(gain.out.find("reached_gain = 24"), std::string::npos) << gain.out;
-
-    const ToolRun asleep = this->tool(std::string("call ") + kNode + "/set_sleeping 'set_sleeping = true'");
-    EXPECT_EQ(asleep.code, 0) << asleep.out;
-    EXPECT_NE(asleep.out.find("success = true"), std::string::npos) << asleep.out;
-
-    // A request that does not fit the type is the tool's failure and names the field.
-    const ToolRun refused = this->tool(std::string("call ") + kNode + "/set_exposure 'target_exposure = \"fast\"'");
+    // A call that does not fit the type is the tool's failure and names the field.
+    const ToolRun refused =
+        this->tool(std::string("pub ") + kNode + "/set_exposure/request 'id = 7002' 'request.target_exposure = \"fast\"'");
     EXPECT_EQ(refused.code, 1) << refused.out;
     EXPECT_NE(refused.out.find("target_exposure"), std::string::npos) << refused.out;
 }
 
+// The shell, while the camera is not there: the call is refused, and the reply of its id says why.
 TEST_F(ServicesTest, TheOperatorIsRefusedWhileTheCameraIsNotThere)
 {
     Camera::instance().unplug();
     this->start();
     this->pump(0.3);
-    const ToolRun exposure = this->tool(std::string("call ") + kNode + "/set_exposure 'target_exposure = 20000'");
-    EXPECT_EQ(exposure.code, 2) << exposure.out;  // refused
-    EXPECT_NE(exposure.out.find("not ready"), std::string::npos) << exposure.out;
+    std::vector<request_reply::Reply<camera_control_msgs::SetExposure>> exposures;
+    auto replies = this->bus->subscribe<request_reply::Reply<camera_control_msgs::SetExposure>>(
+        hypha::Topic{std::string(kNode) + "/set_exposure/reply"},
+        [&exposures](const hypha::MessagePtr<request_reply::Reply<camera_control_msgs::SetExposure>>& reply) {
+            exposures.push_back(*reply);
+        });
+
+    const ToolRun exposure =
+        this->tool(std::string("pub ") + kNode + "/set_exposure/request 'id = 7101' 'request.target_exposure = 20000'");
+    EXPECT_EQ(exposure.code, 0) << exposure.out;
+    ASSERT_TRUE(this->pumpUntil(10.0, [&] { return !exposures.empty(); })) << exposure.out;
+    EXPECT_EQ(exposures.front().id, 7101U);
+    EXPECT_FALSE(exposures.front().ok());
+    EXPECT_NE(exposures.front().error.find("not ready"), std::string::npos) << exposures.front().error;
 }

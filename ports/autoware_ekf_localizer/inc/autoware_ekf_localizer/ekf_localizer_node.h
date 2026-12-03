@@ -9,7 +9,8 @@
 ///   filter at the time of the step, and sends the estimate.
 /// - initialpose: Arrivals. The filter is set to the pose, brought into `pose_frame_id` with the latest transform.
 /// - in_pose_with_covariance, in_twist_with_covariance: Arrivals, queued in the order they arrived.
-/// - trigger_node_srv: a service that activates or deactivates the filter (std_srvs/SetBool); it starts deactivated.
+/// - trigger_node_srv: a service that activates or deactivates the filter (std_srvs/SetBool), as request and reply topics
+///   (ports/request_reply); it starts deactivated.
 /// - ekf_pose, ekf_pose_with_covariance, ekf_odom, ekf_twist, ekf_twist_with_covariance, estimated_yaw_bias, ekf_biased_pose,
 ///   ekf_biased_pose_with_covariance, debug/processing_time_ms: the estimate. tf: `pose_frame_id` to `base_link`.
 /// - diagnostics: the merged status of one update, and the time of the last pose and twist, every
@@ -29,6 +30,7 @@
 #include <tf2_msgs/TFMessage.h>
 
 #include "ekf_localizer.hpp"
+#include "request_reply/request_reply.h"
 #include "utils/hyper_parameters.hpp"
 
 #include <autoware_utils_system/stop_watch.hpp>
@@ -49,7 +51,7 @@ class EkfLocalizerNode final : public hypha::CycleNode
     // max_*_queue_size of them.
     Arrivals<geometry_msgs::PoseWithCovarianceStamped>  in_pose_with_covariance{*this, "in_pose_with_covariance", perStep(32)};
     Arrivals<geometry_msgs::TwistWithCovarianceStamped> in_twist_with_covariance{*this, "in_twist_with_covariance", perStep(32)};
-    Requests<std_srvs::SetBool>                         trigger_node{*this, "trigger_node_srv"};
+    request_reply::Server<std_srvs::SetBool>            trigger_node{*this, "trigger_node_srv"};
     // The dynamic transforms come from `tf_topic` (default /tf). A system whose lookups are static or of one frame sets `tf_topic = ""`:
     // only /tf_static is read, so the node takes no part in the /tf it sends (the crop box's UPSTREAM.md).
     hypha::Transforms transforms{

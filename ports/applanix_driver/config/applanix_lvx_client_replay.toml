@@ -53,8 +53,17 @@ topic = "/applanix/lvx_client/gsof/ins_solution_rms_50"
 [ports.outputs.tf]
 topic = "/tf"
 
-[ports.servers.set_origin]
-service = "/lvx_client/set_origin"
+[ports.inputs.set_origin_request]
+topic = "/lvx_client/set_origin/request"
+silence_ms = 500
 
-[ports.servers.reset_origin]
-service = "/lvx_client/reset_origin"
+[ports.outputs.set_origin_reply]
+topic = "/lvx_client/set_origin/reply"
+
+[ports.inputs.reset_origin_request]
+topic = "/lvx_client/reset_origin/request"
+silence_ms = 500
+
+[ports.outputs.reset_origin_reply]
+topic = "/lvx_client/reset_origin/reply"
+

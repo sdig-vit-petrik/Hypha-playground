@@ -307,7 +307,7 @@ void Ur5eControl::resume()
 
 void Ur5eControl::serve(const hypha::CycleTime& time, bool haveState)
 {
-  for (hypha::Request<std_srvs::Trigger>& request : home.requests()) {
+  for (auto& request : home.requests()) {
     std_srvs::Trigger::Response response;
     response.success = haveState;
     response.message = haveState ? "going home" : "no joint state yet";
@@ -316,14 +316,14 @@ void Ur5eControl::serve(const hypha::CycleTime& time, bool haveState)
     }
     request.reply(response);
   }
-  for (hypha::Request<std_srvs::SetBool>& request : pause.requests()) {
+  for (auto& request : pause.requests()) {
     paused_ = (*request).data;
     std_srvs::SetBool::Response response;
     response.success = true;
     response.message = paused_ ? "paused" : (locked_ ? "resumed, but the safety lock still halts the arm" : "resumed");
     request.reply(response);
   }
-  for (hypha::Request<std_srvs::SetBool>& request : demo_mode.requests()) {
+  for (auto& request : demo_mode.requests()) {
     demo_mode_ = (*request).data;
     if (demo_mode_ && phase_ == Phase::Dwelling) {
       dwell_until_ = time.now;  // the program goes on at once, not after a dwell that nobody is waiting for
@@ -333,7 +333,7 @@ void Ur5eControl::serve(const hypha::CycleTime& time, bool haveState)
     response.message = demo_mode_ ? "the waypoints go on" : "the arm stands at the end of each motion";
     request.reply(response);
   }
-  for (hypha::Request<ur5e_demo_msgs::SetTarget>& request : set_target.requests()) {
+  for (auto& request : set_target.requests()) {
     ur5e_demo_msgs::SetTarget::Response response;
     const std::string refused = haveState ? goTo((*request).target, time) : std::string("no joint state yet");
     response.success = refused.empty();
