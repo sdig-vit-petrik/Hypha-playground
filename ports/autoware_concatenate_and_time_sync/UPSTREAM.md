@@ -50,7 +50,7 @@ Messages, as they are (the SDK generates the types; the directory is shared, `po
 1. **A cloud is read in place, as a view** (`hypha::ViewPtr<PointCloud2>`, as in `autoware_ground_filter`): `PointCloud2ConstPtr` is declared in
    `combine_cloud_handler.hpp`, and the `sensor_msgs::msg::PointCloud2::ConstSharedPtr` parameters of the handler take it. The collector core is
    a template over the type that holds a cloud, and the node instantiates it with a view; nothing of it is edited.
-2. **The SDK's `sensor_msgs/point_cloud2_iterator.h`** for ROS 2's `.hpp`: it has the constructor that reads a view.
+2. **The `sensor_msgs/point_cloud2_iterator.h` of `ports/hypha_companions`** for ROS 2's `.hpp`: it has the constructor that reads a view.
 3. **`builtin_interfaces/msg/time.hpp`** is not a header of the SDK: `builtin_interfaces::msg::Time` is named by the generated headers of the
    messages that have a time field (`ports/ros2_names`), and the include is replaced by the header of `std_msgs/Header`.
 4. **The time stamp of the SDK is the ROS 1 one**: `secs` and `nsecs` for `sec` and `nanosec`.

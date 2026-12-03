@@ -12,6 +12,7 @@ include(GNUInstallDirs)
 include(CheckSymbolExists)
 
 find_package(hypha CONFIG REQUIRED)
+include("${CMAKE_CURRENT_SOURCE_DIR}/../hypha_companions/hypha_companions.cmake")
 find_package(GTest REQUIRED)
 
 check_symbol_exists(drand48 stdlib.h HAVE_DRAND48)
@@ -53,7 +54,7 @@ target_compile_features(amcl_sensors PUBLIC cxx_std_23)
 target_compile_features(amcl_map PRIVATE cxx_std_23)
 
 add_library(amcl_core STATIC src/amcl_node.cpp)
-target_link_libraries(amcl_core PUBLIC hypha::sdk amcl_sensors map_server_msgs)
+target_link_libraries(amcl_core PUBLIC hypha_companions hypha::sdk amcl_sensors map_server_msgs)
 target_compile_features(amcl_core PUBLIC cxx_std_23)
 target_compile_options(amcl_core PRIVATE -Wall -Wextra -Wpedantic)
 

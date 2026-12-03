@@ -2,10 +2,11 @@
 # made by launch/record.sh) and compares what it sends with what the mission recorded.
 find_package(hypha CONFIG REQUIRED)
 find_package(GTest REQUIRED)
+include("${CMAKE_CURRENT_SOURCE_DIR}/../../../ports/hypha_companions/hypha_companions.cmake")
 
 function(nav2d_replay_test name source)
   add_executable(${name} ${source})
-  target_link_libraries(${name} PRIVATE hypha::sdk hypha::testing_mcap GTest::gtest_main ${ARGN})
+  target_link_libraries(${name} PRIVATE hypha_companions hypha::sdk hypha::testing_mcap GTest::gtest_main ${ARGN})
   target_include_directories(${name} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
   target_compile_options(${name} PRIVATE -Wall -Wextra -Wpedantic)
   target_compile_definitions(${name} PRIVATE

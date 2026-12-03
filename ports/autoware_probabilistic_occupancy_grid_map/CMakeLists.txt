@@ -11,6 +11,7 @@ project(autoware_probabilistic_occupancy_grid_map VERSION 0.1.0 LANGUAGES CXX)
 include(GNUInstallDirs)
 
 find_package(hypha CONFIG REQUIRED)
+include("${CMAKE_CURRENT_SOURCE_DIR}/../hypha_companions/hypha_companions.cmake")
 find_package(Eigen3 REQUIRED NO_MODULE)
 find_package(GTest REQUIRED)
 
@@ -33,7 +34,7 @@ add_library(occupancy_grid_core STATIC
   src/utils.cpp
   src/utils_kernel.cpp)
 target_include_directories(occupancy_grid_core PUBLIC src inc ${CMAKE_CURRENT_SOURCE_DIR}/../rclcpp_stand_in/inc third_party/autoware_utils_math)
-target_link_libraries(occupancy_grid_core PUBLIC occupancy_grid_ros2_headers hypha::sdk Eigen3::Eigen)
+target_link_libraries(occupancy_grid_core PUBLIC hypha_companions occupancy_grid_ros2_headers hypha::sdk Eigen3::Eigen)
 target_compile_features(occupancy_grid_core PUBLIC cxx_std_23)
 
 # The node: the cycle on the clouds, and the process.

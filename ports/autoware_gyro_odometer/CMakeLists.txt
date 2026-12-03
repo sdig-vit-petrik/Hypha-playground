@@ -10,6 +10,7 @@ project(autoware_gyro_odometer VERSION 0.1.0 LANGUAGES CXX)
 include(GNUInstallDirs)
 
 find_package(hypha CONFIG REQUIRED)
+include("${CMAKE_CURRENT_SOURCE_DIR}/../hypha_companions/hypha_companions.cmake")
 find_package(Eigen3 REQUIRED NO_MODULE)
 find_package(GTest REQUIRED)
 
@@ -22,7 +23,7 @@ ros2_names(gyro_odometer_ros2_headers PACKAGES sensor_msgs std_msgs geometry_msg
 # type of rclcpp that the core uses.
 add_library(gyro_odometer_core STATIC src/gyro_odometer.cpp src/gyro_odometer_diagnostics.cpp)
 target_include_directories(gyro_odometer_core PUBLIC src inc ${CMAKE_CURRENT_SOURCE_DIR}/../rclcpp_stand_in/inc third_party/autoware_utils_geometry)
-target_link_libraries(gyro_odometer_core PUBLIC gyro_odometer_ros2_headers hypha::sdk)
+target_link_libraries(gyro_odometer_core PUBLIC hypha_companions gyro_odometer_ros2_headers hypha::sdk)
 target_compile_features(gyro_odometer_core PUBLIC cxx_std_23)
 target_compile_options(gyro_odometer_core PRIVATE -Wall -Wextra -Wpedantic)
 

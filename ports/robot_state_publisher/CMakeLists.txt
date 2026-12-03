@@ -10,6 +10,7 @@ project(robot_state_publisher VERSION 1.15.3 LANGUAGES CXX)
 include(GNUInstallDirs)
 
 find_package(hypha CONFIG REQUIRED)
+include("${CMAKE_CURRENT_SOURCE_DIR}/../hypha_companions/hypha_companions.cmake")
 find_package(tinyxml2 REQUIRED)
 find_package(GTest REQUIRED)
 
@@ -27,7 +28,7 @@ add_library(robot_state_publisher_core STATIC
   src/robot_state_publisher.cpp
   src/joint_state_listener.cpp)
 target_include_directories(robot_state_publisher_core PUBLIC inc)
-target_link_libraries(robot_state_publisher_core PUBLIC hypha::sdk tinyxml2::tinyxml2)
+target_link_libraries(robot_state_publisher_core PUBLIC hypha_companions hypha::sdk tinyxml2::tinyxml2)
 target_compile_features(robot_state_publisher_core PUBLIC cxx_std_23)
 target_compile_options(robot_state_publisher_core PRIVATE -Wall -Wextra -Wpedantic)
 

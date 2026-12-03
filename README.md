@@ -30,6 +30,7 @@ build against an installed SDK only, pinned to the Hypha commit in [`HYPHA_COMMI
 | `ur5e_demo` | none: [MuJoCo](https://github.com/google-deepmind/mujoco), [Ruckig](https://github.com/pantor/ruckig), [KDL](https://github.com/orocos/orocos_kinematics_dynamics) and the UR5e of [mujoco_menagerie](https://github.com/google-deepmind/mujoco_menagerie) (`ports/ur5e_demo/UPSTREAM.md`) |
 | `velodyne_driver` | [ros-drivers/velodyne](https://github.com/ros-drivers/velodyne) |
 | `hello_cycle` | none: the smallest port, the template for new ones |
+| `hypha_companions` | not a port: the library the ports share (TF, `DiagnosticUpdater`, camera calibration, `Handover`, the worker sleep, ROS 1's `sensor_msgs` helpers), which Hypha shipped until Hypha #550 (`ports/hypha_companions/UPSTREAM.md`) |
 
 `ports/<port>/UPSTREAM.md` records the upstream commit, the files taken and their licence.
 

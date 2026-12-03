@@ -10,6 +10,7 @@ project(move_base VERSION 1.17.3 LANGUAGES CXX)
 include(GNUInstallDirs)
 
 find_package(hypha CONFIG REQUIRED)
+include("${CMAKE_CURRENT_SOURCE_DIR}/../hypha_companions/hypha_companions.cmake")
 find_package(GTest REQUIRED)
 
 hypha_generate_messages(
@@ -40,7 +41,7 @@ add_library(costmap_2d_core STATIC
   src/costmap_2d/static_layer.cpp)
 # the target `costmap_2d` is the message package of the same name (VoxelGrid)
 target_include_directories(costmap_2d_core PUBLIC inc)
-target_link_libraries(costmap_2d_core PUBLIC costmap_2d map_msgs hypha::sdk)
+target_link_libraries(costmap_2d_core PUBLIC hypha_companions costmap_2d map_msgs hypha::sdk)
 target_compile_features(costmap_2d_core PUBLIC cxx_std_23)
 
 add_library(navfn STATIC

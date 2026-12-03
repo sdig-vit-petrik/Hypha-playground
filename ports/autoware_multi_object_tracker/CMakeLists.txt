@@ -10,6 +10,7 @@ project(autoware_multi_object_tracker VERSION 0.1.0 LANGUAGES CXX)
 include(GNUInstallDirs)
 
 find_package(hypha CONFIG REQUIRED)
+include("${CMAKE_CURRENT_SOURCE_DIR}/../hypha_companions/hypha_companions.cmake")
 find_package(Eigen3 REQUIRED NO_MODULE)
 find_package(Boost REQUIRED)
 find_package(GTest REQUIRED)
@@ -42,7 +43,7 @@ add_library(tracker_core STATIC
   src/debugger/debugger.cpp
   src/multi_object_tracker_core.cpp)
 target_include_directories(tracker_core PUBLIC include src inc ${CMAKE_CURRENT_SOURCE_DIR}/../rclcpp_stand_in/inc third_party third_party/autoware_utils_geometry third_party/autoware_utils_math)
-target_link_libraries(tracker_core PUBLIC tracker_mussp tracker_ros2_headers hypha::sdk Eigen3::Eigen Boost::headers)
+target_link_libraries(tracker_core PUBLIC hypha_companions tracker_mussp tracker_ros2_headers hypha::sdk Eigen3::Eigen Boost::headers)
 target_compile_features(tracker_core PUBLIC cxx_std_23)
 
 # The node: the cycle, and the process.

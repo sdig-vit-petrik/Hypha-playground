@@ -9,6 +9,8 @@
 # package::srv::Name (with Name_Request and Name_Response). builtin_interfaces::msg::Time and Duration are the SDK's time and duration.
 # The fields keep their ROS 1 names (stamp.secs, nsecs): a core that reads them is edited, as each port's UPSTREAM.md says.
 #
+# With sensor_msgs, <target> links hypha_companions (ports/hypha_companions), whose .h the sensor_msgs helpers' .hpp include.
+#
 # The SDK generated these until 0.4.0 (hypha_generate_ros2_headers, removed with the ROS 2 names, Hypha #329 and #417); the headers are
 # the same. A package is the SDK's (std_msgs, sensor_msgs, ...) or one that hypha_generate_messages declared before this call.
 
@@ -81,6 +83,8 @@ function(_ros2_names_reach definition own out_var)
   set(${out_var} "${reached}" PARENT_SCOPE)
 endfunction()
 
+include("${CMAKE_CURRENT_LIST_DIR}/../hypha_companions/hypha_companions.cmake")
+
 function(ros2_names target)
   cmake_parse_arguments(ARG "" "" "PACKAGES" ${ARGN})
   if(NOT ARG_PACKAGES OR ARG_UNPARSED_ARGUMENTS)
@@ -139,10 +143,10 @@ using Duration = ::hypha_msgs::RosDuration;
     endforeach()
   endforeach()
 
-  # The SDK's sensor_msgs companions (point_cloud2_iterator, ...) are in the namespace sensor_msgs, as ROS 2's: the .hpp spelling includes
-  # the SDK's .h.
+  # The sensor_msgs helpers of ports/hypha_companions (point_cloud2_iterator, ...) are in the namespace sensor_msgs, as ROS 2's: the
+  # .hpp spelling includes their .h.
   if("sensor_msgs" IN_LIST ARG_PACKAGES)
-    foreach(companion point_cloud2_iterator point_field_conversion image_encodings distortion_models)
+    foreach(companion point_cloud2_iterator image_encodings distortion_models)
       set(header "${out_dir}/sensor_msgs/${companion}.hpp")
       set(content "// Written by ports/ros2_names/ros2_names.cmake. Do not edit.\n#pragma once\n\n#include <sensor_msgs/${companion}.h>\n")
       if(NOT EXISTS "${header}")
@@ -154,6 +158,9 @@ using Duration = ::hypha_msgs::RosDuration;
   if(NOT TARGET ${target})
     add_library(${target} INTERFACE)
     target_include_directories(${target} INTERFACE "${out_dir}")
+  endif()
+  if("sensor_msgs" IN_LIST ARG_PACKAGES)
+    target_link_libraries(${target} INTERFACE hypha_companions)
   endif()
   # the SDK's headers of each package (a declared package is a target of its own)
   foreach(package IN LISTS ARG_PACKAGES)

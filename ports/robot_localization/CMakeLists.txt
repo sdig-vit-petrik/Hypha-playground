@@ -10,6 +10,7 @@ project(robot_localization VERSION 2.7.7 LANGUAGES CXX)
 include(GNUInstallDirs)
 
 find_package(hypha CONFIG REQUIRED)
+include("${CMAKE_CURRENT_SOURCE_DIR}/../hypha_companions/hypha_companions.cmake")
 find_package(Eigen3 3.3 REQUIRED NO_MODULE)
 find_package(Boost REQUIRED)
 find_package(GTest REQUIRED)
@@ -32,7 +33,7 @@ add_library(robot_localization_node STATIC
   src/measurement_preparation.cpp
   src/ros_filter_utilities.cpp)
 target_include_directories(robot_localization_node PUBLIC inc third_party)
-target_link_libraries(robot_localization_node PUBLIC robot_localization_core hypha::sdk)
+target_link_libraries(robot_localization_node PUBLIC hypha_companions robot_localization_core hypha::sdk)
 target_compile_features(robot_localization_node PUBLIC cxx_std_23)
 target_compile_options(robot_localization_node PRIVATE -Wall -Wextra -Wpedantic)
 
