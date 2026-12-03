@@ -12,8 +12,17 @@ topic = "/map"
 [ports.outputs.map_metadata]
 topic = "/map_metadata"
 
-[ports.servers.static_map]
-service = "/static_map"
+[ports.inputs.static_map_request]
+topic = "/static_map/request"
+silence_ms = 500
 
-[ports.servers.change_map]
-service = "/change_map"
+[ports.outputs.static_map_reply]
+topic = "/static_map/reply"
+
+[ports.inputs.change_map_request]
+topic = "/change_map/request"
+silence_ms = 500
+
+[ports.outputs.change_map_reply]
+topic = "/change_map/reply"
+

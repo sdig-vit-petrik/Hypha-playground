@@ -69,6 +69,8 @@ add_library(move_base_core STATIC
   src/move_base_node.cpp
   src/recovery_behaviors.cpp)
 target_link_libraries(move_base_core PUBLIC navfn base_local_planner move_base_msgs hypha::sdk)
+# the services as request and reply topics (the header the ports share)
+target_include_directories(move_base_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/../request_reply/inc)
 target_compile_features(move_base_core PUBLIC cxx_std_23)
 target_compile_options(move_base_core PRIVATE -Wall)  # -Wextra warns on upstream's headers
 

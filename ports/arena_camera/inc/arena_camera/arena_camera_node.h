@@ -2,9 +2,9 @@
 
 // The node of arena_camera_ros: init() and spin() of ArenaCameraNode and the loop of main.cpp,
 // on one worker thread that owns the camera and the two publishers. The services of the node
-// (the seven setters of upstream and set_camera_info) are answered by that worker, between two
-// grabs: the handler of a service only hands its request over (Request::defer, Hypha cpp-api.md
-// section 8.1).
+// (the seven setters of upstream and set_camera_info) are request and reply topics
+// (ports/request_reply), served by a cycle of the node at 20 Hz: a step hands each call to the
+// worker, which runs it between two grabs, and sends the replies of the calls the worker ran.
 
 #include <hypha/hypha.h>
 
@@ -15,12 +15,23 @@
 #include <atomic>
 #include <condition_variable>
 #include <deque>
+#include <functional>
 #include <memory>
 #include <mutex>
 #include <optional>
 #include <stop_token>
 #include <string_view>
 #include <thread>
+#include <vector>
+
+#include <camera_control_msgs/SetBinning.h>
+#include <camera_control_msgs/SetBrightness.h>
+#include <camera_control_msgs/SetExposure.h>
+#include <camera_control_msgs/SetGain.h>
+#include <camera_control_msgs/SetGamma.h>
+#include <camera_control_msgs/SetROI.h>
+#include <camera_control_msgs/SetSleeping.h>
+#include <request_reply/request_reply.h>
 
 #include "arena_camera/arena_device.h"
 #include "arena_camera/camera_info.h"
@@ -47,6 +58,9 @@ class ArenaCameraNode final : public hypha::ApplicationNode
     /// removed or the node ends.
     bool ready() const { return this->ready_.load(); }
 
+    /// From the worker: the reply to a call, which the next step of the services sends.
+    void answer(std::function<void()> send);
+
   private:
     // main.cpp: init, then spin at the frame rate until the stop.
     void run(std::stop_token stop);
@@ -56,11 +70,17 @@ class ArenaCameraNode final : public hypha::ApplicationNode
     bool init(ArenaDevice& device, std::stop_token stop);
     bool waitForCamera(ArenaDevice& device, std::stop_token stop);
 
-    // The services: each handler hands its request to the worker, which answers it from the thread
-    // that owns the camera. A camera that is not started or was removed refuses the request.
+    // The services: a step of the cycle hands each call to the worker, which runs it on the thread
+    // that owns the camera. A camera that is not started or was removed refuses the call.
     template <typename Srv, typename Work>
-    hypha::ServiceServer serve(hypha::Node& node, const char* port, Work work);
+    void serve(request_reply::Server<Srv>& server, Work work);
     void push(std::unique_ptr<Command> command);
+    // The step of the cycle of the services.
+    struct Serve
+    {
+        ArenaCameraNode* node;
+        void operator()(const hypha::CycleTime&) const;
+    };
     // Answers the requests that wait, on the worker.
     void answerCommands(ArenaDevice& device);
     // Refuses the requests that wait, for a camera that is gone.
@@ -99,17 +119,23 @@ class ArenaCameraNode final : public hypha::ApplicationNode
     std::condition_variable_any           commands_wake_;
     std::deque<std::unique_ptr<Command>>  commands_;
     std::atomic<bool>                     ready_{false};
+    // The replies the worker made, which the next step sends.
+    std::vector<std::function<void()>>    answers_;
     // set_sleeping: no image is grabbed while it is set. Owned by the worker.
     bool                                  sleeping_ = false;
 
-    hypha::ServiceServer set_binning_;
-    hypha::ServiceServer set_roi_;
-    hypha::ServiceServer set_exposure_;
-    hypha::ServiceServer set_gain_;
-    hypha::ServiceServer set_gamma_;
-    hypha::ServiceServer set_brightness_;
-    hypha::ServiceServer set_sleeping_;
-    hypha::ServiceServer set_camera_info_;
+    // The cycle of the services, declared before its ports, which release it first; and what each step
+    // does with the calls of each server.
+    request_reply::ServiceCycle                          services_{"services"};
+    request_reply::Server<camera_control_msgs::SetBinning>    set_binning_{services_, "set_binning"};
+    request_reply::Server<camera_control_msgs::SetROI>        set_roi_{services_, "set_roi"};
+    request_reply::Server<camera_control_msgs::SetExposure>   set_exposure_{services_, "set_exposure"};
+    request_reply::Server<camera_control_msgs::SetGain>       set_gain_{services_, "set_gain"};
+    request_reply::Server<camera_control_msgs::SetGamma>      set_gamma_{services_, "set_gamma"};
+    request_reply::Server<camera_control_msgs::SetBrightness> set_brightness_{services_, "set_brightness"};
+    request_reply::Server<camera_control_msgs::SetSleeping>   set_sleeping_{services_, "set_sleeping"};
+    request_reply::Server<arena_camera_msgs::SetCameraInfo>   set_camera_info_{services_, "set_camera_info"};
+    std::vector<std::function<void()>>                   take_calls_;
 
     // Declared last: it ends first.
     std::jthread worker_;

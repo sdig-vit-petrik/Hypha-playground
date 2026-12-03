@@ -3,6 +3,7 @@
 
 #include <hypha/hypha.h>
 #include <hypha/testing.h>
+#include <request_reply/testing.h>
 
 #include "applanix_driver_replay/lvx_client_replay_node.h"
 #include "applanix_driver_ros/conversions.h"
@@ -196,7 +197,7 @@ TEST(LvxClientReplay, TheServicesSetAndResetTheOriginOfTheOdometry)
     Rig rig;
     rig.send(solution(40.8134, 29.3632, 0.0, 5.0F));
     ASSERT_TRUE(rig.node.hasLocalCartesian());
-    auto probe = rig.harness.request(rig.node.reset_origin, std_srvs::Empty::Request{});
+    auto probe = request_reply::testing::request(rig.harness, rig.node.reset_origin, std_srvs::Empty::Request{});
     rig.harness.step(rig.node, stepAt(rig.at));
     ASSERT_TRUE(probe.replied());
     EXPECT_FALSE(rig.node.hasLocalCartesian());
@@ -204,7 +205,7 @@ TEST(LvxClientReplay, TheServicesSetAndResetTheOriginOfTheOdometry)
     request.latitude = 40.0;
     request.longitude = 29.0;
     request.altitude = 0.0;
-    auto set = rig.harness.request(rig.node.set_origin, request);
+    auto set = request_reply::testing::request(rig.harness, rig.node.set_origin, request);
     rig.harness.step(rig.node, stepAt(rig.at + kMilli));
     ASSERT_TRUE(set.replied());
     EXPECT_TRUE(rig.node.hasLocalCartesian());

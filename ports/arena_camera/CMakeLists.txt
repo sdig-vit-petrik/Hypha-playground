@@ -41,7 +41,8 @@ add_library(arena_camera_lib STATIC
   src/camera_info.cpp
   src/camera_parameter.cpp
   src/encoding_conversions.cpp)
-target_include_directories(arena_camera_lib PUBLIC inc)
+# inc/ and the header of the services as request and reply topics, which the ports share
+target_include_directories(arena_camera_lib PUBLIC inc ${CMAKE_CURRENT_SOURCE_DIR}/../request_reply/inc)
 target_link_libraries(arena_camera_lib PUBLIC hypha::sdk arena_sdk camera_control_msgs arena_camera_msgs Threads::Threads)
 target_compile_features(arena_camera_lib PUBLIC cxx_std_23)
 # arena_device.cpp keeps comparisons of upstream between size_t and the int64_t of the camera.

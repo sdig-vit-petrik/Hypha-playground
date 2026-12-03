@@ -1,0 +1,24 @@
+# The ports of test_request_reply.cpp: a server of std_srvs/SetBool at /switch/enable and its client.
+
+[node]
+name = "request_reply_test"
+
+[cycle]
+rate_hz = 100
+
+[ports.inputs.enable_request]
+topic = "/switch/enable/request"
+silence_ms = 100
+
+[ports.outputs.enable_reply]
+topic = "/switch/enable/reply"
+
+[ports.outputs.client_request]
+topic = "/switch/enable/request"
+
+[ports.inputs.client_reply]
+topic = "/switch/enable/reply"
+
+[log]
+level = "info"
+console = true

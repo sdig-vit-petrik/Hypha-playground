@@ -97,18 +97,33 @@ topic = "/particlecloud"
 [ports.outputs.diagnostics]
 topic = "/diagnostics"
 
-[ports.servers.global_localization]
-service = "/global_localization"
+[ports.inputs.global_localization_request]
+topic = "/global_localization/request"
+silence_ms = 500
 
-[ports.servers.request_nomotion_update]
-service = "/request_nomotion_update"
+[ports.outputs.global_localization_reply]
+topic = "/global_localization/reply"
 
-[ports.servers.set_map]
-service = "/set_map"
+[ports.inputs.request_nomotion_update_request]
+topic = "/request_nomotion_update/request"
+silence_ms = 500
+
+[ports.outputs.request_nomotion_update_reply]
+topic = "/request_nomotion_update/reply"
+
+[ports.inputs.set_map_request]
+topic = "/set_map/request"
+silence_ms = 500
+
+[ports.outputs.set_map_reply]
+topic = "/set_map/reply"
 
 # The map of map_server (its static_map), asked for at the start.
-[ports.clients.static_map]
-service = "/static_map"
+[ports.outputs.static_map_request]
+topic = "/static_map/request"
+
+[ports.inputs.static_map_reply]
+topic = "/static_map/reply"
 
 [log]
 level = "info"

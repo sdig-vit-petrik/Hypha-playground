@@ -39,7 +39,6 @@ Rewritten, in place of upstream's `src/amcl_node.cpp` (1656 lines):
 | `inc/amcl/amcl_node.h`, `src/amcl_node.cpp` | the node: every function of `AmclNode` keeps its name, its order of steps and its arithmetic; the ROS glue is replaced (below) |
 | `src/amcl_main.cpp` | `main` is one `hypha::runNode` call |
 | `inc/amcl/transform.h` | the rigid transform that `tf2::Transform` was used for |
-| `inc/amcl/service_policy.h` | the limits of `static_map` (map_server's, exactly) and of `set_map` |
 | `srv/GetMap.srv` | map_server's `GetMap.srv`, so that `map_server_msgs/GetMap` is one type on the bus |
 | `config/amcl.toml` | the parameters of the node and of `cfg/AMCL.cfg`, with their defaults |
 
@@ -54,8 +53,8 @@ Not taken: `map_draw.c` and `pf_draw.c` (RTK drawing, compiled out upstream), `c
 | a `tf2_ros::MessageFilter` on `scan` that holds a scan until the transform of its stamp is there | the scan is the trigger; one whose transform of odom to base at its stamp is not there yet waits in a queue of 100 (oldest dropped) and is tried at the next step; any other failure to look it up drops it |
 | `tf2_ros::Buffer` and `transform()` | a `hypha::Transforms` port; `lookup()` at the stamp of the scan, `lookupLatest()` for the laser's static place |
 | `tf2_ros::TransformBroadcaster` | an `Output<TFMessage>`; one transform of map to odom per scan, stamped `scan + transform_tolerance` |
-| `ros::service::call("static_map")` in a loop until it succeeds | a `Calls<GetMap>` port: one call at the start, the answer read in a later step, another call 0.5 s after a failure, none once there is a map |
-| `advertiseService` of `global_localization`, `request_nomotion_update`, `set_map` | `Requests<>` ports, answered in the step that reads them |
+| `ros::service::call("static_map")` in a loop until it succeeds | a `request_reply::Client<GetMap>` (`ports/request_reply`): one call at the start, the reply read in a later step, another call 0.5 s after a refusal or 5 s without a reply, none once there is a map |
+| `advertiseService` of `global_localization`, `request_nomotion_update`, `set_map` | `request_reply::Server` ports (request and reply topics), answered in the step that reads them |
 | `diagnostic_updater::Updater` | `hypha::DiagnosticUpdater` over an `Output<DiagnosticArray>`: the same task, "Standard deviation", `WARN "Too large"` above `std_warn_level_*` |
 | the 15 s `ros::Timer` that warns of no scans | a `hypha::CycleTimer` polled in the step |
 | `ros::Time::now()` | the time of the step |
@@ -105,4 +104,4 @@ the robot with the odom frame at a known place in the map):
   later; `src/amcl_node.cpp` says copyright 2008 Willow Garage, Inc., LGPL 2.1 or later. They agree
   with `package.xml`. The port keeps each header; the copies of `amcl_node.h` and `amcl_node.cpp`
   carry the header of `src/amcl_node.cpp`, since they are its translation.
-- No `LICENSE` file in `amcl/`. `transform.h`, `service_policy.h` and `amcl_main.cpp` are new.
+- No `LICENSE` file in `amcl/`. `transform.h` and `amcl_main.cpp` are new.

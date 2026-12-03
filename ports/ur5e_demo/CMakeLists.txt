@@ -59,6 +59,8 @@ target_compile_features(ur5e_kinematics PUBLIC cxx_std_23)
 target_compile_options(ur5e_kinematics PRIVATE -Wall -Wextra -Wpedantic)
 
 add_library(ur5e_control_core STATIC src/ur5e_control.cpp)
+# the services as request and reply topics (the header the ports share)
+target_include_directories(ur5e_control_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/../request_reply/inc)
 target_link_libraries(ur5e_control_core PUBLIC ur5e_kinematics ruckig::ruckig ur5e_demo_msgs)
 target_compile_options(ur5e_control_core PRIVATE -Wall -Wextra -Wpedantic)
 
