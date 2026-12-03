@@ -10,6 +10,7 @@ project(autoware_concatenate_and_time_sync VERSION 0.1.0 LANGUAGES CXX)
 include(GNUInstallDirs)
 
 find_package(hypha CONFIG REQUIRED)
+include("${CMAKE_CURRENT_SOURCE_DIR}/../hypha_companions/hypha_companions.cmake")
 find_package(Eigen3 REQUIRED NO_MODULE)
 find_package(Boost REQUIRED)            # PCL's point types use boost::mpl
 find_package(PCL REQUIRED COMPONENTS common)
@@ -38,7 +39,7 @@ add_library(concatenate_core STATIC
 target_include_directories(concatenate_core PUBLIC src inc ${CMAKE_CURRENT_SOURCE_DIR}/../rclcpp_stand_in/inc ${CMAKE_CURRENT_SOURCE_DIR}/../autoware_pcl_conversions/inc third_party/autoware_point_types third_party/point_cloud_msg_wrapper)
 target_include_directories(concatenate_core SYSTEM PUBLIC ${PCL_INCLUDE_DIRS})
 target_compile_definitions(concatenate_core PUBLIC ${PCL_DEFINITIONS})
-target_link_libraries(concatenate_core PUBLIC concatenate_ros2_headers hypha::sdk Eigen3::Eigen Boost::headers ${PCL_LIBRARIES})
+target_link_libraries(concatenate_core PUBLIC hypha_companions concatenate_ros2_headers hypha::sdk Eigen3::Eigen Boost::headers ${PCL_LIBRARIES})
 target_compile_features(concatenate_core PUBLIC cxx_std_23)
 target_compile_options(concatenate_core PRIVATE -Wall -Wextra -Wpedantic)
 

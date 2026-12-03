@@ -10,6 +10,7 @@ project(autoware_ekf_localizer VERSION 0.1.0 LANGUAGES CXX)
 include(GNUInstallDirs)
 
 find_package(hypha CONFIG REQUIRED)
+include("${CMAKE_CURRENT_SOURCE_DIR}/../hypha_companions/hypha_companions.cmake")
 find_package(Eigen3 REQUIRED NO_MODULE)
 find_package(GTest REQUIRED)
 
@@ -47,7 +48,7 @@ add_library(ekf_core STATIC
   src/utils/warning_message.cpp)
 # `src/` and the port itself: the core includes "utils/..." and its tests "src/ekf_localizer.hpp", as upstream's do.
 target_include_directories(ekf_core PUBLIC src . inc ${CMAKE_CURRENT_SOURCE_DIR}/../rclcpp_stand_in/inc third_party third_party/autoware_utils_geometry third_party/autoware_utils_system third_party/autoware_localization_util/include)
-target_link_libraries(ekf_core PUBLIC ekf_kalman_filter ekf_ros2_headers hypha::sdk Eigen3::Eigen)
+target_link_libraries(ekf_core PUBLIC hypha_companions ekf_kalman_filter ekf_ros2_headers hypha::sdk Eigen3::Eigen)
 target_compile_features(ekf_core PUBLIC cxx_std_23)
 target_compile_options(ekf_core PRIVATE -Wall -Wextra -Wpedantic)
 

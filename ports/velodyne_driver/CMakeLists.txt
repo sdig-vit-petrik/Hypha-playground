@@ -11,6 +11,7 @@ project(velodyne_driver VERSION 1.7.0 LANGUAGES CXX)
 include(GNUInstallDirs)
 
 find_package(hypha CONFIG REQUIRED)
+include("${CMAKE_CURRENT_SOURCE_DIR}/../hypha_companions/hypha_companions.cmake")
 find_package(GTest REQUIRED)
 
 # libpcap ships no CMake package config; macOS provides its header and library in the SDK.
@@ -26,7 +27,7 @@ hypha_generate_messages(
 # compile the driver and input library
 add_library(velodyne_input src/lib/input.cc)
 target_include_directories(velodyne_input PUBLIC include ${PCAP_INCLUDE_DIR})
-target_link_libraries(velodyne_input PUBLIC hypha::sdk velodyne_msgs ${PCAP_LIBRARY})
+target_link_libraries(velodyne_input PUBLIC hypha_companions hypha::sdk velodyne_msgs ${PCAP_LIBRARY})
 target_compile_features(velodyne_input PRIVATE cxx_std_23)
 target_compile_options(velodyne_input PRIVATE -Wall -Wextra -Wpedantic)
 

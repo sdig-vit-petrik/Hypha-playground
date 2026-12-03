@@ -70,12 +70,13 @@ Upstream line numbers are those of the `.hpp` and `.cpp` in `sensing/autoware_do
 Edits 1 and 2 change 11 lines of logic files, all of them names and
 includes; no statement changes. Edit 4 adds the `data` path (about 30 lines) beside the unchanged one.
 
-## The PointCloud2 iterator: from the SDK
+## The PointCloud2 iterator: from ports/hypha_companions
 
 The core reads and writes fields through the ROS 2 `sensor_msgs` iterators
 (`sensor_msgs::PointCloud2ConstIterator`, `PointCloud2Iterator`, `PointCloud2Modifier`). They come from
-the installed SDK: `<sensor_msgs/point_cloud2_iterator.hpp>` is the SDK's forwarding header to the ROS 1
-`<sensor_msgs/point_cloud2_iterator.h>`, which carries the same classes on the one `PointCloud2` type.
+`ports/hypha_companions` (the SDK shipped them until Hypha #550): `<sensor_msgs/point_cloud2_iterator.hpp>`
+is the forwarding header `ports/ros2_names` writes to the ROS 1 `<sensor_msgs/point_cloud2_iterator.h>`,
+which carries the same classes on the one `PointCloud2` type.
 The core's build has no `third_party` include directory; the port carries no copy of the iterator.
 This replaces the vendored copy of the ROS 2 `common_interfaces` header (Hypha pull request #269; the
 SDK had no PointCloud2 iterator before it, issue #242). The vendored files were removed in this change:

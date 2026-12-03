@@ -34,7 +34,7 @@ Every edited line is preceded by a `// hypha port:` comment; the numbers are the
    image is only known after the decode.
 3. **The bytes are a span**: a message the node reads in place (`hypha::View`) has its bytes as a `std::span`; `decode()` takes the
    header, the format and the span, and `cv::Mat` views them as they are (`decompress()` passes the vector's).
-4. **The encoding names are `std::string`** in the SDK's `image_encodings.h` (`const char *` in ROS 2): the table of the colour
+4. **The encoding names are `std::string`** in the `image_encodings.h` of `ports/hypha_companions` (`const char *` in ROS 2): the table of the colour
    conversions holds `std::string`.
 5. **The upstream test**: the two tests that pass the malformed 16-bit and grayscale messages through `cv_bridge::toCvCopy` are not
    here (the stand-in has no conversions); what they pin (those messages are inconsistent) the table of cases pins with

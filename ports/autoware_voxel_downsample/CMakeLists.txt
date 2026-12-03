@@ -18,7 +18,7 @@ find_package(GTest REQUIRED)
 include("${CMAKE_CURRENT_SOURCE_DIR}/../ros2_names/ros2_names.cmake")
 ros2_names(voxel_ros2_headers PACKAGES sensor_msgs std_msgs)
 
-# The filter. The ROS 2 PointCloud2 iterator comes from the SDK (sensor_msgs/point_cloud2_iterator.hpp).
+# The filter. The ROS 2 PointCloud2 iterator comes from ports/hypha_companions, through ros2_names (sensor_msgs/point_cloud2_iterator.hpp).
 add_library(voxel_grid_downsample_filter STATIC
   src/voxel_grid_downsample_filter/faster_voxel_grid_downsample_filter.cpp
   src/voxel_grid_downsample_filter/voxel_grid_downsample_filter.cpp)

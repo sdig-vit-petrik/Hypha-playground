@@ -10,6 +10,7 @@ project(imu_filter_madgwick VERSION 0.1.0 LANGUAGES CXX)
 include(GNUInstallDirs)
 
 find_package(hypha CONFIG REQUIRED)
+include("${CMAKE_CURRENT_SOURCE_DIR}/../hypha_companions/hypha_companions.cmake")
 find_package(GTest REQUIRED)
 
 # The filter, the node class and the stateless orientation. third_party holds the tf2
@@ -19,7 +20,7 @@ add_library(imu_filter STATIC
   src/imu_filter_ros.cpp
   src/stateless_orientation.cpp)
 target_include_directories(imu_filter PUBLIC inc third_party)
-target_link_libraries(imu_filter PUBLIC hypha::sdk)
+target_link_libraries(imu_filter PUBLIC hypha_companions hypha::sdk)
 target_compile_features(imu_filter PUBLIC cxx_std_23)
 target_compile_options(imu_filter PRIVATE -Wall -Wextra -Wpedantic)
 
