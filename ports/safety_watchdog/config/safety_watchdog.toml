@@ -6,8 +6,6 @@
 # `watch` is degraded, silent or gone. A key you do not change may be left out.
 
 watch = ["amcl", "move_base"]     # nodes that must be there, by their node names; each has /<node>/state
-watch_all = false                 # true: also every node the bus has at the start (a wildcard /*/state)
-ignore = []                       # with watch_all: nodes that do not count
 lock_on_waiting = false           # true: a node that is WAITING (a required input never came) locks too
 state_timeout_s = 3.0             # a node publishes ~/state every second: this is three missed
 startup_grace_s = 10.0            # a node of `watch` that has not reported in this long is a problem
@@ -17,10 +15,6 @@ rate_hz = 10.0                    # the rate of the cycle, and of the lock messa
 
 [node]
 name = "safety_watchdog"
-
-# [ports.inputs.states]           # with watch_all = true
-# topic = "/*/state"
-# silence_ms is not asked: the watchdog judges the silence of each node itself
 
 [ports.outputs.lock]
 topic = "/safety_lock"

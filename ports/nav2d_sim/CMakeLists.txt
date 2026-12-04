@@ -12,13 +12,14 @@ include(GNUInstallDirs)
 
 find_package(hypha CONFIG REQUIRED)
 find_package(GTest REQUIRED)
+include("${CMAKE_CURRENT_SOURCE_DIR}/../hypha_companions/hypha_companions.cmake")
 
 add_library(nav2d_sim_core STATIC
   src/grid_map.cpp
   src/diff_drive.cpp
   src/nav2d_sim.cpp)
 target_include_directories(nav2d_sim_core PUBLIC inc)
-target_link_libraries(nav2d_sim_core PUBLIC hypha::sdk)
+target_link_libraries(nav2d_sim_core PUBLIC hypha_companions hypha::sdk)
 target_compile_features(nav2d_sim_core PUBLIC cxx_std_23)
 target_compile_options(nav2d_sim_core PRIVATE -Wall -Wextra -Wpedantic)
 

@@ -16,7 +16,7 @@
 ///   of the file when their parameter is set.
 /// - diagnostics: the status of the timing of the pipeline (the delay of the detections, the extrapolation of the tracks), 10 times a second.
 
-#include <hypha/cycle_timer.h>
+#include <hypha/companions/cycle_timer.h>
 #include <hypha/diagnostic_updater.h>
 #include <hypha/hypha.h>
 #include <hypha/tf/transforms.h>
@@ -110,8 +110,8 @@ class MultiObjectTrackerNode final : public hypha::CycleNode
     std::vector<std::unique_ptr<Arrivals<Detections>>> detections_;
 
     // upstream's timers: the choice of the channel that sets the pace (`publish_rate`) and the publication (10 times `publish_rate`)
-    hypha::CycleTimer channel_optimizer_timer_;
-    hypha::CycleTimer publish_timer_;
+    hypha::companions::CycleTimer channel_optimizer_timer_;
+    hypha::companions::CycleTimer publish_timer_;
 
     hypha::DiagnosticUpdater diagnostic_updater_;
 };

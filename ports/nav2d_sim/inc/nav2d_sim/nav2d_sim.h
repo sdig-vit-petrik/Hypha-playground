@@ -24,6 +24,7 @@
 /// sensor publishes when its own period (rate_hz) is due, and in the first step. With no random
 /// numbers anywhere, the same commands at the same times give the same outputs.
 
+#include <hypha/companions/cycle_timer.h>
 #include <hypha/hypha.h>
 
 #include <geometry_msgs/Twist.h>
@@ -105,7 +106,7 @@ private:
       seen = true;
       return tick || first;
     }
-    hypha::CycleTimer timer;
+    hypha::companions::CycleTimer timer;
     bool              seen{false};
   };
 

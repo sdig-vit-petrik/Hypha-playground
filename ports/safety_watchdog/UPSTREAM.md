@@ -9,10 +9,9 @@ beside `twist_mux` (a heartbeat or diagnostics monitor that publishes a lock), a
 
 | SDK feature | Where |
 |---|---|
-| a typed wildcard input, `Arrivals<hypha_msgs::NodeState>` on `/*/state` | `watch_all`: every node the bus has when the watchdog starts. A wildcard resolves once, and reads one sample a step (Hypha #359) |
-| a literal-topic input made from the parameter file, `/<node>/state` for each name of `watch` | the nodes that must be there; follows a publisher that starts later, which a wildcard does not |
+| a literal-topic input made from the parameter file, `/<node>/state` for each name of `watch` | the nodes that must be there; follows a publisher that starts later |
 | `hypha::newestOnly` | on each of those: only the newest state of a node matters |
-| the inputs of `hypha_msgs/NodeState` (`RequiredInput`: `verdict`, `stagnant`, `ignored`) | the problem line names each input that makes a node `DEGRADED` or `WAITING`: never arrived, stale or stagnant; an ignored one is not named |
+| the inputs of `hypha_msgs/NodeState` (`RequiredInput`: `verdict`, `stagnant`) | the problem line names each input that makes a node `DEGRADED` or `WAITING`: never arrived, stale or stagnant |
 | `hypha::listNodes()` of `raw_api.h` | `registry_period_s`: a node that is not alive is gone at once, not after `state_timeout_s`; it is a call that can take long, so it is read once a second by default and an exception from it leaves the states to judge |
 | `hypha::DiagnosticUpdater` | the task "Watched nodes": ERROR while a node is a problem (named with the inputs and the check that make it so), WARN while locked and waiting for the release time, OK; it is also a check of the watchdog's own `~/state` |
 | a latched `Output<std_msgs::Bool>` in every step | `/safety_lock`: the last value for a late `twist_mux`, and a message every 100 ms for its `silence_ms` |
@@ -37,7 +36,7 @@ with none, and the watchdog starts locked, until the nodes have been healthy tha
 `test/test_safety_watchdog_step.cpp` (`StepHarness`, with a registry the test writes: the lock and its
 release, a degraded node with its faulty inputs and the check named, a waiting one with the inputs that
 never arrived, silence, a node that never reports, the registry, a
-registry that fails, `lock_on_waiting`, `watch_all` with `ignore` and the watchdog's own state, the lock in
+registry that fails, `lock_on_waiting`, the lock in
 every step, refused configurations, the shipped file) and `test/test_safety_watchdog_bus.cpp` (the
 installed binary as a process of its own, `twist_mux` and the fake nodes in the test process: velocity
 flows while the nodes are healthy; stops when one degrades, and again when it is healthy; stops when
