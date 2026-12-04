@@ -41,7 +41,7 @@ add_library(applanix_core STATIC
   src/util/status.cpp
   src/applanix_driver_ros/conversions.cpp
   src/gsof_from_ros.cpp)
-target_include_directories(applanix_core PUBLIC include inc src third_party ${CMAKE_CURRENT_SOURCE_DIR}/../rclcpp_stand_in/inc)
+target_include_directories(applanix_core PUBLIC include inc src third_party ${CMAKE_CURRENT_SOURCE_DIR}/../rclcpp_stand_in/inc ${CMAKE_CURRENT_SOURCE_DIR}/../request_reply/inc)
 target_include_directories(applanix_core SYSTEM PUBLIC ${GeographicLib_INCLUDE_DIR})
 target_link_libraries(applanix_core PUBLIC applanix_ros2_headers hypha::sdk ${GeographicLib_LIBRARIES})
 target_compile_features(applanix_core PUBLIC cxx_std_23)

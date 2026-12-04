@@ -201,30 +201,37 @@ TEST_F(MoveBaseBus, ACancelOnTheBusStopsTheRobot)
     EXPECT_NEAR(this->robot.twist.angular.z, 0.0, 1e-9);
 }
 
-// The services over the bus: a client that is not the node asks for a plan, and for the costmaps to be cleared.
+// The services over the bus: a client that is not the node asks for a plan, and for the costmaps to be cleared, on the
+// request topics, and reads the replies of its ids.
 TEST_F(MoveBaseBus, ItServesMakePlanAndClearCostmapsOverTheBus)
 {
+    using PlanCall = request_reply::Call<nav_msgs::GetPlan>;
+    using PlanReply = request_reply::Reply<nav_msgs::GetPlan>;
+    using ClearCall = request_reply::Call<std_srvs::Empty>;
+    using ClearReply = request_reply::Reply<std_srvs::Empty>;
+    auto make_plan = this->node->advertise<PlanCall>(hypha::Topic{"/move_base/make_plan/request"});
+    auto clear = this->node->advertise<ClearCall>(hypha::Topic{"/move_base/clear_costmaps/request"});
+    std::vector<PlanReply>  plans;
+    std::vector<ClearReply> clears;
+    auto planReplies = this->node->subscribe<PlanReply>(hypha::Topic{"/move_base/make_plan/reply"}, Collect<PlanReply>{&plans});
+    auto clearReplies = this->node->subscribe<ClearReply>(hypha::Topic{"/move_base/clear_costmaps/reply"}, Collect<ClearReply>{&clears});
     this->run(15);
-    auto make_plan = this->node->serviceClient<nav_msgs::GetPlan>(hypha::Service{"/move_base/make_plan"});
-    auto clear = this->node->serviceClient<std_srvs::Empty>(hypha::Service{"/move_base/clear_costmaps"});
-    nav_msgs::GetPlan::Request request;
-    request.goal = goalAt({3.0, 2.0, 0.0});
-    bool planned = false;
-    size_t poses = 0;
-    bool cleared = false;
-    ASSERT_EQ(
-        make_plan.call(request, [&](const hypha::CallResult<nav_msgs::GetPlan>& result) {
-            planned = result.ok();
-            poses = planned ? result.response().plan.poses.size() : 0;
-        }),
-        hypha::CallStatus::Sent);
-    ASSERT_EQ(
-        clear.call({}, [&cleared](const hypha::CallResult<std_srvs::Empty>& result) { cleared = result.ok(); }),
-        hypha::CallStatus::Sent);
-    for (int i = 0; i < 20 && !(planned && cleared) && !this->HasFatalFailure(); ++i) {
+
+    PlanCall call;
+    call.id = 11;
+    call.request.goal = goalAt({3.0, 2.0, 0.0});
+    ASSERT_TRUE(make_plan.publish(call));
+    ClearCall clearing;
+    clearing.id = 12;
+    ASSERT_TRUE(clear.publish(clearing));
+    for (int i = 0; i < 20 && (plans.empty() || clears.empty()) && !this->HasFatalFailure(); ++i) {
         this->tick();
     }
-    EXPECT_TRUE(planned);
-    EXPECT_GT(poses, 20U);
-    EXPECT_TRUE(cleared);
+    ASSERT_EQ(plans.size(), 1U);
+    EXPECT_EQ(plans.front().id, 11U);
+    EXPECT_TRUE(plans.front().ok()) << plans.front().error;
+    EXPECT_GT(plans.front().response.plan.poses.size(), 20U);
+    ASSERT_EQ(clears.size(), 1U);
+    EXPECT_EQ(clears.front().id, 12U);
+    EXPECT_TRUE(clears.front().ok());
 }

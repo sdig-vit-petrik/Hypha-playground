@@ -859,7 +859,7 @@ void MoveBaseNode::step(const hypha::CycleTime& time)
   }
 
   // the services: each request is answered in the step that reads it
-  for (hypha::Request<nav_msgs::GetPlan>& request : make_plan.requests()) {
+  for (auto& request : make_plan.requests()) {
     nav_msgs::GetPlan::Response response;
     if (planService(*request, response)) {
       request.reply(response);
@@ -867,14 +867,14 @@ void MoveBaseNode::step(const hypha::CycleTime& time)
       request.refuse("make_plan failed: see the log");
     }
   }
-  for (hypha::Request<nav_msgs::GetPlan>& request : navfn_make_plan.requests()) {
+  for (auto& request : navfn_make_plan.requests()) {
     // the service of the planner itself, with no check of the executive's state
     planner_->setTime(now_);
     nav_msgs::GetPlan::Response response;
     planner_->makePlanService(*request, response);
     request.reply(response);
   }
-  for (hypha::Request<std_srvs::Empty>& request : clear_costmaps.requests()) {
+  for (auto& request : clear_costmaps.requests()) {
     clearCostmaps();
     request.reply(std_srvs::Empty::Response{});
   }

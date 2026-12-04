@@ -34,14 +34,15 @@ Use `down` and `up`.
 
 ```sh
 export HYPHA_DOMAIN=arm6dof
-hypha service call /ur5e_control/home                       # the arm goes to the joint positions `home` of the parameter file
-hypha service call /ur5e_control/pause 'data = true'        # it brakes within its limits and stands; `false` goes on
-hypha service call /ur5e_control/demo_mode 'data = false'   # it stands at the end of each motion; `true`: the waypoints go on
-hypha service call /ur5e_control/set_target 'target.header.frame_id = "base_link"' \
-  'target.pose.position = { x = 0.15, y = 0.5, z = 0.3 }' 'target.pose.orientation = { x = 1.0, y = 0.0, z = 0.0, w = 0.0 }'
+hypha topic pub /ur5e_control/home/request 'id = 1'                          # the arm goes to the joint positions `home` of the parameter file
+hypha topic pub /ur5e_control/pause/request 'id = 2' 'request.data = true'   # it brakes within its limits and stands; `false` goes on
+hypha topic pub /ur5e_control/demo_mode/request 'id = 3' 'request.data = false'   # it stands at the end of each motion; `true`: the waypoints go on
+hypha topic pub /ur5e_control/set_target/request 'id = 4' 'request.target.header.frame_id = "base_link"' \
+  'request.target.pose.position = { x = 0.15, y = 0.5, z = 0.3 }' 'request.target.pose.orientation = { x = 1.0, y = 0.0, z = 0.0, w = 0.0 }'
+hypha topic echo /ur5e_control/set_target/reply             # the reply of each call carries its id
 ```
 
-`set_target` answers `success = false` and a reason for a pose out of reach or in another frame.
+Each service is a request and a reply topic (`ports/request_reply`). A server takes an id once: a second call needs a new id. A call older than 0.5 s is not run. `set_target` answers `success = false` and a reason for a pose out of reach or in another frame.
 
 ## The lock
 

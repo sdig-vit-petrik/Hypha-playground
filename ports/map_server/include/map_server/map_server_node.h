@@ -31,7 +31,8 @@
 
 // Hypha port: the class is a plain hypha::Node client. Glue (ROS init, NodeHandle, advertise,
 // advertiseService, param, ROS_* logging) is replaced; the logic keeps its lines. static_map and
-// change_map are Hypha services (cpp-api.md section 8.1) whose handlers are the callbacks of upstream.
+// change_map are request and reply topics (ports/request_reply), served by a cycle of their own that
+// steps on each call and answers it with the callback of upstream.
 // The class lives in this header so that test/rtest_map_server.cpp can drive it.
 
 #pragma once
@@ -44,11 +45,11 @@
 #include <hypha/hypha.h>
 #include <hypha_log/hypha_log.h>
 #include "map_server/image_loader.h"
-#include "map_server/service_policy.h"
 #include "map_server_msgs/GetMap.h"
 #include "map_server_msgs/LoadMap.h"
 #include "nav_msgs/MapMetaData.h"
 #include "nav_msgs/OccupancyGrid.h"
+#include "request_reply/request_reply.h"
 #include "yaml-cpp/yaml.h"
 
 HYPHA_LOG_MODULE_INIT("map_server")
@@ -76,14 +77,6 @@ class MapServer
       MapMode mode = TRINARY;
       frame_id_ = hypha::config().required<std::string>("frame_id");
 
-      //When called this service returns a copy of the current map
-      get_map_service_ = node.advertiseService<map_server_msgs::GetMap>(
-          "static_map", [this](hypha::Request<map_server_msgs::GetMap>& request) { onGetMapRequest(request); });
-
-      //Change the currently published map
-      change_map_service_ = node.advertiseService<map_server_msgs::LoadMap>(
-          "change_map", [this](hypha::Request<map_server_msgs::LoadMap>& request) { onChangeMapRequest(request); });
-
       // Latched publisher for metadata
       metadata_pub_ = node.advertise<nav_msgs::MapMetaData>("map_metadata", hypha::latched);
 
@@ -104,13 +97,33 @@ class MapServer
           exit(-1);
         }
       }
+
+      // The services: static_map returns a copy of the current map, change_map changes the published
+      // map. The cycle steps on each call.
+      services_.setTrigger(get_map_service_.input);
+      services_.setTrigger(change_map_service_.input);
+      services_.start(node, Serve{this});
     }
 
   private:
+    /** The step of the services: each call is answered in the step that reads it. */
+    struct Serve
+    {
+      MapServer* server;
+
+      void operator()(const hypha::CycleTime&) const
+      {
+        for (auto& request : server->get_map_service_.requests()) server->onGetMapRequest(request);
+        for (auto& request : server->change_map_service_.requests()) server->onChangeMapRequest(request);
+      }
+    };
+
     hypha::Publisher<nav_msgs::OccupancyGrid>            map_pub_;
     hypha::Publisher<nav_msgs::MapMetaData>              metadata_pub_;
-    hypha::ServiceServer                                 get_map_service_;
-    hypha::ServiceServer                                 change_map_service_;
+    // Declared before its ports, which release it first.
+    request_reply::ServiceCycle                          services_{"services"};
+    request_reply::Server<map_server_msgs::GetMap>       get_map_service_{services_, "static_map"};
+    request_reply::Server<map_server_msgs::LoadMap>      change_map_service_{services_, "change_map"};
     bool deprecated_;
     std::string frame_id_;
 
@@ -127,19 +140,13 @@ class MapServer
       return true;
     }
 
-    /** Hypha glue: the handler of the service runs the callback of upstream and answers with its response.
-     *  A map above the bound of the service policy (service_policy.h) is refused with its size:
-     *  it is on the latched topic /map. */
-    void onGetMapRequest(hypha::Request<map_server_msgs::GetMap>& request)
+    /** Hypha glue: the handler of the service runs the callback of upstream and answers with its response. */
+    void onGetMapRequest(request_reply::Pending<map_server_msgs::GetMap>& request)
     {
       map_server_msgs::GetMap::Request  req = *request;
       map_server_msgs::GetMap::Response res;
       mapCallback(req, res);
-      const hypha::Status status = request.reply(res);
-      if (status != hypha::Status::Ok)
-      {
-        HYPHA_LOG_ERROR("static_map not answered: {}", status.name());
-      }
+      request.reply(res);
     }
 
     /** Callback invoked when someone requests to change the map */
@@ -159,12 +166,12 @@ class MapServer
     }
 
     /** Hypha glue: the handler of the service runs the callback of upstream and answers with its response. */
-    void onChangeMapRequest(hypha::Request<map_server_msgs::LoadMap>& request)
+    void onChangeMapRequest(request_reply::Pending<map_server_msgs::LoadMap>& request)
     {
       map_server_msgs::LoadMap::Request  req = *request;
       map_server_msgs::LoadMap::Response res;
       changeMapCallback(req, res);
-      static_cast<void>(request.reply(res));
+      request.reply(res);
     }
 
     /** Load a map given all the values needed to understand it

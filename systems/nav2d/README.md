@@ -62,7 +62,8 @@ and `up` again.
 
 `fixtures/mission.mcap` (3 MB) is one run of the mission recorded with `hypha record` (`launch/record.sh`: the
 recorder first, on the topics it names, then the system, then the recorder is stopped when the mission says it is
-done). The tests replay the inputs of a node out of it (`hypha::testing::McapReplay` into a `StepHarness`, at the
+done). Its `~/state` messages were rewritten to the slim `hypha_msgs/NodeState` of Hypha #553 (no cycle and
+callback counters) and #555 (no `ignored` in `RequiredInput`), the rest is as recorded. The tests replay the inputs of a node out of it (`hypha::testing::McapReplay` into a `StepHarness`, at the
 node's rate) and compare what the node sends with what was recorded:
 
 | Test | Node | Replayed in | Compared with |

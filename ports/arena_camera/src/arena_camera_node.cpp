@@ -39,14 +39,13 @@
 
 #include "arena_camera/camera_info.h"
 #include "arena_camera/qos.h"
-#include "arena_camera/service_policy.h"
 
 HYPHA_LOG_MODULE_INIT("arena_camera")
 
 namespace arena_camera {
 
-// One request of a service, which the worker answers: run() on the camera, or refuse() when the
-// camera is gone. Each answers its request once (a Deferred destroyed unanswered refuses it too).
+// One call of a service, which the worker answers: run() on the camera, or refuse() when the camera is
+// gone. Each answers its call once; the next step of the cycle sends the reply.
 class Command
 {
   public:
@@ -63,8 +62,8 @@ template <typename Srv, typename Work>
 class SetterCommand final : public Command
 {
   public:
-    SetterCommand(typename Srv::Request message, hypha::Deferred<Srv> reply, Work work)
-        : message_(std::move(message)), reply_(std::move(reply)), work_(std::move(work))
+    SetterCommand(ArenaCameraNode& node, request_reply::Server<Srv>& server, uint64_t id, typename Srv::Request message, Work work)
+        : node_(&node), server_(&server), id_(id), message_(std::move(message)), work_(std::move(work))
     {
     }
 
@@ -72,15 +71,20 @@ class SetterCommand final : public Command
     {
         typename Srv::Response response;
         this->work_(device, this->message_, response);
-        static_cast<void>(this->reply_.reply(response));
+        this->node_->answer([server = this->server_, id = this->id_, response] { server->reply(id, response); });
     }
 
-    void refuse(std::string_view reason) override { static_cast<void>(this->reply_.refuse(reason)); }
+    void refuse(std::string_view reason) override
+    {
+        this->node_->answer([server = this->server_, id = this->id_, why = std::string(reason)] { server->refuse(id, why); });
+    }
 
   private:
-    typename Srv::Request message_;
-    hypha::Deferred<Srv>  reply_;
-    Work                  work_;
+    ArenaCameraNode*            node_;
+    request_reply::Server<Srv>* server_;
+    uint64_t                    id_;
+    typename Srv::Request       message_;
+    Work                        work_;
 };
 
 // What an Image takes besides its pixels: the header, the encoding and the sizes.
@@ -110,20 +114,41 @@ ArenaCameraNode::~ArenaCameraNode()
     if (this->worker_.joinable()) {
         this->worker_.join();
     }
-    // The requests that wait are refused while their servers are alive.
-    this->refuseCommands("the node is stopping");
 }
 
 template <typename Srv, typename Work>
-hypha::ServiceServer ArenaCameraNode::serve(hypha::Node& node, const char* port, Work work)
+void ArenaCameraNode::serve(request_reply::Server<Srv>& server, Work work)
 {
-    return node.advertiseService<Srv>(port, [this, work](hypha::Request<Srv>& request) {
-        if (!this->ready_.load()) {
-            static_cast<void>(request.refuse("the camera is not ready"));
-            return;
+    this->take_calls_.push_back([this, &server, work] {
+        for (auto& request : server.requests()) {
+            if (!this->ready_.load()) {
+                request.refuse("the camera is not ready");
+                continue;
+            }
+            this->push(std::make_unique<SetterCommand<Srv, Work>>(*this, server, request.id(), *request, work));
         }
-        this->push(std::make_unique<SetterCommand<Srv, Work>>(*request, request.defer(), work));
     });
+}
+
+void ArenaCameraNode::answer(std::function<void()> send)
+{
+    const std::lock_guard lock(this->commands_mutex_);
+    this->answers_.push_back(std::move(send));
+}
+
+void ArenaCameraNode::Serve::operator()(const hypha::CycleTime&) const
+{
+    for (const auto& take : this->node->take_calls_) {
+        take();
+    }
+    std::vector<std::function<void()>> answers;
+    {
+        const std::lock_guard lock(this->node->commands_mutex_);
+        answers.swap(this->node->answers_);
+    }
+    for (const auto& send : answers) {
+        send();
+    }
 }
 
 void ArenaCameraNode::push(std::unique_ptr<Command> command)
@@ -183,8 +208,8 @@ void ArenaCameraNode::setup(hypha::Node& node)
     this->camera_info_ = node.advertise<sensor_msgs::CameraInfo>("camera_info");
 
     // The services of upstream, each answered by what the callback of upstream did.
-    this->set_binning_ = this->serve<camera_control_msgs::SetBinning>(
-        node, "set_binning",
+    this->serve(
+        this->set_binning_,
         [](ArenaDevice& device, const camera_control_msgs::SetBinning::Request& request,
            camera_control_msgs::SetBinning::Response& response) {
             size_t reached_binning_x = 0;
@@ -196,31 +221,31 @@ void ArenaCameraNode::setup(hypha::Node& node)
             response.success = success_x && success_y;
         });
     // upstream's setROI is "TODO: set ROI" and returns true, and reached_roi stays empty.
-    this->set_roi_ = this->serve<camera_control_msgs::SetROI>(
-        node, "set_roi",
+    this->serve(
+        this->set_roi_,
         [](ArenaDevice&, const camera_control_msgs::SetROI::Request&, camera_control_msgs::SetROI::Response& response) {
             response.success = true;
         });
-    this->set_exposure_ = this->serve<camera_control_msgs::SetExposure>(
-        node, "set_exposure",
+    this->serve(
+        this->set_exposure_,
         [](ArenaDevice& device, const camera_control_msgs::SetExposure::Request& request,
            camera_control_msgs::SetExposure::Response& response) {
             response.success = device.setExposure(request.target_exposure, response.reached_exposure);
         });
-    this->set_gain_ = this->serve<camera_control_msgs::SetGain>(
-        node, "set_gain",
+    this->serve(
+        this->set_gain_,
         [](ArenaDevice& device, const camera_control_msgs::SetGain::Request& request,
            camera_control_msgs::SetGain::Response& response) {
             response.success = device.setGain(request.target_gain, response.reached_gain);
         });
-    this->set_gamma_ = this->serve<camera_control_msgs::SetGamma>(
-        node, "set_gamma",
+    this->serve(
+        this->set_gamma_,
         [](ArenaDevice& device, const camera_control_msgs::SetGamma::Request& request,
            camera_control_msgs::SetGamma::Response& response) {
             response.success = device.setGamma(request.target_gamma, response.reached_gamma);
         });
-    this->set_brightness_ = this->serve<camera_control_msgs::SetBrightness>(
-        node, "set_brightness",
+    this->serve(
+        this->set_brightness_,
         [this](ArenaDevice& device, const camera_control_msgs::SetBrightness::Request& request,
                camera_control_msgs::SetBrightness::Response& response) {
             int reached_brightness = 0;
@@ -232,8 +257,8 @@ void ArenaCameraNode::setup(hypha::Node& node)
             response.reached_exposure_time = device.currentExposure();
             response.reached_gain_value = device.currentGain();
         });
-    this->set_sleeping_ = this->serve<camera_control_msgs::SetSleeping>(
-        node, "set_sleeping",
+    this->serve(
+        this->set_sleeping_,
         [this](ArenaDevice&, const camera_control_msgs::SetSleeping::Request& request,
                camera_control_msgs::SetSleeping::Response& response) {
             this->sleeping_ = request.set_sleeping;
@@ -245,10 +270,15 @@ void ArenaCameraNode::setup(hypha::Node& node)
             response.success = true;
         });
     // The service of camera_info_manager, which stores the calibration of the camera.
-    this->set_camera_info_ = this->serve<arena_camera_msgs::SetCameraInfo>(
-        node, "set_camera_info",
+    this->serve(
+        this->set_camera_info_,
         [this](ArenaDevice&, const arena_camera_msgs::SetCameraInfo::Request& request,
                arena_camera_msgs::SetCameraInfo::Response& response) { this->applyCameraInfo(request.camera_info, response); });
+
+    // A step hands the calls to the worker and sends what it answered: a call waits at most a period
+    // for the worker, and the worker's answer at most a period for the step.
+    this->services_.setRate(hypha::Hz(20.0));
+    this->services_.start(node, Serve{this});
 }
 
 // setCameraInfoService of camera_info_manager: the camera info is the one that was sent, and it is

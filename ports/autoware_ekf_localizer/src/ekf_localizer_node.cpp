@@ -120,7 +120,7 @@ void EkfLocalizerNode::callbackInitialPose(const geometry_msgs::PoseWithCovarian
 // timer_callback, after the callbacks of the subscriptions and the service
 void EkfLocalizerNode::step(const hypha::CycleTime& time)
 {
-    for (hypha::Request<std_srvs::SetBool>& request : trigger_node.requests()) {
+    for (auto& request : trigger_node.requests()) {
         ekf_localizer_->activate((*request).data);
         std_srvs::SetBool::Response response;
         response.success = true;

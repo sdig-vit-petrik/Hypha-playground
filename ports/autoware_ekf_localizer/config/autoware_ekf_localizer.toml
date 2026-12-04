@@ -68,8 +68,12 @@ silence_ms = 5000
 topic = "~/in_twist_with_covariance"
 silence_ms = 5000
 
-[ports.servers.trigger_node_srv]
-service = "~/trigger_node_srv"
+[ports.inputs.trigger_node_srv_request]
+topic = "~/trigger_node_srv/request"
+silence_ms = 500
+
+[ports.outputs.trigger_node_srv_reply]
+topic = "~/trigger_node_srv/reply"
 
 [ports.outputs.ekf_pose]
 topic = "~/ekf_pose"

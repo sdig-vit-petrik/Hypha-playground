@@ -5,6 +5,7 @@
 
 #include <hypha/hypha.h>
 #include <hypha/testing.h>
+#include <request_reply/testing.h>
 #include <hypha/tf/testing.h>
 
 #include "autoware_ekf_localizer/ekf_localizer_node.h"
@@ -132,7 +133,7 @@ struct Rig
 
     void activate(bool on)
     {
-        auto probe = harness.request(node.trigger_node, flag(on));
+        auto probe = request_reply::testing::request(harness, node.trigger_node, flag(on));
         at += kPeriod;
         harness.step(node, stepAt(at));
         collect();

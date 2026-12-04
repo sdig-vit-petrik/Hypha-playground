@@ -234,16 +234,13 @@ def performance_section(work, runs, meta):
 
 def hypha_counts(work):
     """What the Hypha node reported about itself at the end of each real-time run (node_state.txt:
-    a line per input, `<topic> dropped=.. rejected=..`, and one `cycle steps=..`)."""
+    a line per input, `<topic> dropped=.. rejected=..`)."""
     rows = []
     for phase in REAL_TIME:
         lines = [line.split() for line in (work / f"hypha-{phase}" / "node_state.txt").read_text().splitlines()]
         counts = {line[0]: dict(field.split("=") for field in line[1:]) for line in lines}
-        cycle = counts.pop("cycle")
-        rows.append((phase, *(f"{c['dropped']} / {c['rejected']}" for c in counts.values()), cycle["steps"],
-                     cycle["missed_periods"], cycle["overruns"], ms(int(cycle["max_step_ns"]))))
-    return table(["Hypha run", *(f"`{topic}` dropped / rejected" for topic in counts), "steps", "missed periods",
-                  "overruns", "longest step"], rows)
+        rows.append((phase, *(f"{c['dropped']} / {c['rejected']}" for c in counts.values())))
+    return table(["Hypha run", *(f"`{topic}` dropped / rejected" for topic in counts)], rows)
 
 
 def main(work, params_path):

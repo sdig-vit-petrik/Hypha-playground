@@ -20,13 +20,21 @@ topic = "/map"
 topic = "/map_metadata"
 
 # The services of upstream: static_map returns the map (nav_msgs/GetMap), change_map loads another
-# one (nav_msgs/LoadMap). The map of static_map is bounded by its policy (include/map_server/
-# service_policy.h, 4 MiB); every map is on /map.
-[ports.servers.static_map]
-service = "/static_map"
+# one (nav_msgs/LoadMap). Each is a request and a reply topic (ports/request_reply); a call older than
+# silence_ms is not run. Every map is on /map too.
+[ports.inputs.static_map_request]
+topic = "/static_map/request"
+silence_ms = 500
 
-[ports.servers.change_map]
-service = "/change_map"
+[ports.outputs.static_map_reply]
+topic = "/static_map/reply"
+
+[ports.inputs.change_map_request]
+topic = "/change_map/request"
+silence_ms = 500
+
+[ports.outputs.change_map_reply]
+topic = "/change_map/reply"
 
 [log]
 level = "info"

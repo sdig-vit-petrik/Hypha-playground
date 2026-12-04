@@ -31,13 +31,14 @@
 ///   in   /initialpose           geometry_msgs/PoseWithCovarianceStamped, in the global frame.
 ///   in   /map                   nav_msgs/OccupancyGrid, with `use_map_topic`; otherwise the map is
 ///                               the answer of the service static_map (map_server), asked for at the
-///                               start and again every 0.5 s until it comes.
+///                               start and again 0.5 s after a call that is refused or not answered in 5 s.
 ///   in   TF                     /tf and /tf_static, through a hypha::Transforms port.
 ///   out  /amcl_pose             geometry_msgs/PoseWithCovarianceStamped, latched.
 ///   out  /particlecloud         geometry_msgs/PoseArray, latched.
 ///   out  /tf                    the transform of map to odom, valid `transform_tolerance` past the scan.
 ///   out  /diagnostics           the standard deviation of the pose, against std_warn_level_*.
 ///   serves global_localization, request_nomotion_update (std_srvs/Empty) and set_map (nav_msgs/SetMap).
+///   The services are request and reply topics (ports/request_reply).
 
 #include <hypha/hypha.h>
 #include <hypha/companions/cycle_timer.h>
@@ -66,8 +67,9 @@
 #include "amcl/pf/pf.h"
 #include "amcl/sensors/amcl_laser.h"
 #include "amcl/sensors/amcl_odom.h"
-#include "amcl/service_policy.h"
 #include "amcl/transform.h"
+#include "map_server_msgs/GetMap.h"
+#include "request_reply/request_reply.h"
 
 namespace amcl {
 
@@ -109,10 +111,10 @@ public:
   hypha::Output<diagnostic_msgs::DiagnosticArray>              diagnostics{*this, "diagnostics"};
   hypha::DiagnosticUpdater                                     diagnostic_updater_;
 
-  hypha::Requests<std_srvs::Empty>  global_localization{*this, "global_localization"};
-  hypha::Requests<std_srvs::Empty>  request_nomotion_update{*this, "request_nomotion_update"};
-  hypha::Requests<nav_msgs::SetMap> set_map{*this, "set_map"};
-  hypha::Calls<map_server_msgs::GetMap> static_map{*this, "static_map"};
+  request_reply::Server<std_srvs::Empty>         global_localization{*this, "global_localization"};
+  request_reply::Server<std_srvs::Empty>         request_nomotion_update{*this, "request_nomotion_update"};
+  request_reply::Server<nav_msgs::SetMap>        set_map{*this, "set_map"};
+  request_reply::Client<map_server_msgs::GetMap> static_map{*this, "static_map"};
 
   void step(const hypha::CycleTime& time) override;
 
@@ -243,8 +245,9 @@ private:
   // the scans that wait for their transform, oldest first
   std::deque<sensor_msgs::LaserScan> pending_;
   // the map of static_map: the call in flight, and when to ask again
-  bool        map_call_in_flight_{false};
-  hypha::Time map_retry_at_;
+  std::optional<uint64_t> map_call_;           // the call of static_map in flight
+  hypha::Time             map_call_deadline_;  // when it is given up
+  hypha::Time             map_retry_at_;
 
   // 15 s without a laser scan is a warning
   hypha::Duration                       laser_check_interval_;
