@@ -9,7 +9,8 @@
 /// - gsof.ins_solution_49: Arrivals, the trigger. gsof.ins_solution_rms_50: Latest, optional (the last one is in use, as upstream's).
 /// - gnss.fix, odom, imu_raw, autoware_orientation, twist_with_covariance, gsof.* (the records again), tf: upstream's outputs, each
 ///   switched by upstream's parameters (publish_ros_msgs, publish_autoware_msgs, publish_twist_msgs, publish_gsof_msgs, publish_tf).
-/// - set_origin, reset_origin: upstream's services, the origin of the local Cartesian plane of the odometry.
+/// - set_origin, reset_origin: upstream's services, as request and reply topics (ports/request_reply), the origin of the local
+///   Cartesian plane of the odometry.
 
 #include <hypha/hypha.h>
 
@@ -25,6 +26,7 @@
 #include <tf2_msgs/TFMessage.h>
 
 #include "applanix_driver/gsof/message.h"
+#include "request_reply/request_reply.h"
 #include "util/ros_time_source.h"
 
 #include <GeographicLib/LocalCartesian.hpp>
@@ -49,8 +51,8 @@ class LvxClientReplayNode final : public hypha::CycleNode
     Output<applanix_msgs::NavigationSolutionGsof49>         gsof_49{*this, "gsof.ins_solution_49", optionalTopic, perStep(16)};
     Output<applanix_msgs::NavigationPerformanceGsof50>      gsof_50{*this, "gsof.ins_solution_rms_50", optionalTopic, perStep(16)};
     Output<tf2_msgs::TFMessage>                             tf{*this, "tf", optionalTopic, perStep(16)};
-    Requests<applanix_msgs::SetOrigin>                      set_origin{*this, "set_origin"};
-    Requests<std_srvs::Empty>                               reset_origin{*this, "reset_origin"};
+    request_reply::Server<applanix_msgs::SetOrigin>         set_origin{*this, "set_origin"};
+    request_reply::Server<std_srvs::Empty>                  reset_origin{*this, "reset_origin"};
 
     /// Reads the parameters. @throws hypha::ConfigError for a value that is out of range or missing.
     LvxClientReplayNode();

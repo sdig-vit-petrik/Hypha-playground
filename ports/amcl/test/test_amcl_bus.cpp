@@ -2,13 +2,15 @@
 // The node runs in this process on host time, with the parameter file of test/amcl_test.toml. The
 // test is the rest of the system: it serves static_map, publishes the scans, the odometry on /tf and
 // the laser's place on /tf_static, and reads /tf, /amcl_pose and /particlecloud; and it calls
-// global_localization and request_nomotion_update over the bus.
+// global_localization, request_nomotion_update and set_map over the bus. The services are request and
+// reply topics (ports/request_reply).
 
 #include <hypha/hypha.h>
 #include <hypha/tf/broadcaster.h>
 #include <hypha/tf/transform_buffer.h>
 
 #include "amcl/amcl_node.h"
+#include "request_reply/request_reply.h"
 #include "world.h"
 
 #include <gtest/gtest.h>
@@ -40,6 +42,26 @@ struct Collect
     }
 };
 
+using GetMapCall = request_reply::Call<map_server_msgs::GetMap>;
+using GetMapReply = request_reply::Reply<map_server_msgs::GetMap>;
+
+/// The server of static_map: each call is answered with the map.
+struct MapServer
+{
+    hypha::Publisher<GetMapReply>* replies;
+    const nav_msgs::OccupancyGrid* map;
+    int*                           calls;
+
+    void operator()(const hypha::Subscriber<GetMapCall>::ConstPtr& call) const
+    {
+        GetMapReply reply;
+        reply.id = call->id;
+        reply.response.map = *this->map;
+        ++*this->calls;
+        static_cast<void>(this->replies->publish(reply));
+    }
+};
+
 class AmclBus : public ::testing::Test
 {
   protected:
@@ -49,13 +71,9 @@ class AmclBus : public ::testing::Test
         this->route = amcl_test::route();
         this->node.emplace("amcl_bus", AMCL_TEST_CONFIG);
         // the map: the service of map_server, which the filter asks for at its start
-        this->mapServer = this->node->advertiseService<map_server_msgs::GetMap>(
-            hypha::Service{"/static_map"}, [this](hypha::Request<map_server_msgs::GetMap>& request) {
-                map_server_msgs::GetMap::Response response;
-                response.map = this->map;
-                ++this->mapRequests;
-                static_cast<void>(request.reply(response));
-            });
+        this->mapReplies.emplace(this->node->advertise<GetMapReply>(hypha::Topic{"/static_map/reply"}));
+        this->mapCalls.emplace(this->node->subscribe<GetMapCall>(
+            hypha::Topic{"/static_map/request"}, MapServer{&*this->mapReplies, &this->map, &this->mapRequests}));
         this->tfPublisher.emplace(*this->node);
         this->staticPublisher.emplace(*this->node);
         this->scanPublisher.emplace(this->node->advertise<sensor_msgs::LaserScan>(hypha::Topic{"/scan"}));
@@ -81,7 +99,8 @@ class AmclBus : public ::testing::Test
         this->staticPublisher.reset();
         this->tfPublisher.reset();
         this->amcl.reset();
-        this->mapServer = {};
+        this->mapCalls.reset();
+        this->mapReplies.reset();
         this->node.reset();
     }
 
@@ -129,7 +148,8 @@ class AmclBus : public ::testing::Test
     nav_msgs::OccupancyGrid                          map;
     std::vector<Pose>                                route;
     std::optional<hypha::Node>                       node;
-    hypha::ServiceServer                             mapServer;
+    std::optional<hypha::Publisher<GetMapReply>>     mapReplies;
+    std::optional<hypha::Subscriber<GetMapCall>>     mapCalls;
     std::unique_ptr<AmclNode>                        amcl;
     std::optional<hypha::TransformBroadcaster>       tfPublisher;
     std::optional<hypha::StaticTransformBroadcaster> staticPublisher;
@@ -178,52 +198,59 @@ TEST_F(AmclBus, ATransformBufferOnTheBusFindsTheRobotInTheMap)
     EXPECT_NEAR(found->transform.translation.y, this->route.at(59).y, 0.25);
 }
 
-// The two services over the bus: a client that is not the node answers with its own callbacks.
+// The two services over the bus: a client that is not the node calls them on their request topics and reads the
+// replies of its ids.
 TEST_F(AmclBus, ItServesGlobalLocalizationAndNoMotionUpdateOverTheBus)
 {
+    using EmptyCall = request_reply::Call<std_srvs::Empty>;
+    using EmptyReply = request_reply::Reply<std_srvs::Empty>;
+    auto                    global = this->node->advertise<EmptyCall>(hypha::Topic{"/global_localization/request"});
+    auto                    nomotion = this->node->advertise<EmptyCall>(hypha::Topic{"/request_nomotion_update/request"});
+    std::vector<EmptyReply> replies;
+    auto globalReplies = this->node->subscribe<EmptyReply>(hypha::Topic{"/global_localization/reply"}, Collect<EmptyReply>{&replies});
+    auto nomotionReplies = this->node->subscribe<EmptyReply>(hypha::Topic{"/request_nomotion_update/reply"}, Collect<EmptyReply>{&replies});
     this->run(std::chrono::milliseconds(300));
     this->driveRoute(0, 10);
 
-    auto global = this->node->serviceClient<std_srvs::Empty>(hypha::Service{"/global_localization"});
-    auto nomotion = this->node->serviceClient<std_srvs::Empty>(hypha::Service{"/request_nomotion_update"});
-    int  answered = 0;
-    ASSERT_EQ(
-        global.call({}, [&answered](const hypha::CallResult<std_srvs::Empty>& result) { answered += result.ok() ? 1 : 0; }),
-        hypha::CallStatus::Sent);
-    ASSERT_EQ(
-        nomotion.call({}, [&answered](const hypha::CallResult<std_srvs::Empty>& result) { answered += result.ok() ? 1 : 0; }),
-        hypha::CallStatus::Sent);
+    EmptyCall call;
+    call.id = 21;
+    ASSERT_TRUE(global.publish(call));
+    call.id = 22;
+    ASSERT_TRUE(nomotion.publish(call));
     // the requests are read by a step of the node: a scan, or the fallback step
-    for (int i = 0; i < 40 && answered < 2; ++i) {
+    for (int i = 0; i < 40 && replies.size() < 2; ++i) {
         this->publish(10);
         this->run(std::chrono::milliseconds(50));
     }
-    EXPECT_EQ(answered, 2);
+    ASSERT_EQ(replies.size(), 2U);
+    EXPECT_TRUE(replies[0].ok());
+    EXPECT_TRUE(replies[1].ok());
+    EXPECT_EQ(replies[0].id + replies[1].id, 43U);
 }
 
-TEST_F(AmclBus, ItAnswersTheCallsOfSetMapWithTheLimitsOfItsPolicy)
+TEST_F(AmclBus, ItAnswersACallOfSetMapThatCarriesAMap)
 {
+    using SetMapCall = request_reply::Call<nav_msgs::SetMap>;
+    using SetMapReply = request_reply::Reply<nav_msgs::SetMap>;
+    auto                     client = this->node->advertise<SetMapCall>(hypha::Topic{"/set_map/request"});
+    std::vector<SetMapReply> replies;
+    auto subscription = this->node->subscribe<SetMapReply>(hypha::Topic{"/set_map/reply"}, Collect<SetMapReply>{&replies});
     this->run(std::chrono::milliseconds(300));
-    auto client = this->node->serviceClient<nav_msgs::SetMap>(hypha::Service{"/set_map"});
-    nav_msgs::SetMap::Request request;
-    request.map = this->map;
-    request.initial_pose.header.frame_id = "map";
-    request.initial_pose.pose.pose.position.x = this->route.at(0).x;
-    request.initial_pose.pose.pose.position.y = this->route.at(0).y;
-    request.initial_pose.pose.pose.orientation.z = std::sin(this->route.at(0).yaw / 2.0);
-    request.initial_pose.pose.pose.orientation.w = std::cos(this->route.at(0).yaw / 2.0);
-    bool answered = false;
-    bool success = false;
-    ASSERT_EQ(
-        client.call(request, [&](const hypha::CallResult<nav_msgs::SetMap>& result) {
-            answered = true;
-            success = result.ok() && result.response().success;
-        }),
-        hypha::CallStatus::Sent);   // a 43 kB map goes through: the policy of set_map admits 4 MiB
-    for (int i = 0; i < 40 && !answered; ++i) {
+    SetMapCall call;
+    call.id = 31;
+    call.request.map = this->map;
+    call.request.initial_pose.header.frame_id = "map";
+    call.request.initial_pose.pose.pose.position.x = this->route.at(0).x;
+    call.request.initial_pose.pose.pose.position.y = this->route.at(0).y;
+    call.request.initial_pose.pose.pose.orientation.z = std::sin(this->route.at(0).yaw / 2.0);
+    call.request.initial_pose.pose.pose.orientation.w = std::cos(this->route.at(0).yaw / 2.0);
+    ASSERT_TRUE(client.publish(call));   // a 43 kB map: the topic grows to it
+    for (int i = 0; i < 40 && replies.empty(); ++i) {
         this->publish(0);
         this->run(std::chrono::milliseconds(50));
     }
-    EXPECT_TRUE(answered);
-    EXPECT_TRUE(success);
+    ASSERT_EQ(replies.size(), 1U);
+    EXPECT_EQ(replies.front().id, 31U);
+    EXPECT_TRUE(replies.front().ok());
+    EXPECT_TRUE(replies.front().response.success);
 }

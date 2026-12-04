@@ -16,5 +16,9 @@ silence_ms = 1000
 [ports.outputs.initialpose]
 topic = "/initialpose"
 
-[ports.clients.activate_ekf]
-service = "/localization/pose_twist_fusion_filter/trigger_node_srv"
+[ports.outputs.activate_ekf_request]
+topic = "/localization/pose_twist_fusion_filter/trigger_node_srv/request"
+
+[ports.inputs.activate_ekf_reply]
+topic = "/localization/pose_twist_fusion_filter/trigger_node_srv/reply"
+

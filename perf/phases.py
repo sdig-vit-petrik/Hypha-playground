@@ -17,14 +17,13 @@ import sys
 BUCKETS = [
     ("graph probe (topic housekeeping)", r"Iox2Transport\$GT\$::live_publishers|schema::topic_records|topic_streams"),
     ("upstream hold outside the lockstep", r"UpstreamHold::settle"),
-    ("service poll per step", r"CycleServices::begin|ServerCore::receive|drop_abandoned"),
     ("publish wake-up (notifier sendto)", r"Notifier\$LT\$Service\$GT\$::__internal_notify|UnixDatagramSender"),
     ("loan (emission_reserve)", r"Iox2Publisher::loan|emission_reserve"),
     ("send (rest of send_frame)", r"send_frame"),
     ("receive and drain of inputs", r"drain_sources|receive_current|try_receive|validate_integrity|drain_sim_clock"),
     ("listener drain (recvfrom)", r"mark_ready|UnixDatagramReceiver"),
     ("the wait (select)", r"FileDescriptorSet::wait|posix_select"),
-    ("node state and introspection", r"hypha_node::node_state|hypha_node::introspection"),
+    ("node state", r"hypha_node::node_state"),
     ("logging", r"hypha_log|log::__private"),
 ]
 PATTERNS = [(name, re.compile(pattern)) for name, pattern in BUCKETS]

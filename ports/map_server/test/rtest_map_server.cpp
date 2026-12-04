@@ -3,8 +3,8 @@
 // and the client is a second Node. The cases, values and expected results are those of rtest.cpp.
 // Upstream waited for the server with a ROS service wait and spun the client for
 // up to 5 s; here both nodes are run by runFor() until the answer or the topic arrives. The
-// service static_map is called by a client of the second node, and change_map also from the shell with
-// `hypha service call`.
+// services are request and reply topics (ports/request_reply): the second node publishes a call and reads
+// the reply of its id, and the shell calls them with `hypha topic pub`.
 
 #include <hypha/hypha.h>
 
@@ -12,6 +12,7 @@
 #include "map_server_msgs/GetMap.h"
 #include "map_server_msgs/LoadMap.h"
 #include "nav_msgs/MapMetaData.h"
+#include "request_reply/request_reply.h"
 #include "nav_msgs/OccupancyGrid.h"
 #include "test_constants.h"
 
@@ -49,6 +50,43 @@ struct Keep
     }
 };
 
+/// A client of a service: its request publisher, and every reply of the reply topic.
+template <typename Srv>
+struct Client
+{
+    std::optional<hypha::Publisher<request_reply::Call<Srv>>>    calls;
+    std::vector<request_reply::Reply<Srv>>                        replies;
+    std::optional<hypha::Subscriber<request_reply::Reply<Srv>>>  subscription;
+
+    struct Collect
+    {
+        std::vector<request_reply::Reply<Srv>>* replies;
+
+        void operator()(const std::shared_ptr<const request_reply::Reply<Srv>>& reply) const
+        {
+            this->replies->push_back(*reply);
+        }
+    };
+
+    Client(hypha::Node& node, const std::string& service)
+    {
+        this->calls.emplace(node.advertise<request_reply::Call<Srv>>(hypha::Topic{service + "/request"}));
+        this->subscription.emplace(
+            node.subscribe<request_reply::Reply<Srv>>(hypha::Topic{service + "/reply"}, Collect{&this->replies}));
+    }
+
+    /// The reply of @p id, if it came.
+    std::optional<request_reply::Reply<Srv>> replyOf(uint64_t id) const
+    {
+        for (const auto& reply : this->replies) {
+            if (reply.id == id) {
+                return reply;
+            }
+        }
+        return std::nullopt;
+    }
+};
+
 class MapClientTest : public testing::Test
 {
   protected:
@@ -64,8 +102,10 @@ class MapClientTest : public testing::Test
             hypha::Topic{"/map"}, Keep<OccupancyGridMsg>{&this->map});
         this->metadataSub = this->client->subscribe<MapMetaDataMsg>(
             hypha::Topic{"/map_metadata"}, Keep<MapMetaDataMsg>{&this->metadata});
-        this->staticMap = this->client->serviceClient<GetMap>(hypha::Service{"/static_map"});
-        this->changeMap = this->client->serviceClient<LoadMap>(hypha::Service{"/change_map"});
+        this->staticMap.emplace(*this->client, "/static_map");
+        this->changeMap.emplace(*this->client, "/change_map");
+        // the endpoints find each other before a call
+        this->pumpOnce();
     }
 
     void TearDown() override
@@ -101,20 +141,21 @@ class MapClientTest : public testing::Test
     }
 
     /// Calls @p service with @p request (a client of the second node, as a ROS client calls) and runs the
-    /// nodes until its outcome comes; no outcome in time is an empty result.
+    /// nodes until the reply of its id comes; no reply in time is an empty result.
     template <typename Srv>
-    std::optional<hypha::CallResult<Srv>> call(hypha::ServiceClient<Srv>& service, const typename Srv::Request& request)
+    std::optional<request_reply::Reply<Srv>> call(Client<Srv>& service, const typename Srv::Request& request)
     {
-        std::optional<hypha::CallResult<Srv>> result;
-        if (service.call(request, [&result](const hypha::CallResult<Srv>& outcome) { result = outcome; })
-            != hypha::CallStatus::Sent) {
+        request_reply::Call<Srv> call;
+        call.id = ++this->lastId;
+        call.request = request;
+        if (!service.calls->publish(call)) {
             return std::nullopt;
         }
-        this->pumpUntil([&result] { return result.has_value(); });
-        return result;
+        this->pumpUntil([&service, &call] { return service.replyOf(call.id).has_value(); });
+        return service.replyOf(call.id);
     }
 
-    /// What `hypha service <arguments>` printed and its exit code: the shell calling the node, which is
+    /// What `hypha topic <arguments>` printed and its exit code: the shell calling the node, which is
     /// run here while the tool waits.
     struct ToolRun
     {
@@ -127,7 +168,7 @@ class MapClientTest : public testing::Test
         ToolRun           run;
         std::atomic<bool> done{false};
         std::thread       shell([&] {
-            const std::string command = std::string(MAP_SERVER_HYPHA_TOOL) + " service " + arguments + " 2>&1";
+            const std::string command = std::string(MAP_SERVER_HYPHA_TOOL) + " topic " + arguments + " 2>&1";
             FILE*             pipe = popen(command.c_str(), "r");
             if (pipe != nullptr) {
                 char buffer[4096];
@@ -155,8 +196,9 @@ class MapClientTest : public testing::Test
     // The endpoints are reset in TearDown, before the nodes they belong to.
     std::optional<hypha::Subscriber<OccupancyGridMsg>> mapSub;
     std::optional<hypha::Subscriber<MapMetaDataMsg>>   metadataSub;
-    std::optional<hypha::ServiceClient<GetMap>>        staticMap;
-    std::optional<hypha::ServiceClient<LoadMap>>       changeMap;
+    std::optional<Client<GetMap>>                      staticMap;
+    std::optional<Client<LoadMap>>                     changeMap;
+    uint64_t                                           lastId = 0;
 };
 
 }  // namespace
@@ -166,8 +208,8 @@ TEST_F(MapClientTest, call_service)
 {
     const auto outcome = this->call(*this->staticMap, GetMap::Request{});
     ASSERT_TRUE(outcome.has_value());
-    ASSERT_TRUE(outcome->ok()) << outcome->description();
-    const GetMap::Response& resp = outcome->response();
+    ASSERT_TRUE(outcome->ok()) << outcome->error;
+    const GetMap::Response& resp = outcome->response;
     ASSERT_FLOAT_EQ(resp.map.info.resolution, g_valid_image_res);
     ASSERT_EQ(resp.map.info.width, g_valid_image_width);
     ASSERT_EQ(resp.map.info.height, g_valid_image_height);
@@ -209,8 +251,8 @@ TEST_F(MapClientTest, change_map)
     request.map_url = std::string(MAP_SERVER_TEST_DIR) + "/testmap2.yaml";
     auto outcome = this->call(*this->changeMap, request);
     ASSERT_TRUE(outcome.has_value());
-    ASSERT_TRUE(outcome->ok()) << outcome->description();
-    ASSERT_EQ(0u, outcome->response().result);
+    ASSERT_TRUE(outcome->ok()) << outcome->error;
+    ASSERT_EQ(0u, outcome->response.result);
     ASSERT_TRUE(this->pumpUntil([this] { return this->map != nullptr; }));
 
     ASSERT_FLOAT_EQ(tmap2::g_valid_image_res, this->map->info.resolution);
@@ -225,8 +267,8 @@ TEST_F(MapClientTest, change_map)
     request.map_url = std::string(MAP_SERVER_TEST_DIR) + "/testmap.yaml";
     outcome = this->call(*this->changeMap, request);
     ASSERT_TRUE(outcome.has_value());
-    ASSERT_TRUE(outcome->ok()) << outcome->description();
-    ASSERT_EQ(0u, outcome->response().result);
+    ASSERT_TRUE(outcome->ok()) << outcome->error;
+    ASSERT_EQ(0u, outcome->response.result);
     ASSERT_TRUE(this->pumpUntil([this] { return this->map != nullptr; }));
 }
 
@@ -239,40 +281,37 @@ TEST_F(MapClientTest, change_map_to_a_map_that_is_not_there)
     request.map_url = std::string(MAP_SERVER_TEST_DIR) + "/there_is_no_such_map.yaml";
     const auto outcome = this->call(*this->changeMap, request);
     ASSERT_TRUE(outcome.has_value());
-    ASSERT_TRUE(outcome->ok()) << outcome->description();
-    EXPECT_EQ(LoadMap::Response::RESULT_UNDEFINED_FAILURE, outcome->response().result);
+    ASSERT_TRUE(outcome->ok()) << outcome->error;
+    EXPECT_EQ(LoadMap::Response::RESULT_UNDEFINED_FAILURE, outcome->response.result);
     EXPECT_EQ(g_valid_image_width, this->map->info.width);
 }
 
-/* The shell calls change_map: `hypha service call` encodes a request of a type it was not built with,
-   because the server registered the definitions of its .srv, and prints the response. */
+/* The shell calls change_map: `hypha topic pub` takes the type of the request topic from the server's
+   subscription (the envelope's definition) and encodes the call; the reply is on the reply topic. */
 TEST_F(MapClientTest, change_map_from_the_shell)
 {
     ASSERT_TRUE(this->pumpUntil([this] { return this->map != nullptr; }));
     this->map.reset();
-    const ToolRun change =
-        this->tool("call /change_map 'map_url = \"" + std::string(MAP_SERVER_TEST_DIR) + "/testmap2.yaml\"'");
+    const ToolRun change = this->tool(
+        "pub /change_map/request 'id = 9001' 'request.map_url = \"" + std::string(MAP_SERVER_TEST_DIR) + "/testmap2.yaml\"'");
     EXPECT_EQ(change.code, 0) << change.out;
-    EXPECT_NE(change.out.find("result = 0"), std::string::npos) << change.out;
+    ASSERT_TRUE(this->pumpUntil([this] { return this->changeMap->replyOf(9001).has_value(); })) << change.out;
+    EXPECT_EQ(0u, this->changeMap->replyOf(9001)->response.result);
     ASSERT_TRUE(this->pumpUntil([this] { return this->map != nullptr; }));
     EXPECT_EQ(tmap2::g_valid_image_width, this->map->info.width);
 
     const auto outcome = this->call(*this->staticMap, GetMap::Request{});
     ASSERT_TRUE(outcome.has_value());
-    ASSERT_TRUE(outcome->ok()) << outcome->description();
-    EXPECT_EQ(tmap2::g_valid_image_width, outcome->response().map.info.width);
+    ASSERT_TRUE(outcome->ok()) << outcome->error;
+    EXPECT_EQ(tmap2::g_valid_image_width, outcome->response.map.info.width);
 }
 
-/* The shell calls static_map. Hypha registers the definitions of a server's .srv only when both halves
-   have fields (hypha_iceoryx2 schema.rs, write_service_schema: an empty half is no definition). GetMap has
-   an empty request, so the tool answers "the server of '/static_map' registered no definitions" (exit 1),
-   as it must for std_srvs/Trigger and Empty, which tools.md says are called without a body. Run with
-   --gtest_also_run_disabled_tests to see whether a Hypha newer than integration/all 3733128 has it fixed. */
-TEST_F(MapClientTest, DISABLED_call_static_map_from_the_shell)
+/* The shell calls static_map, whose request is empty: the call is its id. */
+TEST_F(MapClientTest, call_static_map_from_the_shell)
 {
-    const ToolRun get = this->tool("call /static_map");
+    const ToolRun get = this->tool("pub /static_map/request 'id = 9002'");
     EXPECT_EQ(get.code, 0) << get.out;
-    EXPECT_NE(get.out.find("frame_id: \"map\""), std::string::npos) << get.out;
-    EXPECT_NE(get.out.find("width: " + std::to_string(g_valid_image_width)), std::string::npos) << get.out;
-    EXPECT_NE(get.out.find("height: " + std::to_string(g_valid_image_height)), std::string::npos) << get.out;
+    ASSERT_TRUE(this->pumpUntil([this] { return this->staticMap->replyOf(9002).has_value(); })) << get.out;
+    EXPECT_EQ(g_valid_image_width, this->staticMap->replyOf(9002)->response.map.info.width);
+    EXPECT_EQ(g_valid_image_height, this->staticMap->replyOf(9002)->response.map.info.height);
 }

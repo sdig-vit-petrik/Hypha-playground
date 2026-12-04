@@ -96,7 +96,7 @@ all processes while the system runs (`xctrace`, from Xcode), then:
   `hypha-cxx` is the SDK's headers compiled into the node (capture, stage, the codecs). `app` is the rest of the node's
   binary, `lib` another library (PCL, MuJoCo, KDL). Then the top functions, and the system calls under Hypha's frames.
 - `phases.txt`: the samples by mechanism. The buckets are the wait (`select`), the listener drain (`recvfrom`), the publish
-  wake-up (`sendto`), the loan, the send, the input drain, the housekeeping probe, the service poll, the upstream hold,
+  wake-up (`sendto`), the loan, the send, the input drain, the housekeeping probe, the upstream hold,
   node state, logging, the rest of Hypha's dispatch, the SDK headers, and the application. The patterns are function names
   of Hypha `779167ad` and iceoryx2 0.10.1 (`phases.py`): check them after a refactoring.
 - `stacks.jsonl`: every sample's stack, for `callers.py`.
