@@ -15,8 +15,6 @@ name = "nav2d_sim"
 exec = "/bin/sh"
 restart = "no"
 args = ["-c", 'cd "$NAV2D_DIR" && exec nav2d_sim config/nav2d_sim.toml']
-[units.env]
-HYPHA_ENABLE_LOCKSTEP = "1"
 
 [[units]]
 name = "map_server"
@@ -26,7 +24,6 @@ args = ["-c", 'cd "$NAV2D_DIR" && exec "${NAV2D_MAP_EXE:-map_server}" "${NAV2D_M
 after = ["nav2d_sim"]
 [units.env]
 HYPHA_USE_SIM_TIME = "1"
-HYPHA_ENABLE_LOCKSTEP = "1"
 
 [[units]]
 name = "robot_state_publisher"
@@ -36,7 +33,6 @@ args = ["-c", 'cd "$NAV2D_DIR" && exec robot_state_publisher config/robot_state_
 after = ["nav2d_sim"]
 [units.env]
 HYPHA_USE_SIM_TIME = "1"
-HYPHA_ENABLE_LOCKSTEP = "1"
 
 [[units]]
 name = "nav2d_model"
@@ -46,7 +42,6 @@ args = ["-c", 'cd "$NAV2D_DIR" && exec nav2d_model config/nav2d_model.toml']
 after = ["nav2d_sim"]
 [units.env]
 HYPHA_USE_SIM_TIME = "1"
-HYPHA_ENABLE_LOCKSTEP = "1"
 
 [[units]]
 name = "ekf_localization_node"
@@ -56,7 +51,6 @@ args = ["-c", 'cd "$NAV2D_DIR" && exec ekf_localization_node config/ekf_localiza
 after = ["nav2d_sim"]
 [units.env]
 HYPHA_USE_SIM_TIME = "1"
-HYPHA_ENABLE_LOCKSTEP = "1"
 
 [[units]]
 name = "amcl"
@@ -66,7 +60,6 @@ args = ["-c", 'cd "$NAV2D_DIR" && exec amcl config/amcl.toml']
 after = ["map_server", "ekf_localization_node", "robot_state_publisher"]
 [units.env]
 HYPHA_USE_SIM_TIME = "1"
-HYPHA_ENABLE_LOCKSTEP = "1"
 
 [[units]]
 name = "move_base"
@@ -76,7 +69,6 @@ args = ["-c", 'cd "$NAV2D_DIR" && exec move_base config/move_base.toml']
 after = ["amcl"]
 [units.env]
 HYPHA_USE_SIM_TIME = "1"
-HYPHA_ENABLE_LOCKSTEP = "1"
 
 [[units]]
 name = "twist_mux"
@@ -86,7 +78,6 @@ args = ["-c", 'cd "$NAV2D_DIR" && exec twist_mux config/twist_mux.toml']
 after = ["nav2d_sim"]
 [units.env]
 HYPHA_USE_SIM_TIME = "1"
-HYPHA_ENABLE_LOCKSTEP = "1"
 
 [[units]]
 name = "safety_watchdog"
@@ -96,7 +87,6 @@ args = ["-c", 'cd "$NAV2D_DIR" && exec safety_watchdog config/safety_watchdog.to
 after = ["move_base", "twist_mux"]
 [units.env]
 HYPHA_USE_SIM_TIME = "1"
-HYPHA_ENABLE_LOCKSTEP = "1"
 
 [[units]]
 name = "diagnostic_aggregator"
@@ -106,7 +96,6 @@ args = ["-c", 'cd "$NAV2D_DIR" && exec aggregator_node config/diagnostic_aggrega
 after = ["nav2d_sim"]
 [units.env]
 HYPHA_USE_SIM_TIME = "1"
-HYPHA_ENABLE_LOCKSTEP = "1"
 
 # Foxglove Studio: connect to ws://localhost:8766 and import launch/foxglove_layout.json. The bridge is on
 # 8766 so that it can run beside another system's (the UR5e demo's is on 8765); it sees the bus domain of
@@ -128,4 +117,3 @@ args = ["-c", 'cd "$NAV2D_DIR" && exec nav2d_mission "${NAV2D_MISSION_CONFIG:-co
 after = ["safety_watchdog"]
 [units.env]
 HYPHA_USE_SIM_TIME = "1"
-HYPHA_ENABLE_LOCKSTEP = "1"
