@@ -35,6 +35,7 @@
 ///   set_target   ur5e_demo_msgs/SetTarget  a pose of the tool, as a pose on /goal, but answered (refused when
 ///                                    the pose is out of reach).
 
+#include <hypha/companions/cycle_timer.h>
 #include <hypha/diagnostic_updater.h>
 #include <hypha/hypha.h>
 
@@ -188,7 +189,7 @@ private:
   size_t                 trail_points_;
   hypha::Duration        trail_period_;
   hypha::Time            trail_next_;
-  hypha::CycleTimer      trail_publish_;
+  hypha::companions::CycleTimer trail_publish_;
   bool                   trail_dirty_{false};
   double                 tracking_warn_rad_;
   bool                   safety_lock_expires_;

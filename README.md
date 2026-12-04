@@ -51,7 +51,7 @@ also runs its tests.
 | The smallest cycle node, a rate and a gain | `hello_cycle` |
 | A cycle that steps on the samples of its inputs, not at a rate | `twist_mux`, `imu_filter_madgwick`, `robot_state_publisher` |
 | A fallback step when a trigger is silent, with the input `advisory` | `robot_state_publisher` (`joint_states`: the fixed joints with no robot to move) |
-| Following the `~/state` of every node, by a wildcard input, and of named nodes by literal ones | `safety_watchdog` |
+| Following the `~/state` of named nodes, by a literal input each | `safety_watchdog` |
 | Reading the node registry (`raw_api.h`, `listNodes`) inside a step | `safety_watchdog` |
 | A lock that fails safe (an expired lock is a locked one) and a supervisor that publishes it | `safety_watchdog`, `twist_mux` (`[ports.inputs.safety]`) |
 | A test that runs the installed binary as a process beside nodes in the test process | `safety_watchdog` (`test_safety_watchdog_bus.cpp`) |

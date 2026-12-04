@@ -33,6 +33,7 @@ target_compile_options(hypha_companions_headers PRIVATE ${warnings})
 
 add_executable(hypha_companions_test
   test/test_camera_info.cpp
+  test/test_cycle_timer.cpp
   test/test_diagnostic_updater.cpp
   test/test_diagnostic_updater_state.cpp
   test/test_handover.cpp

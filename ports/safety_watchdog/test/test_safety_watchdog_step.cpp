@@ -40,13 +40,12 @@ NodeState stateOf(const std::string& node, uint8_t state = NodeState::INPUTS_USA
     return message;
 }
 
-hypha_msgs::RequiredInput inputOf(const std::string& topic, uint8_t verdict, bool stagnant = false, bool ignored = false)
+hypha_msgs::RequiredInput inputOf(const std::string& topic, uint8_t verdict, bool stagnant = false)
 {
     hypha_msgs::RequiredInput input;
     input.topic = topic;
     input.verdict = verdict;
     input.stagnant = stagnant;
-    input.ignored = ignored;
     return input;
 }
 
@@ -107,18 +106,6 @@ class SafetyWatchdogStep : public ::testing::Test
                 this->harness->deliver(*port, {state}, Time::fromNanos(this->now));
             }
         }
-        // the wildcard gives one sample a step (see the header): the states of the other nodes, in turn
-        if (auto* wildcard = this->node->wildcardPort()) {
-            std::vector<NodeState> others;
-            for (const NodeState& state : report) {
-                if (this->node->statePort(state.node) == nullptr) {
-                    others.push_back(state);
-                }
-            }
-            if (!others.empty()) {
-                this->harness->deliver(*wildcard, {others[this->turn++ % others.size()]}, Time::fromNanos(this->now));
-            }
-        }
         this->harness->step(*this->node, at(this->now));
     }
 
@@ -150,7 +137,6 @@ class SafetyWatchdogStep : public ::testing::Test
     int64_t                                              now{kStart};
     std::set<std::string>                                alive;
     std::set<std::string>                                dead;
-    size_t                                               turn{0};
 };
 
 TEST_F(SafetyWatchdogStep, ItIsLockedUntilTheNodesHaveBeenHealthyForReleaseAfter)
@@ -177,7 +163,6 @@ TEST_F(SafetyWatchdogStep, ADegradedNodeLocksAtOnceAndNamesTheInputsAndTheCheck)
         inputOf("/odom", RequiredInput::USABLE),
         inputOf("/scan", RequiredInput::STALE),
         inputOf("/fix", RequiredInput::USABLE, true),
-        inputOf("/imu", RequiredInput::STALE, false, true),  // ignored: its fault does not count
     };
     hypha_msgs::NodeCheck check;
     check.name = "laser";
@@ -301,59 +286,6 @@ TEST_F(SafetyWatchdogStep, AWaitingNodeLocksOnlyWithLockOnWaiting)
     EXPECT_EQ(this->node->problems().at(0), "alpha is WAITING (input /map never arrived)");
 }
 
-TEST_F(SafetyWatchdogStep, WithWatchAllEveryNodeOfTheBusCountsExceptTheIgnoredOnes)
-{
-    // 5 nodes besides alpha and beta's own ports: the wildcard gives one state a step, in turn
-    this->build("watch_all = true\nignore = [\"noisy\"]\nrate_hz = 10.0\n[ports.inputs.states]\ntopic = \"/*/state\"\n");
-    ASSERT_NE(this->node->wildcardPort(), nullptr);
-    this->alive = {"alpha", "beta", "gamma", "delta", "noisy", "safety_watchdog"};
-    const std::vector<NodeState> all{stateOf("alpha"), stateOf("beta"), stateOf("gamma"), stateOf("delta"), stateOf("noisy"), stateOf("safety_watchdog")};
-    for (int i = 0; i < 30; ++i) {
-        this->tick(all);
-    }
-    ASSERT_FALSE(this->node->locked());
-
-    // a node of the wildcard that is degraded; the ignored one, and the watchdog's own state, are not counted
-    auto with = [&](const std::string& who, uint8_t state) {
-        std::vector<NodeState> report = all;
-        for (NodeState& s : report) {
-            if (s.node == who) {
-                s.state = state;
-            }
-        }
-        return report;
-    };
-    for (int i = 0; i < 12; ++i) {
-        this->tick(with("noisy", NodeState::DEGRADED));
-    }
-    EXPECT_FALSE(this->node->locked());
-    for (int i = 0; i < 12; ++i) {
-        this->tick(with("safety_watchdog", NodeState::DEGRADED));
-    }
-    EXPECT_FALSE(this->node->locked());
-    for (int i = 0; i < 12 && !this->node->locked(); ++i) {
-        this->tick(with("gamma", NodeState::DEGRADED));
-    }
-    EXPECT_TRUE(this->node->locked());
-    EXPECT_EQ(this->node->problems().at(0), "gamma is DEGRADED");
-
-    // healthy again, then a node of the wildcard goes silent (delta says nothing more)
-    for (int i = 0; i < 40; ++i) {
-        this->tick(all);
-    }
-    ASSERT_FALSE(this->node->locked());
-    const std::vector<NodeState> without_delta{stateOf("alpha"), stateOf("beta"), stateOf("gamma"), stateOf("noisy")};
-    for (int i = 0; i < 25; ++i) {
-        this->tick(without_delta);
-    }
-    EXPECT_FALSE(this->node->locked());  // 2.5 s: under the timeout
-    for (int i = 0; i < 10; ++i) {
-        this->tick(without_delta);
-    }
-    EXPECT_TRUE(this->node->locked());
-    EXPECT_EQ(this->node->problems().at(0).rfind("delta has been silent for", 0), 0U);
-}
-
 TEST_F(SafetyWatchdogStep, TheLockIsSentInEveryStep)
 {
     for (int i = 0; i < 5; ++i) {
@@ -375,7 +307,6 @@ TEST(SafetyWatchdogShippedConfig, ItIsReadByTheNode)
     SafetyWatchdog node;
     EXPECT_NE(node.statePort("amcl"), nullptr);
     EXPECT_NE(node.statePort("move_base"), nullptr);
-    EXPECT_EQ(node.wildcardPort(), nullptr);
 }
 
 }  // namespace
