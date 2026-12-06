@@ -30,6 +30,7 @@ build against an installed SDK only, pinned to the Hypha commit in [`HYPHA_COMMI
 | `ur5e_demo` | none: [MuJoCo](https://github.com/google-deepmind/mujoco), [Ruckig](https://github.com/pantor/ruckig), [KDL](https://github.com/orocos/orocos_kinematics_dynamics) and the UR5e of [mujoco_menagerie](https://github.com/google-deepmind/mujoco_menagerie) (`ports/ur5e_demo/UPSTREAM.md`) |
 | `velodyne_driver` | [ros-drivers/velodyne](https://github.com/ros-drivers/velodyne) |
 | `hello_cycle` | none: the smallest port, the template for new ones |
+| `hypha_companions` | not a port: the library the ports share (TF, `DiagnosticUpdater`, camera calibration, `Handover`, the worker sleep, ROS 1's `sensor_msgs` helpers), which Hypha shipped until Hypha #550 (`ports/hypha_companions/UPSTREAM.md`) |
 
 `ports/<port>/UPSTREAM.md` records the upstream commit, the files taken and their licence.
 
@@ -50,7 +51,7 @@ also runs its tests.
 | The smallest cycle node, a rate and a gain | `hello_cycle` |
 | A cycle that steps on the samples of its inputs, not at a rate | `twist_mux`, `imu_filter_madgwick`, `robot_state_publisher` |
 | A fallback step when a trigger is silent, with the input `advisory` | `robot_state_publisher` (`joint_states`: the fixed joints with no robot to move) |
-| Following the `~/state` of every node, by a wildcard input, and of named nodes by literal ones | `safety_watchdog` |
+| Following the `~/state` of named nodes, by a literal input each | `safety_watchdog` |
 | Reading the node registry (`raw_api.h`, `listNodes`) inside a step | `safety_watchdog` |
 | A lock that fails safe (an expired lock is a locked one) and a supervisor that publishes it | `safety_watchdog`, `twist_mux` (`[ports.inputs.safety]`) |
 | A test that runs the installed binary as a process beside nodes in the test process | `safety_watchdog` (`test_safety_watchdog_bus.cpp`) |

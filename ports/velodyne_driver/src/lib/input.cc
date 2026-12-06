@@ -323,13 +323,15 @@ namespace velodyne_driver
 
             // Keep the reader from blowing through the file.
             if (read_fast_ == false) {
-              // The ROS 1 rate sleep, ported: sleep until this packet is due. A reader that
-              // fell behind does not replay a burst to catch up.
+              // The ROS 1 rate sleep, ported: sleep until this packet is due. A sleep that wakes
+              // late (a timer slack of a millisecond is several packets at 2600 Hz) is made up by
+              // the next packets, which are already due; a reader more than 10 ms behind does
+              // not replay a burst to catch up.
               this->packet_due_ += this->packet_period_;
               const std::chrono::steady_clock::time_point now = std::chrono::steady_clock::now();
-              if (this->packet_due_ < now) {
+              if (now - this->packet_due_ > std::chrono::milliseconds(10)) {
                 this->packet_due_ = now;
-              } else {
+              } else if (this->packet_due_ > now) {
                 std::this_thread::sleep_until(this->packet_due_);
               }
             }

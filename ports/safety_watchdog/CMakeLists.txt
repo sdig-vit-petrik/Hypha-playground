@@ -10,11 +10,12 @@ project(safety_watchdog VERSION 0.1.0 LANGUAGES CXX)
 include(GNUInstallDirs)
 
 find_package(hypha CONFIG REQUIRED)
+include("${CMAKE_CURRENT_SOURCE_DIR}/../hypha_companions/hypha_companions.cmake")
 find_package(GTest REQUIRED)
 
 add_library(safety_watchdog_core STATIC src/safety_watchdog.cpp)
 target_include_directories(safety_watchdog_core PUBLIC inc)
-target_link_libraries(safety_watchdog_core PUBLIC hypha::sdk)
+target_link_libraries(safety_watchdog_core PUBLIC hypha_companions hypha::sdk)
 target_compile_features(safety_watchdog_core PUBLIC cxx_std_23)
 target_compile_options(safety_watchdog_core PRIVATE -Wall -Wextra -Wpedantic)
 

@@ -97,8 +97,10 @@ void DiffDrive::step(const Command& command, double dt, const GridMap* map)
   right_position_ += right_turn;
   const double distance = params_.wheel_radius * (left_turn + right_turn) / 2.0
                         * params_.odom_linear_scale;
-  const double turn = params_.wheel_radius * (right_turn - left_turn) / params_.wheel_separation
-                    * params_.odom_angular_scale;
+  // from the velocities, not the turns: a compiler that fuses right_velocity_ * dt - left_turn
+  // into one multiply-add leaves the rounding of left_turn, a turn where the wheels agree
+  const double turn = params_.wheel_radius * (right_velocity_ - left_velocity_) * dt
+                    / params_.wheel_separation * params_.odom_angular_scale;
   odom_.x += distance * std::cos(odom_.yaw + turn / 2.0);
   odom_.y += distance * std::sin(odom_.yaw + turn / 2.0);
   odom_.yaw += turn;

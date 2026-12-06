@@ -10,6 +10,7 @@ project(autoware_gnss_poser VERSION 0.1.0 LANGUAGES CXX)
 include(GNUInstallDirs)
 
 find_package(hypha CONFIG REQUIRED)
+include("${CMAKE_CURRENT_SOURCE_DIR}/../hypha_companions/hypha_companions.cmake")
 find_package(Eigen3 REQUIRED NO_MODULE)
 find_package(Boost REQUIRED)
 find_package(GTest REQUIRED)
@@ -91,7 +92,7 @@ hypha_add_test(test_geography_utils)
 # in for tf2's transforms.
 add_library(gnss_poser_core STATIC src/gnss_poser.cpp)
 target_include_directories(gnss_poser_core PUBLIC src)
-target_link_libraries(gnss_poser_core PUBLIC gnss_poser_geography_utils gnss_poser_ros2_headers Eigen3::Eigen Boost::headers hypha::sdk)
+target_link_libraries(gnss_poser_core PUBLIC hypha_companions gnss_poser_geography_utils gnss_poser_ros2_headers Eigen3::Eigen Boost::headers hypha::sdk)
 target_compile_features(gnss_poser_core PUBLIC cxx_std_23)
 target_compile_options(gnss_poser_core PRIVATE -Wall -Wextra -Wpedantic)
 

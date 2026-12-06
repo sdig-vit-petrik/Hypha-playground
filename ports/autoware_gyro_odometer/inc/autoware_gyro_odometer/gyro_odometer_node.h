@@ -11,7 +11,6 @@
 /// - diagnostics: the status of the node, 10 times a second (upstream's 100 ms timer).
 /// - transforms: the transform of the IMU frame is looked up in each step that has an IMU sample.
 
-#include <hypha/cycle_timer.h>
 #include <hypha/tf/transforms.h>
 #include <hypha/diagnostic_updater.h>
 #include <hypha/hypha.h>

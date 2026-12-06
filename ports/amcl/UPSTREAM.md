@@ -56,7 +56,7 @@ Not taken: `map_draw.c` and `pf_draw.c` (RTK drawing, compiled out upstream), `c
 | `ros::service::call("static_map")` in a loop until it succeeds | a `request_reply::Client<GetMap>` (`ports/request_reply`): one call at the start, the reply read in a later step, another call 0.5 s after a refusal or 5 s without a reply, none once there is a map |
 | `advertiseService` of `global_localization`, `request_nomotion_update`, `set_map` | `request_reply::Server` ports (request and reply topics), answered in the step that reads them |
 | `diagnostic_updater::Updater` | `hypha::DiagnosticUpdater` over an `Output<DiagnosticArray>`: the same task, "Standard deviation", `WARN "Too large"` above `std_warn_level_*` |
-| the 15 s `ros::Timer` that warns of no scans | a `hypha::CycleTimer` polled in the step |
+| the 15 s `ros::Timer` that warns of no scans | a `hypha::companions::CycleTimer` polled in the step |
 | `ros::Time::now()` | the time of the step |
 | the parameter server, with a default for each | the parameter file, with the same defaults and the ranges of `cfg/AMCL.cfg` |
 

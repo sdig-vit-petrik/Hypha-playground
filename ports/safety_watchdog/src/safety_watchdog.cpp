@@ -32,14 +32,11 @@ double seconds(hypha::Duration d)
 }
 
 // The inputs that make a node WAITING or DEGRADED, as its `~/state` judged them: never arrived, stale or
-// stagnant. An ignored input has its fault overridden: it is not one of them.
+// stagnant.
 std::vector<std::string> faultyInputs(const std::vector<hypha_msgs::RequiredInput>& inputs)
 {
   std::vector<std::string> named;
   for (const hypha_msgs::RequiredInput& input : inputs) {
-    if (input.ignored) {
-      continue;
-    }
     if (input.verdict == hypha_msgs::RequiredInput::NEVER_ARRIVED) {
       named.push_back("input " + input.topic + " never arrived");
     } else if (input.verdict == hypha_msgs::RequiredInput::STALE) {
@@ -67,9 +64,6 @@ SafetyWatchdog::SafetyWatchdog()
 {
   const hypha::ConfigView p = hypha::config();
   watch_ = p.optionalArray<std::string>("watch").value_or(std::vector<std::string>{});
-  const bool watch_all = p.optional<bool>("watch_all", false);
-  const std::vector<std::string> ignore = p.optionalArray<std::string>("ignore").value_or(std::vector<std::string>{});
-  ignore_.insert(ignore.begin(), ignore.end());
   lock_on_waiting_ = p.optional<bool>("lock_on_waiting", false);
   state_timeout_s_ = p.optional<double>("state_timeout_s", 3.0, constraints::range(0.1, 3600.0));
   startup_grace_s_ = p.optional<double>("startup_grace_s", 10.0, constraints::range(0.0, 3600.0));
@@ -77,8 +71,8 @@ SafetyWatchdog::SafetyWatchdog()
   registry_period_s_ = p.optional<double>("registry_period_s", 1.0, constraints::range(0.0, 3600.0));
   self_ = hypha::config("node").optional<std::string>("name", std::string("safety_watchdog"));
 
-  if (watch_.empty() && !watch_all) {
-    throw hypha::ConfigError("safety_watchdog: `watch` names no node and `watch_all` is false: nothing to watch");
+  if (watch_.empty()) {
+    throw hypha::ConfigError("safety_watchdog: `watch` names no node: nothing to watch");
   }
   registry_ = [] { return hypha::listNodes(); };
 
@@ -89,11 +83,6 @@ SafetyWatchdog::SafetyWatchdog()
     }
     ports_[node] = std::make_unique<hypha::Arrivals<hypha_msgs::NodeState>>(
         *this, hypha::Topic{"/" + node + "/state"}, hypha::newestOnly, hypha::perStep(1), hypha::advisory, hypha::unsupervised);
-  }
-  // the nodes the bus has at the start: a wildcard pattern resolves once, when it is created
-  if (watch_all) {
-    wildcard_ = std::make_unique<hypha::Arrivals<hypha_msgs::NodeState>>(
-        *this, "states", hypha::perStep(1), hypha::advisory, hypha::unsupervised);
   }
 
   diagnostic_updater_.setHardwareID("None");
@@ -110,7 +99,7 @@ hypha::Arrivals<hypha_msgs::NodeState>* SafetyWatchdog::statePort(const std::str
 
 void SafetyWatchdog::ingest(const hypha_msgs::NodeState& state, const hypha::CycleTime& time)
 {
-  if (state.node.empty() || state.node == self_ || ignore_.count(state.node) != 0) {
+  if (state.node.empty() || state.node == self_) {
     return;
   }
   auto [position, inserted] = seen_.try_emplace(state.node);
@@ -145,7 +134,7 @@ void SafetyWatchdog::pollRegistry(const hypha::CycleTime& time)
   }
 }
 
-std::optional<std::string> SafetyWatchdog::judge(const std::string& node, const hypha::CycleTime& time, bool required) const
+std::optional<std::string> SafetyWatchdog::judge(const std::string& node, const hypha::CycleTime& time) const
 {
   const auto found = seen_.find(node);
   if (found == seen_.end()) {
@@ -157,11 +146,8 @@ std::optional<std::string> SafetyWatchdog::judge(const std::string& node, const 
   }
   const Seen& record = found->second;
   const double silent = seconds(time.now - record.last);
-  if (alive_ && alive_->count(node) == 0 && required) {
-    return "is not alive in the node registry";
-  }
   if (alive_ && alive_->count(node) == 0) {
-    return "is gone from the node registry";
+    return "is not alive in the node registry";
   }
   if (silent > state_timeout_s_) {
     return std::format("has been silent for {:.1f} s", silent);
@@ -186,22 +172,9 @@ std::optional<std::string> SafetyWatchdog::judge(const std::string& node, const 
 std::vector<std::string> SafetyWatchdog::findProblems(const hypha::CycleTime& time) const
 {
   std::vector<std::string> problems;
-  std::set<std::string> judged;
   for (const std::string& node : watch_) {
-    judged.insert(node);
-    if (const auto why = judge(node, time, true)) {
+    if (const auto why = judge(node, time)) {
       problems.push_back(node + " " + *why);
-    }
-  }
-  if (wildcard_) {
-    for (const auto& [node, record] : seen_) {
-      (void)record;
-      if (judged.count(node) != 0) {
-        continue;
-      }
-      if (const auto why = judge(node, time, false)) {
-        problems.push_back(node + " " + *why);
-      }
     }
   }
   return problems;
@@ -216,11 +189,6 @@ void SafetyWatchdog::step(const hypha::CycleTime& time)
     for (const hypha_msgs::NodeState& state : port->samples()) {
       // the topic is the node's: a state of another name on it is another node's, kept under its own
       ingest(state.node.empty() ? [&] { auto named = state; named.node = node; return named; }() : state, time);
-    }
-  }
-  if (wildcard_) {
-    for (const hypha_msgs::NodeState& state : wildcard_->samples()) {
-      ingest(state, time);
     }
   }
   pollRegistry(time);

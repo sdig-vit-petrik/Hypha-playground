@@ -37,6 +37,7 @@
 #ifndef JOINT_STATE_LISTENER_H
 #define JOINT_STATE_LISTENER_H
 
+#include <hypha/companions/cycle_timer.h>
 #include <hypha/hypha.h>
 
 #include <sensor_msgs/JointState.h>
@@ -103,7 +104,7 @@ private:
   bool                use_tf_static_;
   bool                ignore_timestamp_;
 
-  hypha::CycleTimer                fixed_timer_;
+  hypha::companions::CycleTimer fixed_timer_;
   bool                             static_published_{false};
   hypha::Time                      last_callback_time_;
   std::map<std::string, hypha::Time> last_publish_time_;

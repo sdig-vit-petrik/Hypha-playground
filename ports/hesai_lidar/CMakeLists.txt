@@ -14,6 +14,7 @@ project(hesai_lidar VERSION 2.0.12 LANGUAGES CXX)
 include(GNUInstallDirs)
 
 find_package(hypha CONFIG REQUIRED)
+include("${CMAKE_CURRENT_SOURCE_DIR}/../hypha_companions/hypha_companions.cmake")
 find_package(GTest REQUIRED)
 find_package(Threads REQUIRED)
 
@@ -41,7 +42,7 @@ configure_file("${CMAKE_CURRENT_SOURCE_DIR}/Version.h.in" "${CMAKE_CURRENT_BINAR
 # its tests.
 add_library(hesai_driver_lib STATIC src/to_ros_msg.cpp src/read_driver_param.cpp)
 target_include_directories(hesai_driver_lib PUBLIC inc)
-target_link_libraries(hesai_driver_lib PUBLIC hypha::sdk hesai_ros_driver hesai_sdk_lib)
+target_link_libraries(hesai_driver_lib PUBLIC hypha_companions hypha::sdk hesai_ros_driver hesai_sdk_lib)
 target_compile_features(hesai_driver_lib PUBLIC cxx_std_23)
 
 hypha_add_node(hesai_ros_driver_node src/hesai_ros_driver_node.cpp)

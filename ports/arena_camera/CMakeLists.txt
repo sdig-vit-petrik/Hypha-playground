@@ -13,6 +13,7 @@ project(arena_camera VERSION 1.5.0 LANGUAGES CXX)
 include(GNUInstallDirs)
 
 find_package(hypha CONFIG REQUIRED)
+include("${CMAKE_CURRENT_SOURCE_DIR}/../hypha_companions/hypha_companions.cmake")
 find_package(Threads REQUIRED)
 
 set(ARENA_SDK_ROOT "" CACHE PATH "The Arena SDK; empty builds against the test double of test/fake_arena")
@@ -43,7 +44,7 @@ add_library(arena_camera_lib STATIC
   src/encoding_conversions.cpp)
 # inc/ and the header of the services as request and reply topics, which the ports share
 target_include_directories(arena_camera_lib PUBLIC inc ${CMAKE_CURRENT_SOURCE_DIR}/../request_reply/inc)
-target_link_libraries(arena_camera_lib PUBLIC hypha::sdk arena_sdk camera_control_msgs arena_camera_msgs Threads::Threads)
+target_link_libraries(arena_camera_lib PUBLIC hypha_companions hypha::sdk arena_sdk camera_control_msgs arena_camera_msgs Threads::Threads)
 target_compile_features(arena_camera_lib PUBLIC cxx_std_23)
 # arena_device.cpp keeps comparisons of upstream between size_t and the int64_t of the camera.
 target_compile_options(arena_camera_lib PRIVATE -Wall -Wextra -Wpedantic -Wno-sign-compare)

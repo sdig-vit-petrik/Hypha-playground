@@ -11,6 +11,7 @@ project(autoware_euclidean_cluster VERSION 0.1.0 LANGUAGES CXX)
 include(GNUInstallDirs)
 
 find_package(hypha CONFIG REQUIRED)
+include("${CMAKE_CURRENT_SOURCE_DIR}/../hypha_companions/hypha_companions.cmake")
 find_package(Eigen3 REQUIRED NO_MODULE)
 find_package(Boost REQUIRED)            # PCL's point types use boost::mpl
 find_package(PCL REQUIRED COMPONENTS common kdtree search segmentation filters)
@@ -49,7 +50,7 @@ add_library(cluster_core STATIC
 target_include_directories(cluster_core PUBLIC src inc ${CMAKE_CURRENT_SOURCE_DIR}/../rclcpp_stand_in/inc ${CMAKE_CURRENT_SOURCE_DIR}/../autoware_pcl_conversions/inc third_party/autoware_utils_system)
 target_include_directories(cluster_core SYSTEM PUBLIC ${PCL_INCLUDE_DIRS})
 target_compile_definitions(cluster_core PUBLIC ${PCL_DEFINITIONS})
-target_link_libraries(cluster_core PUBLIC cluster_ros2_headers hypha::sdk Eigen3::Eigen Boost::headers ${PCL_LIBRARIES})
+target_link_libraries(cluster_core PUBLIC hypha_companions cluster_ros2_headers hypha::sdk Eigen3::Eigen Boost::headers ${PCL_LIBRARIES})
 target_compile_features(cluster_core PUBLIC cxx_std_23)
 target_compile_options(cluster_core PRIVATE -Wall -Wextra -Wpedantic)
 

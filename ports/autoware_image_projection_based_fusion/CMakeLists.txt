@@ -11,6 +11,7 @@ project(autoware_image_projection_based_fusion VERSION 0.1.0 LANGUAGES CXX)
 include(GNUInstallDirs)
 
 find_package(hypha CONFIG REQUIRED)
+include("${CMAKE_CURRENT_SOURCE_DIR}/../hypha_companions/hypha_companions.cmake")
 find_package(Eigen3 REQUIRED NO_MODULE)
 find_package(OpenCV REQUIRED)  # 4.x of the builder image, or 5.x
 find_package(GTest REQUIRED)
@@ -48,7 +49,7 @@ add_library(fusion_core STATIC
   src/utils/utils.cpp
   src/roi_cluster_fusion.cpp)
 target_include_directories(fusion_core PUBLIC inc ${CMAKE_CURRENT_SOURCE_DIR}/../rclcpp_stand_in/inc)
-target_link_libraries(fusion_core PUBLIC fusion_ros2_headers image_geometry hypha::sdk Eigen3::Eigen ${OpenCV_LIBS})
+target_link_libraries(fusion_core PUBLIC hypha_companions fusion_ros2_headers image_geometry hypha::sdk Eigen3::Eigen ${OpenCV_LIBS})
 target_compile_features(fusion_core PUBLIC cxx_std_23)
 target_compile_options(fusion_core PRIVATE -Wall -Wextra -Wpedantic)
 

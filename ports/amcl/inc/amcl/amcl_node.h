@@ -41,7 +41,7 @@
 ///   The services are request and reply topics (ports/request_reply).
 
 #include <hypha/hypha.h>
-#include <hypha/cycle_timer.h>
+#include <hypha/companions/cycle_timer.h>
 #include <hypha/tf/transforms.h>
 #include <hypha/diagnostic_updater.h>
 
@@ -251,7 +251,7 @@ private:
 
   // 15 s without a laser scan is a warning
   hypha::Duration                       laser_check_interval_;
-  hypha::CycleTimer                     check_laser_timer_;
+  hypha::companions::CycleTimer check_laser_timer_;
   std::optional<hypha::Time>            last_laser_received_ts_;
 };
 

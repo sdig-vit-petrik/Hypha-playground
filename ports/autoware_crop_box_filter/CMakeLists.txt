@@ -10,6 +10,7 @@ project(autoware_crop_box_filter VERSION 0.1.0 LANGUAGES CXX)
 include(GNUInstallDirs)
 
 find_package(hypha CONFIG REQUIRED)
+include("${CMAKE_CURRENT_SOURCE_DIR}/../hypha_companions/hypha_companions.cmake")
 find_package(Eigen3 REQUIRED NO_MODULE)
 find_package(GTest REQUIRED)
 
@@ -18,10 +19,10 @@ find_package(GTest REQUIRED)
 include("${CMAKE_CURRENT_SOURCE_DIR}/../ros2_names/ros2_names.cmake")
 ros2_names(crop_box_ros2_headers PACKAGES sensor_msgs std_msgs geometry_msgs)
 
-# The filter. The ROS 2 PointCloud2 iterator comes from the SDK (sensor_msgs/point_cloud2_iterator.hpp).
+# The filter. The ROS 2 PointCloud2 iterator comes from ports/hypha_companions, through ros2_names (sensor_msgs/point_cloud2_iterator.hpp).
 add_library(crop_box_filter_core STATIC src/crop_box_filter.cpp)
 target_include_directories(crop_box_filter_core PUBLIC src)
-target_link_libraries(crop_box_filter_core PUBLIC crop_box_ros2_headers hypha::sdk Eigen3::Eigen)
+target_link_libraries(crop_box_filter_core PUBLIC hypha_companions crop_box_ros2_headers hypha::sdk Eigen3::Eigen)
 target_compile_features(crop_box_filter_core PUBLIC cxx_std_23)
 target_compile_options(crop_box_filter_core PRIVATE -Wall -Wextra -Wpedantic)
 
