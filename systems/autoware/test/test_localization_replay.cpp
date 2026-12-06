@@ -13,6 +13,7 @@
 #include "replay_support.h"
 
 #include <hypha/tf/testing.h>
+#include <request_reply/testing.h>
 
 #include <autoware/geography_utils/projection.hpp>
 
@@ -185,7 +186,7 @@ void localize(Chain& chain)
 
     std_srvs::SetBool::Request activate;
     activate.data = true;
-    auto probe = harness.request(node.trigger_node, activate);
+    auto probe = request_reply::testing::request(harness, node.trigger_node, activate);
     harness.deliver(node.initialpose, std::vector<geometry_msgs::PoseWithCovarianceStamped>{chain.initial_pose}, Time::fromNanos(at - kMilli));
 
     for (; at < chain.poses.back().first.nanos() + period; at += period) {

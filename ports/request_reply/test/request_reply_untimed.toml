@@ -1,0 +1,11 @@
+# A server whose request input has no silence limit: refused.
+
+[node]
+name = "request_reply_untimed"
+
+[ports.inputs.enable_request]
+topic = "/switch/enable/request"
+silence_ms = 0
+
+[ports.outputs.enable_reply]
+topic = "/switch/enable/reply"

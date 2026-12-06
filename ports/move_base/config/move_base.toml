@@ -218,14 +218,26 @@ topic = "/move_base/global_costmap/published_footprint"
 [ports.outputs.local_published_footprint]
 topic = "/move_base/local_costmap/published_footprint"
 
-[ports.servers.navfn_make_plan]
-service = "/move_base/NavfnROS/make_plan"
+[ports.inputs.navfn_make_plan_request]
+topic = "/move_base/NavfnROS/make_plan/request"
+silence_ms = 500
 
-[ports.servers.make_plan]
-service = "/move_base/make_plan"
+[ports.outputs.navfn_make_plan_reply]
+topic = "/move_base/NavfnROS/make_plan/reply"
 
-[ports.servers.clear_costmaps]
-service = "/move_base/clear_costmaps"
+[ports.inputs.make_plan_request]
+topic = "/move_base/make_plan/request"
+silence_ms = 500
+
+[ports.outputs.make_plan_reply]
+topic = "/move_base/make_plan/reply"
+
+[ports.inputs.clear_costmaps_request]
+topic = "/move_base/clear_costmaps/request"
+silence_ms = 500
+
+[ports.outputs.clear_costmaps_reply]
+topic = "/move_base/clear_costmaps/reply"
 
 [log]
 level = "info"

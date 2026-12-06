@@ -11,7 +11,7 @@ void IsuzuInitializerNode::setup(hypha::Node&)
     this->setTrigger(this->gnss_pose_cov);
 }
 
-void IsuzuInitializerNode::step(const hypha::CycleTime&)
+void IsuzuInitializerNode::step(const hypha::CycleTime& time)
 {
     for (const geometry_msgs::PoseWithCovarianceStamped& message : gnss_pose_cov.samples()) {
         if (!initial_pose_sent_) {
@@ -21,17 +21,26 @@ void IsuzuInitializerNode::step(const hypha::CycleTime&)
                            message.header.frame_id);
         }
     }
-    if (const auto result = activate_ekf.result()) {
-        ekf_activated_ = result->ok() && result->response().success;
-        if (ekf_activated_) {
-            HYPHA_LOG_INFO("the EKF is activated");
-        } else {
-            HYPHA_LOG_WARN("the EKF is not activated yet ({}); calling it again", hypha::describe(*result));
+    if (activation_) {
+        if (const auto reply = activate_ekf.reply(*activation_)) {
+            activation_.reset();
+            ekf_activated_ = reply->ok() && reply->response.success;
+            if (ekf_activated_) {
+                HYPHA_LOG_INFO("the EKF is activated");
+            } else {
+                HYPHA_LOG_WARN("the EKF is not activated yet ({}); calling it again", reply->ok() ? reply->response.message : reply->error);
+            }
+        } else if (time.now >= activation_deadline_) {
+            HYPHA_LOG_WARN("the EKF did not answer in 1 s; calling it again");
+            activation_.reset();
         }
     }
-    // Busy while a call is in flight: the next step looks again.
-    if (initial_pose_sent_ && !ekf_activated_) {
-        static_cast<void>(activate_ekf.call({.data = true}));
+    // One call at a time: the next step looks again.
+    if (initial_pose_sent_ && !ekf_activated_ && !activation_) {
+        std_srvs::SetBool::Request request;
+        request.data = true;
+        activation_ = activate_ekf.call(request);
+        activation_deadline_ = time.now + hypha::Duration::fromSeconds(1.0);
     }
 }
 

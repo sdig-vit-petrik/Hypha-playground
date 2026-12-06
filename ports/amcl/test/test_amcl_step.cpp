@@ -6,6 +6,7 @@
 #include <hypha/hypha.h>
 #include <hypha/tf/testing.h>
 #include <hypha/testing.h>
+#include <request_reply/testing.h>
 
 #include "amcl/amcl_node.h"
 #include "parameter_file.h"
@@ -99,10 +100,10 @@ class AmclStep : public ::testing::Test
     void provideMap()
     {
         this->idle();
-        ASSERT_EQ(this->harness->calls(this->node->static_map).size(), 1U);
+        ASSERT_EQ(request_reply::testing::calls(*this->harness, this->node->static_map).size(), 1U);
         map_server_msgs::GetMap::Response response;
         response.map = this->map;
-        this->harness->answer(this->node->static_map, response);
+        request_reply::testing::answer(*this->harness, this->node->static_map, response);
         this->idle();
         ASSERT_TRUE(this->node->hasMap());
     }
@@ -210,7 +211,7 @@ class AmclStep : public ::testing::Test
 TEST_F(AmclStep, ItAsksForTheMapOfMapServerAtTheStart)
 {
     this->idle();
-    const auto calls = this->harness->calls(this->node->static_map);
+    const auto calls = request_reply::testing::calls(*this->harness, this->node->static_map);
     ASSERT_EQ(calls.size(), 1U);
     EXPECT_FALSE(this->node->hasMap());
 }
@@ -228,19 +229,20 @@ TEST_F(AmclStep, TheMapOfTheServiceIsTheMapOfTheFilter)
 TEST_F(AmclStep, ItAsksAgainWhenTheMapDoesNotComeAndStopsWhenItHas)
 {
     this->idle();
-    ASSERT_EQ(this->harness->calls(this->node->static_map).size(), 1U);
-    this->harness->outcome(this->node->static_map, hypha::CallOutcome::Timeout, "after 1 s");
-    this->idle(100 * kMilli);                      // the outcome is read: not before 0.5 s
-    EXPECT_TRUE(this->harness->calls(this->node->static_map).empty());
+    ASSERT_EQ(request_reply::testing::calls(*this->harness, this->node->static_map).size(), 1U);
+    this->idle(4900 * kMilli);                     // no reply, and the call is not given up yet
+    EXPECT_TRUE(request_reply::testing::calls(*this->harness, this->node->static_map).empty());
+    this->idle(200 * kMilli);                      // 5 s: the call is given up, and made again 0.5 s later
+    EXPECT_TRUE(request_reply::testing::calls(*this->harness, this->node->static_map).empty());
     this->idle(600 * kMilli);
-    ASSERT_EQ(this->harness->calls(this->node->static_map).size(), 1U);
+    ASSERT_EQ(request_reply::testing::calls(*this->harness, this->node->static_map).size(), 1U);
     map_server_msgs::GetMap::Response response;
     response.map = this->map;
-    this->harness->answer(this->node->static_map, response);
+    request_reply::testing::answer(*this->harness, this->node->static_map, response);
     this->idle();
     EXPECT_TRUE(this->node->hasMap());
     this->idle(2 * kScanPeriod);
-    EXPECT_TRUE(this->harness->calls(this->node->static_map).empty());   // the map is there: no more calls
+    EXPECT_TRUE(request_reply::testing::calls(*this->harness, this->node->static_map).empty());   // the map is there: no more calls
 }
 
 TEST_F(AmclStep, ItLocalizesFromTheLaserAndTheOdometry)
@@ -315,7 +317,7 @@ TEST_F(AmclStep, AnUpdateWithoutMotionCanBeRequested)
     this->drive(0);
     this->drive(0);
     const size_t clouds = this->clouds;
-    auto probe = this->harness->request(this->node->request_nomotion_update, {});
+    auto probe = request_reply::testing::request(*this->harness, this->node->request_nomotion_update, {});
     this->drive(0);
     EXPECT_TRUE(probe.replied()) << probe.describe();
     // the request is read in the step; the scan of the step is the update it asked for
@@ -370,7 +372,7 @@ TEST_F(AmclStep, ASetPoseBeforeTheMapIsAppliedWhenTheMapComes)
     EXPECT_FALSE(this->node->hasMap());
     map_server_msgs::GetMap::Response response;
     response.map = this->map;
-    this->harness->answer(this->node->static_map, response);
+    request_reply::testing::answer(*this->harness, this->node->static_map, response);
     this->idle();
     ASSERT_TRUE(this->node->hasMap());
     this->drive(0);
@@ -498,7 +500,7 @@ TEST_F(AmclStep, SetMapGivesTheFilterAMapAndAPose)
     nav_msgs::SetMap::Request request;
     request.map = this->map;
     request.initial_pose = initialPose(this->route.at(4), 0.05, 0.02);
-    auto probe = this->harness->request(this->node->set_map, request);
+    auto probe = request_reply::testing::request(*this->harness, this->node->set_map, request);
     this->drive(4);
     ASSERT_TRUE(probe.replied()) << probe.describe();
     EXPECT_TRUE(probe.response().success);
@@ -511,7 +513,7 @@ TEST_F(AmclStep, GlobalLocalizationSpreadsTheParticlesOverTheFreeSpace)
     this->provideMap();
     this->driveRoute(0, 8);
     EXPECT_LT(this->cloudSpread(), 0.5);
-    auto probe = this->harness->request(this->node->global_localization, {});
+    auto probe = request_reply::testing::request(*this->harness, this->node->global_localization, {});
     this->drive(8);
     EXPECT_TRUE(probe.replied()) << probe.describe();
     this->drive(9);
@@ -523,7 +525,7 @@ TEST_F(AmclStep, TheFilterFindsItselfAgainAfterGlobalLocalization)
     this->build("min_particles = 1000\nmax_particles = 10000\nlaser_max_beams = 120\nlaser_sigma_hit = 0.1");
     this->provideMap();
     this->drive(0);
-    auto probe = this->harness->request(this->node->global_localization, {});
+    auto probe = request_reply::testing::request(*this->harness, this->node->global_localization, {});
     this->driveRoute(1, this->route.size());
     ASSERT_TRUE(probe.replied()) << probe.describe();
     const Pose odom = this->publishedOdomInMap();
@@ -574,7 +576,7 @@ TEST_F(AmclStep, TheMapMayComeOnTheTopicInsteadOfTheService)
 {
     this->build("use_map_topic = true\n[ports.inputs.map]\ntopic = \"/map\"\n");
     this->idle();
-    EXPECT_TRUE(this->harness->calls(this->node->static_map).empty());   // it does not ask
+    EXPECT_TRUE(request_reply::testing::calls(*this->harness, this->node->static_map).empty());   // it does not ask
     this->harness->deliver(this->node->map_topic, {this->map}, Time::fromNanos(this->now));
     this->idle();
     EXPECT_TRUE(this->node->hasMap());
@@ -607,7 +609,7 @@ TEST_F(AmclStep, AMapThatIsNoMapIsRefusedAndTheOldOneStays)
     request.map = this->map;
     request.map.data.resize(10);
     request.initial_pose = initialPose(this->route.at(0), 0.1, 0.1);
-    auto probe = this->harness->request(this->node->set_map, request);
+    auto probe = request_reply::testing::request(*this->harness, this->node->set_map, request);
     this->idle();
     EXPECT_TRUE(probe.replied());
     EXPECT_TRUE(this->node->hasMap());

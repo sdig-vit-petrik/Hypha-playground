@@ -26,11 +26,10 @@
   into the standard package `nav_msgs` (a standard package is never copied or regenerated) and the SDK
   ships no `nav_msgs` service, so the type names are `map_server_msgs/GetMap` and `LoadMap`, not ROS's;
   the definitions, and the answers, are the same.
-- The services: `static_map` and `change_map` are Hypha services (cpp-api.md section 8.1) at `/static_map`
-  and `/change_map`, the global names of upstream, whose handlers are `mapCallback` and
-  `changeMapCallback` unchanged. The answer of `static_map` is bounded by its service policy
-  (`include/map_server/service_policy.h`: 4 MiB, three clients; the default of a service is 4 KiB), so a map
-  of more than 4 MiB is refused with its size by `static_map` and is on the latched `/map` as before.
+- The services: `static_map` and `change_map` are request and reply topics (`ports/request_reply`) at
+  `/static_map/request` and `/static_map/reply`, `/change_map/request` and `/change_map/reply`, under the
+  global names of upstream. A cycle of the node steps on each call and answers it with `mapCallback` or
+  `changeMapCallback`, unchanged. The reply topic grows to the map, which is on the latched `/map` too.
 - Licence, as fact:
   - No `LICENSE` file in the repository root or in `map_server/`.
   - `package.xml`: `<license>BSD</license>`.

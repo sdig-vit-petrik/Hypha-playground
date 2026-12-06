@@ -54,7 +54,7 @@ number is the lines of `diff` (both sides) against upstream:
 | `src/recovery_behaviors.cpp`, `inc/move_base/recovery_behaviors.h` | `clear_costmap_recovery`, `rotate_recovery` | the two behaviors; the rotation, which was a loop of `ros::Rate`, is a state stepped once a cycle |
 
 Without an upstream counterpart: `inc/move_base/transform.h` (the rigid transform `tf2::Transform` was
-used for), `inc/move_base/service_policy.h` (the limits of `make_plan`), `inc/base_local_planner/Position2DInt.h`
+used for), `inc/base_local_planner/Position2DInt.h`
 (upstream's message of two `int64`, never published), `src/move_base_main.cpp`, `msg/` (`MoveBaseStatus`,
 `RecoveryStatus`), `msg_map/OccupancyGridUpdate.msg` (the `map_msgs` message, which the SDK has not),
 `msg_costmap/VoxelGrid.msg` (upstream's, unchanged), `config/move_base.toml`, `tools/rosout_to_hypha_log.py`
@@ -77,7 +77,7 @@ defaults are in the code and in `config/move_base.toml`), `package.xml`, `CMakeL
 | subscriptions of the observation sources, by their `topic` | one input for each source, named as the source, its topic in `[ports.inputs.<source>]` (LaserScan or PointCloud2); the `topic` key of the source is read and unused |
 | `laser_geometry::projectLaser` | the projection of its default (the beams of range in [`range_min`, `range_max`), at their angle) |
 | `Costmap2DPublisher` on `costmap`, `costmap_updates`, `footprint` | `Output`s of the node: `global_costmap`, `global_costmap_updates`, `global_published_footprint` (and the local ones); the footprint comes in on `global_footprint`, `local_footprint` |
-| `~/make_plan` of move_base and of `NavfnROS` | two `Requests<nav_msgs::GetPlan>` with a policy of 64 KiB responses (`inc/move_base/service_policy.h`) |
+| `~/make_plan` of move_base and of `NavfnROS` | two `request_reply::Server<nav_msgs::GetPlan>`: request and reply topics (`ports/request_reply`) |
 | the `visualize_potential` and `cost_cloud` topics | outputs `potential`, `cost_cloud`, on when their `[ports.outputs.*]` table names a topic |
 | the old `PointCloud` message (`clearing_endpoints`) | a `PointCloud2` of x, y, z (the SDK has no `PointCloud`) |
 

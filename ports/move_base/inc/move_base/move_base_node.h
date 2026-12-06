@@ -57,7 +57,7 @@
 #include <navfn/navfn_ros.h>
 
 #include "move_base/recovery_behaviors.h"
-#include "move_base/service_policy.h"
+#include "request_reply/request_reply.h"
 #include "move_base_msgs/MoveBaseStatus.h"
 #include "move_base_msgs/RecoveryStatus.h"
 
@@ -121,9 +121,10 @@ public:
   hypha::Output<sensor_msgs::PointCloud2>            potential{*this, "potential", hypha::optionalTopic, hypha::cloudQos, hypha::maxPayloadDynamic(16 * gridBound("global_costmap"))};
   hypha::Output<sensor_msgs::PointCloud2>            cost_cloud{*this, "cost_cloud", hypha::optionalTopic, hypha::cloudQos, hypha::maxPayloadDynamic(28 * gridBound("local_costmap"))};
 
-  hypha::Requests<nav_msgs::GetPlan> navfn_make_plan{*this, "navfn_make_plan"};
-  hypha::Requests<nav_msgs::GetPlan> make_plan{*this, "make_plan"};
-  hypha::Requests<std_srvs::Empty>   clear_costmaps{*this, "clear_costmaps"};
+  // the services, as request and reply topics (ports/request_reply)
+  request_reply::Server<nav_msgs::GetPlan> navfn_make_plan{*this, "navfn_make_plan"};
+  request_reply::Server<nav_msgs::GetPlan> make_plan{*this, "make_plan"};
+  request_reply::Server<std_srvs::Empty>   clear_costmaps{*this, "clear_costmaps"};
 
   /// A step sends at most this many statuses: a preempted goal, an invalid one, the one that begins...
   static constexpr uint32_t kMaxStatusPerStep = 4;

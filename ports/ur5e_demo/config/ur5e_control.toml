@@ -84,17 +84,35 @@ topic = "/tool_path"
 [ports.outputs.diagnostics]
 topic = "/diagnostics"
 
-[ports.servers.home]
-service = "/ur5e_control/home"
+# The services: a request and a reply topic each (ports/request_reply). A call older than silence_ms is not run,
+# so a controller that starts again never runs an old command.
+[ports.inputs.home_request]
+topic = "/ur5e_control/home/request"
+silence_ms = 500
 
-[ports.servers.pause]
-service = "/ur5e_control/pause"
+[ports.outputs.home_reply]
+topic = "/ur5e_control/home/reply"
 
-[ports.servers.demo_mode]
-service = "/ur5e_control/demo_mode"
+[ports.inputs.pause_request]
+topic = "/ur5e_control/pause/request"
+silence_ms = 500
 
-[ports.servers.set_target]
-service = "/ur5e_control/set_target"
+[ports.outputs.pause_reply]
+topic = "/ur5e_control/pause/reply"
+
+[ports.inputs.demo_mode_request]
+topic = "/ur5e_control/demo_mode/request"
+silence_ms = 500
+
+[ports.outputs.demo_mode_reply]
+topic = "/ur5e_control/demo_mode/reply"
+
+[ports.inputs.set_target_request]
+topic = "/ur5e_control/set_target/request"
+silence_ms = 500
+
+[ports.outputs.set_target_reply]
+topic = "/ur5e_control/set_target/reply"
 
 [log]
 level = "info"
