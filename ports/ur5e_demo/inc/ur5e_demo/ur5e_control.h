@@ -26,7 +26,7 @@
 ///   out  /diagnostics    the tracking error of the arm, the step time, and the steps missed and the sends failed
 ///                        (the cycle's own counters, CycleNode::health()), once a second.
 ///
-/// Four services, each answered in the step that reads it:
+/// Four services, as request and reply topics (ports/request_reply), each call answered in the step that reads it:
 ///   home         std_srvs/Trigger    the arm goes to the joint positions `home` of the parameter file.
 ///   pause        std_srvs/SetBool    true: the arm brakes within its limits and stands; false: it goes on to
 ///                                    where it was going.
@@ -54,6 +54,7 @@
 #include <string>
 #include <vector>
 
+#include "request_reply/request_reply.h"
 #include "ur5e_demo/kinematics.h"
 
 namespace ur5e_demo {
@@ -80,10 +81,10 @@ public:
   hypha::Output<diagnostic_msgs::DiagnosticArray> diagnostics{*this, "diagnostics"};
   hypha::DiagnosticUpdater                  diagnostic_updater_;
 
-  hypha::Requests<std_srvs::Trigger>              home{*this, "home"};
-  hypha::Requests<std_srvs::SetBool>              pause{*this, "pause"};
-  hypha::Requests<std_srvs::SetBool>              demo_mode{*this, "demo_mode"};
-  hypha::Requests<ur5e_demo_msgs::SetTarget>      set_target{*this, "set_target"};
+  request_reply::Server<std_srvs::Trigger>         home{*this, "home"};
+  request_reply::Server<std_srvs::SetBool>         pause{*this, "pause"};
+  request_reply::Server<std_srvs::SetBool>         demo_mode{*this, "demo_mode"};
+  request_reply::Server<ur5e_demo_msgs::SetTarget> set_target{*this, "set_target"};
 
   void step(const hypha::CycleTime& time) override;
 

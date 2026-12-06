@@ -233,27 +233,27 @@ AmclNode::requestMap(const hypha::CycleTime& time)
   if (use_map_topic_) {
     return;
   }
-  // get map via RPC: one call at a time, again every 0.5 s until it is answered
-  if (map_call_in_flight_) {
-    if (const auto result = static_map.result()) {
-      map_call_in_flight_ = false;
-      if (result->ok()) {
-        handleMapMessage(result->response().map);
+  // get map via RPC: one call at a time; one that is refused, or not answered in 5 s, again 0.5 s later
+  if (map_call_) {
+    if (const auto reply = static_map.reply(*map_call_)) {
+      map_call_.reset();
+      if (reply->ok()) {
+        handleMapMessage(reply->response.map);
       } else {
-        HYPHA_LOG_WARN("Request for map failed ({}); trying again...", hypha::describe(*result));
+        HYPHA_LOG_WARN("Request for map failed ({}); trying again...", reply->error);
         map_retry_at_ = time.now + hypha::Duration::fromSeconds(0.5);
       }
+    } else if (time.now >= map_call_deadline_) {
+      HYPHA_LOG_WARN("Request for map not answered; trying again...");
+      map_call_.reset();
+      map_retry_at_ = time.now + hypha::Duration::fromSeconds(0.5);
     }
     return;
   }
   if (map_ == nullptr && time.now >= map_retry_at_) {
     HYPHA_LOG_INFO("Requesting the map...");
-    if (static_map.call(map_server_msgs::GetMap::Request{}) == hypha::CallStatus::Sent) {
-      map_call_in_flight_ = true;
-    } else {
-      HYPHA_LOG_WARN("Request for map not sent ({}); trying again...", hypha::toString(static_map.lastStatus()));
-      map_retry_at_ = time.now + hypha::Duration::fromSeconds(0.5);
-    }
+    map_call_ = static_map.call(map_server_msgs::GetMap::Request{});
+    map_call_deadline_ = time.now + hypha::Duration::fromSeconds(5.0);
   }
 }
 
@@ -878,16 +878,16 @@ void
 AmclNode::step(const hypha::CycleTime& time)
 {
   // the services: each request is answered in the step that reads it
-  for (hypha::Request<std_srvs::Empty>& request : global_localization.requests()) {
+  for (auto& request : global_localization.requests()) {
     globalLocalizationCallback();
     request.reply(std_srvs::Empty::Response{});
   }
-  for (hypha::Request<std_srvs::Empty>& request : request_nomotion_update.requests()) {
+  for (auto& request : request_nomotion_update.requests()) {
     // force nomotion updates (amcl updating without requiring motion)
     m_force_update = true;
     request.reply(std_srvs::Empty::Response{});
   }
-  for (hypha::Request<nav_msgs::SetMap>& request : set_map.requests()) {
+  for (auto& request : set_map.requests()) {
     nav_msgs::SetMap::Response response;
     setMapCallback(*request, response);
     handleInitialPoseMessage((*request).initial_pose, time);

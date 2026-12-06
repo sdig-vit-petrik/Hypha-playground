@@ -135,7 +135,7 @@ void LvxClientReplayNode::onInsSolution(const applanix_msgs::NavigationSolutionG
 // setOriginCallback, resetOriginCallback
 void LvxClientReplayNode::serve()
 {
-    for (hypha::Request<applanix_msgs::SetOrigin>& request : set_origin.requests()) {
+    for (auto& request : set_origin.requests()) {
         if (local_cartesian_) {
             local_cartesian_->Reset((*request).latitude, (*request).longitude, (*request).altitude);
         } else {
@@ -144,7 +144,7 @@ void LvxClientReplayNode::serve()
         HYPHA_LOG_INFO("NED origin reset to Lat: {:f} Lon: {:f} Alt: {:f}", (*request).latitude, (*request).longitude, (*request).altitude);
         request.reply(applanix_msgs::SetOrigin::Response{});
     }
-    for (hypha::Request<std_srvs::Empty>& request : reset_origin.requests()) {
+    for (auto& request : reset_origin.requests()) {
         local_cartesian_.reset();
         HYPHA_LOG_INFO("NED origin reset.");
         request.reply(std_srvs::Empty::Response{});

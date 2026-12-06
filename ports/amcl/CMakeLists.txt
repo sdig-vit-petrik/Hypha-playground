@@ -17,7 +17,7 @@ find_package(GTest REQUIRED)
 check_symbol_exists(drand48 stdlib.h HAVE_DRAND48)
 
 # The type of the service static_map: map_server's (the same definition, the same package name, so the
-# same type on the bus), and its policy in include/amcl/service_policy.h.
+# same type on the bus).
 hypha_generate_messages(
   PACKAGE map_server_msgs
   SRV_DIR "${CMAKE_CURRENT_SOURCE_DIR}/srv"
@@ -54,6 +54,8 @@ target_compile_features(amcl_map PRIVATE cxx_std_23)
 
 add_library(amcl_core STATIC src/amcl_node.cpp)
 target_link_libraries(amcl_core PUBLIC hypha::sdk amcl_sensors map_server_msgs)
+# the services as request and reply topics (the header the ports share)
+target_include_directories(amcl_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/../request_reply/inc)
 target_compile_features(amcl_core PUBLIC cxx_std_23)
 target_compile_options(amcl_core PRIVATE -Wall -Wextra -Wpedantic)
 

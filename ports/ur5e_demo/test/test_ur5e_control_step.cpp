@@ -6,6 +6,7 @@
 
 #include <hypha/hypha.h>
 #include <hypha/testing.h>
+#include <request_reply/testing.h>
 
 #include <diagnostic_msgs/DiagnosticArray.h>
 #include <nav_msgs/Path.h>
@@ -488,7 +489,7 @@ TEST_F(Ur5eControlStep, HomeSendsTheArmToTheJointPositionsOfTheParameterFile)
 {
     this->run(5000);  // away from home: on its way to the second waypoint
     ASSERT_GT(apart(this->measured, kHome), 0.3);
-    auto probe = this->harness->request(this->node->home, {});
+    auto probe = request_reply::testing::request(*this->harness, this->node->home, {});
     this->step();
     ASSERT_TRUE(probe.replied()) << probe.describe();
     EXPECT_TRUE(probe.response().success);
@@ -497,7 +498,7 @@ TEST_F(Ur5eControlStep, HomeSendsTheArmToTheJointPositionsOfTheParameterFile)
 
 TEST_F(Ur5eControlStep, HomeBeforeAnyJointStateIsRefusedWithAReason)
 {
-    auto probe = this->harness->request(this->node->home, {});
+    auto probe = request_reply::testing::request(*this->harness, this->node->home, {});
     this->harness->step(*this->node, stepAt(0));  // a fallback step: no state
     ASSERT_TRUE(probe.replied()) << probe.describe();
     EXPECT_FALSE(probe.response().success);
@@ -508,7 +509,7 @@ TEST_F(Ur5eControlStep, PauseBrakesWithinTheLimitsAndTheArmStandsUntilItIsResume
 {
     this->run(5000);
     const size_t before = this->commands.size();
-    auto         probe = this->harness->request(this->node->pause, flag(true));
+    auto         probe = request_reply::testing::request(*this->harness, this->node->pause, flag(true));
     this->step();
     ASSERT_TRUE(probe.replied()) << probe.describe();
     EXPECT_EQ(probe.response().message, "paused");
@@ -531,7 +532,7 @@ TEST_F(Ur5eControlStep, PauseBrakesWithinTheLimitsAndTheArmStandsUntilItIsResume
 
     // the end of the pause goes on to where the arm was going: the visit that the pause cut short is counted
     const size_t visits = this->node->visits();
-    probe = this->harness->request(this->node->pause, flag(false));
+    probe = request_reply::testing::request(*this->harness, this->node->pause, flag(false));
     this->step();
     ASSERT_TRUE(probe.replied()) << probe.describe();
     EXPECT_EQ(probe.response().message, "resumed");
@@ -542,7 +543,7 @@ TEST_F(Ur5eControlStep, PauseBrakesWithinTheLimitsAndTheArmStandsUntilItIsResume
 TEST_F(Ur5eControlStep, DemoModeOffLeavesTheArmStandingAtTheEndOfTheMotionAndOnGoesOn)
 {
     this->run(3000);
-    auto probe = this->harness->request(this->node->demo_mode, flag(false));
+    auto probe = request_reply::testing::request(*this->harness, this->node->demo_mode, flag(false));
     this->step();
     ASSERT_TRUE(probe.replied()) << probe.describe();
     EXPECT_FALSE(this->node->demoMode());
@@ -554,7 +555,7 @@ TEST_F(Ur5eControlStep, DemoModeOffLeavesTheArmStandingAtTheEndOfTheMotionAndOnG
     EXPECT_EQ(this->node->visits(), visits);
     EXPECT_LT(apart(this->commands.back(), stands), 1e-9);
 
-    probe = this->harness->request(this->node->demo_mode, flag(true));
+    probe = request_reply::testing::request(*this->harness, this->node->demo_mode, flag(true));
     this->step();
     ASSERT_TRUE(probe.replied()) << probe.describe();
     EXPECT_TRUE(this->runUntil(8000, [&] { return this->node->visits() > visits; })) << "the waypoints did not go on";
@@ -567,7 +568,7 @@ TEST_F(Ur5eControlStep, SetTargetSendsTheToolThereAndRefusesWhatCannotBeDone)
     const geometry_msgs::PoseStamped target = toolPose(0.15, 0.50, 0.30);
     ur5e_demo_msgs::SetTarget::Request request;
     request.target = target;
-    auto probe = this->harness->request(this->node->set_target, request);
+    auto probe = request_reply::testing::request(*this->harness, this->node->set_target, request);
     this->step();
     ASSERT_TRUE(probe.replied()) << probe.describe();
     EXPECT_TRUE(probe.response().success) << probe.response().message;
@@ -578,14 +579,14 @@ TEST_F(Ur5eControlStep, SetTargetSendsTheToolThereAndRefusesWhatCannotBeDone)
     EXPECT_NEAR(reached.p.z(), 0.30, 2e-3);
 
     request.target = toolPose(5.0, 5.0, 5.0);
-    probe = this->harness->request(this->node->set_target, request);
+    probe = request_reply::testing::request(*this->harness, this->node->set_target, request);
     this->step();
     ASSERT_TRUE(probe.replied()) << probe.describe();
     EXPECT_FALSE(probe.response().success);
     EXPECT_NE(probe.response().message.find("cannot be reached"), std::string::npos) << probe.response().message;
 
     request.target = toolPose(0.15, 0.50, 0.30, "map");
-    probe = this->harness->request(this->node->set_target, request);
+    probe = request_reply::testing::request(*this->harness, this->node->set_target, request);
     this->step();
     ASSERT_TRUE(probe.replied()) << probe.describe();
     EXPECT_FALSE(probe.response().success);

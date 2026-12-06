@@ -14,7 +14,7 @@
 #   badencoding      an image_encoding with no pixel format
 #   badtimeout       grab_timeout_ms = 0
 #   badcalibration   a camera_info_url file whose camera matrix has 8 numbers
-#   noserver         a file without its [ports.servers.set_exposure] table
+#   noserver         a file without its [ports.inputs.set_exposure_request] table
 #   noport           a file without its [ports.outputs.image_raw] table
 #   secondargument   a second argument: exit 2
 #
@@ -62,7 +62,7 @@ elseif(CASE STREQUAL "badcalibration")
   set(extra "camera_info_url = \"${calibration_file}\"\n")
 
 elseif(CASE STREQUAL "noserver")
-  string(REPLACE "[ports.servers.set_exposure]\nservice = \"~/set_exposure\"\n" "" parameters "${parameters}")
+  string(REPLACE "[ports.inputs.set_exposure_request]\ntopic = \"~/set_exposure/request\"\nsilence_ms = 500\n" "" parameters "${parameters}")
 elseif(CASE STREQUAL "noport")
   string(REPLACE "[ports.outputs.image_raw]\ntopic = \"~/image_raw\"\n" "" parameters "${parameters}")
 elseif(CASE STREQUAL "secondargument")

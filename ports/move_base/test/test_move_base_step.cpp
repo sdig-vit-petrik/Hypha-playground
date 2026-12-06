@@ -9,6 +9,7 @@
 #include <hypha/hypha.h>
 #include <hypha/tf/testing.h>
 #include <hypha/testing.h>
+#include <request_reply/testing.h>
 #include <sensor_msgs/point_cloud2_iterator.h>
 
 #include "move_base/move_base_node.h"
@@ -605,7 +606,7 @@ TEST_F(MoveBaseStep, ClearCostmapsResetsTheLayers)
     this->run(10);
     EXPECT_EQ(global->getCost(mx, my), costmap_2d::LETHAL_OBSTACLE);
 
-    auto request = this->harness->request(this->node->clear_costmaps, std_srvs::Empty::Request{});
+    auto request = request_reply::testing::request(*this->harness, this->node->clear_costmaps, std_srvs::Empty::Request{});
     this->tick();
     EXPECT_TRUE(request.replied());
     EXPECT_EQ(global->getCost(mx, my), costmap_2d::FREE_SPACE);
@@ -620,7 +621,7 @@ TEST_F(MoveBaseStep, MakesAPlanOnRequestWhenIdle)
     this->warmUp();
     nav_msgs::GetPlan::Request ask;
     ask.goal = goalAt(move_base_test::kGoal);
-    auto request = this->harness->request(this->node->make_plan, ask);
+    auto request = request_reply::testing::request(*this->harness, this->node->make_plan, ask);
     this->tick();
     ASSERT_TRUE(request.replied()) << request.describe();
     const nav_msgs::GetPlan::Response response = request.response();
@@ -636,7 +637,7 @@ TEST_F(MoveBaseStep, MakesAPlanOnRequestWhenIdle)
     nav_msgs::GetPlan::Request wall;
     wall.goal = goalAt({4.05, 1.0, 0.0});
     wall.tolerance = 0.5;
-    auto tolerant = this->harness->request(this->node->make_plan, wall);
+    auto tolerant = request_reply::testing::request(*this->harness, this->node->make_plan, wall);
     this->tick();
     ASSERT_TRUE(tolerant.replied()) << tolerant.describe();
     ASSERT_FALSE(tolerant.response().plan.poses.empty());
@@ -650,7 +651,7 @@ TEST_F(MoveBaseStep, RefusesToMakeAPlanWhileAGoalIsActive)
     this->run(5);
     nav_msgs::GetPlan::Request ask;
     ask.goal = goalAt(move_base_test::kGoal);
-    auto request = this->harness->request(this->node->make_plan, ask);
+    auto request = request_reply::testing::request(*this->harness, this->node->make_plan, ask);
     this->tick();
     EXPECT_TRUE(request.refused()) << request.describe();
 }
