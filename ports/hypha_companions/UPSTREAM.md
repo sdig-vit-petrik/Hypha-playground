@@ -23,6 +23,13 @@ SDK's installed headers. Licence: Apache-2.0, Hypha's.
 - `include/hypha/handover.h`: `Handover<Kinds...>`, the bounded queue from foreign threads to the publishing worker.
 - `include/hypha/unaligned.h`: `UnalignedRef<T>`, what a mutable `PointCloud2Iterator` returns.
 
+- `include/hypha/companions/cycle_timer.h`: `hypha::companions::CycleTimer`, a second rate inside a step, polled with
+  the step's time. From `crates/hypha-cxx/include/hypha/cycle_timer.h` and the definitions in `src/runtime.cpp` at
+  Hypha commit `37ca8939`, moved by Hypha #555; header-only here, with Hypha's `detail::periodFromHz` and
+  `detail::saturatingMul` written out in it. Its own directory and namespace: until Hypha #555, the SDK installs
+  `hypha::CycleTimer` in `<hypha/cycle_timer.h>`, and `<hypha/hypha.h>` includes it. `test/test_cycle_timer.cpp` is
+  Hypha's `test/test_cycle_timer.cpp`, with `hypha::advanceSimTime` for its `test_types.h` helper.
+
 `handover.h` and `tf/transform_buffer.h` log through `hypha/detail/report.h` of the SDK, an installed header but no
 public API: a change there breaks them.
 

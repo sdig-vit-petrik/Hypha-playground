@@ -8,10 +8,6 @@
 ///
 ///   in   /<node>/state   hypha_msgs/NodeState of each node of `watch` (a topic of its own each, which
 ///                        also follows a node that starts after the watchdog), newest only
-///   in   /*/state        the same of every node of the bus, with `watch_all` (a wildcard: the nodes
-///                        that exist when the watchdog starts). A step reads one sample of it (the
-///                        maxDepth of the policy of NodeState is 1, and a port's perStep may not pass
-///                        it), so with N nodes of 1 Hz each `rate_hz` has to be N or more
 ///   in   the registry    hypha::listNodes() of raw_api.h, every `registry_period_s`: a node that is
 ///                        not alive is gone at once, not after `state_timeout_s`
 ///   out  /safety_lock    std_msgs/Bool, latched, in every step: true is locked (twist_mux's lock `safety`)
@@ -49,7 +45,7 @@ public:
   using Registry = std::function<std::vector<hypha::NodeInfo>()>;
 
   /// Reads the parameter file. @throws hypha::ConfigError for a value out of range, an empty
-  /// `watch` with no `watch_all`, or a node named twice.
+  /// empty `watch`, or a node named twice.
   SafetyWatchdog();
   SafetyWatchdog(const SafetyWatchdog&) = delete;
   SafetyWatchdog& operator=(const SafetyWatchdog&) = delete;
@@ -60,12 +56,6 @@ public:
 
   /// The input of a watched node, for a test to deliver on; none for a node not in `watch`.
   hypha::Arrivals<hypha_msgs::NodeState>* statePort(const std::string& node);
-  /// The wildcard input, with `watch_all`; none otherwise.
-  hypha::Arrivals<hypha_msgs::NodeState>* wildcardPort()
-  {
-    return wildcard_.get();
-  }
-
   void setRegistry(Registry registry)
   {
     registry_ = std::move(registry);
@@ -96,17 +86,15 @@ private:
   void ingest(const hypha_msgs::NodeState& state, const hypha::CycleTime& time);
   void pollRegistry(const hypha::CycleTime& time);
   std::vector<std::string> findProblems(const hypha::CycleTime& time) const;
-  std::optional<std::string> judge(const std::string& node, const hypha::CycleTime& time, bool required) const;
+  std::optional<std::string> judge(const std::string& node, const hypha::CycleTime& time) const;
   void watchedNodesDiagnostics(hypha::DiagnosticStatusWrapper& status);
 
   std::vector<std::string> watch_;
-  std::set<std::string> ignore_;
   std::string self_;
   bool lock_on_waiting_;
   double state_timeout_s_, startup_grace_s_, release_after_s_, registry_period_s_;
 
   std::map<std::string, std::unique_ptr<hypha::Arrivals<hypha_msgs::NodeState>>> ports_;
-  std::unique_ptr<hypha::Arrivals<hypha_msgs::NodeState>> wildcard_;
 
   std::map<std::string, Seen> seen_;
   Registry registry_;

@@ -1,5 +1,6 @@
 # The companions of the ports: header-only C++ on Hypha's public SDK that Hypha shipped as opt-in headers until
-# Hypha #550 (TF, DiagnosticUpdater, camera calibration, the worker sleep, Handover), and ROS 1's sensor_msgs
+# Hypha #550 (TF, DiagnosticUpdater, camera calibration, the worker sleep, Handover) or #555 (CycleTimer, in
+# <hypha/companions/cycle_timer.h>), and ROS 1's sensor_msgs
 # helpers (point_cloud2_iterator.h, image_encodings.h, distortion_models.h). The include paths are those the SDK
 # installed: <hypha/tf/transforms.h>, <hypha/diagnostic_updater.h>, <sensor_msgs/point_cloud2_iterator.h>.
 #
