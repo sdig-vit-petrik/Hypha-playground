@@ -147,6 +147,58 @@ class TestContainer(Fake):
         self.assertEqual(c["loadavg"], [1.5, 2.5, 3.5])
         self.assertEqual(c["ctxt"], 12345)
 
+    def test_steal_and_total_ticks_of_the_cpu_line(self):
+        (self.proc / "stat").write_text("cpu  100 2 30 400 5 6 7 8 9 10\ncpu0 1 1 1 1 1 1 1 1 1 1\nctxt 12345\n")
+        c = self.take({})["container"]
+        self.assertEqual(c["cpu_steal_ticks"], 8)
+        self.assertEqual(c["cpu_total_ticks"], 100 + 2 + 30 + 400 + 5 + 6 + 7 + 8)  # the first eight columns: guest is in user already
+        self.assertEqual(c["ctxt"], 12345)
+
+    def test_steal_is_null_where_the_line_has_no_such_column_or_there_is_no_file(self):
+        c = self.take({})["container"]  # setUp writes `cpu  1 2 3 4`
+        self.assertIsNone(c["cpu_steal_ticks"])
+        self.assertIsNone(c["cpu_total_ticks"])
+        (self.proc / "stat").unlink()
+        c = self.take({})["container"]
+        self.assertIsNone(c["cpu_steal_ticks"])
+        self.assertIsNone(c["ctxt"])
+
+    def test_zero_steal_is_zero_not_null(self):
+        (self.proc / "stat").write_text("cpu  1 2 3 4 5 6 7 0 0 0\nctxt 1\n")
+        self.assertEqual(self.take({})["container"]["cpu_steal_ticks"], 0)
+
+    def test_kernel_memory_of_the_cgroup(self):
+        (self.cgroup / "memory.stat").write_text("anon 1\nfile 2\nkernel_stack 7\nshmem 3\nsock 11\nslab 13\nkernel 17\npagetables 19\n")
+        c = self.take({})["container"]
+        self.assertEqual((c["mem_sock"], c["mem_kernel"], c["mem_slab"], c["mem_kernel_stack"], c["mem_pagetables"]), (11, 17, 13, 7, 19))
+
+    def test_kernel_memory_keys_that_are_not_there_are_null(self):
+        c = self.take({})["container"]  # setUp's memory.stat has kernel_stack only
+        self.assertEqual(c["mem_kernel_stack"], 7)
+        self.assertIsNone(c["mem_sock"])
+        self.assertIsNone(c["mem_slab"])
+
+    def test_sockstat(self):
+        net = self.proc / "net"
+        net.mkdir()
+        (net / "sockstat").write_text("sockets: used 31\nTCP: inuse 2 orphan 0 tw 1 alloc 3 mem 5\nUDP: inuse 12 mem 340\nUDPLITE: inuse 0\n"
+                                      "RAW: inuse 0\nFRAG: inuse 1 memory 4096\n")
+        (net / "sockstat6").write_text("TCP6: inuse 1\nUDP6: inuse 7\nUDPLITE6: inuse 0\nRAW6: inuse 0\nFRAG6: inuse 0 memory 0\n")
+        s = self.take({})["container"]["sockstat"]
+        self.assertEqual((s["sockets_used"], s["tcp_inuse"], s["tcp_mem_pages"], s["udp_inuse"], s["udp_mem_pages"]), (31, 2, 5, 12, 340))
+        self.assertEqual((s["frag_inuse"], s["frag_memory_bytes"], s["tcp6_inuse"], s["udp6_inuse"]), (1, 4096, 1, 7))
+        self.assertGreater(s["page_size"], 0)
+
+    def test_sockstat_missing_is_null_and_a_missing_line_is_a_null_field(self):
+        self.assertIsNone(self.take({})["container"]["sockstat"])
+        net = self.proc / "net"
+        net.mkdir()
+        (net / "sockstat").write_text("sockets: used 4\nTCP: inuse 0 orphan 0 tw 0 alloc 0 mem 0\n")  # no UDP line, no sockstat6
+        s = self.take({})["container"]["sockstat"]
+        self.assertEqual(s["tcp_mem_pages"], 0)  # a zero reading is 0
+        self.assertIsNone(s["udp_mem_pages"])    # a missing one is not
+        self.assertIsNone(s["udp6_inuse"])
+
     def test_cpu_pressure(self):
         (self.cgroup / "cpu.pressure").write_text(
             "some avg10=1.50 avg60=0.50 avg300=0.10 total=12345\nfull avg10=0.00 avg60=0.00 avg300=0.00 total=7\n")

@@ -15,7 +15,16 @@ One JSON object a line:
                              pss_shmem_kb of smaps_rollup, null where it is not readable. PSS counts the shared pages a process touched, divided by
                              the processes that map them: the shared memory of Hypha (iceoryx2 in /dev/shm) is in it, once over all processes.
   container                  cpu_pressure ({some, full: {avg10, avg60, avg300, total_usec}} of cpu.pressure, PSI; null where the kernel has none: OrbStack's
-                             has none), cpu_usage_usec, cpu_user_usec, cpu_system_usec, nr_periods, nr_throttled, throttled_usec (cpu.stat), memory_current,
+                             has none), cpu_usage_usec, cpu_user_usec, cpu_system_usec, nr_periods, nr_throttled, throttled_usec (cpu.stat),
+                             cpu_steal_ticks and cpu_total_ticks (the first `cpu` line of /proc/stat: the VM's, in clock ticks; steal is its 8th
+                             column, null where the line has fewer; total = the first eight columns),
+                             mem_sock, mem_kernel, mem_slab, mem_kernel_stack, mem_pagetables (memory.stat: the kernel memory the cgroup is charged,
+                             null where the key is not there), sockstat ({page_size, sockets_used, tcp_inuse, tcp_mem_pages, udp_inuse, udp_mem_pages,
+                             frag_inuse, frag_memory_bytes, tcp6_inuse, udp6_inuse} of /proc/net/sockstat and sockstat6. The `inuse` counts and the
+                             fragment memory are those of the network namespace of the sampler (= of the container); tcp_mem_pages and udp_mem_pages
+                             are the kernel's protocol-wide counters: every container of the VM is in them (measured: a socket buffer filled in
+                             one container shows in `mem` of another), so read them as a change from the start snapshot. Null for the whole where
+                             neither file is readable, a field null where the line lacks it), memory_current,
                              memory_peak (null before kernel 5.19), mem_anon, mem_file, mem_shmem (memory.stat), loadavg [1, 5, 15 min], ctxt
                              (/proc/stat), shm.<dir> {total_kb, used_kb} (statvfs of /dev/shm and of the iceoryx2 directory, where they exist)
 Reading is best effort: a thread or a process that exits between the listing and the read is skipped, a file that is not readable is null.
@@ -119,12 +128,60 @@ def _pressure(text):
     return result or None
 
 
+def _cpu_ticks(text):
+    """the first `cpu ` line of /proc/stat -> (steal, total of the first eight columns); None where a column is not there"""
+    for line in (text or "").splitlines():
+        fields = line.split()
+        if fields and fields[0] == "cpu":
+            values = [_int(f) for f in fields[1:9]]
+            if len(values) < 8 or any(v is None for v in values):
+                return None, None
+            return values[7], sum(values)
+    return None, None
+
+
+def _protocols(text):
+    """`TCP: inuse 1 orphan 0 mem 2` lines -> {"TCP": {"inuse": 1, "orphan": 0, "mem": 2}}"""
+    result = {}
+    for line in (text or "").splitlines():
+        name, _, rest = line.partition(":")
+        fields = rest.split()
+        values = {}
+        for key, value in zip(fields[0::2], fields[1::2]):
+            if _int(value) is not None:
+                values[key] = int(value)
+        if name and values:
+            result[name.strip()] = values
+    return result
+
+
+def read_sockstat(proc):
+    """The socket counters of this process's network namespace (the container's): /proc/net/sockstat and sockstat6. `inuse` and FRAG memory (bytes) are of the
+    namespace; TCP and UDP `mem` (pages of page_size) are the kernel's protocol-wide counters, VM-wide. None when neither file is readable."""
+    v4, v6 = _read(Path(proc) / "net" / "sockstat"), _read(Path(proc) / "net" / "sockstat6")
+    if v4 is None and v6 is None:
+        return None
+    a, b = _protocols(v4), _protocols(v6)
+    try:
+        page = os.sysconf("SC_PAGE_SIZE")
+    except (ValueError, OSError):
+        page = None
+    return {"page_size": page,
+            "sockets_used": a.get("sockets", {}).get("used"),
+            "tcp_inuse": a.get("TCP", {}).get("inuse"), "tcp_mem_pages": a.get("TCP", {}).get("mem"),
+            "udp_inuse": a.get("UDP", {}).get("inuse"), "udp_mem_pages": a.get("UDP", {}).get("mem"),
+            "frag_inuse": a.get("FRAG", {}).get("inuse"), "frag_memory_bytes": a.get("FRAG", {}).get("memory"),
+            "tcp6_inuse": b.get("TCP6", {}).get("inuse"), "udp6_inuse": b.get("UDP6", {}).get("inuse")}
+
+
 def read_container(cgroup, proc, shm_dirs):
     cgroup, proc = Path(cgroup), Path(proc)
     cpu = _keyvalue(_read(cgroup / "cpu.stat") or "")
     memory = _keyvalue(_read(cgroup / "memory.stat") or "")
     load = (_read(proc / "loadavg") or "").split()
-    ctxt = _keyvalue(_read(proc / "stat") or "").get("ctxt")
+    stat_text = _read(proc / "stat")
+    ctxt = _keyvalue(stat_text or "").get("ctxt")
+    steal, cpu_total = _cpu_ticks(stat_text)
     shm = {}
     for directory in shm_dirs:
         try:
@@ -139,8 +196,11 @@ def read_container(cgroup, proc, shm_dirs):
         "memory_current": _int((_read(cgroup / "memory.current") or "").strip()),
         "memory_peak": _int((_read(cgroup / "memory.peak") or "").strip()),
         "mem_anon": memory.get("anon"), "mem_file": memory.get("file"), "mem_shmem": memory.get("shmem"),
+        "mem_sock": memory.get("sock"), "mem_kernel": memory.get("kernel"), "mem_slab": memory.get("slab"),
+        "mem_kernel_stack": memory.get("kernel_stack"), "mem_pagetables": memory.get("pagetables"),
         "loadavg": [float(x) for x in load[:3]] if len(load) >= 3 else None,
-        "ctxt": ctxt,
+        "ctxt": ctxt, "cpu_steal_ticks": steal, "cpu_total_ticks": cpu_total,
+        "sockstat": read_sockstat(proc),
         "shm": shm,
     }
 
