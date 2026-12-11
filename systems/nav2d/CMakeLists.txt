@@ -1,5 +1,4 @@
-# nav2d: the 2D navigation stack as one system: its mission node, a stand-in for map_server where that cannot be
-# built, and the McapReplay regression test of the nodes over a recorded mission. The nodes themselves are the
+# nav2d: the 2D navigation stack as one system: its mission node, the model of its robot, and the McapReplay regression test of the nodes over a recorded mission. The nodes themselves are the
 # ports; this project builds their libraries for the test (not their executables, nor their own tests: run
 # ctest with -R '^nav2d_').
 #

@@ -38,8 +38,7 @@ ports=$(sed -n 's/^for port in \(.*\); do$/\1/p' systems/$system/launch/launch.s
 for port in $ports; do CFLAGS=-g CXXFLAGS=-g scripts/build.sh "$port"; done
 ```
 
-`map_server` does not build on macOS (no SDL_image 1.2): its build fails and `run.sh` starts `nav2d_map` in its place, as
-`systems/nav2d/launch/launch.sh` does. In this checkout `.sdk` and `build/` are the profiling ones, so the scripts need no
+In this checkout `.sdk` and `build/` are the profiling ones, so the scripts need no
 variables. Elsewhere, `HYPHA_PREFIX` names the SDK and `BUILD` the build directory.
 
 Autoware needs a recording longer than the measurement: the bag1 route of the Isuzu data, 36.5 s of lidar

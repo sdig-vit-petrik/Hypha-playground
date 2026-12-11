@@ -84,7 +84,6 @@ also runs its tests.
 | Replaying a recorded run into one node with `McapReplay`, and comparing its outputs with the recorded ones | `systems/nav2d/test/` |
 | Replaying TF (`/tf`, `/tf_static`) into a `Transforms` port | `systems/nav2d/test/replay_support.h` (`RecordedTransforms`) |
 | A node that drives a mission: goals sent until accepted, done and failed outputs | `systems/nav2d` (`nav2d_mission`) |
-| A stand-in for a node that cannot be built on a machine, with the same topic | `systems/nav2d` (`nav2d_map` for `map_server`) |
 | A system project that builds the libraries of several ports (a directory for each `find_package(hypha)`) | `systems/nav2d/CMakeLists.txt` |
 
 ## A UR5e in Foxglove
