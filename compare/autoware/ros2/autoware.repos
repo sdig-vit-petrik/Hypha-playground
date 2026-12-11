@@ -40,11 +40,11 @@ repositories:
   autoware_cmake:                   # not named by a port (cmake macros only); the last tag before the autoware_core commit (2026-09-30)
     type: git
     url: https://github.com/autowarefoundation/autoware_cmake.git
-    version: 1.4.0
+    version: 7796130d9fe9e45d8ec5e24815db9364dc4300f0  # tag 1.4.0
   autoware_adapi_msgs:              # the interface of autoware_component_interface_specs (map_projection_loader); the last tag before the pin
     type: git
     url: https://github.com/autowarefoundation/autoware_adapi_msgs.git
-    version: 1.9.2
+    version: 35a7aeb97dfbbbc363c49fc032ded0c8ba172e24  # tag 1.9.2
   autoware_cuda:                    # autoware_shape_estimation depends on its meta, utils and TensorRT packages, which build without CUDA; the tag of build_depends_stable.repos
     type: git
     url: https://github.com/autowarefoundation/autoware_cuda.git

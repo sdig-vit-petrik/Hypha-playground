@@ -18,8 +18,8 @@ Nothing of Autoware is edited, patched or copied into the tree: `autoware.repos`
 | `tier4_autoware_msgs` (`1.0.0-alpha`) | `ed0b9e86ff72598178c9030ec1b52515ef98d69a` | `ports/autoware_euclidean_cluster/UPSTREAM.md` |
 | `muSSP` | `c79e98fd5e658f4f90c06d93472faa977bc873b9` | `ports/autoware_multi_object_tracker/UPSTREAM.md` (the version `build_depends_stable.repos` of `autoware_universe` pins) |
 | `autoware_cuda` (tag 1.0.0) | `ee709ac98b4e5d6105288d7ace9062281d52dfb7` | not in the ports: `autoware_shape_estimation` lists its packages as dependencies; the version of `build_depends_stable.repos` |
-| `autoware_cmake` (tag 1.4.0) | tag of 2026-06-23 | not named by a port (CMake macros only); the last tag before the `autoware_core` commit (2026-09-30) |
-| `autoware_adapi_msgs` (tag 1.9.2) | tag of 2026-06-23 | not named by a port (the interface of `autoware_component_interface_specs`, which `autoware_map_projection_loader` builds against) |
+| `autoware_cmake` (tag 1.4.0) | `7796130d9fe9e45d8ec5e24815db9364dc4300f0` (lightweight tag, `git ls-remote`) | not named by a port (CMake macros only); the last tag before the `autoware_core` commit (2026-09-30) |
+| `autoware_adapi_msgs` (tag 1.9.2) | `35a7aeb97dfbbbc363c49fc032ded0c8ba172e24` (lightweight tag, `git ls-remote`) | not named by a port (the interface of `autoware_component_interface_specs`, which `autoware_map_projection_loader` builds against) |
 
 Not from the sources: Humble's own packages (`rosdep`: PCL, Lanelet2, GeographicLib, `diagnostic_updater`, `geographic_msgs`, `unique_identifier_msgs`,
 `tensorrt_cmake_module`, ...), as the build of the packages needs them; the ports carry the equivalents of those (`third_party/`, `ports/unique_identifier_msgs`).
@@ -54,11 +54,11 @@ Compiled from, with no copy of the sources in the tree:
 | Source | From | SHA-256 |
 |---|---|---|
 | `applanix_driver/{include,src}`: the GSOF types and parsers, `status.cpp`, `conversions.cpp` | the `applanix` repository of the workspace (commit above) | those of `ports/applanix_driver/` are the same bytes (checked with `cmp`), but `include/applanix_driver/utils/byteswap.h` (the macOS edit of the port) |
-| `gsof_from_ros.hpp` | `ports/applanix_driver/src/`, staged into the build context by `build-ros2.sh` | `f5fa5c16d8f3eda9a2ed873963753f38f37bc2c71e333bff442256a6b6b22691` |
+| `gsof_from_ros.hpp` | `ports/applanix_driver/src/`, staged into the build context by `build-ros2.sh` (the hashes are informational: they track the port and change with it) | `f5fa5c16d8f3eda9a2ed873963753f38f37bc2c71e333bff442256a6b6b22691` |
 | `gsof_from_ros.cpp` | the same | `87f88e137f2d8698342ece8d23c4b62953e944d7f7f424fd9f6d8f3077c9bb01` |
 
 Differences from the Hypha node that the framework makes: `time_source = now` is the clock of the node (`use_sim_time` makes it the clock of the bag), the
-inputs have the QoS `SensorDataQoS` with depth 100 and the outputs depth 10 (upstream's `advertise`). `std::optional<GeographicLib::UTMUPS> utm_` is upstream's
+inputs have the QoS `QoS(100).reliable()` (Hypha's per-step queues lose no record) and the outputs depth 10 (upstream's `advertise`). A reliable subscription needs the bag player to offer reliable QoS for the GSOF topics (rosbag2's player offers the recorded QoS, normally reliable); Task 2 checks it. `std::optional<GeographicLib::UTMUPS> utm_` is upstream's
 member, never set and dereferenced for `toOdometry`, as upstream's and the port's (their bug, `ports/applanix_driver/UPSTREAM.md`).
 
 ### `isuzu_initializer_node` (component `compare_adapters::IsuzuInitializerNode`, node name `isuzu_initializer`)

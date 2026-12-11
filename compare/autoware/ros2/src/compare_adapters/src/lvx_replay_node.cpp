@@ -65,7 +65,9 @@ LvxReplayNode::LvxReplayNode(const rclcpp::NodeOptions& options) : rclcpp::Node(
     pub_tf_ = advertise<tf2_msgs::msg::TFMessage>(*this, tf_topic);
 
     // The records as a bag holds them; the RMS (5 Hz) is optional, the last one is in use.
-    const auto qos = rclcpp::SensorDataQoS().keep_last(100);
+    // Reliable, as Hypha's queues lose no record. The player's offered QoS for these topics must be reliable (rosbag2 offers the recorded
+    // one, normally reliable); a best-effort offer would not match.
+    const auto qos = rclcpp::QoS(100).reliable();
     sub_gsof_49_ = create_subscription<applanix_msgs::msg::NavigationSolutionGsof49>(
         input_gsof_49, qos, [this](const applanix_msgs::msg::NavigationSolutionGsof49& message) { onGsof49(message); });
     sub_gsof_50_ = create_subscription<applanix_msgs::msg::NavigationPerformanceGsof50>(
