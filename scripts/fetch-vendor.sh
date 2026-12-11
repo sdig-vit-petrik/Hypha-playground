@@ -17,6 +17,13 @@ fetch() { # <directory under .upstream> <url> <commit>
   echo "fetch-vendor.sh: $1 at $3"
 }
 
+patch_tree() { # <directory under .upstream> <patch, from the repository root>: applied once, also to a tree fetched before
+  local dir="$root/.upstream/$1" patch="$root/$2"
+  git -C "$dir" apply --reverse --check "$patch" 2>/dev/null && return
+  git -C "$dir" apply "$patch"
+  echo "fetch-vendor.sh: $1 patched with $2"
+}
+
 fetch_sparse() { # <directory under .upstream> <url> <commit> <directories of the repository to keep, blank separated>
   local dir="$root/.upstream/$1"
   [ -d "$dir" ] && return
@@ -39,8 +46,12 @@ fetch_file() { # <path under .upstream> <url> <sha-256>
 
 fetch hesai_lidar/src/driver/HesaiLidar_SDK_2.0 \
   https://github.com/HesaiTechnology/HesaiLidar_SDK_2.0.git 357ff14c0b4486d21ac0de0b218e34546276cacb
+# macOS: no <endian.h> and no termios2 (ports/hesai_lidar/UPSTREAM.md); the patch adds __APPLE__ branches only.
+patch_tree hesai_lidar/src/driver/HesaiLidar_SDK_2.0 ports/hesai_lidar/macos.patch
 fetch livox_hap/Livox-SDK2 \
   https://github.com/Livox-SDK/Livox-SDK2.git c0796f04c143143899c87a773d9f6b7136453c0b
+# macOS: no bind to the broadcast address, and BSD's SO_REUSEPORT (ports/livox_hap/UPSTREAM.md); __APPLE__ branches only.
+patch_tree livox_hap/Livox-SDK2 ports/livox_hap/macos.patch
 fetch_sparse ur5e_demo/mujoco_menagerie \
   https://github.com/google-deepmind/mujoco_menagerie.git 79a68d43c43bf2a2b281495be4c0fe7759506db2 \
   universal_robots_ur5e

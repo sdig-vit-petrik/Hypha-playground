@@ -2,7 +2,7 @@
 # Usage: launch.sh [up [--attach] | attach | down]
 # The 2D navigation stack under hypha launch (launch/nav2d.toml). It builds nothing: `./build.sh nav2d` builds the
 # ports it runs (systems/nav2d/ports) and the system's own nodes.
-# On a machine that cannot build map_server (macOS: no SDL_image 1.2) the stand-in nav2d_map is run in its place.
+# Where map_server is not built (it needs SDL2_image) the stand-in nav2d_map is run in its place.
 set -euo pipefail
 
 here=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)

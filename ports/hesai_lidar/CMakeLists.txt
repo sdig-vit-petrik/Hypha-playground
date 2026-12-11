@@ -1,12 +1,9 @@
 # hesai_lidar: the Hesai lidar driver node (HesaiLidar_ROS_2.0, ROS 1 side) and its messages,
-# built against an installed Hypha SDK. The vendor SDK (UPSTREAM.md) is built unchanged, as
-# static libraries, from HESAI_SDK_DIR.
+# built against an installed Hypha SDK. The vendor SDK (UPSTREAM.md) is built as static
+# libraries from HESAI_SDK_DIR, with macos.patch (scripts/fetch-vendor.sh applies it).
 #
 #   cmake -S ports/hesai_lidar -B build/hesai_lidar -DCMAKE_PREFIX_PATH=<prefix>
 #   cmake --build build/hesai_lidar && ctest --test-dir build/hesai_lidar
-#
-# The vendor SDK does not build on macOS (UPSTREAM.md): scripts/in-container.sh hesai_lidar
-# builds and tests it in the Hypha builder container.
 
 cmake_minimum_required(VERSION 3.25)
 project(hesai_lidar VERSION 2.0.12 LANGUAGES CXX)

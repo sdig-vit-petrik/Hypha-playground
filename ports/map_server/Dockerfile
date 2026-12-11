@@ -2,5 +2,5 @@
 ARG BUILDER
 FROM ${BUILDER}
 RUN apt-get update \
- && apt-get install -y --no-install-recommends libbullet-dev libsdl1.2-compat-dev libsdl-image1.2-dev \
+ && apt-get install -y --no-install-recommends libbullet-dev libsdl2-image-dev \
  && rm -rf /var/lib/apt/lists/*

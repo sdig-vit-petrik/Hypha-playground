@@ -104,9 +104,17 @@ container build finds it. The SDK is not vendored into `ports/livox_hap`.
   PCL and `rapidjson` use are not in the port.
 - It compiles in the image's default standard (gnu++17) with warnings only (`-Wc++20-compat` of the bundled `fmt`, `rapidjson` pragmas).
 - Build environment: Hypha `e92bcf76a345`; `scripts/in-container.sh livox_hap` builds and tests the port there.
-- The SDK's `README.md:30-32` lists Linux (Ubuntu 18.04 or later) and Windows; it has kqueue code for macOS (`livox_lidar_cfg.h`)
-  but the port was only built and run in the Linux container, because the tests need the Linux network stack
-  (broadcast to `255.255.255.255` from a socket bound to a host address, a lidar at `127.0.0.2`).
+- The SDK's `README.md:30-32` lists Linux (Ubuntu 18.04 or later) and Windows; it has kqueue code for macOS (`livox_lidar_cfg.h`).
+  On macOS it needs three things, and the port's tests then pass there as on Linux:
+  - Its `-Werror` under Clang undone: `-Wno-error` on `livox_lidar_sdk_static` in the port's `CMakeLists.txt` (Apple clang warns on
+    its bundled `rapidjson`, `spdlog` and `FastCRC`).
+  - `macos.patch` (applied by `scripts/fetch-vendor.sh`; `__APPLE__` branches only, so Linux builds the same code) to
+    `base/network/unix/network_util.cpp`: the detection socket binds to any address in place of `255.255.255.255`, which macOS
+    refuses (Linux receives broadcasts on a socket bound to the broadcast address, BSD on one bound to any address), and each socket
+    the SDK asks to share its port also sets `SO_REUSEPORT`, without which BSD does not let two sockets bind one address and port.
+  - The simulated lidar of the tests at `127.0.0.1` (it was `127.0.0.2`, which macOS's `lo0` does not have), its sockets with
+    `SO_REUSEPORT` too, and its pacing with `sleep_until` in place of Linux's `clock_nanosleep`. The host is then the address of the
+    first network interface, which must be up: the test says so when it is not.
 
 ### What the SDK does that the port had to know (vendor behaviour, not Hypha findings)
 

@@ -52,9 +52,11 @@ Options: `DISENABLE_TEST_CC=ON`, nothing else changed. `WITH_PTCS_USE` stays ON:
 
 Build environment: `ghcr.io/sdig-vit-petrik/hypha-builder:7e0b6c31bec7-arm64` (GCC 15.2.0, CMake 4.2.3, Python 3.14.4, OpenSSL 3.5.5), Hypha `e92bcf76a345`. `scripts/in-container.sh hesai_lidar` builds and tests the port there.
 
-### On macOS arm64 (why the container)
+### On macOS arm64: `macos.patch`
 
-The SDK at 357ff14 does not build on macOS, tried with `cmake -S <sdk> -B build/hesai_lidar_probe -DDISENABLE_TEST_CC=ON -DCMAKE_BUILD_TYPE=Release` (the earlier partial port): `ptcClient_lib`: `libhesai/PtcParser/include/ptc_1_0_parser.h:84-87`, `use of undeclared identifier 'htobe32'` (4 errors); `source_lib` (and so `serialClient_lib`): `libhesai/Source/src/serial_source.cc:154`, `TCGETS2`; `:168`, `CBAUD`; `:178`, `TCSETS2`. Third-party portability, not patched.
+The SDK at 357ff14 does not build on macOS as it is: `ptcClient_lib`: `libhesai/PtcParser/include/ptc_1_0_parser.h:84-87`, `use of undeclared identifier 'htobe32'`; `libhesai/PtcClient/include/lidar_communication_header.h` and `libhesai/Lidar/lidar.h` include glibc's `<endian.h>`, which macOS does not have; `source_lib` (and so `serialClient_lib`): `libhesai/Source/src/serial_source.cc:154`, `TCGETS2`; `:168`, `CBAUD`; `:178`, `TCSETS2` (Linux's `termios2`).
+
+`macos.patch` (applied by `scripts/fetch-vendor.sh` to the fetched SDK) adds `__APPLE__` branches only, so the Linux build is the same code: the byte swaps of `<libkern/OSByteOrder.h>` in place of `htobe32`, `htobe16`, `be16toh` and `be32toh`; no `<endian.h>` in `lidar.h`, which uses none of them; and in `SerialSource::Open` the same settings with `termios` (`tcgetattr`, `tcsetattr`) and the speed, which need not be a standard one, with `IOSSIOSPEED`. The tests (pcap sources) pass on macOS; the serial path compiles there but was not run on a device.
 
 ### What the SDK does that the port had to work around or report (vendor behaviour, not Hypha findings)
 
