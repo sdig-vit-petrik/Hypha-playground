@@ -17,8 +17,9 @@ find_package(Bullet REQUIRED)
 find_package(Boost REQUIRED COMPONENTS filesystem)
 find_package(yaml-cpp 0.6 REQUIRED)
 # SDL2_image: SDL_image 1.2 of upstream has no macOS package; the loader uses only what both versions share
-find_package(SDL2 CONFIG REQUIRED)
 find_package(SDL2_image CONFIG REQUIRED)
+# SDL2 beside that SDL2_image: another SDL2 on PATH (a conda environment) would load a second SDL
+find_package(SDL2 CONFIG REQUIRED HINTS "${SDL2_image_DIR}/..")
 
 # The message types of the two services. nav_msgs/GetMap and nav_msgs/LoadMap are not in
 # the SDK, and nav_msgs is a standard package that cannot be declared again.
