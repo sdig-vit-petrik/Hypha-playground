@@ -1,13 +1,12 @@
 # livox_hap: the Livox HAP lidar driver node (livox_ros_driver2, ROS 1 side) and its messages,
-# built against an installed Hypha SDK. The vendor SDK, Livox-SDK2 (UPSTREAM.md), is built
-# unchanged, as a static library, from LIVOX_SDK_DIR.
+# built against an installed Hypha SDK. The vendor SDK, Livox-SDK2 (UPSTREAM.md), is built as a
+# static library from LIVOX_SDK_DIR, with macos.patch (scripts/fetch-vendor.sh applies it).
 #
 #   cmake -S ports/livox_hap -B build/livox_hap -DCMAKE_PREFIX_PATH=<prefix>
 #   cmake --build build/livox_hap && ctest --test-dir build/livox_hap
 #
-# The driver tests run the node against a simulated HAP on UDP ports of the host, so they need the
-# Linux network stack: scripts/in-container.sh livox_hap builds and tests it in the Hypha
-# builder container.
+# The driver tests run the node against a simulated HAP on UDP ports of the host (the lidar at
+# 127.0.0.1, the host at the address of its first network interface, which must be up).
 
 cmake_minimum_required(VERSION 3.25)
 project(livox_hap VERSION 1.2.8 LANGUAGES CXX)

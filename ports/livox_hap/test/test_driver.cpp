@@ -1,7 +1,8 @@
 // The tests of the driver node on a bus, against the simulated HAP of lidar_simulator.cpp. The
 // upstream driver has no tests of its own, so these are new. Each case runs the simulator and the
 // node as processes of their own, on UDP ports of this host as the SDK and a lidar use them (the
-// lidar at 127.0.0.2, this host at the address of its first interface), and the test joins the
+// lidar at 127.0.0.1, which macOS's loopback has as Linux's does, this host at the address of its
+// first network interface, which must be up), and the test joins the
 // bus as a node and receives what the node publishes. The domain is that of the test
 // (hypha_add_test).
 //
@@ -260,7 +261,10 @@ class DriverTest : public ::testing::Test
   protected:
     void SetUp() override
     {
-        setenv("LIVOX_TEST_HOST_IP", hostAddress().c_str(), 1);
+        const std::string host = hostAddress();
+        ASSERT_NE(host, "127.0.0.1") << "no IPv4 network interface is up: the simulated lidar is at 127.0.0.1, "
+                                        "and the SDK needs another address of this host";
+        setenv("LIVOX_TEST_HOST_IP", host.c_str(), 1);
         this->bus = std::make_unique<hypha::Node>("livox_driver_test");
         this->cloud = this->bus->subscribe<PointCloud2>(
             hypha::Topic{"/livox/lidar"}, hypha::bind<&Received::onCloud>(this->received)
@@ -522,7 +526,7 @@ TEST_F(DriverTest, TheCustomMessageCarriesTheSameFramesWithOffsetTimes)
     EXPECT_EQ(message.timebase, static_cast<uint64_t>(kStartNs + static_cast<int64_t>(frames[1].firstPacket) * kPacketNs));
     EXPECT_EQ(message.point_num, frames[1].packets * kPointsPerPacket);
     ASSERT_EQ(message.points.size(), message.point_num);
-    EXPECT_EQ(message.lidar_id, 0x7F);  // the low byte of 127.0.0.2 as the SDK counts it
+    EXPECT_EQ(message.lidar_id, 0x7F);  // the low byte of 127.0.0.1 as the SDK counts it
     for (std::size_t index = 0; index < message.points.size(); ++index) {
         const uint64_t g = frames[1].firstPacket * kPointsPerPacket + index;
         const int64_t  offset = static_cast<int64_t>(index / kPointsPerPacket) * kPacketNs + static_cast<int64_t>(index % kPointsPerPacket) * kPointNs;
@@ -627,7 +631,7 @@ TEST_F(DriverTest, UnsynchronisedPointsAreStampedWithTheClockOfTheHost)
 TEST_F(DriverTest, ALidarOfAnotherAddressIsNotPublished)
 {
     this->startSimulator({"--packets=3000", "--pace-ns=1000000"});
-    this->startNode(this->config({{"ip = \"127.0.0.2\"", "ip = \"127.0.0.9\""}}));
+    this->startNode(this->config({{"ip = \"127.0.0.1\"", "ip = \"127.0.0.9\""}}));
     this->pumpUntil([&] { return !this->received.clouds.empty(); }, 12.0);
     this->nodeStopSeconds = this->node->stop();
     this->simulator->stop();

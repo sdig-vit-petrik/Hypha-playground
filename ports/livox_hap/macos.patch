@@ -1,0 +1,34 @@
+diff --git a/sdk_core/base/network/unix/network_util.cpp b/sdk_core/base/network/unix/network_util.cpp
+index 175b370..a425556 100644
+--- a/sdk_core/base/network/unix/network_util.cpp
++++ b/sdk_core/base/network/unix/network_util.cpp
+@@ -64,6 +64,16 @@ socket_t CreateSocket(uint16_t port, bool nonblock, bool reuse_port, bool is_bro
+       close(sock);
+       return -1;
+    }
++#ifdef __APPLE__
++    // BSD shares a port between two sockets bound to the same address only with SO_REUSEPORT.
++    status = setsockopt(sock, SOL_SOCKET, SO_REUSEPORT,
++                        (char *) &on, sizeof (on));
++    if (status != 0) {
++      printf("reuse port failed\n");
++      close(sock);
++      return -1;
++    }
++#endif
+   }
+   status = setsockopt(sock, SOL_SOCKET, SO_RCVBUF,
+ 	  (char *)&recv_buff_size, sizeof(recv_buff_size));
+@@ -84,6 +94,12 @@ socket_t CreateSocket(uint16_t port, bool nonblock, bool reuse_port, bool is_bro
+     } else {
+       servaddr.sin_addr.s_addr = inet_addr(netif.c_str());
+     }
++#ifdef __APPLE__
++    // macOS refuses a bind to the broadcast address; a socket bound to any address receives the broadcasts.
++    if (servaddr.sin_addr.s_addr == INADDR_BROADCAST) {
++      servaddr.sin_addr.s_addr = INADDR_ANY;
++    }
++#endif
+   }
+   servaddr.sin_port = htons(port);
+ 

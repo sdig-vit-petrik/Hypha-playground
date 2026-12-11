@@ -1,4 +1,4 @@
-# The driver node of the tests, on the simulated HAP of test/lidar_simulator.cpp at 127.0.0.2, from
+# The driver node of the tests, on the simulated HAP of test/lidar_simulator.cpp at 127.0.0.1, from
 # the address of this host that the test finds (LIVOX_TEST_HOST_IP). Every test_driver.cpp case
 # changes some of these lines.
 publish_freq = 10.0
@@ -25,7 +25,7 @@ imu_data_port = 58000
 log_data_port = 59000
 
 [lidar_config]
-ip = "127.0.0.2"
+ip = "127.0.0.1"
 pcl_data_type = 1
 pattern_mode = 0
 blind_spot_set = 50

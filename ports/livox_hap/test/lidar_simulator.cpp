@@ -15,7 +15,7 @@
 // the tests compute again. The simulator does not model what the driver does not use: the logs,
 // the upgrade, the pushed status, the fault codes, a second lidar.
 //
-//   livox_hap_simulator --lidar-ip=127.0.0.2 --packets=2000 --pace-ns=212400 --time-type=1
+//   livox_hap_simulator --lidar-ip=127.0.0.1 --packets=2000 --pace-ns=212400 --time-type=1
 //                       --summary=out.txt --send-times=times.bin
 //
 // It runs until SIGTERM or SIGINT and writes its summary then.
@@ -133,7 +133,7 @@ void onSignal(int)
 
 struct Options
 {
-    std::string lidarIp = "127.0.0.2";
+    std::string lidarIp = "127.0.0.1";
     uint64_t    packets = 0;          // 0: until stopped
     int64_t     paceNs = kPacketNs;   // between two packets: 96 points at 452 kHz (wiki 2.3)
     int64_t     packetNs = kPacketNs; // the time the 96 points of a packet span in the stamps
@@ -192,6 +192,9 @@ class Simulator
         const int socketFd = socket(AF_INET, SOCK_DGRAM, 0);
         int       on = 1;
         setsockopt(socketFd, SOL_SOCKET, SO_REUSEADDR, &on, sizeof(on));
+#ifdef __APPLE__
+        setsockopt(socketFd, SOL_SOCKET, SO_REUSEPORT, &on, sizeof(on));  // BSD: two sockets on one address and port
+#endif
         if (broadcast) {
             setsockopt(socketFd, SOL_SOCKET, SO_BROADCAST, &on, sizeof(on));
         }
