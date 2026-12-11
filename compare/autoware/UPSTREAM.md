@@ -71,3 +71,46 @@ service are those of `systems/autoware/config/isuzu_initializer.toml`.
 Differences from the Hypha node that the framework makes: the request and reply topics of Hypha are a real service here; a sample published before the EKF's
 subscription is discovered is lost in DDS (not on Hypha's topics), so `wait_for_subscriber` (default true) holds the first pose until `/initialpose` has a
 subscriber, and a call is held until the service is discovered (`service_is_ready`); both only delay.
+
+## The ROS 2 launch (`ros2/launch/stack.launch.py`) and the parameters (`params.py`)
+
+| Source | Commit | Used for |
+|---|---|---|
+| `autoware_launch` (tag 0.53.1, a lightweight tag) | `5214c4e855dc4ba6b58f0ccd3ae318a5a0f44c4d` | the grouping of the composable layout (not built, not copied: read at the commit, nothing of it is in the image) |
+
+`autoware_launch` has no release of the number of `autoware_universe` 0.53.2 (its tags 0.53.0 and 0.53.1 are of 2026-11-27, after 0.53.2 of
+2026-11-01); 0.53.1 is the last of the 0.53 series. At that commit `autoware_launch/launch/autoware.launch.xml` starts one
+`pointcloud_container` (`pointcloud_container.launch.py`, `use_multithread: true`, so `rclcpp_components`' `component_container_mt`), and loads into it:
+
+- the crop box and the ground filter, `autoware_universe_launch/autoware_perception_launch/launch/obstacle_segmentation/ground_segmentation_rule_based.launch.xml`
+  (with `use_intra_process_comms` true; the nodes there are `autoware_pointcloud_preprocessor`'s crop box and `autoware_ground_segmentation`'s scan ground
+  filter, the stack here has the `autoware_core` ones that the ports are taken from);
+- the voxel grid based euclidean cluster, `autoware_euclidean_cluster`'s `voxel_grid_based_euclidean_cluster.launch.py` through `LoadComposableNodes` into the same
+  container, **without** the intra-process flag (the file passes none): the cluster is a component, but its edges are not intra-process.
+
+Everything else is a plain node there: the shape estimation, the feature remover (`detected_object_feature_remover.launch.xml`), the multi object tracker, and all of
+localization (gyro odometer, EKF, ...). The launch file of the comparison does the same: `layout:=composable` has the three components in the container and the other
+nine nodes as processes; `layout:=multiprocess` has twelve processes. `intra_process_cluster:=true` also sets the flag on the cluster (an option, not autoware_launch's
+setting). The adapters and the map projection loader are plain nodes in both layouts (autoware_launch's `map` component starts the loader as a node).
+
+The parameters of a node come from upstream's own files first (their packages' `config/`, in the image) so that what the port does not have stays at upstream's
+default, then from the translation of the TOML (`params.py`), then `use_sim_time: true`. The namespaces are autoware_launch's where upstream's relative debug topics
+then land on the names of the TOML files. Nothing of upstream is edited.
+
+Differences from the Hypha side that the framework makes (the table is `params.py --table`):
+
+- `max_queue_size` of the crop box and the ground filter is upstream's own parameter (default 5): the value of the TOML (3, the depth of Hypha's cloud policy) is given
+  to ROS 2 too. For the other nodes it is Hypha's (the policy of the service); rclcpp has the depths of upstream's QoS.
+- `tf_topic = ""` (no dynamic transform read) has no equivalent: a tf2 listener of rclcpp always subscribes to `/tf`.
+- The EKF's odometry is `/localization/kinematic_state` here (the name of the plan and of autoware_launch's output after the stop filter); the TOML of the Hypha
+  EKF names it `/localization/pose_twist_fusion_filter/kinematic_state` and the Hypha side of the comparison names it as this one does.
+- `cyclonedds.xml` is the file of the Autoware documentation ("DDS settings for ROS 2 and Autoware") with `multicast="true"` on the loopback interface: a container's `lo` has no
+  MULTICAST flag, `default` turns multicast off, and a participant index of `none` then cannot discover (the 10th process fails to create its node).
+
+## The input bag (`ros2/xyzirc_bag.py`)
+
+The recording holds the concatenated cloud as XYZI (four `float32`); `autoware_core` 1.10.0's ground filter reads only XYZIRC and refuses an XYZI cloud. The Hypha side plays
+`isuzu-localization-bag1.mcap`, which `hypha convert --xyzirc` made from the same recording (`apps/hypha_tools/src/point_layout.rs`: intensity rounded and held to 0..255 as
+`uint8`, `return_type` and `channel` 0, `row_step` = width x 16). `xyzirc_bag.py` makes the same rewrite on the rosbag2 bag, offline, and writes the five topics of the comparison
+(types, offered QoS and times of the original), so the ROS 2 stack reads the same points and does no conversion in a measured process. This recording's intensities are all
+below 0.5 (the highest is 4.6e-41), so they all become 0, on both sides. It is a rewrite of the input, not an edit of upstream.
