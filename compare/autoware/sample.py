@@ -1,0 +1,184 @@
+#!/usr/bin/env python3
+"""The sampler of the Autoware comparison: the same fields on both sides (ROS 2 and Hypha), read from /proc and the cgroup of the container.
+
+    sample.py --pids <file> --cgroup /sys/fs/cgroup --period 1 --out samples.jsonl --until <file>
+    sample.py --pids <file> --cgroup /sys/fs/cgroup --once --label ready --out snapshots.jsonl     (one sample, appended)
+
+<pids file>: one process a line, `<name> <pid> <role> [<hosted nodes, comma separated, or ->]` (role: node, launcher, helper, player, recorder, sampler;
+`#` starts a comment). It is read again at every sample, so the runner may add the player and the recorder later. A line that does not parse is skipped.
+
+One JSON object a line:
+  t, mono                    time.time() and time.monotonic() of the sample; label (with --once)
+  processes.<name>           role, pid, alive and, summed over /proc/<pid>/task/*: voluntary_ctxt_switches, nonvoluntary_ctxt_switches, threads (the
+                             tasks read); utime and stime in clock ticks (of /proc/<pid>/stat: the process's own, which keeps the time of threads
+                             that exited, as the sum over the tasks would not); rss_kb (VmRSS); pss_kb, uss_kb (Private_Clean + Private_Dirty),
+                             pss_shmem_kb of smaps_rollup, null where it is not readable. PSS counts the shared pages a process touched, divided by
+                             the processes that map them: the shared memory of Hypha (iceoryx2 in /dev/shm) is in it, once over all processes.
+  container                  cpu_usage_usec, cpu_user_usec, cpu_system_usec, nr_periods, nr_throttled, throttled_usec (cpu.stat), memory_current,
+                             memory_peak (null before kernel 5.19), mem_anon, mem_file, mem_shmem (memory.stat), loadavg [1, 5, 15 min], ctxt
+                             (/proc/stat), shm.<dir> {total_kb, used_kb} (statvfs of /dev/shm and of the iceoryx2 directory, where they exist)
+Reading is best effort: a thread or a process that exits between the listing and the read is skipped, a file that is not readable is null.
+"""
+import argparse
+import json
+import os
+import sys
+import time
+from pathlib import Path
+
+DEFAULT_SHM = ("/dev/shm", "/tmp/iceoryx2")
+
+
+def _int(text):
+    try:
+        return int(text)
+    except (TypeError, ValueError):
+        return None
+
+
+def _keyvalue(text, separator=None):
+    """`key value` lines (cpu.stat, memory.stat) or `key: value unit` lines (status, smaps_rollup) -> {key: first number}"""
+    values = {}
+    for line in text.splitlines():
+        key, _, rest = line.partition(separator or " ")
+        fields = rest.split()
+        if fields and key and _int(fields[0]) is not None:
+            values[key.strip()] = int(fields[0])
+    return values
+
+
+def _read(path):
+    try:
+        return Path(path).read_text()
+    except OSError:  # includes a vanished file or thread, a permission error and a directory in place of a file
+        return None
+
+
+def _stat_ticks(text):
+    """utime, stime of a /proc/<pid>/stat line; the comm (field 2) may hold spaces and parentheses, so split after the last ')'."""
+    try:
+        fields = text[text.rindex(")") + 2:].split()
+        return int(fields[11]), int(fields[12])
+    except (ValueError, IndexError):
+        return None, None
+
+
+def read_process(pid, proc):
+    base = Path(proc) / str(pid)
+    stat = _read(base / "stat")
+    if stat is None:
+        return {"pid": pid, "alive": False, "utime": None, "stime": None, "voluntary_ctxt_switches": None,
+                "nonvoluntary_ctxt_switches": None, "threads": None, "rss_kb": None, "pss_kb": None, "uss_kb": None, "pss_shmem_kb": None}
+    utime, stime = _stat_ticks(stat)
+    voluntary = nonvoluntary = threads = 0
+    try:
+        tids = os.listdir(base / "task")
+    except OSError:
+        tids = []
+    for tid in tids:
+        status = _read(base / "task" / tid / "status")
+        if status is None:  # the thread exited after the listing
+            continue
+        values = _keyvalue(status, ":")
+        voluntary += values.get("voluntary_ctxt_switches", 0)
+        nonvoluntary += values.get("nonvoluntary_ctxt_switches", 0)
+        threads += 1
+    status = _read(base / "status")
+    rss = _keyvalue(status, ":").get("VmRSS") if status is not None else None
+    rollup = _read(base / "smaps_rollup")
+    pss = uss = pss_shmem = None
+    if rollup is not None:
+        values = _keyvalue(rollup, ":")
+        pss = values.get("Pss")
+        pss_shmem = values.get("Pss_Shmem")
+        if "Private_Clean" in values and "Private_Dirty" in values:
+            uss = values["Private_Clean"] + values["Private_Dirty"]
+    return {"pid": pid, "alive": True, "utime": utime, "stime": stime, "voluntary_ctxt_switches": voluntary,
+            "nonvoluntary_ctxt_switches": nonvoluntary, "threads": threads, "rss_kb": rss, "pss_kb": pss, "uss_kb": uss,
+            "pss_shmem_kb": pss_shmem}
+
+
+def read_container(cgroup, proc, shm_dirs):
+    cgroup, proc = Path(cgroup), Path(proc)
+    cpu = _keyvalue(_read(cgroup / "cpu.stat") or "")
+    memory = _keyvalue(_read(cgroup / "memory.stat") or "")
+    load = (_read(proc / "loadavg") or "").split()
+    ctxt = _keyvalue(_read(proc / "stat") or "").get("ctxt")
+    shm = {}
+    for directory in shm_dirs:
+        try:
+            st = os.statvfs(directory)
+        except OSError:
+            continue
+        shm[str(directory)] = {"total_kb": st.f_blocks * st.f_frsize // 1024, "used_kb": (st.f_blocks - st.f_bfree) * st.f_frsize // 1024}
+    return {
+        "cpu_usage_usec": cpu.get("usage_usec"), "cpu_user_usec": cpu.get("user_usec"), "cpu_system_usec": cpu.get("system_usec"),
+        "nr_periods": cpu.get("nr_periods"), "nr_throttled": cpu.get("nr_throttled"), "throttled_usec": cpu.get("throttled_usec"),
+        "memory_current": _int((_read(cgroup / "memory.current") or "").strip()),
+        "memory_peak": _int((_read(cgroup / "memory.peak") or "").strip()),
+        "mem_anon": memory.get("anon"), "mem_file": memory.get("file"), "mem_shmem": memory.get("shmem"),
+        "loadavg": [float(x) for x in load[:3]] if len(load) >= 3 else None,
+        "ctxt": ctxt,
+        "shm": shm,
+    }
+
+
+def sample(pids, cgroup, proc="/proc", shm_dirs=DEFAULT_SHM):
+    """One sample: pids is {name: pid}"""
+    return {"t": time.time(), "mono": time.monotonic(),
+            "processes": {name: read_process(pid, proc) for name, pid in pids.items()},
+            "container": read_container(cgroup, proc, shm_dirs)}
+
+
+def read_pids(path):
+    """-> ({name: pid}, {name: role}); a line that does not parse is skipped, a missing file is empty"""
+    pids, roles = {}, {}
+    for line in (_read(path) or "").splitlines():
+        fields = line.split()
+        if len(fields) < 3 or fields[0].startswith("#") or _int(fields[1]) is None:
+            continue
+        pids[fields[0]] = int(fields[1])
+        roles[fields[0]] = fields[2]
+    return pids, roles
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    parser.add_argument("--pids", required=True, type=Path)
+    parser.add_argument("--cgroup", default="/sys/fs/cgroup", type=Path)
+    parser.add_argument("--proc", default="/proc", type=Path)
+    parser.add_argument("--shm", action="append", help="a tmpfs to report (default /dev/shm and /tmp/iceoryx2); repeatable")
+    parser.add_argument("--period", type=float, default=1.0)
+    parser.add_argument("--out", required=True, type=Path, help="JSON lines, appended")
+    parser.add_argument("--until", type=Path, help="stop when this file exists")
+    parser.add_argument("--once", action="store_true", help="one sample and exit")
+    parser.add_argument("--label", help="a label written into the sample (--once)")
+    args = parser.parse_args(argv)
+    shm = args.shm or DEFAULT_SHM
+
+    def take():
+        pids, roles = read_pids(args.pids)
+        record = sample(pids, args.cgroup, args.proc, shm)
+        for name, role in roles.items():
+            record["processes"][name]["role"] = role
+        if args.label:
+            record["label"] = args.label
+        return record
+
+    with open(args.out, "a", buffering=1) as out:
+        if args.once:
+            out.write(json.dumps(take()) + "\n")
+            return 0
+        next_at = time.monotonic()
+        while True:
+            out.write(json.dumps(take()) + "\n")
+            if args.until and args.until.exists():
+                return 0
+            next_at += args.period
+            time.sleep(max(0.0, next_at - time.monotonic()))
+            if next_at < time.monotonic() - 5 * args.period:  # fell behind (a stopped container): do not burst
+                next_at = time.monotonic()
+
+
+if __name__ == "__main__":
+    sys.exit(main())

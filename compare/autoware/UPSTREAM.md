@@ -139,3 +139,17 @@ differ from the system's in no other value.
 `compare/hypha/build-port.sh` stages and configures, but only the target of each node, not the tests of the ports) and starts `hypha/smoke.sh` in the builder container:
 the nodes with `HYPHA_USE_SIM_TIME=1 HYPHA_OPEN_LOOP=1` in `systems/autoware`, then `hypha play --clock --chunk 10 --rate 1` (`/clock` at 100 Hz, as on the ROS 2 side)
 of the five topics of `isuzu-localization-bag1.mcap` (perf/run.sh's flags otherwise), and the rates of the tracking objects and of `kinematic_state` by `hypha topic hz`.
+
+## The measurement (`sample.py`, `run_stack.sh`, `scripts/compare-autoware.sh`)
+
+`scripts/compare-autoware.sh [runs]` runs hypha, composable and multiprocess, interleaved, each in a fresh container (`--cpuset-cpus 2-9`, `--memory 6g`, no swap, no CPU
+quota, `--shm-size 2g`, a tmpfs at `/tmp/iceoryx2`, on every side; the ROS 2 containers also set the three sysctl of the Cyclone settings) and `compare/autoware/run_stack.sh`
+inside it: the stack on CPUs 2-7, and the player, the recorder of the two outputs and the sampler on 8-9 (`taskset`). Ready is every node in the graph (`hypha node list`,
+the ROS 2 graph through `ros2/ready.py`) and each output topic advertised and subscribed (by the recorder), or 20 s; then `SETTLE_S` (5) more seconds on both sides, because a
+ROS 2 sample sent before DDS matched its reader is lost (a run that started the player 2 s after ready had its first GNSS pose without orientation and the tracker never got a
+transform); the window is from the start of the player to its exit. `sample.py` (once a second, plus snapshots at ready, at the start and at the end of the window) reads the same
+fields on both sides: per process, summed over its threads, the context switches, threads, CPU ticks, RSS, and PSS/USS from `smaps_rollup` (shared memory, Hypha's iceoryx2
+in `/dev/shm`, is in PSS); per container, `cpu.stat`, `memory.current`/`peak`, `memory.stat` anon/file/shmem, the load and the `/dev/shm` use. `shm-end.txt` and `cgroup-*.txt`
+keep the raw `df`/`du` and cgroup files. The roles of `pids.txt` are node, launcher (ROS 2: `ros2 launch`), helper (a `ros2 daemon`, if one runs: none does), player,
+recorder and sampler; the composable container is `perception_container` with the six nodes it hosts in the last column. The ROS 2 recorder writes sqlite3 (`outputs/`):
+the image has no mcap storage plugin; Hypha's is `outputs.mcap`. `python3 -m unittest compare/autoware/test_sample.py` tests the sampler against a fake `/proc`.
