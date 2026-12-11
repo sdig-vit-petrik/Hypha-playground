@@ -1,0 +1,15 @@
+# The reduced Hypha stack of the comparison: <name> <executable> <config path from the repository root>. The names are those of the TOML files
+# (and of the ROS 2 nodes); the executables are the ones perf/run.sh starts for systems/autoware, without the occupancy grid map. Start each in
+# systems/autoware (map_projector_info_path is relative to it) with HYPHA_USE_SIM_TIME=1 HYPHA_OPEN_LOOP=1, then the player (smoke.sh).
+crop_box_filter autoware_crop_box_filter systems/autoware/config/crop_box_filter.toml
+ground_filter autoware_ground_filter systems/autoware/config/ground_filter.toml
+voxel_grid_based_euclidean_cluster autoware_voxel_grid_based_euclidean_cluster systems/autoware/config/voxel_grid_based_euclidean_cluster.toml
+shape_estimation autoware_shape_estimation compare/autoware/hypha/shape_estimation.toml
+detected_object_feature_remover autoware_detected_object_feature_remover systems/autoware/config/detected_object_feature_remover.toml
+multi_object_tracker autoware_multi_object_tracker systems/autoware/config/multi_object_tracker.toml
+map_projection_loader autoware_map_projection_loader systems/autoware/config/map_projection_loader.toml
+lvx_client applanix_lvx_client_replay systems/autoware/config/lvx_client.toml
+isuzu_initializer autoware_isuzu_initializer systems/autoware/config/isuzu_initializer.toml
+gyro_odometer autoware_gyro_odometer systems/autoware/config/gyro_odometer.toml
+gnss_poser autoware_gnss_poser systems/autoware/config/gnss_poser.toml
+ekf_localizer autoware_ekf_localizer compare/autoware/hypha/ekf_localizer.toml

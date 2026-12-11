@@ -120,3 +120,22 @@ The recording holds the concatenated cloud as XYZI (four `float32`); `autoware_c
 `uint8`, `return_type` and `channel` 0, `row_step` = width x 16). `xyzirc_bag.py` makes the same rewrite on the rosbag2 bag, offline, and writes the five topics of the comparison
 (types, offered QoS and times of the original), so the ROS 2 stack reads the same points and does no conversion in a measured process. This recording's intensities are all
 below 0.5 (the highest is 4.6e-41), so they all become 0, on both sides. It is a rewrite of the input, not an edit of upstream.
+
+## The Hypha side (`hypha/`)
+
+The reduced stack of the comparison is the twelve nodes of `systems/autoware`, open loop, each started directly, without the occupancy grid map and the camera chain.
+`hypha/nodes.txt` lists them (`<name> <executable> <config path>`); the names are those of the TOML files and of the ROS 2 nodes. The configs are the files of
+`systems/autoware/config`, referenced in place, except two copies in `hypha/` where the wiring of the comparison differs. A key of those copies is the system's, but the one topic:
+
+| File | Topic | The system's | The comparison's |
+|---|---|---|---|
+| `shape_estimation.toml` | `ports.inputs.input` | `.../clustering/camera_lidar_fusion/clusters` | `.../clustering/objects_with_feature` (the fusion is not in the stack) |
+| `ekf_localizer.toml` | `ports.outputs.ekf_odom` | `/localization/pose_twist_fusion_filter/kinematic_state` | `/localization/kinematic_state` (the name the ROS 2 side has) |
+
+No consumer of the EKF's odometry is in the reduced stack. `test_params.py` compares the topics of these files with those of `ros2/launch/topics.py` and checks that the copies
+differ from the system's in no other value.
+
+`hypha/run.sh` builds the SDK of `HYPHA_COMMIT` (`sdk.sh`, into the volume `hypha-playground-sdk`), the twelve executables in Release (`build.sh`: what
+`compare/hypha/build-port.sh` stages and configures, but only the target of each node, not the tests of the ports) and starts `hypha/smoke.sh` in the builder container:
+the nodes with `HYPHA_USE_SIM_TIME=1 HYPHA_OPEN_LOOP=1` in `systems/autoware`, then `hypha play --clock --chunk 10 --rate 1` (`/clock` at 100 Hz, as on the ROS 2 side)
+of the five topics of `isuzu-localization-bag1.mcap` (perf/run.sh's flags otherwise), and the rates of the tracking objects and of `kinematic_state` by `hypha topic hz`.

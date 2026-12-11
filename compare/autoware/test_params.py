@@ -21,6 +21,8 @@ import topics  # noqa: E402
 
 ROOT = HERE.parent.parent
 CONFIG = ROOT / "systems" / "autoware" / "config"
+# The Hypha side of the comparison names two topics differently from the system (hypha/nodes.txt): its copies of two files
+HYPHA = HERE / "hypha"
 
 # The twelve nodes of the comparison: crop_box_filter, ground_filter, voxel_grid_based_euclidean_cluster, shape_estimation,
 # detected_object_feature_remover, multi_object_tracker, map_projection_loader, lvx_client (the adapter), gnss_poser,
@@ -206,20 +208,22 @@ class Output(unittest.TestCase):
 class Launch(unittest.TestCase):
     """The topics of the launch file (ros2/launch/topics.py) are the topics of the TOML files of the Hypha system."""
 
-    # (node, topic of the TOML) -> the topic the launch has instead, and why
-    DIFFERENT = {
+    # (node, topic of the system's TOML) -> the topic of the comparison's copy of the file (compare/autoware/hypha), and why
+    COPIES = {
         ("shape_estimation", "/perception/object_recognition/detection/clustering/camera_lidar_fusion/clusters"):
             ("/perception/object_recognition/detection/clustering/objects_with_feature",
-             "the fusion is not in the stack: the clusters go straight to the shape estimation (the Hypha side wires it the same)"),
+             "the fusion is not in the stack: the clusters go straight to the shape estimation"),
         ("ekf_localizer", "/localization/pose_twist_fusion_filter/kinematic_state"):
             ("/localization/kinematic_state",
-             "the topic the stack is read on (autoware_launch's name after the stop filter); the Hypha side must name it so too"),
+             "the topic the stack is read on (autoware_launch's name after the stop filter)"),
     }
     # topics of the ports that are not a remap of the launch
     NOT_A_REMAP = ("/diagnostics", "/tf", "/map/map_projector_info")
 
-    def toml_topics(self, name):
-        merged = params.load_toml(CONFIG / f"{name}.toml")
+    def toml_topics(self, name, directory=HYPHA):
+        """The topics of the Hypha side's file of the node: its copy in compare/autoware/hypha, else the system's."""
+        path = directory / f"{name}.toml"
+        merged = params.load_toml(path if path.exists() else CONFIG / f"{name}.toml")
         out = set()
         for path, value in params.leaves(merged):
             if path[:1] != ("ports",) or path[-1] != "topic":
@@ -238,15 +242,33 @@ class Launch(unittest.TestCase):
         for name in NODES:
             if name in ("lvx_client", "isuzu_initializer"):
                 continue  # their topics are parameters (translate gives them)
-            expected = {self.DIFFERENT[(name, t)][0] if (name, t) in self.DIFFERENT else t for t in self.toml_topics(name)}
-            wired = self.wired(name)
-            self.assertEqual(wired, expected, name)
+            self.assertEqual(self.wired(name), self.toml_topics(name), name)
 
-    def test_the_differences_are_still_differences(self):
-        for (name, topic), (instead, _why) in self.DIFFERENT.items():
-            self.assertIn(topic, self.toml_topics(name))
-            self.assertIn(instead, self.wired(name))
-            self.assertNotIn(topic, self.wired(name))
+    def test_the_copies_differ_from_the_system_in_those_topics_only(self):
+        copies = sorted(p.stem for p in HYPHA.glob("*.toml"))
+        self.assertEqual(copies, sorted({name for name, _topic in self.COPIES}))
+        for name in copies:
+            system = dict(params.leaves(params.load_toml(CONFIG / f"{name}.toml")))
+            copy = dict(params.leaves(params.load_toml(HYPHA / f"{name}.toml")))
+            self.assertEqual(system.keys(), copy.keys(), name)
+            changed = {k for k in system if system[k] != copy[k]}
+            self.assertEqual({(system[k], copy[k]) for k in changed},
+                             {(topic, instead) for (n, topic), (instead, _why) in self.COPIES.items() if n == name}, name)
+            # every other value, the parameters of the algorithm, is the system's own (and the ROS 2 side is made from the system's file)
+            self.assertTrue(all(k[:1] == ("ports",) and k[-1] == "topic" for k in changed), name)
+            self.assertEqual(params.translate_node(name, HYPHA), params.translate_node(name, CONFIG), name)
+
+    def test_the_stack_is_the_twelve_nodes_of_nodes_txt(self):
+        lines = [l.split() for l in (HYPHA / "nodes.txt").read_text().splitlines() if l.strip() and not l.startswith("#")]
+        self.assertEqual(sorted(l[0] for l in lines), sorted(NODES))
+        for line in lines:
+            self.assertEqual(len(line), 3, line)
+            name, _executable, config = line
+            path = ROOT / config
+            self.assertTrue(path.is_file(), config)
+            self.assertEqual(path.stem, name)
+            # a copy of the comparison where the wiring differs, the system's file elsewhere
+            self.assertEqual(config.startswith("compare/autoware/hypha/"), (HYPHA / f"{name}.toml").exists(), name)
 
     def test_the_two_topics_of_the_plan_exist(self):
         everything = {to for node in topics.NODE for _f, to in topics.NODE[node][1]}
