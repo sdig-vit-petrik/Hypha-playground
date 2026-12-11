@@ -7,7 +7,8 @@
 #   3. READY: every node is seen alive and each output topic is advertised (a publisher) and recorded (the recorder is its subscriber), or READY_TIMEOUT
 #      (default 20) seconds after the start of the stack. A node whose process never appears, or is gone, ends the run with 3;
 #   4. the player starts on PLAYER_CPUS: the WINDOW is from the start of the player to its exit. Snapshots of every process (snapshots.jsonl)
-#      at ready, at the start and at the end of the window; samples.jsonl once a second from the sampler's start to the end of the window;
+#      at ready, at the start (just BEFORE the player starts), at the end of the window (the player's exit) and at the tail (TAIL_S later: the stack's
+#      work for the last inputs); samples.jsonl once a second from the sampler's start to the end of the window;
 #   5. 3 s later the recorder and the stack are stopped; what is left is written out (cgroup-*.txt, shm-end.txt, processes-*.txt, events.env).
 # Exit: 0 ok; 1 a failure of the runner; 2 usage or a missing input; 3 a node (or the launcher or the recorder) was gone before the end of the window;
 # 4 the player failed.
@@ -234,6 +235,10 @@ check_alive() {
 }
 
 if [ "$status" = 0 ]; then
+  # the start snapshot comes BEFORE the player: the stack is idle after the settle, and nothing it does for the first input is left out of the window
+  snapshot start
+  t_play_start="$(now)"
+  event t_play_start "$t_play_start"
   if [ "$layout" = hypha ]; then
     HYPHA_OPEN_LOOP=1 taskset -c "$player_cpus" hypha play --input "$bag" --clock --chunk 10 --rate 1 --topics "${INPUTS[@]}" \
       > "$out/node-logs/player.log" 2>&1 &
@@ -242,10 +247,7 @@ if [ "$status" = 0 ]; then
       > "$out/node-logs/player.log" 2>&1 &
   fi
   player_pid=$!
-  t_play_start="$(now)"
   add_pid player "$player_pid" player
-  snapshot start
-  event t_play_start "$t_play_start"
   while alive "$player_pid"; do
     mapfile -t gone < <(check_alive)
     if [ "${#gone[@]}" -gt 0 ]; then
@@ -276,7 +278,23 @@ ps -eo pid,ppid,nlwp,rss,etimes,args --sort=pid > "$out/processes-end.txt"
 touch "$until_file"
 sleep "$tail_s"      # the outputs of the last inputs reach the recorder
 wait "$sampler_pid" 2>/dev/null
+# the tail snapshot: the stack's work for the last inputs, after the player's exit. Task 5 reports start -> tail as the window of the stack's work
+snapshot tail
+event t_tail "$(now)"
 cgroup_dump after-tail
+ps -eo pid,ppid,nlwp,rss,etimes,args --sort=pid > "$out/processes-tail.txt"
+# a ros2 daemon that started during the run is a helper too
+if [ "$layout" != hypha ]; then
+  for p in $(pgrep -f -- '_ros2_daemon|ros2-daemon|ros2 daemon' || true); do
+    grep -qE "^[^ ]+ $p " "$pids" || { add_pid ros2_daemon "$p" helper; event daemon_at_end 1; }
+  done
+fi
+# every process of the container that is neither in pids.txt nor one of the runner's own tools: unlisted.txt (not empty = the run has a helper nobody measured)
+awk -v pidfile="$pids" 'BEGIN { while ((getline line < pidfile) > 0) { split(line, f, " "); if (f[1] !~ /^#/) listed[f[2]] = 1 } }
+  NR > 1 && !($1 in listed) {
+    args = $0; sub(/^ *[0-9]+ +[0-9]+ +[0-9]+ +[0-9]+ +[0-9]+ +/, "", args)
+    if (args ~ /run_stack\.sh|^ps -eo|^sleep |^pgrep |^awk |^sort |<defunct>/) next
+    print }' "$out/processes-tail.txt" > "$out/unlisted.txt"
 stop_all
 trap - EXIT
 [ -d "${ROS_LOG_DIR:-/nonexistent}" ] && cp -R "$ROS_LOG_DIR" "$out/node-logs/roslog" 2>/dev/null

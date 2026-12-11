@@ -14,10 +14,13 @@ One JSON object a line:
                              that exited, as the sum over the tasks would not); rss_kb (VmRSS); pss_kb, uss_kb (Private_Clean + Private_Dirty),
                              pss_shmem_kb of smaps_rollup, null where it is not readable. PSS counts the shared pages a process touched, divided by
                              the processes that map them: the shared memory of Hypha (iceoryx2 in /dev/shm) is in it, once over all processes.
-  container                  cpu_usage_usec, cpu_user_usec, cpu_system_usec, nr_periods, nr_throttled, throttled_usec (cpu.stat), memory_current,
+  container                  cpu_pressure ({some, full: {avg10, avg60, avg300, total_usec}} of cpu.pressure, PSI; null where the kernel has none: OrbStack's
+                             has none), cpu_usage_usec, cpu_user_usec, cpu_system_usec, nr_periods, nr_throttled, throttled_usec (cpu.stat), memory_current,
                              memory_peak (null before kernel 5.19), mem_anon, mem_file, mem_shmem (memory.stat), loadavg [1, 5, 15 min], ctxt
                              (/proc/stat), shm.<dir> {total_kb, used_kb} (statvfs of /dev/shm and of the iceoryx2 directory, where they exist)
 Reading is best effort: a thread or a process that exits between the listing and the read is skipped, a file that is not readable is null.
+The context switches of a thread that exits during the run are lost with it (the kernel keeps them per thread, and only the sum over live threads is read): processes
+that start and stop threads (ROS 2) are undercounted, single-threaded ones (the Hypha nodes) are not. CPU ticks do not have this loss (see above).
 """
 import argparse
 import json
@@ -98,6 +101,24 @@ def read_process(pid, proc):
             "pss_shmem_kb": pss_shmem}
 
 
+def _pressure(text):
+    """cpu.pressure: `some avg10=0.00 avg60=0.00 avg300=0.00 total=0` (and `full ...`) -> {kind: {avg10, avg60, avg300, total_usec}}; None without the file"""
+    if text is None:
+        return None
+    result = {}
+    for line in text.splitlines():
+        fields = line.split()
+        if not fields:
+            continue
+        values = dict(f.split("=", 1) for f in fields[1:] if "=" in f)
+        try:
+            result[fields[0]] = {"avg10": float(values["avg10"]), "avg60": float(values["avg60"]), "avg300": float(values["avg300"]),
+                                 "total_usec": int(values["total"])}
+        except (KeyError, ValueError):
+            continue
+    return result or None
+
+
 def read_container(cgroup, proc, shm_dirs):
     cgroup, proc = Path(cgroup), Path(proc)
     cpu = _keyvalue(_read(cgroup / "cpu.stat") or "")
@@ -112,6 +133,7 @@ def read_container(cgroup, proc, shm_dirs):
             continue
         shm[str(directory)] = {"total_kb": st.f_blocks * st.f_frsize // 1024, "used_kb": (st.f_blocks - st.f_bfree) * st.f_frsize // 1024}
     return {
+        "cpu_pressure": _pressure(_read(cgroup / "cpu.pressure")),
         "cpu_usage_usec": cpu.get("usage_usec"), "cpu_user_usec": cpu.get("user_usec"), "cpu_system_usec": cpu.get("system_usec"),
         "nr_periods": cpu.get("nr_periods"), "nr_throttled": cpu.get("nr_throttled"), "throttled_usec": cpu.get("throttled_usec"),
         "memory_current": _int((_read(cgroup / "memory.current") or "").strip()),

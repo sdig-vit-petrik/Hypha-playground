@@ -153,3 +153,20 @@ in `/dev/shm`, is in PSS); per container, `cpu.stat`, `memory.current`/`peak`, `
 keep the raw `df`/`du` and cgroup files. The roles of `pids.txt` are node, launcher (ROS 2: `ros2 launch`), helper (a `ros2 daemon`, if one runs: none does), player,
 recorder and sampler; the composable container is `perception_container` with the six nodes it hosts in the last column. The ROS 2 recorder writes sqlite3 (`outputs/`):
 the image has no mcap storage plugin; Hypha's is `outputs.mcap`. `python3 -m unittest compare/autoware/test_sample.py` tests the sampler against a fake `/proc`.
+
+Reading the numbers (what the container runtime and the cgroup make of them):
+- The runtime is OrbStack (Docker 29.8.2, runc, a Linux 7.2.12-orbstack VM; not Docker Desktop); `meta.env` of a series names it and the kernel. That kernel has no PSI, so
+  `cpu_pressure` of `sample.py` is `null` there.
+- cgroup v2 charges a page-cache page to the cgroup that touched it first: the bag that the player reads, and the binaries, would be charged to whichever run read them first.
+  `compare-autoware.sh` drops the page cache of the VM before every run (`drop_caches.txt` in the run's directory). The container memory figure to read is anon + shmem
+  (`memory.stat`); `file` and `memory.peak` (which includes file cache) are context only. The 326 MB mcap of Hypha and the 492 MB bag of ROS 2 are still read by the player in
+  the container, so `file` differs by side by construction, and the VM reclaims cache on its own (in a checked series, `file` was 369/618/490 MB for hypha/composable/multiprocess at the end of the window and 373/80/493 MB after the tail).
+- The container totals (`cpu.stat`, `memory.stat`) include the player, the recorder, the sampler and the readiness probe, whose implementations differ by side (`ros2 bag play` and
+  `ros2 bag record` are Python processes, `hypha play` and `hypha record` are Rust). The totals of the stack are the sums over the processes of role `node`; the launcher of ROS 2 is
+  reported apart.
+- The window of the stack's work is the `start` snapshot (taken just before the player starts: the stack is idle after the settle) to the `tail` snapshot (`TAIL_S`, 3 s after the player
+  exits: the stack finishes the last inputs); the `end` snapshot is the player's exit. `unlisted.txt` of a run lists any process of the container that is neither in `pids.txt` nor
+  one of the runner's own tools; one that is not empty makes the run invalid for Task 5.
+- The context switches of a thread that exits during the run are lost with it (the kernel counts them per thread and only the live threads are read): ROS 2 processes start and stop
+  threads, the Hypha nodes are single-threaded, so the ROS 2 count is a lower bound and Hypha's is not undercounted. CPU ticks are read from the process and keep the time of exited threads.
+- `meta.env` holds the sha256 of the twelve Hypha executables and of the SDK's libraries, of the three bags, and the image ids.

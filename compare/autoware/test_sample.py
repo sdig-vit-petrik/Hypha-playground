@@ -147,6 +147,17 @@ class TestContainer(Fake):
         self.assertEqual(c["loadavg"], [1.5, 2.5, 3.5])
         self.assertEqual(c["ctxt"], 12345)
 
+    def test_cpu_pressure(self):
+        (self.cgroup / "cpu.pressure").write_text(
+            "some avg10=1.50 avg60=0.50 avg300=0.10 total=12345\nfull avg10=0.00 avg60=0.00 avg300=0.00 total=7\n")
+        p = self.take({})["container"]["cpu_pressure"]
+        self.assertEqual(p["some"]["total_usec"], 12345)
+        self.assertEqual(p["some"]["avg10"], 1.5)
+        self.assertEqual(p["full"]["total_usec"], 7)
+
+    def test_missing_cpu_pressure_is_null(self):
+        self.assertIsNone(self.take({})["container"]["cpu_pressure"])
+
     def test_missing_memory_peak_is_null(self):
         (self.cgroup / "memory.peak").unlink()
         self.assertIsNone(self.take({})["container"]["memory_peak"])

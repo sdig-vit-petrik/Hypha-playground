@@ -17,6 +17,8 @@
 # no CPU quota, --memory 6g with no swap (--memory-swap 6g), --shm-size 2g, a tmpfs at /tmp/iceoryx2. The ROS 2 containers also set the three sysctl that
 # Autoware's Cyclone DDS settings ask for.
 #
+# Before every run the page cache of the container VM is dropped (drop_caches.txt in the run's directory; a privileged alpine container writes /proc/sys/vm/drop_caches).
+#
 # The host load gate: before each run the 1 minute load average of the host (macOS: `sysctl -n vm.loadavg`) must be below LOAD_LIMIT (3.0); it waits up to
 # LOAD_WAIT_S (600) s and then runs anyway, recording gate=timeout in the run's host_load.txt and runs.tsv.
 #
@@ -91,6 +93,9 @@ sha() { shasum -a 256 "$1" | cut -d' ' -f1; }
   echo "host_memory_bytes=$(sysctl -n hw.memsize 2>/dev/null || echo unknown)"
   echo "host_os=$(sw_vers -productName 2>/dev/null) $(sw_vers -productVersion 2>/dev/null)"
   echo "docker=$(docker info --format '{{.ServerVersion}}, {{.OperatingSystem}}, {{.NCPU}} CPUs, {{.MemTotal}} bytes, {{.Architecture}}, {{.KernelVersion}}')"
+  echo "container_runtime=$(docker info --format '{{.OperatingSystem}}') (docker $(docker info --format '{{.ServerVersion}}'), runtime $(docker info --format '{{.DefaultRuntime}}'))"
+  echo "container_vm_kernel=$(docker info --format '{{.KernelVersion}}')"
+  echo "page_cache=dropped in the container VM before every run (drop_caches.txt of the run)"
   echo "docker_cpus=$(docker info --format '{{.NCPU}}')"
   echo "docker_memory_bytes=$(docker info --format '{{.MemTotal}}')"
   echo "docker_arch=$(docker info --format '{{.Architecture}}')"
@@ -114,8 +119,9 @@ sha() { shasum -a 256 "$1" | cut -d' ' -f1; }
   echo "bag_ros2_xyzirc=$xyzirc"
   echo "bag_ros2_xyzirc_bytes=$(stat -f %z "$xyzirc"/*.db3 2>/dev/null || stat -c %s "$xyzirc"/*.db3)"
   echo "bag_ros2_xyzirc_sha256=$(sha "$xyzirc"/*.db3)"
+  docker run --rm -e "SDK=/sdk/$commit" -v hypha-playground-sdk:/sdk:ro -v "$root:/repo:ro" "$builder" /repo/compare/autoware/hypha/hashes.sh
 } > "$series/meta.env"
-printf 'layout\tround\tattempt\tdir\texit_code\tnr_throttled\tload_gate\tvalid\n' > "$series/runs.tsv"
+printf 'layout\tround\tattempt\tdir\texit_code\tnr_throttled\tload_gate\tcache_dropped\tvalid\n' > "$series/runs.tsv"
 
 # ------------------------------------------------------------------ one run
 host_load() {
@@ -136,6 +142,14 @@ gate_on_load() {
   printf 'load1=%s\nwaited_s=%s\nlimit=%s\ngate=%s\ntime=%s\n' "$load" "$((now - started))" "$load_limit" "$gate" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > "$1"
 }
 
+# drop_caches <file>: the page cache of the container VM, so that no run is charged for (or spared) the bag that the run before it read: cgroup v2 charges a
+# cached page to the cgroup that touched it first. Sets $dropped (yes or no).
+drop_caches() {
+  { echo "before:"; docker run --rm --privileged alpine sh -c 'sync; grep -E "^(MemFree|Cached)" /proc/meminfo; echo 3 > /proc/sys/vm/drop_caches && echo "after:" && grep -E "^(MemFree|Cached)" /proc/meminfo'; } > "$1" 2>&1 \
+    && dropped=yes || dropped=no
+  echo "cache_dropped=$dropped" >> "$1"
+}
+
 # run_one <layout> <dir name>: the exit code of the container in $rc
 run_one() {
   local layout="$1" name="$2" dir="$series/$2"
@@ -144,6 +158,7 @@ run_one() {
               -e "SETTLE_S=${SETTLE_S:-5}" -e "READY_TIMEOUT=${READY_TIMEOUT:-20}")
   mkdir -p "$dir"
   gate_on_load "$dir/host_load.txt"
+  drop_caches "$dir/drop_caches.txt"
   case "$layout" in
     hypha)
       docker run "${opts[@]}" -e "SDK=/sdk/$commit" -e BAG=/bag/input.mcap -v hypha-playground-sdk:/sdk:ro -v "$mcap:/bag/input.mcap:ro" \
@@ -178,13 +193,14 @@ record() {  # layout round attempt dirname
   local nr valid=yes
   nr="$(throttled "$series/$4")"
   { [ "$rc" != 0 ] || [ "$nr" != 0 ]; } && valid=no
-  printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$1" "$2" "$3" "$4" "$rc" "$nr" "$gate" "$valid" >> "$series/runs.tsv"
+  printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$1" "$2" "$3" "$4" "$rc" "$nr" "$gate" "$dropped" "$valid" >> "$series/runs.tsv"
   log "$4: exit $rc, nr_throttled $nr, load gate $gate -> valid=$valid"
   [ "$valid" = yes ]
 }
 
 rc=0
 gate=ok
+dropped=no
 for n in $(seq 1 "$runs"); do
   for layout in $layouts; do
     log "round $n/$runs: $layout"
