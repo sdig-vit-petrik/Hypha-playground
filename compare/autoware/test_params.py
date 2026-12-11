@@ -257,6 +257,11 @@ class Launch(unittest.TestCase):
         for name in topics.COMPOSED:
             self.assertTrue(params.NODES[name].plugin, name)
         self.assertTrue(set(topics.INTRA_PROCESS) <= set(topics.COMPOSED))
+        # the strongest configuration: the six perception nodes, in one container, intra-process on all but the listed refusals
+        self.assertEqual(len(topics.COMPOSED), 6)
+        self.assertEqual(set(topics.COMPOSED) - set(topics.NO_INTRA_PROCESS), set(topics.INTRA_PROCESS))
+        for name in ("map_projection_loader", "lvx_client", "gnss_poser", "gyro_odometer", "ekf_localizer", "isuzu_initializer"):
+            self.assertNotIn(name, topics.COMPOSED)
 
 
 if __name__ == "__main__":

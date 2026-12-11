@@ -5,9 +5,14 @@ The relative names are the node's own (upstream's code), the targets the topics 
 upstream (relative names, `debug/...`) then land on the names of the TOML files.
 """
 
-# autoware_launch (0.53.1): what is loaded into pointcloud_container, and what of it has use_intra_process_comms (the cluster has not)
-COMPOSED = ("crop_box_filter", "ground_filter", "voxel_grid_based_euclidean_cluster")
-INTRA_PROCESS = ("crop_box_filter", "ground_filter")
+# layout:=composable: the six perception nodes in ONE component_container_mt, use_intra_process_comms on every one (the strongest ROS 2
+# configuration). autoware_launch 0.53.1 (5214c4e855dc4ba6b58f0ccd3ae318a5a0f44c4d) is the reference this extends: it loads only the crop box, the
+# ground filter (intra-process on) and the cluster (intra-process off) into pointcloud_container, and runs shape estimation, feature remover and
+# tracker as processes. A component that refused intra-process would stay in the container with it off and be listed in NO_INTRA_PROCESS.
+COMPOSED = ("crop_box_filter", "ground_filter", "voxel_grid_based_euclidean_cluster", "shape_estimation",
+            "detected_object_feature_remover", "multi_object_tracker")
+NO_INTRA_PROCESS = ()
+INTRA_PROCESS = tuple(n for n in COMPOSED if n not in NO_INTRA_PROCESS)
 
 PERCEPTION = "/perception/object_recognition/detection/clustering"
 CLOUD = "/sensing/lidar/concatenated/pointcloud"

@@ -8,13 +8,12 @@ gnss_poser, gyro_odometer, ekf_localizer, isuzu_initializer (adapter). The clust
 fusion). Every node has use_sim_time: true, the adapters too.
 
 layout:=multiprocess  every node is a process of its own, as on Hypha.
-layout:=composable    the perception nodes that autoware_launch (release 0.53.1, commit 5214c4e855dc4ba6b58f0ccd3ae318a5a0f44c4d) loads into
-                      `pointcloud_container` are components of one `component_container_mt` here: the crop box and the ground filter
-                      (ground_segmentation_rule_based.launch.xml, with use_intra_process_comms), and the voxel grid based euclidean cluster
-                      (euclidean_cluster's voxel_grid_based_euclidean_cluster.launch.py, loaded by LoadComposableNodes without the
-                      intra-process flag, so it is not). The shape estimation, the feature remover and the tracker are plain nodes there, and
-                      so is all of localization, in both layouts. `intra_process_cluster:=true` also sets the flag on the cluster (not what
-                      autoware_launch does).
+layout:=composable    the six perception nodes (crop box, ground filter, voxel cluster, shape estimation, feature remover, tracker) are components of
+                      ONE `component_container_mt` with use_intra_process_comms on each: the strongest ROS 2 configuration. It extends
+                      autoware_launch 0.53.1 (commit 5214c4e855dc4ba6b58f0ccd3ae318a5a0f44c4d), which loads only the crop box, ground filter
+                      (intra-process on) and cluster (off) into its `pointcloud_container` and runs the rest as processes. Localization (map
+                      loader, adapters, gnss poser, gyro odometer, EKF, initializer) stays separate processes in both layouts, as in autoware_launch.
+                      topics.py: COMPOSED, NO_INTRA_PROCESS (a component that refuses the flag stays in the container with it off).
 
 The parameters of a node: upstream's own files first (what the port does not have stays at upstream's default), then
 <params>/<node>.param.yaml (the values of the TOML files), then use_sim_time. The topics are the names of the TOML files of the Hypha
@@ -56,7 +55,6 @@ def parameters_of(name, params_dir):
 def launch_setup(context):
     layout = LaunchConfiguration("layout").perform(context)
     params_dir = LaunchConfiguration("params").perform(context)
-    intra_all = LaunchConfiguration("intra_process_cluster").perform(context) == "true"
     if layout not in ("composable", "multiprocess"):
         raise RuntimeError(f"layout:={layout}: composable or multiprocess")
     if not Path(params_dir).is_dir():
@@ -68,7 +66,7 @@ def launch_setup(context):
     for name, spec in spec_table.NODES.items():
         namespace, remaps = NODE[name]
         if layout == "composable" and name in COMPOSED:
-            extra = {"use_intra_process_comms": True} if (name in INTRA_PROCESS or intra_all) else {}
+            extra = {"use_intra_process_comms": True} if name in INTRA_PROCESS else {}
             composed.append(ComposableNode(
                 package=spec.package, plugin=spec.plugin, name=name, namespace=namespace,
                 parameters=parameters_of(name, params_dir), remappings=remaps, extra_arguments=[extra] if extra else []))
@@ -89,7 +87,5 @@ def generate_launch_description():
     return LaunchDescription([
         DeclareLaunchArgument("layout", default_value="composable", description="composable or multiprocess"),
         DeclareLaunchArgument("params", description="directory of the <node>.param.yaml files of compare/autoware/params.py"),
-        DeclareLaunchArgument("intra_process_cluster", default_value="false",
-                              description="also set use_intra_process_comms on the cluster (autoware_launch does not)"),
         OpaqueFunction(function=launch_setup),
     ])

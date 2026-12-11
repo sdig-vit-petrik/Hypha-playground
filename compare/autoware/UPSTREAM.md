@@ -86,12 +86,15 @@ subscriber, and a call is held until the service is discovered (`service_is_read
   (with `use_intra_process_comms` true; the nodes there are `autoware_pointcloud_preprocessor`'s crop box and `autoware_ground_segmentation`'s scan ground
   filter, the stack here has the `autoware_core` ones that the ports are taken from);
 - the voxel grid based euclidean cluster, `autoware_euclidean_cluster`'s `voxel_grid_based_euclidean_cluster.launch.py` through `LoadComposableNodes` into the same
-  container, **without** the intra-process flag (the file passes none): the cluster is a component, but its edges are not intra-process.
+  container, **without** the intra-process flag.
 
-Everything else is a plain node there: the shape estimation, the feature remover (`detected_object_feature_remover.launch.xml`), the multi object tracker, and all of
-localization (gyro odometer, EKF, ...). The launch file of the comparison does the same: `layout:=composable` has the three components in the container and the other
-nine nodes as processes; `layout:=multiprocess` has twelve processes. `intra_process_cluster:=true` also sets the flag on the cluster (an option, not autoware_launch's
-setting). The adapters and the map projection loader are plain nodes in both layouts (autoware_launch's `map` component starts the loader as a node).
+The shape estimation, the feature remover (`detected_object_feature_remover.launch.xml`), the multi object tracker and all of localization are plain nodes there.
+
+**The composable layout of the comparison extends that grouping** (decided by the coordinator: the strongest ROS 2 configuration, the spec's "the perception nodes in one
+container"): `layout:=composable` loads all six perception nodes (crop box, ground filter, voxel cluster, shape estimation, feature remover, tracker) into one
+`component_container_mt` with `use_intra_process_comms: true` on every one. A component that refused intra-process would stay in the container with it off and be named in
+`ros2/launch/topics.py` (`NO_INTRA_PROCESS`); none does (see the fix report). Localization (map projection loader, the two adapters, gnss poser, gyro odometer, EKF) stays
+separate processes in both layouts, as autoware_launch has it (its `map` component starts the loader as a node). `layout:=multiprocess` has twelve processes.
 
 The parameters of a node come from upstream's own files first (their packages' `config/`, in the image) so that what the port does not have stays at upstream's
 default, then from the translation of the TOML (`params.py`), then `use_sim_time: true`. The namespaces are autoware_launch's where upstream's relative debug topics
@@ -108,6 +111,9 @@ Differences from the Hypha side that the framework makes (the table is `params.p
   MULTICAST flag, `default` turns multicast off, and a participant index of `none` then cannot discover (the 10th process fails to create its node).
 
 ## The input bag (`ros2/xyzirc_bag.py`)
+
+**ROS 2 plays the rewritten bag, not the raw `all-sensors-bag1.db3`**, because the ground filter would refuse the raw cloud, and because the Hypha side's recording has the same
+rewrite: both sides then read the same points. Player: `ros2 bag play <rewritten bag> --clock 100 -r 1 --topics ...` (/clock at 100 Hz, as on the Hypha side with 10 ms chunks).
 
 The recording holds the concatenated cloud as XYZI (four `float32`); `autoware_core` 1.10.0's ground filter reads only XYZIRC and refuses an XYZI cloud. The Hypha side plays
 `isuzu-localization-bag1.mcap`, which `hypha convert --xyzirc` made from the same recording (`apps/hypha_tools/src/point_layout.rs`: intensity rounded and held to 0..255 as

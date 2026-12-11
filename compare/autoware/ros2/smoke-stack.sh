@@ -3,7 +3,7 @@
 # publish at their rates. Exit 1 when a parameter did not arrive or an output is silent.
 #
 # <bag dir> is the bag of xyzirc_bag.py (the cloud as XYZIRC, which the ground filter requires; BAG=<path> overrides /bag). The player's /clock is
-# CLOCK Hz (default 200: the default of 40 Hz makes the 50 Hz timer of the EKF fire at 40 Hz on simulated time).
+# CLOCK Hz (default 100, as on the Hypha side: 10 ms chunks; the player default of 40 Hz makes the 50 Hz timer of the EKF fire at 40 Hz).
 #   docker run --rm -v $PWD:/repo:ro -v <bag dir>:/bag:ro -v <dir of params.py's files>:/params:ro -e OUT=/out -v <out>:/out <image> \
 #       /repo/compare/autoware/ros2/smoke-stack.sh composable|multiprocess [seconds of the bag, default 20]
 #
@@ -11,7 +11,7 @@
 layout="${1:?composable or multiprocess}"
 seconds="${2:-20}"
 bag="${BAG:-/bag}"
-clock="${CLOCK:-200}"
+clock="${CLOCK:-100}"
 params="${PARAMS:-/params}"
 out="${OUT:-/tmp/smoke-$layout}"
 mkdir -p "$out"
