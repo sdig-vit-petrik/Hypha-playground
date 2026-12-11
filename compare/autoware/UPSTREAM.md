@@ -170,3 +170,17 @@ Reading the numbers (what the container runtime and the cgroup make of them):
 - The context switches of a thread that exits during the run are lost with it (the kernel counts them per thread and only the live threads are read): ROS 2 processes start and stop
   threads, the Hypha nodes are single-threaded, so the ROS 2 count is a lower bound and Hypha's is not undercounted. CPU ticks are read from the process and keep the time of exited threads.
 - `meta.env` holds the sha256 of the twelve Hypha executables and of the SDK's libraries, of the three bags, and the image ids.
+
+## The report (`report.py`, `bags.py`)
+
+`python3 compare/autoware/report.py build/compare/autoware/<series> > report.md` reads the run directories of a series (`runs.tsv`, or the directory names), writes `<series>/results.json`
+(`layouts.<layout>.{runs[], median, min, max}`, `equal_work`, `invalid[]`, `meta`) and prints the report. The window is the `start` to the `tail` snapshot; stack totals are sums over the
+processes of role `node`; launcher, helper, player and recorder are apart. A run is **invalid**, listed with its reason and left out of every median, when: the exit code is not 0; the
+container was throttled; `unlisted.txt` is not empty; a ros2 daemon was running at the end; the page cache was not dropped; an output topic has no message; an output count differs by more
+than 1 % from the median of the other layouts' valid runs (so two layouts that disagree are both listed); a node log has a WARN or ERROR line about a lost or dropped input; or a file
+that these checks need is missing. A run with `gate=timeout` in `host_load.txt` is **flagged** (shown, marked host loaded, counted in the headline); medians use the valid runs, and
+only those that are not flagged where a layout has 3 or more. Two things are not derivable and the report says so: Hypha's `~/state` dropped counters are not recorded by
+`run_stack.sh` (only what a node logs is found), and `ros2 bag play` prints no count of what it sent and the ROS 2 subscribers keep none (an input drop would show as a short
+output count). The EKF difference interpolates the Hypha trajectory linearly at the header stamps of each ROS 2 message (the two sides' stamps are not on the same grid).
+`bags.py` reads the recordings with the standard library: Hypha's mcap (lz4 chunks, ROS 1 serialised messages) and rosbag2 sqlite3 (CDR); `test_report.py` writes both byte by byte.
+The unit tests of `compare/autoware` run in `scripts/test-all.sh` (no argument, or `compare-autoware`), Python 3.11 or later.
