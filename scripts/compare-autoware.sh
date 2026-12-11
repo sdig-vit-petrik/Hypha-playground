@@ -1,11 +1,13 @@
 #!/usr/bin/env bash
-# usage: compare-autoware.sh [runs=5]
-#        compare-autoware.sh --order [runs=3]      prints the layout order of each round and exits (nothing is built or run)
+# usage: compare-autoware.sh [runs=6]
+#        compare-autoware.sh --order [runs=6]      prints the layout order of each round and exits (nothing is built or run)
 #
 # The resource comparison of the Autoware stack on ROS 2 (composable and multiprocess) and on Hypha: `runs` rounds of the three runs, interleaved, each in a
-# fresh container of its own (compare/autoware/run_stack.sh inside it). The order of the layouts rotates with the round (hypha composable multiprocess, then
-# composable multiprocess hypha, then multiprocess hypha composable, ...): a run leaves the VM warm and loaded, and a fixed order would give every layout the same
-# predecessor. Builds both sides first (the Hypha SDK
+# fresh container of its own (compare/autoware/run_stack.sh inside it). The order of the layouts in a round is one of the six permutations of the three, in the order
+# hypha composable multiprocess / hypha multiprocess composable / composable hypha multiprocess / composable multiprocess hypha / multiprocess hypha composable /
+# multiprocess composable hypha, round after round (round 7 starts over): a run leaves the VM warm and loaded, and a fixed order would give every layout the same
+# position and the same predecessor. With a multiple of 6 rounds every layout stands in every position twice and, within a round, follows each of the other two twice
+# (the first run of a round follows the last of the round before, which the design does not balance). Builds both sides first (the Hypha SDK
 # volume and the twelve nodes, the ROS 2 image), makes the XYZIRC bag and the parameter files for ROS 2 if they are not there, and writes
 #
 #   build/compare/autoware/<UTC time>/meta.env             what ran on what (images, commits, bags and their sha256, the host, Docker, the resources)
@@ -36,25 +38,38 @@
 # VM_LOAD_LIMIT, VM_LOAD_WAIT_S, SETTLE_S, READY_TIMEOUT and TAIL_S (see run_stack.sh), COMPARE_STACK_CPUS (2-7), COMPARE_PLAYER_CPUS (8,9), CMAKE_BUILD_PARALLEL_LEVEL, MAKEFLAGS, COLCON_WORKERS.
 set -euo pipefail
 
-# round_layouts <round> <layouts>: the layouts of a round, rotated left by (round - 1): round 1 as given, round 2 starts with the second, ...
+# round_layouts <round> <layouts>: the layouts of a round: the permutation number (round - 1) mod n! of the layouts as given, permutations in lexicographic order of
+# the positions in the list (for hypha composable multiprocess: HCM, HMC, CHM, CMH, MHC, MCH). Works for any number of layouts (the factorial number system).
 round_layouts() {
-  local n="$1" k i
-  local -a l
-  read -ra l <<< "$2"
-  k="${#l[@]}"
-  for ((i = 0; i < k; i++)); do printf '%s%s' "$([ "$i" -gt 0 ] && echo ' ')" "${l[(i + n - 1) % k]}"; done
-  echo
+  local n="$1" k i j d f idx out=""
+  local -a items rest
+  read -ra items <<< "$2"
+  k="${#items[@]}"
+  f=1
+  for ((i = 2; i <= k; i++)); do f=$((f * i)); done
+  idx=$(((n - 1) % f))
+  for ((i = 0; i < k; i++)); do
+    f=1
+    for ((j = 2; j <= k - 1 - i; j++)); do f=$((f * j)); done
+    d=$((idx / f))
+    idx=$((idx % f))
+    out="$out${out:+ }${items[d]}"
+    rest=()
+    for ((j = 0; j < ${#items[@]}; j++)); do [ "$j" -ne "$d" ] && rest+=("${items[j]}"); done
+    items=(${rest[@]+"${rest[@]}"})
+  done
+  echo "$out"
 }
 
 if [ "${1:-}" = --order ]; then
-  rounds="${2:-3}"
-  case "$rounds" in ''|*[!0-9]*|0) echo "usage: compare-autoware.sh --order [rounds=3]" >&2; exit 2 ;; esac
+  rounds="${2:-6}"
+  case "$rounds" in ''|*[!0-9]*|0) echo "usage: compare-autoware.sh --order [rounds=6]" >&2; exit 2 ;; esac
   for n in $(seq 1 "$rounds"); do echo "round $n: $(round_layouts "$n" "${LAYOUTS:-hypha composable multiprocess}")"; done
   exit 0
 fi
 
-runs="${1:-5}"
-case "$runs" in ''|*[!0-9]*|0) echo "usage: compare-autoware.sh [runs=5]" >&2; exit 2 ;; esac
+runs="${1:-6}"
+case "$runs" in ''|*[!0-9]*|0) echo "usage: compare-autoware.sh [runs=6]" >&2; exit 2 ;; esac
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 checkout="${HYPHA_CHECKOUT:-$root/../Hypha}"
@@ -155,7 +170,7 @@ toolchain() {
   echo "vm_load_limit=$vm_load_limit"
   echo "vm_load_wait_s=$vm_load_wait"
   echo "alpine_image=$alpine"
-  echo "layout_order=rotated left by one each round, starting from: $layouts"
+  echo "layout_order=the six permutations of the layouts in turn (round 7 starts over), from: $layouts"
   echo "bag_hypha=$mcap"
   echo "bag_hypha_bytes=$(stat -f %z "$mcap" 2>/dev/null || stat -c %s "$mcap")"
   echo "bag_hypha_sha256=$(sha "$mcap")"
@@ -223,6 +238,12 @@ drop_caches() {
   echo "cache_dropped=$dropped" >> "$1"
 }
 
+# sockstat_baseline <file>: /proc/net/sockstat as a fresh container sees it BEFORE the container of the run starts: the TCP and UDP `mem` are the kernel's protocol-wide
+# counters (every container of the VM is in them), so what the VM held at that moment is the baseline of the run's socket-buffer figure
+sockstat_baseline() {
+  docker run --rm "$alpine" cat /proc/net/sockstat > "$1" 2> /dev/null || : > "$1"
+}
+
 # run_one <layout> <dir name>: the exit code of the container in $rc
 run_one() {
   local layout="$1" name="$2" dir="$series/$2"
@@ -233,6 +254,7 @@ run_one() {
   gate_on_load "$dir/host_load.txt"
   vm_gate_on_load "$dir/host_load.txt"
   drop_caches "$dir/drop_caches.txt"
+  sockstat_baseline "$dir/sockstat_baseline.txt"
   case "$layout" in
     hypha)
       docker run "${opts[@]}" -e "SDK=/sdk/$commit" -e BAG=/bag/input.mcap -v hypha-playground-sdk:/sdk:ro -v "$mcap:/bag/input.mcap:ro" \

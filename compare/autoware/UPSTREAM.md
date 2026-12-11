@@ -165,7 +165,8 @@ Reading the numbers (what the container runtime and the cgroup make of them):
   (the `file` figure at the end of the window and after the tail of one run can differ by hundreds of MB).
 - This VM charges no kernel memory to the cgroup (`sock`, `kernel` and `slab` of `memory.stat` are 0), so the kernel socket buffers of ROS 2's DDS (UDP) and the kernel stacks of its
   threads are in neither anon + shmem nor PSS. `sample.py` therefore also reads `/proc/net/sockstat`: its TCP and UDP `mem` counters are the kernel's protocol-wide ones (a buffer
-  filled in one container shows in the `mem` of another), so the report uses their growth over the start snapshot; the socket counts and the fragment memory are those of the container's
+  filled in one container shows in the `mem` of another), so `compare-autoware.sh` reads `/proc/net/sockstat` in a fresh container just before each run's container starts
+  (`sockstat_baseline.txt`) and the report gives the peak and mean over the window samples of the counter minus that baseline (nothing clamped; sampling at 1 Hz can miss short peaks); the socket counts and the fragment memory are those of the container's
   own network namespace. The report states the zero charge from the data of each series, not from this text.
 - `steal` is read from `/proc/stat` (the VM's). A hypervisor that does not report it shows 0, which the report says in those words.
 - The container totals (`cpu.stat`, `memory.stat`) include the launcher, the player, the recorder and the sampler, whose implementations differ by side (`ros2 bag play` and
@@ -174,13 +175,15 @@ Reading the numbers (what the container runtime and the cgroup make of them):
 - The window of the stack's work is the `start` snapshot (taken just before the player starts: the stack is idle after the settle) to the `tail` snapshot (`TAIL_S`, 3 s after the player
   exits: the stack finishes the last inputs); the `end` snapshot is the player's exit. `unlisted.txt` of a run lists any process of the container that is neither in `pids.txt` nor
   one of the runner's own tools; one that is not empty makes the run invalid. A node, the launcher or the recorder that is gone at the tail ends the run with exit 3 (reason `gone`).
-- Once per ROS 2 run, after the `ready` snapshot and before the settle (so outside the window), `ros2/verify_params.py /params --defaults --no-daemon` checks that every parameter of the
+- Once per ROS 2 run, after the `tail` snapshot (so after the start-up, the settle and the window, none of which its dozen DDS participants and CPU may perturb; nothing sets a parameter at run time, so it proves the same as before the player), `ros2/verify_params.py /params --defaults --no-daemon` checks that every parameter of the
   files reached its node with its value and type (`verify_params.txt`, `params_check` in `events.env`); a failure makes the run invalid (reason `params`). Hypha reads its TOML
   directly and has no such step. Hypha's recorder also records the `~/state` of every node (`/<node>/state`, once a second of the
   clock), and the report reads the last one of each (hypha_msgs/NodeState): an input with a dropped sample makes the run invalid. (`hypha doctor` at the tail would find every
   node silent: the clock stops with the player and a state is published only while it runs.) ROS 2 has no counterpart. A run that was not ready (`ready=0`) is invalid (reason `not_ready`).
-- The order of the layouts rotates by one every round (hypha, composable, multiprocess; then composable, multiprocess, hypha; ...), so that no layout always follows the same
-  predecessor; `compare-autoware.sh --order <rounds>` prints it. Before every run two gates wait for a quiet machine: the host's 1 minute load average and the container VM's own
+- The order of the layouts in a round is one of the six permutations of the three (hypha composable multiprocess; hypha multiprocess composable; composable hypha multiprocess; composable multiprocess hypha;
+  multiprocess hypha composable; multiprocess composable hypha), round after round; the default is 6 rounds. Over a multiple of 6 rounds every layout stands in every position equally often and,
+  within a round, follows each of the others equally often; the first run of a round follows the last of the round before, which is not balanced. A run leaves the VM warm and loaded, and a fixed order
+  would give every layout the same predecessor; `compare-autoware.sh --order <rounds>` prints it. Before every run two gates wait for a quiet machine: the host's 1 minute load average and the container VM's own
   (`/proc/loadavg`, read by a throwaway container: it is what the run before left behind); a gate that times out flags the run. The load during the window is context only.
   A run that is invalid for a reason the script can see (exit code, throttling, cache not dropped, `unlisted.txt`, a daemon, not ready, parameters) is run once more; the retry stays
   in the series whatever its outcome.

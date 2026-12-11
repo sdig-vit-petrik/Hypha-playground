@@ -11,7 +11,7 @@
 #      work for the last inputs); samples.jsonl once a second from the sampler's start to the end of the window;
 #   5. TAIL_S later the recorder and the stack are stopped; what is left is written out (cgroup-*.txt, shm-end.txt, processes-*.txt, events.env).
 #      Before that, a node (or the launcher or the recorder) that is gone at the tail ends the run with 3 too.
-# ROS 2 only, once, after the ready snapshot and before the settle (so outside the window): compare/autoware/ros2/verify_params.py checks that every parameter
+# ROS 2 only, once, after the tail snapshot (so after the window and the start-up, which it would perturb): compare/autoware/ros2/verify_params.py checks that every parameter
 # of the files reached its node (verify_params.txt; events.env params_check=ok|failed). Hypha reads its TOML directly: there is nothing to verify.
 # Hypha only: the recorder also records the ~/state of every node (`/<node>/state`, one message a second of the clock), whose `dropped` counters the report reads from
 # the last one (the clock stops with the player, so a state is published only while it plays, and `hypha doctor` at the tail finds every node silent).
@@ -226,16 +226,6 @@ event time_to_ready_s "$(awk -v a="$t_launch" -v b="$t_ready" 'BEGIN{printf "%.3
 [ "$ready" = 0 ] && [ "$status" = 0 ] && echo "run_stack.sh: not ready after $ready_s s (see ready.txt), starting the player" >&2
 snapshot ready
 cgroup_dump ready
-# ROS 2: do the parameters of the files stand on the nodes? Once per run, here: after the ready snapshot (its own work is not in the startup figures) and before
-# the settle (which absorbs it), so that nothing of it is in the window. A failure does not stop the run: the report makes it invalid (reason params).
-if [ "$layout" != hypha ] && [ "$status" = 0 ]; then
-  if taskset -c "$player_cpus" python3 "$here/ros2/verify_params.py" "$params" --defaults > "$out/verify_params.txt" 2>&1; then
-    event params_check ok
-  else
-    event params_check failed
-    echo "run_stack.sh: verify_params.py failed (see verify_params.txt)" >&2
-  fi
-fi
 # SETTLE_S more seconds on both sides, then the player: the nodes are in the graph, but DDS has not matched every reader and writer yet, and a sample sent
 # before its reader matched is lost (the first GNSS pose reaches the EKF without its orientation then, and the tracker never gets its transform)
 event settle_s "$settle_s"
@@ -319,6 +309,17 @@ awk -v pidfile="$pids" 'BEGIN { while ((getline line < pidfile) > 0) { split(lin
     args = $0; sub(/^ *[0-9]+ +[0-9]+ +[0-9]+ +[0-9]+ +[0-9]+ +/, "", args)
     if (args ~ /run_stack\.sh|^ps -eo|^sleep |^pgrep |^awk |^sort |<defunct>/) next
     print }' "$out/processes-tail.txt" > "$out/unlisted.txt"
+# ROS 2: do the parameters of the files stand on the nodes? Once per run, here, after the tail snapshot and the process listing: nothing sets a parameter at run time, so the
+# check proves the same as before the player, and none of its work (a dozen DDS participants, a minute of CPU) is in the start-up, the settle or the window. A failure
+# does not stop the run: the report makes it invalid (reason params).
+if [ "$layout" != hypha ] && [ "$status" = 0 ]; then
+  if taskset -c "$player_cpus" python3 "$here/ros2/verify_params.py" "$params" --defaults > "$out/verify_params.txt" 2>&1; then
+    event params_check ok
+  else
+    event params_check failed
+    echo "run_stack.sh: verify_params.py failed (see verify_params.txt)" >&2
+  fi
+fi
 stop_all
 trap - EXIT
 [ -d "${ROS_LOG_DIR:-/nonexistent}" ] && cp -R "$ROS_LOG_DIR" "$out/node-logs/roslog" 2>/dev/null

@@ -163,7 +163,7 @@ class Series:
     def add(self, layout, number, attempt=1, tracking=360, kinematic=1800, exit_code=0, gate="ok", load1=0.5, load1_after=0.6, throttled=0, unlisted="",
             cache="yes", daemon=False, pss=1000, cpu_ticks=1000, nodes=2, speed=10.0, offset=0.0, log="", stack_threads=(1, 1), extra_node_threads=None,
             tracks=100, vol=500, invol=50, name=None, shmem=0, ready=1, params_check="ok", states=None, vm_load=(0.3, 0.2, 0.1), vm_gate="ok", position=None,
-            steal=0, kernel=(0, 0, 0), udp_pages=0, sockets=0, frag=0, dead_at_tail=None, gone_file=None, ready_cpu=10):
+            steal=0, kernel=(0, 0, 0), udp_pages=0, sockets=0, frag=0, dead_at_tail=None, gone_file=None, ready_cpu=10, sock_baseline=(3, 100)):
         # the figures grow linearly over the 40 s of the window (start to tail); the player is gone at `end` and `tail`
         name = name or (f"{layout}-{number}" + ("-retry" if attempt > 1 else ""))
         run = self.dir / name
@@ -218,11 +218,13 @@ class Series:
             s.pop("label")
         (run / "samples.jsonl").write_text("".join(json.dumps(s) + "\n" for s in samples))
         (run / "events.env").write_text("layout=%s\nt_play_start=%f\nt_play_end=%f\nplayer_rc=0\nwindow_s=37.0\nstatus=0\nready=%d\nready_timeout_s=20\ntime_to_ready_s=%.3f\n"
-                                        "tail_s=3\nperf_available=0\n" % (layout, T0, T0 + 37, ready, 8.5)
+                                        "tail_s=3\nperf_available=0\nt_ready=%f\n" % (layout, T0, T0 + 37, ready, 8.5, T0 - 5.0)
                                         + ("daemon_at_end=1\n" if daemon else "") + (f"params_check={params_check}\n" if layout != "hypha" and params_check else "")
                                         )
         if layout != "hypha":
             (run / "verify_params.txt").write_text("FAIL /perception/x:\n       a: the node does not declare it\n" if params_check == "failed" else "ok   /x: 3 parameters\n")
+        if sock_baseline is not None:
+            (run / "sockstat_baseline.txt").write_text(f"sockets: used 4\nTCP: inuse 0 orphan 0 tw 0 alloc 0 mem {sock_baseline[0]}\nUDP: inuse 0 mem {sock_baseline[1]}\nRAW: inuse 0\nFRAG: inuse 0 memory 0\n")
         if gone_file:
             (run / "gone.txt").write_text("\n".join(gone_file) + "\n")
         (run / "exit_code").write_text(f"{exit_code}\n")
@@ -815,15 +817,39 @@ class FinalFixTests(unittest.TestCase):
         self.assertEqual(results["meta"]["steal"]["runs_read"], 0)
         self.assertIn("not readable in any run", report.render(results))
 
-    def test_socket_memory_is_a_growth_over_the_start_snapshot(self):
+    def test_socket_memory_is_the_peak_and_mean_above_the_baseline_of_before_the_container(self):
         s = Series(self)
-        s.add("composable", 1, udp_pages=256, sockets=25, frag=8 * 2**20)  # 256 pages of 4096 B = 1 MiB over the start at the middle of the window
+        # the fake counter is 3 + 100 pages (+ udp_pages in a triangle that peaks in the middle of the window); the baseline file says 3 + 100
+        s.add("composable", 1, udp_pages=256, sockets=25, frag=8 * 2**20)
         c = s.analyse()["layouts"]["composable"]["runs"][0]["metrics"]["container"]
-        self.assertGreater(c["sock_mem_peak_delta_mib"], 0.9)
-        self.assertLessEqual(c["sock_mem_peak_delta_mib"], 1.0)
-        self.assertAlmostEqual(c["sock_mem_tail_delta_mib"], 0.0)  # back to the baseline at tail
-        self.assertEqual(c["udp_sockets_tail"], 25)  # udp6 reads 0 in the fake: a zero reading adds 0
+        self.assertAlmostEqual(c["sock_mem_baseline_mib"], 103 * 4096 / 2**20)
+        self.assertAlmostEqual(c["sock_mem_peak_mib"], 1.0)    # 256 pages of 4096 B at the middle
+        self.assertGreater(c["sock_mem_mean_mib"], 0.4)        # the triangle's mean is about half the peak
+        self.assertLess(c["sock_mem_mean_mib"], 0.6)
+        self.assertEqual(c["udp_sockets_tail"], 25)            # udp6 reads 0 in the fake: a zero reading adds 0
         self.assertAlmostEqual(c["frag_memory_peak_mib"], 8.0)
+
+    def test_a_baseline_above_the_counter_gives_negative_figures_nothing_is_clamped(self):
+        s = Series(self)
+        s.add("composable", 1, sock_baseline=(3, 612))  # 512 pages above the fake counter of 103
+        c = s.analyse()["layouts"]["composable"]["runs"][0]["metrics"]["container"]
+        self.assertAlmostEqual(c["sock_mem_peak_mib"], -(612 + 3 - 103) * 4096 / 2**20)
+        self.assertLess(c["sock_mem_mean_mib"], 0)
+
+    def test_no_baseline_file_makes_the_socket_figures_n_a_and_a_flag(self):
+        s = Series(self)
+        s.add("composable", 1, sock_baseline=None)
+        r = s.run(s.analyse(), "composable-1")
+        self.assertEqual(r["reasons"], [])
+        self.assertIsNone(r["metrics"]["container"]["sock_mem_peak_mib"])
+        self.assertIsNone(r["metrics"]["container"]["sock_mem_baseline_mib"])
+        self.assertTrue(any("no sockstat baseline" in f for f in r["flags"]))
+
+    def test_baseline_parser(self):
+        self.assertEqual(report.parse_sockstat_baseline("TCP: inuse 1 orphan 0 tw 0 alloc 2 mem 5\nUDP: inuse 3 mem 7\n"), 12)
+        self.assertIsNone(report.parse_sockstat_baseline("TCP: inuse 1 mem 5\n"))  # no UDP line
+        self.assertIsNone(report.parse_sockstat_baseline(""))
+        self.assertIsNone(report.parse_sockstat_baseline(None))
 
     def test_socket_memory_without_sockstat_is_n_a(self):
         s = Series(self)
@@ -835,9 +861,17 @@ class FinalFixTests(unittest.TestCase):
             (run / name).write_text("".join(json.dumps(x) + "\n" for x in rows))
         results = s.analyse()
         c = results["layouts"]["composable"]["runs"][0]["metrics"]["container"]
-        self.assertIsNone(c["sock_mem_peak_delta_mib"])
+        self.assertIsNone(c["sock_mem_peak_mib"])
         self.assertIsNone(c["udp_sockets_tail"])
         self.assertIn("`/proc/net/sockstat` was not readable in any run", report.render(results))
+
+    def test_the_socket_text_says_once_that_it_is_vm_wide_and_that_1_hz_can_miss_peaks(self):
+        s = Series(self)
+        s.add("composable", 1)
+        text = report.render(s.analyse())
+        self.assertEqual(text.count("can miss a short peak"), 1)
+        self.assertEqual(text.count("the whole VM is in them"), 1)
+        self.assertIn("just before the run's container starts", text)
 
     def test_the_kernel_memory_text_follows_the_data(self):
         s = Series(self)
@@ -870,6 +904,7 @@ class FinalFixTests(unittest.TestCase):
         results = s.analyse()
         st = results["layouts"]["hypha"]["runs"][0]["metrics"]["startup"]
         self.assertAlmostEqual(st["time_to_ready_s"], 8.5)
+        self.assertAlmostEqual(st["ready_to_play_s"], 5.0)  # t_play_start - t_ready of events.env
         self.assertAlmostEqual(st["cpu_at_ready_s"], 2 * int(10 + 1000 / 2 * -0.2) / 100)  # two nodes at the `ready` snapshot (frac -0.2)
         self.assertAlmostEqual(st["pss_at_ready_mib"], 2000 / 1024)
         self.assertAlmostEqual(st["memory_peak_at_ready_mib"], 300.0)
@@ -937,15 +972,51 @@ class FinalFixTests(unittest.TestCase):
         self.assertIn("4.50 / 6.50", row)  # the host's 5 and 15 minute load before the run
         self.assertIn("timeout", row)
 
-    def test_the_rotated_order_is_in_the_report_and_the_positions_are_kept(self):
+    PERMUTATIONS = [("hypha", "composable", "multiprocess"), ("hypha", "multiprocess", "composable"), ("composable", "hypha", "multiprocess"),
+                    ("composable", "multiprocess", "hypha"), ("multiprocess", "hypha", "composable"), ("multiprocess", "composable", "hypha")]
+
+    def series_of_rounds(self, orders):
         s = Series(self)
-        for n, order in ((1, ("hypha", "composable", "multiprocess")), (2, ("composable", "multiprocess", "hypha"))):
+        for n, order in enumerate(orders, 1):
             for position, layout in enumerate(order, 1):
                 s.add(layout, n, position=position)
+        return s
+
+    def test_six_rounds_are_balanced_and_the_text_says_exactly_that(self):
+        s = self.series_of_rounds(self.PERMUTATIONS)
         results = s.analyse()
-        self.assertEqual([r["position"] for r in results["layouts"]["hypha"]["runs"]], [1, 3])
+        self.assertEqual([r["position"] for r in results["layouts"]["hypha"]["runs"]], [1, 1, 2, 3, 2, 3])
         text = report.render(results)
-        self.assertIn("round 1: hypha, ros2-composable, ros2-multiprocess; round 2: ros2-composable, ros2-multiprocess, hypha", text)
+        self.assertIn("round 1: hypha, ros2-composable, ros2-multiprocess; round 2: hypha, ros2-multiprocess, ros2-composable;", text)
+        self.assertIn("so every layout stood in every position 2 time(s) and, within a round, followed each of the two others 2 time(s)", text)
+        self.assertIn("which the design does not balance", text)
+        self.assertNotIn("does not: a layout's figures may carry", text)
+
+    def test_a_series_that_is_not_six_complete_rounds_says_it_is_not_balanced(self):
+        text = report.render(self.series_of_rounds(self.PERMUTATIONS[:3]).analyse())
+        self.assertIn("balances positions and predecessors only over a multiple of 6 complete rounds, so here it does not", text)
+        self.assertNotIn("every layout stood in every position", text)
+
+    def test_every_run_names_its_predecessor_and_a_retry_names_the_failed_attempt(self):
+        s = Series(self)
+        s.add("hypha", 1, position=1)
+        s.add("composable", 1, position=2, exit_code=3)
+        s.add("composable", 1, attempt=2, position=2)
+        s.add("multiprocess", 1, position=3)
+        results = s.analyse()
+        self.assertEqual([results["layouts"][l]["runs"][-1]["predecessor"][1] for l in ("composable", "multiprocess")], ["composable-1", "composable-1-retry"])
+        self.assertIsNone(s.run(results, "hypha-1")["predecessor"])
+        text = report.render(results)
+        row = next(line for line in text.splitlines() if line.startswith("| ros2-composable | composable-1-retry |"))
+        self.assertIn("| composable-1 |", row)
+        self.assertIn("| none |", next(line for line in text.splitlines() if line.startswith("| hypha | hypha-1 |")))
+        self.assertIn("retry of the same run 1x", text)
+
+    def test_the_flagged_paragraph_covers_the_vm_gate(self):
+        s = Series(self)
+        s.add("hypha", 1, vm_gate="unknown")
+        text = report.render(s.analyse())
+        self.assertIn("`vm_gate=timeout`, or `unknown`", text)
 
     def test_toolchain_lines_name_a_difference_and_a_sameness(self):
         env = {"toolchain_hypha_gcc": "gcc (Ubuntu 15.2.0-16ubuntu1) 15.2.0", "toolchain_hypha_libc6": "2.43", "toolchain_hypha_libpcl-dev": "1.15.1",
@@ -1013,22 +1084,34 @@ class OrderTests(unittest.TestCase):
         if layouts:
             env["LAYOUTS"] = layouts
         script = HERE.parent.parent / "scripts" / "compare-autoware.sh"
-        done = subprocess.run(["bash", str(script), "--order", str(rounds)], capture_output=True, text=True, env=env)
+        done = subprocess.run(["bash", str(script), "--order"] + ([] if rounds is None else [str(rounds)]), capture_output=True, text=True, env=env)
         self.assertEqual(done.returncode, 0, done.stderr)
         return done.stdout.splitlines()
 
-    def test_three_rounds_rotate_and_every_layout_has_every_position(self):
-        lines = self.order(3)
-        self.assertEqual(lines, ["round 1: hypha composable multiprocess", "round 2: composable multiprocess hypha", "round 3: multiprocess hypha composable"])
-        positions = {}
+    def test_six_rounds_are_the_six_permutations_in_lexicographic_order_of_the_positions(self):
+        lines = self.order(6)
+        self.assertEqual(lines, ["round 1: hypha composable multiprocess", "round 2: hypha multiprocess composable", "round 3: composable hypha multiprocess",
+                                 "round 4: composable multiprocess hypha", "round 5: multiprocess hypha composable", "round 6: multiprocess composable hypha"])
+        self.assertEqual(len({line.split(": ")[1] for line in lines}), 6)
+        positions, follows = {}, {}
         for line in lines:
-            for i, layout in enumerate(line.split(": ")[1].split()):
-                positions.setdefault(layout, set()).add(i)
-        self.assertTrue(all(p == {0, 1, 2} for p in positions.values()))
+            order = line.split(": ")[1].split()
+            for i, layout in enumerate(order):
+                positions[(layout, i)] = positions.get((layout, i), 0) + 1
+                if i:
+                    follows[(layout, order[i - 1])] = follows.get((layout, order[i - 1]), 0) + 1
+        self.assertEqual(set(positions.values()), {2})   # each layout in each position twice
+        self.assertEqual(len(positions), 9)
+        self.assertEqual(set(follows.values()), {2})     # within a round, each layout follows each of the others twice
+        self.assertEqual(len(follows), 6)
 
-    def test_round_four_starts_over_and_layouts_can_be_given(self):
-        self.assertEqual(self.order(4)[3], "round 4: hypha composable multiprocess")
-        self.assertEqual(self.order(2, "composable hypha"), ["round 1: composable hypha", "round 2: hypha composable"])
+    def test_round_seven_starts_over_and_the_default_is_six_rounds(self):
+        self.assertEqual(self.order(7)[6], "round 7: hypha composable multiprocess")
+        self.assertEqual(len(self.order(None)), 6)
+
+    def test_layouts_can_be_given_and_two_layouts_alternate(self):
+        self.assertEqual(self.order(3, "composable hypha"), ["round 1: composable hypha", "round 2: hypha composable", "round 3: composable hypha"])
+        self.assertEqual(self.order(2, "a b c d")[1], "round 2: a b d c")
 
 
 class RetryTests(unittest.TestCase):

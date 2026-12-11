@@ -63,7 +63,7 @@ HEADLINE = [
     ("context switches per second, both", "stack.ctx_per_s", 0),
     ("threads of the nodes at tail", "stack.threads_tail", 0),
     ("context: memory of the container (incl. launcher and recorder): anon + shmem at tail, MiB", "container.anon_shmem_tail_mib", 1),
-    ("context: kernel socket buffers (TCP + UDP `mem` of /proc/net/sockstat), peak growth over the start, MiB (VM-wide counter, not in the cgroup)", "container.sock_mem_peak_delta_mib", 1),
+    ("context: kernel socket buffers (TCP + UDP `mem` of /proc/net/sockstat) over the baseline before the container, peak, MiB (VM-wide counter, not in the cgroup)", "container.sock_mem_peak_mib", 1),
     ("context: container CPU seconds (everything in the cgroup)", "container.cpu_s", 1),
     ("context: /proc/stat ctxt per second (VM-wide)", "container.ctxt_per_s", 0),
 ]
@@ -96,8 +96,9 @@ CONTAINER_ROWS = [
     ("memory anon + shmem, peak over the window, MiB", "anon_shmem_peak_mib", 1),
     ("kernel memory charged to the cgroup at tail (memory.stat sock + kernel + slab), MiB", "kernel_charged_tail_mib", 1),
     ("kernel stacks at tail (memory.stat kernel_stack), MiB", "kernel_stack_tail_mib", 2),
-    ("kernel socket buffers, TCP + UDP `mem` of /proc/net/sockstat: peak growth over the start snapshot, MiB (VM-wide counter)", "sock_mem_peak_delta_mib", 1),
-    ("kernel socket buffers: growth at tail over the start snapshot, MiB (VM-wide counter)", "sock_mem_tail_delta_mib", 1),
+    ("kernel socket buffers, TCP + UDP `mem` of /proc/net/sockstat: baseline read before the container started, MiB (VM-wide counter)", "sock_mem_baseline_mib", 1),
+    ("kernel socket buffers: peak over the window above the baseline, MiB (VM-wide counter)", "sock_mem_peak_mib", 1),
+    ("kernel socket buffers: mean over the window above the baseline, MiB (VM-wide counter)", "sock_mem_mean_mib", 1),
     ("UDP sockets in use at tail (the container's network namespace)", "udp_sockets_tail", 0),
     ("IP fragment reassembly memory, peak, MiB (the container's network namespace)", "frag_memory_peak_mib", 2),
     ("context: file cache at tail, MiB (not comparable between sides)", "file_tail_mib", 1),
@@ -115,6 +116,7 @@ CONTAINER_ROWS = [
 
 STARTUP_ROWS = [
     ("time to ready (launch to every node in the graph and both outputs advertised and recorded), s", "time_to_ready_s", 1),
+    ("ready to the start of the player (the ready snapshot, the settle, the start snapshot), s", "ready_to_play_s", 1),
     ("CPU the nodes had used at ready, s (since they started)", "cpu_at_ready_s", 2),
     ("CPU the launcher had used at ready, s", "launcher_cpu_at_ready_s", 2),
     ("CPU the nodes had used when the window starts (ready + settle), s", "cpu_at_start_s", 2),
@@ -348,8 +350,10 @@ def startup_metrics(snapshots, events, by_role):
         value = None if point is None else point["container"].get(key)
         return None if value is None else value / MIB
     anon_shmem = None if ready is None else total([ready["container"].get("mem_anon"), ready["container"].get("mem_shmem")])
+    t_ready, t_play = num(events.get("t_ready")), num(events.get("t_play_start"))
     return {
         "time_to_ready_s": num(events.get("time_to_ready_s")),
+        "ready_to_play_s": None if t_ready is None or t_play is None else t_play - t_ready,
         "cpu_at_ready_s": cpu(ready, nodes),
         "launcher_cpu_at_ready_s": cpu(ready, launcher),
         "cpu_at_start_s": cpu(start, nodes),
@@ -386,7 +390,19 @@ def sock_pages(sockstat):
     return total([sockstat.get("tcp_mem_pages"), sockstat.get("udp_mem_pages")])
 
 
-def container_metrics(points, start, tail, window_s):
+def parse_sockstat_baseline(text):
+    """The /proc/net/sockstat that a fresh container read before the run's container started -> TCP + UDP `mem` pages, None when a line or a number is missing"""
+    mem = {}
+    for line in (text or "").splitlines():
+        name, _, rest = line.partition(":")
+        fields = rest.split()
+        values = dict(zip(fields[0::2], fields[1::2]))
+        if name in ("TCP", "UDP") and (values.get("mem") or "").isdigit():
+            mem[name] = int(values["mem"])
+    return total([mem.get("TCP"), mem.get("UDP")])
+
+
+def container_metrics(points, start, tail, window_s, baseline_pages=None):
     def c(point, key):
         return point["container"].get(key)
 
@@ -415,8 +431,9 @@ def container_metrics(points, start, tail, window_s):
     kernel_charged = None if all(v is None for v in kernel) else sum(v for v in kernel if v is not None)
     pages = [sock_pages(c(p, "sockstat")) for p in points]
     page_size = (c(tail, "sockstat") or {}).get("page_size")
-    pages_start, pages_tail = sock_pages(c(start, "sockstat")), sock_pages(c(tail, "sockstat"))
     pages_seen = [v for v in pages if v is not None]
+    # the figure is the absolute counter at each point of the window minus the baseline read before the container started; nothing is clamped
+    over = [] if baseline_pages is None else [v - baseline_pages for v in pages_seen]
 
     def pages_mib(n):
         return None if n is None or not page_size else n * page_size / MIB
@@ -430,8 +447,9 @@ def container_metrics(points, start, tail, window_s):
         "steal_pct_of_vm_cpu": None if steal is None or not cpu_total else steal / cpu_total * 100,
         "kernel_charged_tail_mib": mib(kernel_charged),
         "kernel_stack_tail_mib": mib(c(tail, "mem_kernel_stack")),
-        "sock_mem_peak_delta_mib": None if not pages_seen or pages_start is None else pages_mib(max(pages_seen) - pages_start),
-        "sock_mem_tail_delta_mib": None if pages_tail is None or pages_start is None else pages_mib(pages_tail - pages_start),
+        "sock_mem_baseline_mib": pages_mib(baseline_pages),
+        "sock_mem_peak_mib": pages_mib(max(over)) if over else None,
+        "sock_mem_mean_mib": pages_mib(mean(over)) if over else None,
         "udp_sockets_tail": None if all(v is None for v in udp_tail) else sum(v for v in udp_tail if v is not None),
         "frag_memory_peak_mib": mib(max(frag)) if frag else None,
         "cpu_user_s": None if user is None else user / 1e6,
@@ -619,7 +637,11 @@ def load_run(series: Path, layout: str, name: str, round_no, attempt, row: dict 
             metrics[role] = scope_metrics(sorted(by_role.get(role, [])), points, start, window_s, late_ok)
         everything = [n for n, r in roles.items() if r in ("node", "launcher", "helper", "player", "recorder")]
         metrics["everything"] = scope_metrics(sorted(everything), points, start, window_s, late_ok)
-        metrics["container"] = container_metrics(points, start, tail, window_s)
+        baseline_text = read_text(run_dir / "sockstat_baseline.txt")
+        baseline = parse_sockstat_baseline(baseline_text)
+        if baseline is None:
+            run["flags"].append("no sockstat baseline from before the container started: the socket-buffer figures are n/a")
+        metrics["container"] = container_metrics(points, start, tail, window_s, baseline)
         metrics["nodes"] = {n: scope_metrics([n], points, start, window_s) for n in sorted(by_role.get("node", []))}
         run["metrics"] = metrics
         drops = thread_drops(points, [n for n, r in roles.items() if r != "sampler"])
@@ -902,8 +924,12 @@ def analyse(series: Path, params_table: str | None = None):
     series = Path(series)
     meta_env = read_env(series / "meta.env") or {}
     runs, outputs = [], {}
+    previous = None
     for layout, name, round_no, attempt, row in discover_runs(series):
         run, out = load_run(series, layout, name, round_no, attempt, row)
+        # runs.tsv is in the order of execution: a retry's predecessor is the attempt that failed
+        run["predecessor"] = previous
+        previous = (layout, name)
         runs.append(run)
         if out is not None:
             outputs[name] = out
@@ -997,6 +1023,12 @@ def scope_table(results, scope, rows, title):
     return lines + [""]
 
 
+def predecessor_text(run):
+    """the run before this one in the order of execution (for a retry, the attempt that failed)"""
+    before = run.get("predecessor")
+    return "none" if before is None else before[1]
+
+
 def run_row(run):
     host = run["host"]
     load = "n/a" if host["load1_before"] is None else f"{host['load1_before']:.2f}" + ("" if host["load1_after"] is None else f" → {host['load1_after']:.2f}")
@@ -1010,7 +1042,7 @@ def run_row(run):
     stack, container = m.get("stack") or {}, m.get("container") or {}
     counts = run.get("counts") or {}
     vm = " / ".join(fmt(host.get(k), 2) for k in ("vm_load1", "vm_load5", "vm_load15"))
-    return (f"| {LABEL[run['layout']]} | {run['dir']} | {fmt(run.get('position'), 0)} | {status} | {load} | {fmt(host.get('load5_before'), 2)} / {fmt(host.get('load15_before'), 2)} | {host['gate'] or 'n/a'} | {vm} | {host.get('vm_gate') or 'n/a'} | {fmt(run['exit_code'], 0)} | "
+    return (f"| {LABEL[run['layout']]} | {run['dir']} | {fmt(run.get('position'), 0)} | {predecessor_text(run)} | {status} | {load} | {fmt(host.get('load5_before'), 2)} / {fmt(host.get('load15_before'), 2)} | {host['gate'] or 'n/a'} | {vm} | {host.get('vm_gate') or 'n/a'} | {fmt(run['exit_code'], 0)} | "
             f"{fmt(run.get('window_s'), 1)} | {fmt(counts.get('tracking'), 0)} | {fmt(counts.get('kinematic'), 0)} | {fmt(stack.get('cpu_s'), 1)} | "
             f"{fmt(stack.get('pss_mean_mib'), 1)} | {fmt(container.get('anon_shmem_tail_mib'), 1)} | {'; '.join(run['flags']) or ''} |")
 
@@ -1146,7 +1178,7 @@ def runtime_name(env):
 
 
 def order_lines(layouts):
-    """the layout order of each round, from the position of every first attempt"""
+    """The layout order of each round (first attempts), what the order balances, and the predecessors that actually occurred (execution order, retries included)."""
     rounds = {}
     for layout in LAYOUTS:
         for r in layouts[layout]["runs"]:
@@ -1154,8 +1186,31 @@ def order_lines(layouts):
                 rounds.setdefault(r["round"], []).append((r["position"], layout))
     if not rounds:
         return ["Layout order: not recorded for this series (no position in runs.tsv)."]
-    text = "; ".join(f"round {n}: " + ", ".join(LABEL[l] for _, l in sorted(items)) for n, items in sorted(rounds.items()))
-    return [f"Layout order: rotated by one every round, so that no layout always follows the same predecessor and the load it leaves in the VM (position column of the table of runs): {text}."]
+    orders = {n: [l for _, l in sorted(items)] for n, items in sorted(rounds.items())}
+    text = "; ".join(f"round {n}: " + ", ".join(LABEL[l] for l in order) for n, order in orders.items())
+    positions = {}
+    for order in orders.values():
+        for i, layout in enumerate(order):
+            positions[(layout, i + 1)] = positions.get((layout, i + 1), 0) + 1
+    complete = all(len(o) == len(LAYOUTS) for o in orders.values())
+    balanced = complete and len(orders) % 6 == 0 and len(set(positions.get((l, i), 0) for l in LAYOUTS for i in (1, 2, 3))) == 1
+    if balanced:
+        each = len(orders) // 3
+        design = (f"The rounds ran the six permutations of the three layouts {len(orders) // 6} time(s) each, so every layout stood in every position {each} time(s) and, within a round, "
+                  f"followed each of the two others {each} time(s). The first run of a round follows the last run of the round before it, which the design does not balance "
+                  "(it can be the same layout).")
+    else:
+        design = (f"The series has {len(orders)} round(s); the design (the six permutations in turn) balances positions and predecessors only over a multiple of 6 complete rounds, "
+                  "so here it does not: a layout's figures may carry the effect of the position it stood in or of the run before it.")
+    pred = {}
+    for layout in LAYOUTS:
+        for r in layouts[layout]["runs"]:
+            before = r.get("predecessor")
+            key = "start of the series" if before is None else ("retry of the same run" if before[1] == r["dir"].replace("-retry", "") and r["attempt"] > 1 else LABEL[before[0]])
+            pred.setdefault(layout, {})[key] = pred.setdefault(layout, {}).get(key, 0) + 1
+    pred_text = "; ".join(f"{LABEL[l]} ran after " + ", ".join(f"{k} {v}x" for k, v in sorted(pred[l].items())) for l in LAYOUTS if l in pred)
+    return [f"Layout order (position column of the table of runs): {text}.", design,
+            f"Predecessors as they happened (execution order, retries included; a retry's predecessor is the attempt that failed): {pred_text}."]
 
 
 def all_container_values(layouts, key):
@@ -1166,7 +1221,7 @@ def all_container_values(layouts, key):
 def kernel_memory_lines(results):
     layouts = results["layouts"]
     charged = [v for _, v in all_container_values(layouts, "kernel_charged_tail_mib") if v is not None]
-    socks = [v for _, v in all_container_values(layouts, "sock_mem_peak_delta_mib") if v is not None]
+    socks = [v for _, v in all_container_values(layouts, "sock_mem_peak_mib") if v is not None]
     lines = []
     if not charged:
         lines.append("Kernel memory: `memory.stat` of the cgroup has no `sock`, `kernel` or `slab` key in any run, so whether the cgroup is charged for kernel memory is unknown.")
@@ -1178,10 +1233,12 @@ def kernel_memory_lines(results):
         lines.append(f"Kernel memory: the cgroup is charged for kernel memory here (`sock` + `kernel` + `slab` at the tail: largest {max(charged):.1f} MiB over {len(charged)} run(s)); "
                      "that part is in `memory.current` but not in anon + shmem or PSS.")
     if socks:
-        lines.append("Kernel socket buffers are read from `/proc/net/sockstat`: its TCP and UDP `mem` counters are the kernel's protocol-wide ones, so every container of the VM is in them "
-                     "(measured: a buffer filled in one container shows in the `mem` of another). The report therefore gives their growth over the start snapshot of the run "
-                     f"(largest peak growth over all {len(socks)} run(s) read: {max(socks):.1f} MiB); a container that is busy on the network at the same time is in the figure. "
-                     "The socket counts and the fragment memory are those of the container's own network namespace.")
+        lines.append("Kernel socket buffers are read from `/proc/net/sockstat`. Its TCP and UDP `mem` counters are the kernel's protocol-wide ones: the whole VM is in them, so a "
+                     "container that is busy on the network at the same time is in the figure (measured: a buffer filled in one container shows in the `mem` of another). The baseline "
+                     "is the counter as a fresh container reads it just before the run's container starts, and the figure is the counter at each sample of the window minus that "
+                     f"baseline (peak and mean; nothing is clamped, a negative value is another container giving memory back; largest peak over the {len(socks)} run(s) read: "
+                     f"{max(socks):.1f} MiB). Sampling is once a second and can miss a short peak of socket-buffer memory. The socket counts and the fragment memory are those of "
+                     "the container's own network namespace.")
     else:
         lines.append("`/proc/net/sockstat` was not readable in any run: the kernel socket buffers are not measured.")
     return lines
@@ -1225,7 +1282,8 @@ def render(results) -> str:
         w(f"- {LABEL[layout]}: {e['n_runs']} run(s), {e['n_valid']} valid, {e['n_flagged']} flagged; medians over {e['n_used']}: {e['basis']}.")
     if meta["runs_flagged"]:
         w("")
-        w("A flagged run waited for the host load to fall under the limit and ran anyway (`gate=timeout`): another process kept the host busy. "
+        w("A flagged run waited for the host load to fall under the limit and ran anyway (`gate=timeout`: another process kept the host busy), or waited for the VM's own load "
+          "(the run before it leaves it high) and ran anyway (`vm_gate=timeout`, or `unknown` where the VM's load could not be read). "
           "Medians include flagged runs only where fewer than three valid, unflagged runs exist for a layout (see the basis above); "
           "every number from such a series is a statement about this machine under that load.")
     for line in noise_lines(meta.get("noise_control")):
@@ -1379,8 +1437,8 @@ def render(results) -> str:
     w("")
     w("## Every run")
     w("")
-    w("| layout | run | position | status | host load 1 min (before → after) | host load 5 / 15 min before | gate | VM load 1 / 5 / 15 min at the gate | VM gate | exit | window s | tracking | kinematic | stack CPU s | PSS mean MiB | container anon+shmem MiB (context) | flags |")
-    w("|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|")
+    w("| layout | run | position | ran after | status | host load 1 min (before → after) | host load 5 / 15 min before | gate | VM load 1 / 5 / 15 min at the gate | VM gate | exit | window s | tracking | kinematic | stack CPU s | PSS mean MiB | container anon+shmem MiB (context) | flags |")
+    w("|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|")
     for layout in LAYOUTS:
         for run in layouts[layout]["runs"]:
             w(run_row(run))
@@ -1412,7 +1470,7 @@ def render(results) -> str:
       f"({env.get('bag_ros2_xyzirc_bytes', 'n/a')} bytes, sha256 `{env.get('bag_ros2_xyzirc_sha256', 'n/a')[:12]}`) for ROS 2: the same recording.")
     w(f"- Window: from the snapshot just before the player starts to the snapshot {tail_text(results)} s after it exits (the stack finishes the last inputs); startup and the settle are outside it.")
     w(f"- perf: {perf_text(results)}")
-    w("- Parameters: on ROS 2 `verify_params.py` ran once per run, after ready and before the settle, and checked every parameter of the files on its node (a run where one did not "
+    w("- Parameters: on ROS 2 `verify_params.py` ran once per run, after the tail snapshot (so outside the start-up and the window), and checked every parameter of the files on its node (a run where one did not "
       "arrive is invalid, reason `params`); Hypha reads its TOML directly and has no such step. Hypha's recorder also records the `~/state` of every node, and the "
       "last one of each is read: an input with dropped samples makes a run invalid; ROS 2 has no counterpart (see Dropped inputs).")
     w("- Toolchains:")
