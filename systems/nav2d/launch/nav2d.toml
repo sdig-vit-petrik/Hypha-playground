@@ -7,8 +7,7 @@
 #
 # Executables are found on PATH, and NAV2D_DIR (set by launch.sh) is systems/nav2d, where each unit changes
 # to. The units that follow /clock set HYPHA_USE_SIM_TIME in their own env; the plant, which drives it,
-# runs on host time, paced to the wall clock (config/nav2d_sim.toml). The map unit is map_server, or the
-# stand-in nav2d_map where map_server cannot be built (launch.sh chooses: NAV2D_MAP_EXE, NAV2D_MAP_CONFIG).
+# runs on host time, paced to the wall clock (config/nav2d_sim.toml).
 
 [[units]]
 name = "nav2d_sim"
@@ -21,7 +20,7 @@ args = ["-c", 'cd "$NAV2D_DIR" && exec nav2d_sim config/nav2d_sim.toml']
 name = "map_server"
 exec = "/bin/sh"
 restart = "on-failure"
-args = ["-c", 'cd "$NAV2D_DIR" && exec "${NAV2D_MAP_EXE:-map_server}" "${NAV2D_MAP_CONFIG:-config/map_server.toml}"']
+args = ["-c", 'cd "$NAV2D_DIR" && exec map_server config/map_server.toml']
 after = ["nav2d_sim"]
 [units.env]
 HYPHA_USE_SIM_TIME = "1"

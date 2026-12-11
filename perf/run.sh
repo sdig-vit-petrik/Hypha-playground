@@ -65,11 +65,7 @@ nav2d)
     cd "$repo/systems/nav2d" || exit 1
     start nav2d_sim nav2d_sim config/nav2d_sim.toml SIM_HOST_TIME=1
     sleep 0.5
-    if command -v map_server > /dev/null; then
-        start map_server map_server config/map_server.toml
-    else
-        start map_server nav2d_map config/nav2d_map.toml   # the stand-in where map_server does not build (macOS)
-    fi
+    start map_server map_server config/map_server.toml
     start robot_state_publisher robot_state_publisher config/robot_state_publisher.toml
     start nav2d_model nav2d_model config/nav2d_model.toml
     start ekf_localization_node ekf_localization_node config/ekf_localization_node.toml

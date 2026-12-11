@@ -1,4 +1,4 @@
-# The nodes that are the system's own: the mission, and the stand-in for map_server.
+# The nodes that are the system's own: the mission and the model of the robot.
 include(GNUInstallDirs)
 
 find_package(hypha CONFIG REQUIRED)
@@ -12,7 +12,6 @@ target_compile_options(nav2d_mission_core PRIVATE -Wall -Wextra -Wpedantic)
 hypha_add_node(nav2d_mission src/mission_node.cpp)
 target_link_libraries(nav2d_mission PRIVATE nav2d_mission_core)
 
-hypha_add_node(nav2d_map src/nav2d_map.cpp)
 hypha_add_node(nav2d_model src/nav2d_model.cpp)
 
-install(TARGETS nav2d_mission nav2d_map nav2d_model RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}")
+install(TARGETS nav2d_mission nav2d_model RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}")
