@@ -9,9 +9,14 @@
 #   4. the player starts on PLAYER_CPUS: the WINDOW is from the start of the player to its exit. Snapshots of every process (snapshots.jsonl)
 #      at ready, at the start (just BEFORE the player starts), at the end of the window (the player's exit) and at the tail (TAIL_S later: the stack's
 #      work for the last inputs); samples.jsonl once a second from the sampler's start to the end of the window;
-#   5. 3 s later the recorder and the stack are stopped; what is left is written out (cgroup-*.txt, shm-end.txt, processes-*.txt, events.env).
-# Exit: 0 ok; 1 a failure of the runner; 2 usage or a missing input; 3 a node (or the launcher or the recorder) was gone before the end of the window;
-# 4 the player failed.
+#   5. TAIL_S later the recorder and the stack are stopped; what is left is written out (cgroup-*.txt, shm-end.txt, processes-*.txt, events.env).
+#      Before that, a node (or the launcher or the recorder) that is gone at the tail ends the run with 3 too.
+# ROS 2 only, once, after the ready snapshot and before the settle (so outside the window): compare/autoware/ros2/verify_params.py checks that every parameter
+# of the files reached its node (verify_params.txt; events.env params_check=ok|failed). Hypha reads its TOML directly: there is nothing to verify.
+# Hypha only: the recorder also records the ~/state of every node (`/<node>/state`, one message a second of the clock), whose `dropped` counters the report reads from
+# the last one (the clock stops with the player, so a state is published only while it plays, and `hypha doctor` at the tail finds every node silent).
+# Exit: 0 ok; 1 a failure of the runner; 2 usage or a missing input; 3 a node (or the launcher or the recorder) was gone before the end of the window
+# or at the tail; 4 the player failed.
 #
 # hypha:                the twelve nodes of hypha/nodes.txt, each a process (role node), HYPHA_USE_SIM_TIME=1 HYPHA_OPEN_LOOP=1, the player of
 #                       hypha/smoke.sh (HYPHA_OPEN_LOOP=1 hypha play --clock --chunk 10 --rate 1), `hypha record`.
@@ -94,6 +99,8 @@ event layout "$layout"
 event stack_cpus "$stack_cpus"
 event player_cpus "$player_cpus"
 event ready_timeout_s "$ready_s"
+event tail_s "$tail_s"
+event perf_available "$(command -v perf > /dev/null 2>&1 && echo 1 || echo 0)"
 event t_launch "$t_launch"
 
 # ---------------------------------------------------------------- start the stack and the recorder
@@ -115,7 +122,9 @@ if [ "$layout" = hypha ]; then
     stack_pids+=("$!")
     add_pid "$name" "$!" node
   done < "$here/hypha/nodes.txt"
-  taskset -c "$player_cpus" hypha record --topics "$TRACKING" "$KINEMATIC" -o "$out/outputs.mcap" > "$out/node-logs/recorder.log" 2>&1 &
+  state_topics=()
+  for n in "${node_names[@]}"; do state_topics+=("/$n/state"); done
+  taskset -c "$player_cpus" hypha record --topics "$TRACKING" "$KINEMATIC" "${state_topics[@]}" -o "$out/outputs.mcap" > "$out/node-logs/recorder.log" 2>&1 &
   recorder_pid=$!
   add_pid recorder "$recorder_pid" recorder
 else
@@ -217,6 +226,16 @@ event time_to_ready_s "$(awk -v a="$t_launch" -v b="$t_ready" 'BEGIN{printf "%.3
 [ "$ready" = 0 ] && [ "$status" = 0 ] && echo "run_stack.sh: not ready after $ready_s s (see ready.txt), starting the player" >&2
 snapshot ready
 cgroup_dump ready
+# ROS 2: do the parameters of the files stand on the nodes? Once per run, here: after the ready snapshot (its own work is not in the startup figures) and before
+# the settle (which absorbs it), so that nothing of it is in the window. A failure does not stop the run: the report makes it invalid (reason params).
+if [ "$layout" != hypha ] && [ "$status" = 0 ]; then
+  if taskset -c "$player_cpus" python3 "$here/ros2/verify_params.py" "$params" --defaults > "$out/verify_params.txt" 2>&1; then
+    event params_check ok
+  else
+    event params_check failed
+    echo "run_stack.sh: verify_params.py failed (see verify_params.txt)" >&2
+  fi
+fi
 # SETTLE_S more seconds on both sides, then the player: the nodes are in the graph, but DDS has not matched every reader and writer yet, and a sample sent
 # before its reader matched is lost (the first GNSS pose reaches the EKF without its orientation then, and the tracker never gets its transform)
 event settle_s "$settle_s"
@@ -281,6 +300,11 @@ wait "$sampler_pid" 2>/dev/null
 # the tail snapshot: the stack's work for the last inputs, after the player's exit. Task 5 reports start -> tail as the window of the stack's work
 snapshot tail
 event t_tail "$(now)"
+# a node, the launcher or the recorder that is gone at the tail (the window's figures would be a node short): exit 3, like one gone in the window
+if [ "$status" = 0 ]; then
+  mapfile -t gone < <(check_alive)
+  [ "${#gone[@]}" -gt 0 ] && { status=3; printf '%s\n' "${gone[@]}" >> "$out/gone.txt"; echo "run_stack.sh: gone at the tail: ${gone[*]}" >&2; }
+fi
 cgroup_dump after-tail
 ps -eo pid,ppid,nlwp,rss,etimes,args --sort=pid > "$out/processes-tail.txt"
 # a ros2 daemon that started during the run is a helper too

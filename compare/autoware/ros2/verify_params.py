@@ -43,7 +43,8 @@ def fqn(name):
 
 
 def dump(node):
-    result = subprocess.run(["ros2", "param", "dump", node], capture_output=True, text=True, timeout=60)
+    # --no-daemon: `ros2 param` would start a ros2 daemon, a helper process that nobody planned for (a run with one is invalid); a direct node needs the spin time to discover
+    result = subprocess.run(["ros2", "param", "dump", "--no-daemon", "--spin-time", "2", node], capture_output=True, text=True, timeout=60)
     if result.returncode != 0 or not result.stdout.strip():
         return None
     loaded = yaml.safe_load(result.stdout)
