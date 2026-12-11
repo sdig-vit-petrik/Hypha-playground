@@ -368,8 +368,7 @@ class Simulator
             dataType = dataType_;
             imuEnabled = imuEnabled_;
         }
-        timespec next{};
-        clock_gettime(CLOCK_MONOTONIC, &next);
+        std::chrono::steady_clock::time_point next = std::chrono::steady_clock::now();
         uint64_t imuIndex = 0;
         for (uint64_t packet = 0; !stop_ && (options_.packets == 0 || packet < options_.packets); ++packet) {
             const int64_t stampNs = kStartNs + static_cast<int64_t>(packet) * options_.packetNs;
@@ -378,10 +377,8 @@ class Simulator
             }
             sendPoints(pointTo, packet, dataType);
             if (options_.paceNs > 0) {
-                next.tv_nsec += options_.paceNs;
-                next.tv_sec += next.tv_nsec / 1'000'000'000;
-                next.tv_nsec %= 1'000'000'000;
-                clock_nanosleep(CLOCK_MONOTONIC, TIMER_ABSTIME, &next, nullptr);
+                next += std::chrono::nanoseconds(options_.paceNs);
+                std::this_thread::sleep_until(next);
             }
         }
         while (!stop_) {

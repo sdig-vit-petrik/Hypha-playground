@@ -26,6 +26,11 @@
   into the standard package `nav_msgs` (a standard package is never copied or regenerated) and the SDK
   ships no `nav_msgs` service, so the type names are `map_server_msgs/GetMap` and `LoadMap`, not ROS's;
   the definitions, and the answers, are the same.
+- The image library: upstream links SDL 1.2 and SDL_image 1.2, which macOS has no package of. The port links
+  SDL2 and SDL2_image (`find_package(SDL2_image CONFIG)`; `libsdl2-image-dev` in the `Dockerfile`, `sdl2_image`
+  in Homebrew), and `image_loader.cpp` includes `<SDL_image.h>` in place of `<SDL/SDL_image.h>`: its only edit.
+  The loader reads `w`, `h`, `pitch`, `pixels`, `format->BytesPerPixel` and `format->Amask`, the same in both,
+  and the upstream tests (`utest.cpp`, exact cells of each test map) pass unchanged.
 - The services: `static_map` and `change_map` are request and reply topics (`ports/request_reply`) at
   `/static_map/request` and `/static_map/reply`, `/change_map/request` and `/change_map/reply`, under the
   global names of upstream. A cycle of the node steps on each call and answers it with `mapCallback` or

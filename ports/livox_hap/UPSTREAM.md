@@ -104,9 +104,11 @@ container build finds it. The SDK is not vendored into `ports/livox_hap`.
   PCL and `rapidjson` use are not in the port.
 - It compiles in the image's default standard (gnu++17) with warnings only (`-Wc++20-compat` of the bundled `fmt`, `rapidjson` pragmas).
 - Build environment: Hypha `e92bcf76a345`; `scripts/in-container.sh livox_hap` builds and tests the port there.
-- The SDK's `README.md:30-32` lists Linux (Ubuntu 18.04 or later) and Windows; it has kqueue code for macOS (`livox_lidar_cfg.h`)
-  but the port was only built and run in the Linux container, because the tests need the Linux network stack
-  (broadcast to `255.255.255.255` from a socket bound to a host address, a lidar at `127.0.0.2`).
+- The SDK's `README.md:30-32` lists Linux (Ubuntu 18.04 or later) and Windows; it has kqueue code for macOS (`livox_lidar_cfg.h`).
+  On macOS it builds once its `-Werror` under Clang is undone (`-Wno-error` on `livox_lidar_sdk_static`: Apple clang warns on its
+  bundled `rapidjson`, `spdlog` and `FastCRC`), and the conversion and configuration tests pass. The driver tests need the Linux
+  network stack (broadcast to `255.255.255.255` from a socket bound to a host address, a lidar at `127.0.0.2`, which macOS's
+  `lo0` does not have): they run in the Linux container.
 
 ### What the SDK does that the port had to know (vendor behaviour, not Hypha findings)
 

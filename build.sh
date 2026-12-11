@@ -13,7 +13,9 @@ prefix="${HYPHA_PREFIX:-$root/.sdk}"
 jobs="$("$root/scripts/build-jobs.sh")"
 
 if [ "$#" -eq 0 ]; then
-  for dir in "$root"/ports/*/ "$root"/systems/*/; do set -- "$@" "$(basename "$dir")"; done
+  # a port is a directory with a CMakeLists.txt (the message packages and libraries the ports share are built by them)
+  for dir in "$root"/ports/*/; do [ -f "$dir/CMakeLists.txt" ] && set -- "$@" "$(basename "$dir")"; done
+  for dir in "$root"/systems/*/; do set -- "$@" "$(basename "$dir")"; done
 fi
 
 # Each project once, in order: a system's ports before the system.

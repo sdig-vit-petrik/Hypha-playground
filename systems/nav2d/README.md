@@ -45,7 +45,7 @@ It runs in its own bus domain (`HYPHA_DOMAIN`, default `nav2d`). `hypha topic ec
 `/move_base/status`, `/nav2d_mission/done` show it; `hypha foxglove` draws it. The clock is paced to the wall
 clock (`config/nav2d_sim.toml`), so the mission takes as long as it says.
 
-Where `map_server` cannot be built (macOS: it needs SDL_image 1.2) `launch.sh` runs `nav2d_map`, a stand-in that
+Where `map_server` is not built (it needs SDL2_image: `brew install sdl2_image` on macOS) `launch.sh` runs `nav2d_map`, a stand-in that
 publishes the same latched `/map` from the same `maps/room.yaml`; there is no `static_map` service then, and
 `config/amcl.toml` reads the topic (`use_map_topic`) either way. The stand-in is what this was recorded and
 developed with; `map_server` itself is checked by the CI of `ports/map_server`, not by this system.

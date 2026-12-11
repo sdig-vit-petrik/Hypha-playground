@@ -5,7 +5,7 @@
 #   cmake -S ports/livox_hap -B build/livox_hap -DCMAKE_PREFIX_PATH=<prefix>
 #   cmake --build build/livox_hap && ctest --test-dir build/livox_hap
 #
-# The tests run the node against a simulated HAP on UDP ports of the host, so they need the
+# The driver tests run the node against a simulated HAP on UDP ports of the host, so they need the
 # Linux network stack: scripts/in-container.sh livox_hap builds and tests it in the Hypha
 # builder container.
 
@@ -24,6 +24,8 @@ set(LIVOX_SDK_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../../.upstream/livox_hap/Livox-S
   CACHE PATH "The vendor SDK: Livox-SDK2")
 set(CMAKE_POLICY_VERSION_MINIMUM 3.5)
 add_subdirectory("${LIVOX_SDK_DIR}/sdk_core" sdk EXCLUDE_FROM_ALL SYSTEM)
+# Under Clang the SDK sets -Werror, and Apple clang warns on its bundled rapidjson, spdlog and FastCRC: warnings stay warnings.
+target_compile_options(livox_lidar_sdk_static PRIVATE $<$<CXX_COMPILER_ID:AppleClang,Clang>:-Wno-error>)
 
 # The driver's own messages, copied unchanged from upstream msg/. The package keeps the
 # ROS 1 name, so the headers stay at livox_ros_driver2/<Name>.h.

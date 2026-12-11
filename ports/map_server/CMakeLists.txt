@@ -16,8 +16,9 @@ find_package(GTest REQUIRED)
 find_package(Bullet REQUIRED)
 find_package(Boost REQUIRED COMPONENTS filesystem)
 find_package(yaml-cpp 0.6 REQUIRED)
-find_package(SDL REQUIRED)
-find_package(SDL_image REQUIRED)
+# SDL2_image: SDL_image 1.2 of upstream has no macOS package; the loader uses only what both versions share
+find_package(SDL2 CONFIG REQUIRED)
+find_package(SDL2_image CONFIG REQUIRED)
 
 # The message types of the two services. nav_msgs/GetMap and nav_msgs/LoadMap are not in
 # the SDK, and nav_msgs is a standard package that cannot be declared again.
@@ -30,9 +31,9 @@ add_library(map_server_image_loader src/image_loader.cpp)
 # include/ and the header of the services as request and reply topics, which the ports share
 target_include_directories(map_server_image_loader PUBLIC include ${CMAKE_CURRENT_SOURCE_DIR}/../request_reply/inc)
 target_include_directories(map_server_image_loader SYSTEM PRIVATE
-  ${BULLET_INCLUDE_DIRS} ${SDL_INCLUDE_DIR} ${SDL_IMAGE_INCLUDE_DIRS})
+  ${BULLET_INCLUDE_DIRS})
 target_link_libraries(map_server_image_loader PUBLIC
-  hypha::sdk map_server_msgs ${BULLET_LIBRARIES} ${SDL_LIBRARY} ${SDL_IMAGE_LIBRARIES})
+  hypha::sdk map_server_msgs ${BULLET_LIBRARIES} SDL2_image::SDL2_image SDL2::SDL2)
 target_compile_features(map_server_image_loader PRIVATE cxx_std_23)
 
 hypha_add_node(map_server src/main.cpp)
