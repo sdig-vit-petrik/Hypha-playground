@@ -7,9 +7,7 @@
 #   source.txt              the source's sends, refused publishes, the outputs it received, and the
 #                           input-to-output time of each output (its stamp to its arrival, measured
 #                           in the source's subscriber; the node is not instrumented)
-#   state.csv               `~/state`, once a second: per cycle the steps, the last and the largest
-#                           step in nanoseconds, the missed periods, the overruns, the output drops
-#                           and the input drops (inputs0.dropped)
+#   state.csv               `~/state`, once a second: the input's verdict and drops (inputs0.dropped)
 #   ps.txt                  the node's cumulative CPU time and resident memory, once a second
 #   hz.txt, bw.txt          `hypha topic hz` and `hypha topic bw` of the output (see the report)
 #

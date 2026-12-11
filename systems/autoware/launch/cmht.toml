@@ -17,7 +17,6 @@ restart = "on-failure"
 args = ["-c", 'cd "$AUTOWARE_DIR" && exec autoware_crop_box_filter config/crop_box_filter.toml']
 [units.env]
 HYPHA_USE_SIM_TIME = "1"
-HYPHA_ENABLE_LOCKSTEP = "1"
 
 [[units]]
 name = "ground_filter"
@@ -26,7 +25,6 @@ restart = "on-failure"
 args = ["-c", 'cd "$AUTOWARE_DIR" && exec autoware_ground_filter config/ground_filter.toml']
 [units.env]
 HYPHA_USE_SIM_TIME = "1"
-HYPHA_ENABLE_LOCKSTEP = "1"
 
 [[units]]
 name = "euclidean_cluster"
@@ -35,7 +33,6 @@ restart = "on-failure"
 args = ["-c", 'cd "$AUTOWARE_DIR" && exec autoware_voxel_grid_based_euclidean_cluster config/voxel_grid_based_euclidean_cluster.toml']
 [units.env]
 HYPHA_USE_SIM_TIME = "1"
-HYPHA_ENABLE_LOCKSTEP = "1"
 
 [[units]]
 name = "decompressor_top"
@@ -44,7 +41,6 @@ restart = "on-failure"
 args = ["-c", 'cd "$AUTOWARE_DIR" && exec autoware_image_transport_decompressor config/cmht/camera_top_decompressor.toml']
 [units.env]
 HYPHA_USE_SIM_TIME = "1"
-HYPHA_ENABLE_LOCKSTEP = "1"
 
 [[units]]
 name = "rectify_top"
@@ -53,7 +49,6 @@ restart = "on-failure"
 args = ["-c", 'cd "$AUTOWARE_DIR" && exec image_proc_rectify config/cmht/camera_top_rectify.toml']
 [units.env]
 HYPHA_USE_SIM_TIME = "1"
-HYPHA_ENABLE_LOCKSTEP = "1"
 
 [[units]]
 name = "resize_top"
@@ -62,7 +57,6 @@ restart = "on-failure"
 args = ["-c", 'cd "$AUTOWARE_DIR" && exec image_proc_resize config/cmht/camera_top_resize.toml']
 [units.env]
 HYPHA_USE_SIM_TIME = "1"
-HYPHA_ENABLE_LOCKSTEP = "1"
 
 [[units]]
 name = "yolox_top"
@@ -71,7 +65,6 @@ restart = "on-failure"
 args = ["-c", 'cd "$AUTOWARE_DIR" && exec autoware_yolox config/camera_top_yolox.toml']
 [units.env]
 HYPHA_USE_SIM_TIME = "1"
-HYPHA_ENABLE_LOCKSTEP = "1"
 
 [[units]]
 name = "roi_cluster_fusion"
@@ -80,7 +73,6 @@ restart = "on-failure"
 args = ["-c", 'cd "$AUTOWARE_DIR" && exec autoware_roi_cluster_fusion config/cmht/roi_cluster_fusion.toml']
 [units.env]
 HYPHA_USE_SIM_TIME = "1"
-HYPHA_ENABLE_LOCKSTEP = "1"
 
 [[units]]
 name = "shape_estimation"
@@ -89,7 +81,6 @@ restart = "on-failure"
 args = ["-c", 'cd "$AUTOWARE_DIR" && exec autoware_shape_estimation config/shape_estimation.toml']
 [units.env]
 HYPHA_USE_SIM_TIME = "1"
-HYPHA_ENABLE_LOCKSTEP = "1"
 
 [[units]]
 name = "detected_object_feature_remover"
@@ -98,7 +89,6 @@ restart = "on-failure"
 args = ["-c", 'cd "$AUTOWARE_DIR" && exec autoware_detected_object_feature_remover config/detected_object_feature_remover.toml']
 [units.env]
 HYPHA_USE_SIM_TIME = "1"
-HYPHA_ENABLE_LOCKSTEP = "1"
 
 [[units]]
 name = "multi_object_tracker"
@@ -107,7 +97,6 @@ restart = "on-failure"
 args = ["-c", 'cd "$AUTOWARE_DIR" && exec autoware_multi_object_tracker config/multi_object_tracker.toml']
 [units.env]
 HYPHA_USE_SIM_TIME = "1"
-HYPHA_ENABLE_LOCKSTEP = "1"
 
 [[units]]
 name = "occupancy_grid_map"
@@ -116,7 +105,6 @@ restart = "on-failure"
 args = ["-c", 'cd "$AUTOWARE_DIR" && exec autoware_probabilistic_occupancy_grid_map config/occupancy_grid_map.toml']
 [units.env]
 HYPHA_USE_SIM_TIME = "1"
-HYPHA_ENABLE_LOCKSTEP = "1"
 
 [[units]]
 name = "isuzu_initializer"
@@ -125,7 +113,6 @@ restart = "on-failure"
 args = ["-c", 'cd "$AUTOWARE_DIR" && exec autoware_isuzu_initializer config/cmht/isuzu_initializer.toml']
 [units.env]
 HYPHA_USE_SIM_TIME = "1"
-HYPHA_ENABLE_LOCKSTEP = "1"
 
 [[units]]
 name = "ekf_localizer"
@@ -136,9 +123,9 @@ restart = "on-failure"
 args = ["-c", 'cd "$AUTOWARE_DIR" && exec autoware_ekf_localizer config/cmht/ekf_localizer.toml']
 [units.env]
 HYPHA_USE_SIM_TIME = "1"
-HYPHA_ENABLE_LOCKSTEP = "${AUTOWARE_EKF_LOCKSTEP:-1}"
+HYPHA_OPEN_LOOP = "${AUTOWARE_EKF_OPEN_LOOP:-0}"
 # The EKF takes part in the lockstep like every node (a 50 Hz rate cycle behind nodes that step at 100 Hz, Hypha #405).
-# AUTOWARE_EKF_LOCKSTEP=0 takes it out: it then follows /clock alone, and its delay compensation (extend_state_step: 1 s) takes the
+# AUTOWARE_EKF_OPEN_LOOP=1 takes it out: it then follows /clock alone, and its delay compensation (extend_state_step: 1 s) takes the
 # measurements that come after its step.
 
 # Foxglove Studio or ASUlyzer: connect to ws://localhost:8768 and import launch/foxglove_layout.json (four tabs: drive, perception,
@@ -165,4 +152,3 @@ restart = "no"
 args = ["-c", 'sleep "${CMHT_DELAY:-4}"; exec hypha play --input "${CMHT_INPUT}" --clock --chunk "${CMHT_CHUNK:-20}" --rate "${CMHT_RATE:-1}" ${CMHT_LOOP:+--loop} ${CMHT_START:+--start-utc "$CMHT_START"} --topics /tf_static /sensing/lidar/concatenated/pointcloud /sensing/camera/front/image_raw/compressed /sensing/camera/front/camera_info /sensing/gnss/fix /localization/pose_estimator/pose_with_covariance /localization/twist_estimator/twist_with_covariance']
 after = ["decompressor_top", "rectify_top", "resize_top", "yolox_top", "roi_cluster_fusion", "crop_box_filter", "ground_filter", "euclidean_cluster", "shape_estimation", "detected_object_feature_remover", "multi_object_tracker", "occupancy_grid_map", "isuzu_initializer", "ekf_localizer"]
 [units.env]
-HYPHA_ENABLE_LOCKSTEP = "1"

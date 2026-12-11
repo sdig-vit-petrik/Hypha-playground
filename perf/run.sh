@@ -6,7 +6,7 @@
 #   <out>/warm.txt, <out>/end.txt   one line per node: name pid cputime instructions cycles user_ns system_ns
 #   <out>/<node>.log                the node's log
 # arm6dof and nav2d run on host time, their plant as a rate cycle (SIM_HOST_TIME=1: apply perf/plants-host-time.patch to
-# the build); autoware is an open-loop playback (HYPHA_ENABLE_LOCKSTEP=0) of ISUZU_INPUT.
+# the build); autoware is an open-loop playback (HYPHA_OPEN_LOOP=1) of ISUZU_INPUT.
 #
 # Environment:
 #   BUILD         the build directory of the ports (default <repo>/build, as scripts/build.sh makes it)
@@ -30,7 +30,7 @@ path=$sdk/bin
 for dir in "$build"/*/ "$build"/*/app/; do path=$path:${dir%/}; done
 export PATH="$path:$PATH"
 export HYPHA_DOMAIN="perf_$system"
-unset HYPHA_USE_SIM_TIME HYPHA_ENABLE_LOCKSTEP
+unset HYPHA_USE_SIM_TIME HYPHA_OPEN_LOOP
 
 names=()
 pids=()
@@ -90,7 +90,7 @@ autoware)
         echo "perf/run.sh: no recording $input: set ISUZU_INPUT" >&2
         exit 2
     fi
-    lockstep_off=(HYPHA_USE_SIM_TIME=1 HYPHA_ENABLE_LOCKSTEP=0)
+    lockstep_off=(HYPHA_USE_SIM_TIME=1 HYPHA_OPEN_LOOP=1)
     start crop_box_filter autoware_crop_box_filter config/crop_box_filter.toml "${lockstep_off[@]}"
     start ground_filter autoware_ground_filter config/ground_filter.toml "${lockstep_off[@]}"
     start euclidean_cluster autoware_voxel_grid_based_euclidean_cluster config/voxel_grid_based_euclidean_cluster.toml "${lockstep_off[@]}"
@@ -106,7 +106,7 @@ autoware)
     start ekf_localizer autoware_ekf_localizer config/ekf_localizer.toml "${lockstep_off[@]}"
     sleep 4
     (
-        export HYPHA_ENABLE_LOCKSTEP=0
+        export HYPHA_OPEN_LOOP=1
         for variable in ${WRAP_ENV:-}; do export "${variable?}"; done
         exec hypha play --input "$input" \
             --clock --chunk 20 --rate 1 --topics /tf_static /lvx_client/gsof/ins_solution_49 \

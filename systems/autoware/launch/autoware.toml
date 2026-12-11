@@ -11,8 +11,7 @@
 # before the first GNSS fix; isuzu-localization.mcap, the 18 s of all-sensors bag 4 with the GSOF records, for the whole route and to watch
 # it). Every node follows the player's /clock (HYPHA_USE_SIM_TIME=1) and takes part in its lockstep: the player sends a chunk of the
 # bag when every node has finished the last, so a slow node (the clustering) slows the bag and no sample is lost. The lockstep needs the data to flow one way (the driver, the poser, the initializer, the gyro
-# odometer, the EKF). The lockstep is off unless HYPHA_ENABLE_LOCKSTEP is set, and a launch file has no launch-wide environment,
-# so each unit and the player set the switch.
+# odometer, the EKF). A node on simulated time is in the lockstep unless HYPHA_OPEN_LOOP is set in its env.
 
 [[units]]
 name = "crop_box_filter"
@@ -21,7 +20,6 @@ restart = "on-failure"
 args = ["-c", 'cd "$AUTOWARE_DIR" && exec autoware_crop_box_filter config/crop_box_filter.toml']
 [units.env]
 HYPHA_USE_SIM_TIME = "1"
-HYPHA_ENABLE_LOCKSTEP = "1"
 
 [[units]]
 name = "ground_filter"
@@ -30,7 +28,6 @@ restart = "on-failure"
 args = ["-c", 'cd "$AUTOWARE_DIR" && exec autoware_ground_filter config/ground_filter.toml']
 [units.env]
 HYPHA_USE_SIM_TIME = "1"
-HYPHA_ENABLE_LOCKSTEP = "1"
 
 [[units]]
 name = "euclidean_cluster"
@@ -39,7 +36,6 @@ restart = "on-failure"
 args = ["-c", 'cd "$AUTOWARE_DIR" && exec autoware_voxel_grid_based_euclidean_cluster config/voxel_grid_based_euclidean_cluster.toml']
 [units.env]
 HYPHA_USE_SIM_TIME = "1"
-HYPHA_ENABLE_LOCKSTEP = "1"
 
 [[units]]
 name = "decompressor_top"
@@ -48,7 +44,6 @@ restart = "on-failure"
 args = ["-c", 'cd "$AUTOWARE_DIR" && exec autoware_image_transport_decompressor config/camera_top_decompressor.toml']
 [units.env]
 HYPHA_USE_SIM_TIME = "1"
-HYPHA_ENABLE_LOCKSTEP = "1"
 
 [[units]]
 name = "rectify_top"
@@ -57,7 +52,6 @@ restart = "on-failure"
 args = ["-c", 'cd "$AUTOWARE_DIR" && exec image_proc_rectify config/camera_top_rectify.toml']
 [units.env]
 HYPHA_USE_SIM_TIME = "1"
-HYPHA_ENABLE_LOCKSTEP = "1"
 
 [[units]]
 name = "resize_top"
@@ -66,7 +60,6 @@ restart = "on-failure"
 args = ["-c", 'cd "$AUTOWARE_DIR" && exec image_proc_resize config/camera_top_resize.toml']
 [units.env]
 HYPHA_USE_SIM_TIME = "1"
-HYPHA_ENABLE_LOCKSTEP = "1"
 
 [[units]]
 name = "yolox_top"
@@ -75,7 +68,6 @@ restart = "on-failure"
 args = ["-c", 'cd "$AUTOWARE_DIR" && exec autoware_yolox config/camera_top_yolox.toml']
 [units.env]
 HYPHA_USE_SIM_TIME = "1"
-HYPHA_ENABLE_LOCKSTEP = "1"
 
 [[units]]
 name = "decompressor_left"
@@ -84,7 +76,6 @@ restart = "on-failure"
 args = ["-c", 'cd "$AUTOWARE_DIR" && exec autoware_image_transport_decompressor config/camera_left_decompressor.toml']
 [units.env]
 HYPHA_USE_SIM_TIME = "1"
-HYPHA_ENABLE_LOCKSTEP = "1"
 
 [[units]]
 name = "rectify_left"
@@ -93,7 +84,6 @@ restart = "on-failure"
 args = ["-c", 'cd "$AUTOWARE_DIR" && exec image_proc_rectify config/camera_left_rectify.toml']
 [units.env]
 HYPHA_USE_SIM_TIME = "1"
-HYPHA_ENABLE_LOCKSTEP = "1"
 
 [[units]]
 name = "resize_left"
@@ -102,7 +92,6 @@ restart = "on-failure"
 args = ["-c", 'cd "$AUTOWARE_DIR" && exec image_proc_resize config/camera_left_resize.toml']
 [units.env]
 HYPHA_USE_SIM_TIME = "1"
-HYPHA_ENABLE_LOCKSTEP = "1"
 
 [[units]]
 name = "yolox_left"
@@ -111,7 +100,6 @@ restart = "on-failure"
 args = ["-c", 'cd "$AUTOWARE_DIR" && exec autoware_yolox config/camera_left_yolox.toml']
 [units.env]
 HYPHA_USE_SIM_TIME = "1"
-HYPHA_ENABLE_LOCKSTEP = "1"
 
 [[units]]
 name = "decompressor_right"
@@ -120,7 +108,6 @@ restart = "on-failure"
 args = ["-c", 'cd "$AUTOWARE_DIR" && exec autoware_image_transport_decompressor config/camera_right_decompressor.toml']
 [units.env]
 HYPHA_USE_SIM_TIME = "1"
-HYPHA_ENABLE_LOCKSTEP = "1"
 
 [[units]]
 name = "rectify_right"
@@ -129,7 +116,6 @@ restart = "on-failure"
 args = ["-c", 'cd "$AUTOWARE_DIR" && exec image_proc_rectify config/camera_right_rectify.toml']
 [units.env]
 HYPHA_USE_SIM_TIME = "1"
-HYPHA_ENABLE_LOCKSTEP = "1"
 
 [[units]]
 name = "resize_right"
@@ -138,7 +124,6 @@ restart = "on-failure"
 args = ["-c", 'cd "$AUTOWARE_DIR" && exec image_proc_resize config/camera_right_resize.toml']
 [units.env]
 HYPHA_USE_SIM_TIME = "1"
-HYPHA_ENABLE_LOCKSTEP = "1"
 
 [[units]]
 name = "yolox_right"
@@ -147,7 +132,6 @@ restart = "on-failure"
 args = ["-c", 'cd "$AUTOWARE_DIR" && exec autoware_yolox config/camera_right_yolox.toml']
 [units.env]
 HYPHA_USE_SIM_TIME = "1"
-HYPHA_ENABLE_LOCKSTEP = "1"
 
 [[units]]
 name = "roi_cluster_fusion"
@@ -156,7 +140,6 @@ restart = "on-failure"
 args = ["-c", 'cd "$AUTOWARE_DIR" && exec autoware_roi_cluster_fusion config/roi_cluster_fusion.toml']
 [units.env]
 HYPHA_USE_SIM_TIME = "1"
-HYPHA_ENABLE_LOCKSTEP = "1"
 
 [[units]]
 name = "shape_estimation"
@@ -165,7 +148,6 @@ restart = "on-failure"
 args = ["-c", 'cd "$AUTOWARE_DIR" && exec autoware_shape_estimation config/shape_estimation.toml']
 [units.env]
 HYPHA_USE_SIM_TIME = "1"
-HYPHA_ENABLE_LOCKSTEP = "1"
 
 [[units]]
 name = "detected_object_feature_remover"
@@ -174,7 +156,6 @@ restart = "on-failure"
 args = ["-c", 'cd "$AUTOWARE_DIR" && exec autoware_detected_object_feature_remover config/detected_object_feature_remover.toml']
 [units.env]
 HYPHA_USE_SIM_TIME = "1"
-HYPHA_ENABLE_LOCKSTEP = "1"
 
 [[units]]
 name = "multi_object_tracker"
@@ -183,7 +164,6 @@ restart = "on-failure"
 args = ["-c", 'cd "$AUTOWARE_DIR" && exec autoware_multi_object_tracker config/multi_object_tracker.toml']
 [units.env]
 HYPHA_USE_SIM_TIME = "1"
-HYPHA_ENABLE_LOCKSTEP = "1"
 
 [[units]]
 name = "occupancy_grid_map"
@@ -192,7 +172,6 @@ restart = "on-failure"
 args = ["-c", 'cd "$AUTOWARE_DIR" && exec autoware_probabilistic_occupancy_grid_map config/occupancy_grid_map.toml']
 [units.env]
 HYPHA_USE_SIM_TIME = "1"
-HYPHA_ENABLE_LOCKSTEP = "1"
 
 [[units]]
 name = "map_projection_loader"
@@ -201,7 +180,6 @@ restart = "on-failure"
 args = ["-c", 'cd "$AUTOWARE_DIR" && exec autoware_map_projection_loader config/map_projection_loader.toml']
 [units.env]
 HYPHA_USE_SIM_TIME = "1"
-HYPHA_ENABLE_LOCKSTEP = "1"
 
 [[units]]
 name = "lvx_client"
@@ -210,7 +188,6 @@ restart = "on-failure"
 args = ["-c", 'cd "$AUTOWARE_DIR" && exec applanix_lvx_client_replay config/lvx_client.toml']
 [units.env]
 HYPHA_USE_SIM_TIME = "1"
-HYPHA_ENABLE_LOCKSTEP = "1"
 
 [[units]]
 name = "isuzu_initializer"
@@ -219,7 +196,6 @@ restart = "on-failure"
 args = ["-c", 'cd "$AUTOWARE_DIR" && exec autoware_isuzu_initializer config/isuzu_initializer.toml']
 [units.env]
 HYPHA_USE_SIM_TIME = "1"
-HYPHA_ENABLE_LOCKSTEP = "1"
 
 [[units]]
 name = "gyro_odometer"
@@ -228,7 +204,6 @@ restart = "on-failure"
 args = ["-c", 'cd "$AUTOWARE_DIR" && exec autoware_gyro_odometer config/gyro_odometer.toml']
 [units.env]
 HYPHA_USE_SIM_TIME = "1"
-HYPHA_ENABLE_LOCKSTEP = "1"
 
 [[units]]
 name = "gnss_poser"
@@ -237,7 +212,6 @@ restart = "on-failure"
 args = ["-c", 'cd "$AUTOWARE_DIR" && exec autoware_gnss_poser config/gnss_poser.toml']
 [units.env]
 HYPHA_USE_SIM_TIME = "1"
-HYPHA_ENABLE_LOCKSTEP = "1"
 
 [[units]]
 name = "ekf_localizer"
@@ -248,9 +222,9 @@ restart = "on-failure"
 args = ["-c", 'cd "$AUTOWARE_DIR" && exec autoware_ekf_localizer config/ekf_localizer.toml']
 [units.env]
 HYPHA_USE_SIM_TIME = "1"
-HYPHA_ENABLE_LOCKSTEP = "${AUTOWARE_EKF_LOCKSTEP:-1}"
+HYPHA_OPEN_LOOP = "${AUTOWARE_EKF_OPEN_LOOP:-0}"
 # The EKF takes part in the lockstep like every node (a 50 Hz rate cycle behind nodes that step at 100 Hz, Hypha #405).
-# AUTOWARE_EKF_LOCKSTEP=0 takes it out: it then follows /clock alone, and its delay compensation (extend_state_step: 1 s) takes the
+# AUTOWARE_EKF_OPEN_LOOP=1 takes it out: it then follows /clock alone, and its delay compensation (extend_state_step: 1 s) takes the
 # measurements that come after its step.
 
 # Foxglove Studio or ASUlyzer: connect to ws://localhost:8768 and import launch/foxglove_layout.json (four tabs: drive, perception,
@@ -275,4 +249,3 @@ restart = "no"
 args = ["-c", 'sleep "${ISUZU_DELAY:-4}"; exec hypha play --input "${ISUZU_INPUT}" --clock --chunk "${ISUZU_CHUNK:-20}" --rate "${ISUZU_RATE:-1}" ${ISUZU_LOOP:+--loop} --topics /tf_static /lvx_client/gsof/ins_solution_49 /lvx_client/gsof/ins_solution_rms_50 /sensing/imu/imu_data /sensing/lidar/concatenated/pointcloud /lucid_vision/camera_0/raw_image/compressed /lucid_vision/camera_0/camera_info /lucid_vision/camera_1/raw_image/compressed /lucid_vision/camera_1/camera_info /lucid_vision/camera_2/raw_image/compressed /lucid_vision/camera_2/camera_info']
 after = ["decompressor_top", "rectify_top", "resize_top", "yolox_top", "decompressor_left", "rectify_left", "resize_left", "yolox_left", "decompressor_right", "rectify_right", "resize_right", "yolox_right", "roi_cluster_fusion", "crop_box_filter", "ground_filter", "euclidean_cluster", "shape_estimation", "detected_object_feature_remover", "multi_object_tracker", "occupancy_grid_map", "map_projection_loader", "lvx_client", "isuzu_initializer", "gyro_odometer", "gnss_poser", "ekf_localizer"]
 [units.env]
-HYPHA_ENABLE_LOCKSTEP = "1"

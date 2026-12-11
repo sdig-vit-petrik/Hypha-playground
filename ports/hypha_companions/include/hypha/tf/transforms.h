@@ -122,15 +122,15 @@ class Transforms final : public Port
 
     ::HyphaStatus bind(HyphaCycle*) override
     {
-        return Status(Status::Ok);
+        return HYPHA_STATUS_OK;
     }
 
     /// Runs before the inputs capture: their samples are this step's from here on.
-    ::HyphaStatus capture(const HyphaCycleImage*) override
+    ::HyphaStatus capture(HyphaStep) override
     {
         this->inStep_ = true;
         this->fresh_ = true;
-        return Status(Status::Ok);
+        return HYPHA_STATUS_OK;
     }
 
     void endStep() override
