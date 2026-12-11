@@ -50,7 +50,7 @@ MAX_INTERPOLATION_GAP_S = 0.2
 HEADLINE = [
     ("CPU seconds of the stack (start to tail)", "stack.cpu_s", 1),
     ("mean CPU of the stack, % of one CPU", "stack.cpu_mean_pct", 1),
-    ("peak CPU of the stack over one second, % of one CPU", "stack.cpu_peak_pct", 0),
+    ("peak CPU of the stack over a sampling interval (about 1 s), % of one CPU", "stack.cpu_peak_pct", 0),
     ("memory: container anon + shmem at tail, MiB", "container.anon_shmem_tail_mib", 1),
     ("memory: PSS sum of the nodes, mean over the window, MiB", "stack.pss_mean_mib", 1),
     ("memory: PSS sum of the nodes, peak, MiB", "stack.pss_peak_mib", 1),
@@ -67,7 +67,7 @@ HEADLINE = [
 SCOPE_ROWS = [
     ("CPU seconds", "cpu_s", 1),
     ("mean CPU, % of one CPU", "cpu_mean_pct", 1),
-    ("peak CPU over one second, % of one CPU", "cpu_peak_pct", 0),
+    ("peak CPU over a sampling interval (about 1 s), % of one CPU", "cpu_peak_pct", 0),
     ("PSS sum, mean, MiB", "pss_mean_mib", 1),
     ("PSS sum, peak, MiB", "pss_peak_mib", 1),
     ("of which PSS of shared memory, mean, MiB", "pss_shmem_mean_mib", 1),
@@ -226,8 +226,9 @@ def last_alive(points, name):
     return None
 
 
-def scope_metrics(names, points, start, window_s):
-    """The figures of the processes `names` over the window; None when there is none of them."""
+def scope_metrics(names, points, start, window_s, late_ok=()):
+    """The figures of the processes `names` over the window; None when there is none of them. `late_ok` are the names that may be absent from the start
+    snapshot and then count from 0 (the player, which starts after it); any other process that is absent has no baseline and its cumulative figures are None."""
     if not names:
         return None
     final_point = {name: last_alive(points, name) for name in names}
@@ -236,8 +237,8 @@ def scope_metrics(names, points, start, window_s):
         return ticks(point, name) if field == "ticks" else reading(point, name, field)
 
     def delta(field):
-        """sum over the names of (last reading - reading at the start) of a cumulative field. A process that is not in the start snapshot (the player starts
-        after it) counts from 0; one that was there and unreadable has no baseline, and the sum is None."""
+        """sum over the names of (last reading - reading at the start) of a cumulative field. A process of `late_ok` that is not in the start snapshot counts
+        from 0; any other that is absent from it, or was there and unreadable, has no baseline, and the sum is None."""
         parts = []
         for name in names:
             final = final_point[name]
@@ -245,16 +246,20 @@ def scope_metrics(names, points, start, window_s):
                 return None
             after = cumulative(final, name, field)
             if name not in start["processes"]:
-                before = 0
+                before = 0 if name in late_ok else None
             else:
                 before = cumulative(start, name, field)
             parts.append(None if after is None or before is None else after - before)
         return total(parts)
 
     def per_point(field):
+        """the sum over the processes that are alive at each point (the player is gone at the end and tail points); a process that is alive and has no
+        reading (null PSS) makes the point n/a, it is not counted as 0"""
         out = []
         for point in points:
-            out.append(total([reading(point, name, field) for name in names]))
+            alive = [name for name in names if proc(point, name) is not None]
+            if alive:
+                out.append(total([reading(point, name, field) for name in alive]))
         return [v for v in out if v is not None]
 
     cpu_ticks = delta("ticks")
@@ -264,7 +269,7 @@ def scope_metrics(names, points, start, window_s):
         dt = b["t"] - a["t"]
         if dt < MIN_PEAK_INTERVAL_S:
             continue
-        ta, tb = total([ticks(a, n) for n in names]), total([ticks(b, n) for n in names])
+        ta, tb = total([ticks(a, n) for n in names]), total([ticks(b, n) for n in names])  # only a pair in which every process is alive
         if ta is not None and tb is not None:
             peaks.append((tb - ta) / CLK_TCK / dt * 100)
     pss, rss, shm = per_point("pss_kb"), per_point("rss_kb"), per_point("pss_shmem_kb")
@@ -371,6 +376,18 @@ def dropped_input_lines(run_dir: Path, layout: str):
     return found
 
 
+POOL = re.compile(r"topic '([^']+)': a full publisher pool takes (\d+) bytes of the (\d+) bytes of /dev/shm")
+
+
+def shm_pool_warnings(run_dir: Path):
+    """[(topic, pool bytes, /dev/shm bytes)] that Hypha's nodes warn about: a reservation, not touched memory"""
+    found = set()
+    for log in sorted((run_dir / "node-logs").glob("*.log")):
+        for m in POOL.finditer(read_text(log) or ""):
+            found.add((m.group(1), int(m.group(2)), int(m.group(3))))
+    return sorted(found)
+
+
 def parse_player_counts(run_dir: Path):
     """Hypha's `hypha play` prints `'<topic>' published N messages`: the inputs of the run (None for ROS 2: the player prints no counts)."""
     text = read_text(run_dir / "node-logs" / "player.log") or ""
@@ -452,11 +469,21 @@ def load_run(series: Path, layout: str, name: str, round_no, attempt, row: dict 
         by_role = {}
         for n, r in roles.items():
             by_role.setdefault(r, []).append(n)
+        late_ok = set(by_role.get("player", []))  # the player starts after the start snapshot: its counters start at 0
+        # any other process that is not in the start snapshot (or not readable there) would bring its start-up into the window
+        for n, r in sorted(roles.items()):
+            if r in ("sampler", "player"):
+                continue
+            if proc(start, n) is None:
+                if r in ("node", "launcher"):
+                    reason("missing", f"{r} {n} is not in the start snapshot (or not readable there): its start-up would count in the window")
+                else:
+                    run["flags"].append(f"{r} {n} is not in the start snapshot: its figures are n/a")
         metrics = {"stack": scope_metrics(sorted(by_role.get("node", [])), points, start, window_s)}
         for role in ("launcher", "helper", "player", "recorder"):
-            metrics[role] = scope_metrics(sorted(by_role.get(role, [])), points, start, window_s)
+            metrics[role] = scope_metrics(sorted(by_role.get(role, [])), points, start, window_s, late_ok)
         everything = [n for n, r in roles.items() if r in ("node", "launcher", "helper", "player", "recorder")]
-        metrics["everything"] = scope_metrics(sorted(everything), points, start, window_s)
+        metrics["everything"] = scope_metrics(sorted(everything), points, start, window_s, late_ok)
         metrics["container"] = container_metrics(points, start, tail, window_s)
         metrics["nodes"] = {n: scope_metrics([n], points, start, window_s) for n in sorted(by_role.get("node", []))}
         run["metrics"] = metrics
@@ -470,8 +497,11 @@ def load_run(series: Path, layout: str, name: str, round_no, attempt, row: dict 
 
     lines = dropped_input_lines(run_dir, layout)
     run["dropped_input_lines"] = lines
-    if lines:
+    if lines and layout == "hypha":
         reason("dropped_input", f"a node reports a lost or dropped input: {lines[0]}")
+    elif lines:  # ROS 2: the words are broad and a drop is not derivable there: shown, not a verdict
+        run["flags"].append(f"the launch log has {len(lines)} WARN/ERROR line(s) that mention lost, dropped or overflow (not a verdict): {lines[0][:100]}")
+    run["pool_warnings"] = shm_pool_warnings(run_dir) if layout == "hypha" else []
     run["player_sent"] = parse_player_counts(run_dir) if layout == "hypha" else None
 
     outputs = None
@@ -692,6 +722,29 @@ def input_counts(used, meta_env):
 # --------------------------------------------------------------------------------------------------------------------------------------------
 # the whole series
 
+NOISE_THRESHOLD_PCT = 25
+
+
+def noise_control(layouts):
+    """The processes that are the same in both ROS 2 layouts (the localization nodes: the perception nodes are one process in the composable layout and
+    twelve less six in the other) must cost the same in both: their summed CPU in the two layouts' medians is a control on the noise of the measurement."""
+    a, b = (get(layouts[l]["median"], "nodes") or {} for l in ROS2)
+    shared = sorted(set(a) & set(b))
+    if not shared:
+        return None
+    sums = []
+    for nodes in (a, b):
+        values = [(nodes[n] or {}).get("cpu_s") for n in shared]
+        sums.append(None if any(v is None for v in values) else sum(values))
+    stack = [get(layouts[l]["median"], "stack.cpu_s") for l in ROS2]
+
+    def difference(x, y):
+        return None if x is None or y is None or min(x, y) <= 0 else abs(x - y) / min(x, y) * 100
+    diff = difference(*sums)
+    return {"nodes": shared, "composable_cpu_s": sums[0], "multiprocess_cpu_s": sums[1], "difference_pct": diff, "threshold_pct": NOISE_THRESHOLD_PCT,
+            "warning": diff is not None and diff > NOISE_THRESHOLD_PCT, "stack_difference_pct": difference(*stack)}
+
+
 def analyse(series: Path, params_table: str | None = None):
     series = Path(series)
     meta_env = read_env(series / "meta.env") or {}
@@ -710,13 +763,14 @@ def analyse(series: Path, params_table: str | None = None):
         median, low, high, n_values = reduce_runs(chosen)
         layouts[layout] = {"label": LABEL[layout], "runs": mine, "n_runs": len(mine), "n_valid": sum(1 for r in mine if not r["reasons"]),
                            "n_flagged": sum(1 for r in mine if r["flagged"]), "n_used": len(chosen), "used": [r["dir"] for r in chosen], "basis": basis,
-                           "median": median, "min": low, "max": high, "n_values": n_values}
+                           "median": median, "min": low, "max": high, "n_values": n_values,
+                           "base": None if not chosen else ("including_flagged" if any(r["flagged"] for r in chosen) else "clean")}
     invalid = [{"layout": r["layout"], "dir": r["dir"], "reasons": r["reasons"]} for r in runs if r["reasons"]]
     eq = equal_work(used, outputs, meta_env)
     flagged = [r["dir"] for r in runs if r["flagged"]]
     meta = {"series": series.name, "env": meta_env, "runs_total": len(runs), "runs_invalid": len(invalid), "runs_flagged": len(flagged),
             "flagged": flagged, "window": "start snapshot to tail snapshot", "clk_tck": CLK_TCK, "min_clean_runs": MIN_CLEAN_RUNS,
-            "count_tolerance": COUNT_TOLERANCE, "params_table": params_table}
+            "count_tolerance": COUNT_TOLERANCE, "params_table": params_table, "noise_control": noise_control(layouts)}
     for r in runs:
         r["status"] = "invalid" if r["reasons"] else ("flagged" if r["flagged"] else "valid")
     return {"layouts": layouts, "equal_work": eq, "invalid": invalid, "meta": meta}
@@ -824,6 +878,70 @@ def beyond_sections(table_text: str):
     return out
 
 
+def bag_sizes_text(env):
+    h, r = num(env.get("bag_hypha_bytes")), num(env.get("bag_ros2_xyzirc_bytes"))
+    if h and r:
+        return f"a {h / 1e6:.0f} MB mcap on the Hypha side and a {r / 1e6:.0f} MB db3 on the ROS 2 side"
+    return "a different bag on each side"
+
+
+def single_thread_text(layouts):
+    nodes = get(layouts["hypha"]["median"], "nodes") or {}
+    maxima = [(m or {}).get("threads_max") for m in nodes.values()]
+    if not maxima or any(v is None for v in maxima):
+        return ""
+    if all(v <= 1 for v in maxima):
+        return "Hypha's nodes had one thread each in every sample, so their counts lose nothing."
+    return "Hypha's nodes had more than one thread in some sample (see the thread columns): their counts may be lower bounds too."
+
+
+def node_count_text(layouts):
+    n = len(get(layouts["hypha"]["median"], "nodes") or {})
+    return str(n) if n else "listed"
+
+
+def pool_text(layouts):
+    seen = {}
+    for r in layouts["hypha"]["runs"]:
+        for topic, size, shm in r.get("pool_warnings") or []:
+            seen[topic] = (size, shm)
+    if not seen:
+        return ""
+    topic, (size, shm) = max(seen.items(), key=lambda kv: kv[1][0])
+    return (f"- Hypha's nodes warn that the publisher pool of `{topic}` reserves {size / 1e9:.1f} GB of the {shm / 2**30:.0f} GiB of /dev/shm"
+            + (f" (and of {len(seen) - 1} other topic(s))" if len(seen) > 1 else "") + "; a reservation, not touched memory: the shmem figures above are what was touched.")
+
+
+def basis_description(entry):
+    if not entry["n_used"]:
+        return "no valid run"
+    return f"{entry['n_used']} run(s), " + ("none flagged" if entry["base"] == "clean" else f"{sum(1 for r in entry['runs'] if r['dir'] in entry['used'] and r['flagged'])} of them flagged (host loaded)")
+
+
+def basis_lines(results, other):
+    """the runs under the two columns of a headline table; a marker when one side is medians of clean runs and the other includes flagged ones"""
+    a, b = results["layouts"]["hypha"], results["layouts"][other]
+    lines = [f"Medians over: hypha {basis_description(a)}; {LABEL[other]} {basis_description(b)}."]
+    if a["base"] != b["base"] and a["base"] and b["base"]:
+        lines.append(f"**The two columns are not on the same basis:** one is medians of runs that were not flagged, the other includes runs flagged as run on a loaded host.")
+    return lines
+
+
+def noise_lines(noise):
+    if not noise or noise["difference_pct"] is None:
+        return []
+    text = (f"Noise control: the {len(noise['nodes'])} localization nodes ({', '.join(noise['nodes'])}) are the same processes in both ROS 2 layouts. "
+            f"Their summed CPU is {fmt(noise['composable_cpu_s'], 1)} s in ros2-composable and {fmt(noise['multiprocess_cpu_s'], 1)} s in ros2-multiprocess, "
+            f"{noise['difference_pct']:.0f} % apart (of the lower).")
+    lines = [text]
+    if noise["warning"]:
+        stack = noise["stack_difference_pct"]
+        lines.append(f"**WARNING: that is more than {noise['threshold_pct']} %: the host noise exceeds the layout difference.** "
+                     + ("The difference between the two ROS 2 layouts in the stack total" + f" ({stack:.0f} %) is no larger than it. " if stack is not None and stack <= noise["difference_pct"] else "")
+                     + "Read the comparison of the two ROS 2 layouts with that noise in mind (more runs, a quieter host).")
+    return lines
+
+
 def render(results) -> str:
     meta, env = results["meta"], results["meta"]["env"]
     layouts = results["layouts"]
@@ -841,6 +959,9 @@ def render(results) -> str:
         w("A flagged run waited for the host load to fall under the limit and ran anyway (`gate=timeout`): another process kept the host busy. "
           "Medians include flagged runs only where fewer than three valid, unflagged runs exist for a layout (see the basis above); "
           "every number from such a series is a statement about this machine under that load.")
+    for line in noise_lines(meta.get("noise_control")):
+        w("")
+        w(line)
     w("")
     w("Ratios are ros2 / hypha, so a ratio above 1 means ROS 2 uses more. Cells are the median over the used runs (min–max where there is more than one). "
       "The stack is the sum over the processes of role `node` between the start snapshot and the tail snapshot; the launcher, the player and the recorder "
@@ -852,6 +973,9 @@ def render(results) -> str:
         w("")
         out.extend(lines)
         w("")
+        for line in basis_lines(results, other):
+            w(line)
+        w("")
         if worse:
             w(f"Hypha is higher than {LABEL[other]} on: " + "; ".join(worse) + ".")
         else:
@@ -860,13 +984,12 @@ def render(results) -> str:
     w("Memory: the headline figures are the container's anon + shmem at the tail snapshot and the PSS sum of the nodes. PSS divides a shared page among the "
       "processes that map it, so Hypha's iceoryx2 shared memory is in the PSS of the nodes **and** of `hypha play` and `hypha record`, which map it too: the "
       "share that falls on the player and the recorder is not in the stack sum (the row \"of which PSS of shared memory\" shows what the nodes hold). "
-      "The file cache and `memory.peak` of the cgroup are context only: the player reads a 327 MB mcap on one side and a 492 MB db3 on the other, "
-      "and the VM reclaims cache on its own.")
+      "The file cache and `memory.peak` of the cgroup are context only: the player reads " + bag_sizes_text(env) + ", and the VM reclaims cache on its own.")
     w("")
     w("## Figures per layout")
     w("")
     out.extend(scope_table(results, "stack", SCOPE_ROWS, "Stack only (processes of role node)"))
-    out.extend(scope_table(results, "player", SCOPE_ROWS[:3] + SCOPE_ROWS[8:10], "Player only (`hypha play` / `ros2 bag play`)"))
+    out.extend(scope_table(results, "player", SCOPE_ROWS, "Player only (`hypha play` / `ros2 bag play`)"))
     w("The player is gone when the `end` snapshot is taken, so its figures are those of its last sample (up to one second before it exits).")
     w("")
     out.extend(scope_table(results, "recorder", SCOPE_ROWS, "Recorder (`hypha record` / `ros2 bag record`), apart"))
@@ -891,6 +1014,32 @@ def render(results) -> str:
             hosted.update(r.get("hosted") or {})
         for name in names:
             w(f"| {name} | {', '.join(hosted.get(name, [])) or ''} | " + " | ".join(cell(results, layout, f"nodes.{name}.{key}", d) for _, key, d in NODE_COLUMNS) + " |")
+        w("")
+    w("## CPU and context switches per process and run")
+    w("")
+    w("Each cell is `CPU s / context switches per second` of one process in one run (window start to tail). A run marked * is not used in the medians (invalid or "
+      "flagged: see the table of runs). The localization nodes are the same processes in both ROS 2 layouts, so they are a control on the noise between runs "
+      "and layouts.")
+    w("")
+    for line in noise_lines(meta.get("noise_control")):
+        w(line)
+        w("")
+    for layout in LAYOUTS:
+        e = layouts[layout]
+        runs = [r for r in e["runs"] if r.get("metrics")]
+        names = sorted({n for r in runs for n in r["metrics"]["nodes"]})
+        if not runs or not names:
+            continue
+        w(f"### {LABEL[layout]}")
+        w("")
+        w("| process | " + " | ".join(r["dir"] + ("" if r["dir"] in e["used"] else " *") for r in runs) + " |")
+        w("|---|" + "---|" * len(runs))
+        for name in names:
+            cells = []
+            for r in runs:
+                m = r["metrics"]["nodes"].get(name)
+                cells.append("n/a" if not m else f"{fmt(m.get('cpu_s'), 1)} / {fmt(m.get('ctx_per_s'), 0)}")
+            w(f"| {name} | " + " | ".join(cells) + " |")
         w("")
     eq = results["equal_work"]
     w("## Equal work")
@@ -931,7 +1080,8 @@ def render(results) -> str:
             if d:
                 w(f"| {LABEL[layout]} run to run (against `{d['against']}`) | {d['runs']} | {fmt(d['compared'], 0)} | {fmt(d['median_m'], 4)} | {fmt(d['p95_m'], 4)} | {fmt(d['max_m'], 4)} |")
         w("")
-        w("The run-to-run rows are the noise floor: how far two runs of the same layout are from each other.")
+        if eq["ekf_run_to_run"]:
+            w("The run-to-run rows are the noise floor: how far two runs of the same layout are from each other.")
     else:
         w("n/a: no valid Hypha run.")
     w("")
@@ -979,14 +1129,19 @@ def render(results) -> str:
     w(f"- Inputs: {env.get('bag_hypha_bytes', 'n/a')} bytes mcap (sha256 `{env.get('bag_hypha_sha256', 'n/a')[:12]}`) for Hypha; the rewritten XYZIRC rosbag2 "
       f"({env.get('bag_ros2_xyzirc_bytes', 'n/a')} bytes, sha256 `{env.get('bag_ros2_xyzirc_sha256', 'n/a')[:12]}`) for ROS 2: the same recording.")
     w("- Window: from the snapshot just before the player starts to the snapshot 3 s after it exits (the stack finishes the last inputs); startup and the settle are outside it.")
-    w("- Context switches of a thread that exits during the run are lost with it, so the ROS 2 figures are lower bounds; Hypha's nodes are single-threaded and are not "
-      "undercounted. A process whose thread count fell between two points is flagged in the table of runs.")
+    w("- Context switches of a thread that exits during the run are lost with it, so the figures of a process that starts and stops threads are lower bounds. "
+      + single_thread_text(layouts) + " A process whose thread count fell between two points is flagged in the table of runs.")
+    w(f"- CPU time is read from /proc/<pid>/stat in clock ticks and converted with {meta['clk_tck']} ticks per second (USER_HZ of Linux). The peak CPU is the largest "
+      "rate between two consecutive points of the window (the 1 Hz samples and the snapshots, pairs closer than 0.5 s left out): a rate over about one second, "
+      "not an instantaneous peak. The PSS and RSS sums of a scope that includes the player (everything) are over the processes alive at each point: the player is gone "
+      "at the end and tail points.")
     w("- ROS 2 outputs are recorded as sqlite3 and Hypha's as mcap; the recorders are outside the stack totals but inside the container totals.")
     w("- Left out of both sides: the occupancy grid map, the camera chain (decompress, rectify, resize, YOLOX for three cameras) and the camera lidar fusion. "
       "The ROS 2 image has the ten Autoware packages of the lidar and localization path and two adapters, no counterpart of those nodes; the comparison covers "
-      "the twelve nodes of `compare/autoware/hypha/nodes.txt`.")
-    w("- Hypha's nodes warn that a publisher pool for `/perception/object_recognition/detection/clustering/objects` reserves 1.3 GB of /dev/shm; a reservation, "
-      "not touched memory: the shmem figures above are what was touched.")
+      f"the {node_count_text(layouts)} nodes of `compare/autoware/hypha/nodes.txt`.")
+    pool = pool_text(layouts)
+    if pool:
+        w(pool)
     w("")
     beyond = beyond_sections(meta["params_table"] or "")
     w("### What the ROS 2 nodes do beyond the ports")

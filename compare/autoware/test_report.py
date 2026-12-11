@@ -555,6 +555,110 @@ class ReportTests(unittest.TestCase):
         results = s.analyse()
         self.assertEqual({r["dir"] for l in results["layouts"].values() for r in l["runs"]}, {"hypha-1", "composable-1", "multiprocess-1"})
 
+    def test_player_table_has_pss_rss_and_threads(self):
+        text = report.render(self.three().analyse())
+        section = text.split("### Player only")[1].split("### Recorder")[0]
+        for row in ("PSS sum, mean", "PSS sum, peak", "RSS sum, mean", "threads at tail"):
+            self.assertIn(row, section)
+
+    def test_node_missing_from_the_start_snapshot_is_invalid_not_counted_from_zero(self):
+        s = Series(self)
+        run = s.add("composable", 1)
+        snaps = [json.loads(line) for line in (run / "snapshots.jsonl").read_text().splitlines()]
+        for snap in snaps:
+            if snap["label"] == "start":
+                del snap["processes"]["n1"]  # a node that started (or was respawned) after the start snapshot
+        (run / "snapshots.jsonl").write_text("".join(json.dumps(x) + "\n" for x in snaps))
+        results = s.analyse()
+        self.assertEqual(reasons(results, "composable-1"), ["missing"])
+        self.assertIn("n1", results["invalid"][0]["reasons"][0]["text"])
+        self.assertIsNone(s.run(results, "composable-1")["metrics"]["stack"]["cpu_s"])  # n/a, not the start-up added from 0
+
+    def test_recorder_missing_from_the_start_snapshot_is_a_flag_the_player_is_not(self):
+        s = Series(self)
+        run = s.add("hypha", 1)
+        snaps = [json.loads(line) for line in (run / "snapshots.jsonl").read_text().splitlines()]
+        for snap in snaps:
+            if snap["label"] == "start":
+                del snap["processes"]["recorder"]
+        (run / "snapshots.jsonl").write_text("".join(json.dumps(x) + "\n" for x in snaps))
+        r = s.run(s.analyse(), "hypha-1")
+        self.assertEqual(r["reasons"], [])
+        self.assertTrue(any("recorder recorder is not in the start snapshot" in f for f in r["flags"]))
+        self.assertIsNone(r["metrics"]["recorder"]["cpu_s"])
+        self.assertIsNotNone(r["metrics"]["player"]["cpu_s"])  # the player is the one process that counts from 0
+
+    def test_everything_sums_the_processes_alive_at_each_point(self):
+        s = Series(self)
+        s.add("hypha", 1)
+        m = s.analyse()["layouts"]["hypha"]["runs"][0]["metrics"]
+        # nodes n0, n1 and the recorder are alive at every point (3000 kB of PSS), the player only in the samples (4000 kB)
+        self.assertAlmostEqual(m["everything"]["pss_peak_mib"], 4000 / 1024)
+        self.assertLess(m["everything"]["pss_mean_mib"], 4000 / 1024)
+        self.assertGreater(m["everything"]["pss_mean_mib"], 3000 / 1024)
+
+    def test_ros2_log_words_are_a_flag_not_a_verdict(self):
+        s = Series(self)
+        s.add("composable", 1, log="[WARN] [1.0] [x]: Message Filter dropping message: frame 'a' at time 1.0\n")
+        r = s.run(s.analyse(), "composable-1")
+        self.assertEqual(r["reasons"], [])
+        self.assertTrue(any("not a verdict" in f for f in r["flags"]))
+
+    def test_run_to_run_note_only_with_two_runs(self):
+        s = Series(self)
+        s.add("hypha", 1)
+        s.add("composable", 1)
+        self.assertNotIn("The run-to-run rows are the noise floor", report.render(s.analyse()))
+        s.add("hypha", 2)
+        self.assertIn("The run-to-run rows are the noise floor", report.render(s.analyse()))
+
+    def test_noise_control_warns_when_the_localization_nodes_differ(self):
+        s = Series(self)
+        s.add("hypha", 1)
+        s.add("composable", 1, cpu_ticks=2000)
+        s.add("multiprocess", 1, cpu_ticks=1000)
+        results = s.analyse()
+        noise = results["meta"]["noise_control"]
+        self.assertTrue(noise["warning"])
+        self.assertAlmostEqual(noise["difference_pct"], 100.0)
+        text = report.render(results)
+        self.assertIn("the host noise exceeds the layout difference", text)
+        self.assertIn("composable-1 | ", text)  # the per-process table has the run
+
+    def test_noise_control_quiet_when_equal(self):
+        s = Series(self)
+        s.add("hypha", 1)
+        s.add("composable", 1, cpu_ticks=1000)
+        s.add("multiprocess", 1, cpu_ticks=1100)
+        results = s.analyse()
+        self.assertFalse(results["meta"]["noise_control"]["warning"])
+        self.assertNotIn("WARNING", report.render(results))
+
+    def test_marker_when_the_bases_differ(self):
+        s = Series(self)
+        for n in (1, 2, 3):
+            s.add("hypha", n)
+        s.add("composable", 1, gate="timeout")
+        text = report.render(s.analyse())
+        self.assertIn("**The two columns are not on the same basis:**", text)
+        self.assertIn("Medians over: hypha 3 run(s), none flagged; ros2-composable 1 run(s), 1 of them flagged (host loaded).", text)
+
+    def test_text_that_depends_on_the_data(self):
+        self.assertIn("327 MB mcap", report.bag_sizes_text({"bag_hypha_bytes": "326890806", "bag_ros2_xyzirc_bytes": "491712512"}))
+        self.assertIn("492 MB db3", report.bag_sizes_text({"bag_hypha_bytes": "326890806", "bag_ros2_xyzirc_bytes": "491712512"}))
+        self.assertNotIn("MB", report.bag_sizes_text({}))
+        s = Series(self)
+        s.add("hypha", 1, nodes=3, log="[2026-12-11T00:00:00Z] [WARN] [hypha/transport] hypha_shm: topic '/a/b': a full publisher pool takes 1300036400 bytes of the 2147483648 bytes of /dev/shm (650 samples)\n")
+        s.add("composable", 1)
+        text = report.render(s.analyse())
+        self.assertIn("the publisher pool of `/a/b` reserves 1.3 GB of the 2 GiB", text)
+        self.assertIn("the 3 nodes of", text)
+        self.assertIn("one thread each", text)
+        s2 = Series(self)
+        s2.add("hypha", 1, stack_threads=(2, 2))
+        self.assertIn("more than one thread", report.render(s2.analyse()))
+        self.assertNotIn("reserves", report.render(s2.analyse()))
+
     def test_beyond_sections(self):
         table = "## ekf\n\nbody\n\nROS 2 does beyond the port:\n\n- a\n- b\n\n## gnss\n\nROS 2 does beyond the port:\n\n- c\n"
         self.assertEqual(report.beyond_sections(table), [("ekf", ["a", "b"]), ("gnss", ["c"])])
