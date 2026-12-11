@@ -6,13 +6,17 @@
 <series dir> is what scripts/compare-autoware.sh writes: meta.env, runs.tsv and one directory per run (see run_stack.sh for what a run directory holds).
 
 What is measured, and how (the rulings of the comparison):
-- The window of the stack's work is the `start` snapshot (just before the player starts) to the `tail` snapshot (3 s after the player exits).
+- The window of the stack's work is the `start` snapshot (just before the player starts) to the `tail` snapshot (TAIL_S, 3 s by default, after the player exits).
   Stack totals are sums over the processes of role `node`; the launcher, a helper, the player and the recorder are reported apart and never in the stack total.
-- Memory: the headline is the container's memory.stat anon + shmem at `tail`, and the sum over the nodes of the PSS (mean over the points of the window and peak).
-  The file cache and memory.peak of the cgroup are context only. A PSS that was not readable is `n/a`, never 0.
+- Memory: the headline is the sum over the nodes of the PSS (mean over the points of the window and peak). The container's anon + shmem (which includes the launcher and
+  the recorder), the file cache, memory.peak of the cgroup and the kernel socket buffers (/proc/net/sockstat; the VM charges no kernel memory to the cgroup) are context.
+  A PSS that was not readable is `n/a`, never 0. A point at which a stack node is not alive is `n/a` for the sums.
+- A run whose host load gate or VM load gate timed out is flagged; the VM's load 1/5/15 at the gate is in the table of runs, the load during the window is context only.
 - A run is INVALID (listed with the reason, never hidden, left out of every median) when: the exit code is not 0; the container was throttled; a process of the
-  container was not listed (unlisted.txt); a ros2 daemon was running at the end; the page cache was not dropped; an output topic has no message; an output count
-  differs by more than 1 % from the median over all runs of all layouts that are not invalid for another reason; a node dropped an input (node logs); or a file that these checks need is missing.
+  container was not listed (unlisted.txt); a ros2 daemon was running at the end; the page cache was not dropped; the stack was not ready before the player started
+  (`not_ready`); on ROS 2 a parameter of the files did not reach its node (`params`, verify_params.py); a node, the launcher or the recorder was gone at the tail
+  (`gone`); an output topic has no message; an output count differs by more than 1 % from the median over all runs of all layouts that are not invalid for another
+  reason; a node dropped an input (node logs, and on Hypha the `dropped` counters of ~/state in the recording); or a file that these checks need is missing.
 - A run whose host load gate timed out is FLAGGED ("host loaded"). Medians are over the valid runs; where a layout has 3 or more that are valid and not flagged,
   over those only.
 - Ratios are ros2-composable / hypha and ros2-multiprocess / hypha, so above 1 means ROS 2 uses more; below 1 Hypha uses more, which the report says.
@@ -51,7 +55,6 @@ HEADLINE = [
     ("CPU seconds of the stack (start to tail)", "stack.cpu_s", 1),
     ("mean CPU of the stack, % of one CPU", "stack.cpu_mean_pct", 1),
     ("peak CPU of the stack over a sampling interval (about 1 s), % of one CPU", "stack.cpu_peak_pct", 0),
-    ("memory: container anon + shmem at tail, MiB", "container.anon_shmem_tail_mib", 1),
     ("memory: PSS sum of the nodes, mean over the window, MiB", "stack.pss_mean_mib", 1),
     ("memory: PSS sum of the nodes, peak, MiB", "stack.pss_peak_mib", 1),
     ("RSS sum of the nodes, mean, MiB (counts a shared page in every process)", "stack.rss_mean_mib", 1),
@@ -59,9 +62,10 @@ HEADLINE = [
     ("involuntary context switches per second", "stack.invol_per_s", 0),
     ("context switches per second, both", "stack.ctx_per_s", 0),
     ("threads of the nodes at tail", "stack.threads_tail", 0),
-    ("container CPU seconds (everything in the cgroup)", "container.cpu_s", 1),
-    ("/proc/stat ctxt per second (VM-wide)", "container.ctxt_per_s", 0),
-    ("load average, 1 min, mean over the window (VM-wide)", "container.load1_mean", 2),
+    ("context: memory of the container (incl. launcher and recorder): anon + shmem at tail, MiB", "container.anon_shmem_tail_mib", 1),
+    ("context: kernel socket buffers (TCP + UDP `mem` of /proc/net/sockstat), peak growth over the start, MiB (VM-wide counter, not in the cgroup)", "container.sock_mem_peak_delta_mib", 1),
+    ("context: container CPU seconds (everything in the cgroup)", "container.cpu_s", 1),
+    ("context: /proc/stat ctxt per second (VM-wide)", "container.ctxt_per_s", 0),
 ]
 
 SCOPE_ROWS = [
@@ -71,6 +75,7 @@ SCOPE_ROWS = [
     ("PSS sum, mean, MiB", "pss_mean_mib", 1),
     ("PSS sum, peak, MiB", "pss_peak_mib", 1),
     ("of which PSS of shared memory, mean, MiB", "pss_shmem_mean_mib", 1),
+    ("USS sum (private pages only), mean, MiB", "uss_mean_mib", 1),
     ("RSS sum, mean, MiB", "rss_mean_mib", 1),
     ("RSS sum, peak, MiB", "rss_peak_mib", 1),
     ("voluntary context switches per second", "vol_per_s", 0),
@@ -87,15 +92,37 @@ CONTAINER_ROWS = [
     ("nr_throttled, largest", "nr_throttled", 0),
     ("memory anon at tail, MiB", "anon_tail_mib", 1),
     ("memory shmem at tail, MiB", "shmem_tail_mib", 1),
-    ("memory anon + shmem at tail, MiB (headline)", "anon_shmem_tail_mib", 1),
+    ("memory anon + shmem at tail, MiB (the container, incl. launcher and recorder)", "anon_shmem_tail_mib", 1),
     ("memory anon + shmem, peak over the window, MiB", "anon_shmem_peak_mib", 1),
+    ("kernel memory charged to the cgroup at tail (memory.stat sock + kernel + slab), MiB", "kernel_charged_tail_mib", 1),
+    ("kernel stacks at tail (memory.stat kernel_stack), MiB", "kernel_stack_tail_mib", 2),
+    ("kernel socket buffers, TCP + UDP `mem` of /proc/net/sockstat: peak growth over the start snapshot, MiB (VM-wide counter)", "sock_mem_peak_delta_mib", 1),
+    ("kernel socket buffers: growth at tail over the start snapshot, MiB (VM-wide counter)", "sock_mem_tail_delta_mib", 1),
+    ("UDP sockets in use at tail (the container's network namespace)", "udp_sockets_tail", 0),
+    ("IP fragment reassembly memory, peak, MiB (the container's network namespace)", "frag_memory_peak_mib", 2),
     ("context: file cache at tail, MiB (not comparable between sides)", "file_tail_mib", 1),
     ("context: memory.current at tail, MiB", "memory_current_tail_mib", 1),
     ("context: memory.peak at tail, MiB (includes file cache and the start-up)", "memory_peak_tail_mib", 1),
     ("context: /dev/shm used, largest, MiB", "dev_shm_used_peak_mib", 1),
     ("/proc/stat ctxt per second (VM-wide)", "ctxt_per_s", 0),
-    ("load average, 1 min, mean over the window (VM-wide)", "load1_mean", 2),
-    ("load average, 1 min, at tail (VM-wide)", "load1_tail", 2),
+    ("/proc/stat steal over the window, s (VM-wide; 0 where the hypervisor does not report it)", "steal_s", 2),
+    ("/proc/stat steal, % of the VM's CPU time over the window", "steal_pct_of_vm_cpu", 3),
+    ("context: load average, 1 min, mean over the window (VM-wide: includes what the stack itself adds)", "load1_mean", 2),
+    ("context: load average, 1 min, at tail (VM-wide)", "load1_tail", 2),
+    ("context: load average, 5 min, at tail (VM-wide)", "load5_tail", 2),
+    ("context: load average, 15 min, at tail (VM-wide)", "load15_tail", 2),
+]
+
+STARTUP_ROWS = [
+    ("time to ready (launch to every node in the graph and both outputs advertised and recorded), s", "time_to_ready_s", 1),
+    ("CPU the nodes had used at ready, s (since they started)", "cpu_at_ready_s", 2),
+    ("CPU the launcher had used at ready, s", "launcher_cpu_at_ready_s", 2),
+    ("CPU the nodes had used when the window starts (ready + settle), s", "cpu_at_start_s", 2),
+    ("PSS sum of the nodes at ready, MiB", "pss_at_ready_mib", 1),
+    ("USS sum of the nodes at ready, MiB", "uss_at_ready_mib", 1),
+    ("RSS sum of the nodes at ready, MiB", "rss_at_ready_mib", 1),
+    ("context: container anon + shmem at ready, MiB", "anon_shmem_at_ready_mib", 1),
+    ("context: container memory.peak at ready, MiB (the start-up peak, file cache included)", "memory_peak_at_ready_mib", 1),
 ]
 
 NODE_COLUMNS = [("CPU s", "cpu_s", 1), ("mean CPU %", "cpu_mean_pct", 1), ("PSS mean MiB", "pss_mean_mib", 1), ("PSS peak MiB", "pss_peak_mib", 1),
@@ -253,12 +280,15 @@ def scope_metrics(names, points, start, window_s, late_ok=()):
         return total(parts)
 
     def per_point(field):
-        """the sum over the processes that are alive at each point (the player is gone at the end and tail points); a process that is alive and has no
-        reading (null PSS) makes the point n/a, it is not counted as 0"""
+        """the sum over the processes at each point. Only a process of `late_ok` (the player: it is gone at the end and tail points) may be absent from a point;
+        any other process that is not alive there, or is alive and has no reading (null PSS), makes the point n/a: it is not counted as 0 and the point is
+        left out (a run that lost a node is invalid anyway: exit 3 and the reason `gone`)"""
         out = []
         for point in points:
             alive = [name for name in names if proc(point, name) is not None]
-            if alive:
+            if any(name not in late_ok and proc(point, name) is None for name in names):
+                out.append(None)
+            elif alive:
                 out.append(total([reading(point, name, field) for name in alive]))
         return [v for v in out if v is not None]
 
@@ -272,7 +302,7 @@ def scope_metrics(names, points, start, window_s, late_ok=()):
         ta, tb = total([ticks(a, n) for n in names]), total([ticks(b, n) for n in names])  # only a pair in which every process is alive
         if ta is not None and tb is not None:
             peaks.append((tb - ta) / CLK_TCK / dt * 100)
-    pss, rss, shm = per_point("pss_kb"), per_point("rss_kb"), per_point("pss_shmem_kb")
+    pss, rss, shm, uss = per_point("pss_kb"), per_point("rss_kb"), per_point("pss_shmem_kb"), per_point("uss_kb")
     threads_tail = total([reading(final_point[n], n, "threads") if final_point[n] is not None else None for n in names])
     threads_all = per_point("threads")
     return {
@@ -283,6 +313,7 @@ def scope_metrics(names, points, start, window_s, late_ok=()):
         "pss_mean_mib": None if not pss else mean(pss) / 1024,
         "pss_peak_mib": None if not pss else max(pss) / 1024,
         "pss_shmem_mean_mib": None if not shm else mean(shm) / 1024,
+        "uss_mean_mib": None if not uss else mean(uss) / 1024,
         "rss_mean_mib": None if not rss else mean(rss) / 1024,
         "rss_peak_mib": None if not rss else max(rss) / 1024,
         "vol_per_s": None if vol is None else vol / window_s,
@@ -290,6 +321,43 @@ def scope_metrics(names, points, start, window_s, late_ok=()):
         "ctx_per_s": None if vol is None or invol is None else (vol + invol) / window_s,
         "threads_tail": threads_tail,
         "threads_max": max(threads_all) if threads_all else None,
+    }
+
+
+def startup_metrics(snapshots, events, by_role):
+    """What it took to bring the stack up, before the window: time to ready (run_stack.sh's own clock), and at the `ready` snapshot the CPU the nodes (and the
+    launcher) had used since they started, their PSS, USS and RSS, and the container's memory.peak (the start-up peak, file cache included: context). Also the CPU
+    used by the time of the `start` snapshot (ready + the settle). A reading that is not there is None."""
+    by_label = {s.get("label"): s for s in snapshots or []}
+    ready, start = by_label.get("ready"), by_label.get("start")
+    nodes, launcher = sorted(by_role.get("node", [])), sorted(by_role.get("launcher", []))
+
+    def cpu(point, names):
+        if point is None or not names:
+            return None
+        value = total([ticks(point, n) for n in names])
+        return None if value is None else value / CLK_TCK
+
+    def memory(point, field):
+        if point is None or not nodes:
+            return None
+        value = total([reading(point, n, field) for n in nodes])
+        return None if value is None else value / 1024
+
+    def container(point, key):
+        value = None if point is None else point["container"].get(key)
+        return None if value is None else value / MIB
+    anon_shmem = None if ready is None else total([ready["container"].get("mem_anon"), ready["container"].get("mem_shmem")])
+    return {
+        "time_to_ready_s": num(events.get("time_to_ready_s")),
+        "cpu_at_ready_s": cpu(ready, nodes),
+        "launcher_cpu_at_ready_s": cpu(ready, launcher),
+        "cpu_at_start_s": cpu(start, nodes),
+        "pss_at_ready_mib": memory(ready, "pss_kb"),
+        "uss_at_ready_mib": memory(ready, "uss_kb"),
+        "rss_at_ready_mib": memory(ready, "rss_kb"),
+        "anon_shmem_at_ready_mib": None if anon_shmem is None else anon_shmem / MIB,
+        "memory_peak_at_ready_mib": container(ready, "memory_peak"),
     }
 
 
@@ -309,6 +377,13 @@ def thread_drops(points, names):
                     entry["from"], entry["to"] = previous, threads
             previous = threads
     return result
+
+
+def sock_pages(sockstat):
+    """TCP + UDP `mem` pages of a sockstat (the kernel's protocol-wide counters); None when either is not there"""
+    if not sockstat:
+        return None
+    return total([sockstat.get("tcp_mem_pages"), sockstat.get("udp_mem_pages")])
 
 
 def container_metrics(points, start, tail, window_s):
@@ -335,9 +410,30 @@ def container_metrics(points, start, tail, window_s):
         entry = (c(p, "shm") or {}).get("/dev/shm")
         if entry and entry.get("used_kb") is not None:
             shm_used.append(entry["used_kb"] / 1024)
+    steal, cpu_total = diff("cpu_steal_ticks"), diff("cpu_total_ticks")
+    kernel = [c(tail, k) for k in ("mem_sock", "mem_kernel", "mem_slab")]
+    kernel_charged = None if all(v is None for v in kernel) else sum(v for v in kernel if v is not None)
+    pages = [sock_pages(c(p, "sockstat")) for p in points]
+    page_size = (c(tail, "sockstat") or {}).get("page_size")
+    pages_start, pages_tail = sock_pages(c(start, "sockstat")), sock_pages(c(tail, "sockstat"))
+    pages_seen = [v for v in pages if v is not None]
+
+    def pages_mib(n):
+        return None if n is None or not page_size else n * page_size / MIB
+    udp_tail = [(c(tail, "sockstat") or {}).get(k) for k in ("udp_inuse", "udp6_inuse")]
+    frag = [(c(p, "sockstat") or {}).get("frag_memory_bytes") for p in points]
+    frag = [v for v in frag if v is not None]
     return {
         "cpu_s": None if usage is None else usage / 1e6,
         "cpu_mean_pct": None if usage is None else usage / 1e6 / window_s * 100,
+        "steal_s": None if steal is None else steal / CLK_TCK,
+        "steal_pct_of_vm_cpu": None if steal is None or not cpu_total else steal / cpu_total * 100,
+        "kernel_charged_tail_mib": mib(kernel_charged),
+        "kernel_stack_tail_mib": mib(c(tail, "mem_kernel_stack")),
+        "sock_mem_peak_delta_mib": None if not pages_seen or pages_start is None else pages_mib(max(pages_seen) - pages_start),
+        "sock_mem_tail_delta_mib": None if pages_tail is None or pages_start is None else pages_mib(pages_tail - pages_start),
+        "udp_sockets_tail": None if all(v is None for v in udp_tail) else sum(v for v in udp_tail if v is not None),
+        "frag_memory_peak_mib": mib(max(frag)) if frag else None,
         "cpu_user_s": None if user is None else user / 1e6,
         "cpu_system_s": None if system is None else system / 1e6,
         "nr_throttled": max(throttled) if throttled else None,
@@ -352,6 +448,8 @@ def container_metrics(points, start, tail, window_s):
         "ctxt_per_s": None if ctxt is None else ctxt / window_s,
         "load1_mean": mean(load1),
         "load1_tail": c(tail, "loadavg")[0] if c(tail, "loadavg") else None,
+        "load5_tail": c(tail, "loadavg")[1] if c(tail, "loadavg") else None,
+        "load15_tail": c(tail, "loadavg")[2] if c(tail, "loadavg") else None,
     }
 
 
@@ -395,6 +493,24 @@ def parse_player_counts(run_dir: Path):
     return counts or None
 
 
+def state_findings(run, states, nodes, reason):
+    """Hypha: the `dropped` counters of the last ~/state of each node (in the recording of the run). An input with a dropped sample makes the run invalid; a node with no
+    state in the recording is named (its counters are unread), and a recording with no state at all is a missing file."""
+    run["state_dropped"] = [{"node": node, "topic": i["topic"], "dropped": i["dropped"]}
+                            for node, state in sorted(states.items()) for i in state["inputs"] if i["dropped"] > 0]
+    run["state_silent"] = sorted(n for n in nodes if n not in states)
+    run["states_read"] = len(states)
+    if not states:
+        reason("missing", "the recording holds no ~/state of any node: the dropped counters are unread")
+        return
+    if run["state_dropped"]:
+        first = run["state_dropped"][0]
+        reason("dropped_input", f"~/state of {first['node']} reports {first['dropped']} dropped sample(s) of {first['topic']} "
+                                f"({len(run['state_dropped'])} input(s) with drops)")
+    if run["state_silent"]:
+        run["flags"].append(f"no ~/state in the recording from {', '.join(run['state_silent'])}: their dropped counters are unread")
+
+
 def load_run(series: Path, layout: str, name: str, round_no, attempt, row: dict | None = None):
     """Everything a run directory tells, with its validity checks that need no other run. -> (run dict for results.json, outputs for the equal-work part)"""
     run_dir = series / name
@@ -403,15 +519,21 @@ def load_run(series: Path, layout: str, name: str, round_no, attempt, row: dict 
     def reason(code, text):
         reasons.append({"code": code, "text": text})
 
-    run = {"layout": layout, "round": round_no, "attempt": attempt, "dir": name, "reasons": reasons, "flags": [], "flagged": False}
+    run = {"layout": layout, "round": round_no, "attempt": attempt, "dir": name, "reasons": reasons, "flags": [], "flagged": False,
+           "position": int(row["position"]) if row and (row.get("position") or "").isdigit() else None}
+    run["state_dropped"], run["state_silent"], run["states_read"] = None, None, None
     host_text = read_text(run_dir / "host_load.txt")
     host = read_env(run_dir / "host_load.txt") or {}
     gate = host.get("gate") or (row or {}).get("load_gate")
-    run["host"] = {"load1_before": num(host.get("load1")), "load1_after": num(host.get("load1_after")), "gate": gate,
-                   "waited_s": num(host.get("waited_s")), "limit": num(host.get("limit"))}
+    vm_gate = host.get("vm_gate") or (row or {}).get("vm_gate")
+    run["host"] = {"load1_before": num(host.get("load1")), "load1_after": num(host.get("load1_after")), "load5_before": num(host.get("load5")),
+                   "load15_before": num(host.get("load15")), "gate": gate,
+                   "waited_s": num(host.get("waited_s")), "limit": num(host.get("limit")),
+                   "vm_load1": num(host.get("vm_load1")), "vm_load5": num(host.get("vm_load5")), "vm_load15": num(host.get("vm_load15")),
+                   "vm_gate": vm_gate, "vm_waited_s": num(host.get("vm_waited_s")), "vm_limit": num(host.get("vm_limit"))}
     if host_text is None and gate is None:
         reason("missing", "host_load.txt is missing: the host load of the run is unknown")
-    run["flagged"] = gate == "timeout"
+    run["flagged"] = gate == "timeout" or vm_gate in ("timeout", "unknown")
 
     exit_text = read_text(run_dir / "exit_code")
     run["exit_code"] = int(exit_text.strip()) if exit_text and exit_text.strip().lstrip("-").isdigit() else None
@@ -424,9 +546,22 @@ def load_run(series: Path, layout: str, name: str, round_no, attempt, row: dict 
     if events is None:
         reason("missing", "events.env is missing")
         events = {}
-    run["events"] = {k: events.get(k) for k in ("t_play_start", "t_play_end", "window_s", "player_rc", "status", "ready", "time_to_ready_s", "settle_s")}
+    run["events"] = {k: events.get(k) for k in ("t_play_start", "t_play_end", "window_s", "player_rc", "status", "ready", "time_to_ready_s", "settle_s",
+                                                 "tail_s", "perf_available", "params_check")}
     if events.get("daemon_at_end"):
         reason("daemon_at_end", "a ros2 daemon was running at the end of the run (a helper process nobody planned for)")
+    if events and events.get("ready") is None:
+        reason("missing", "events.env has no `ready`: whether the stack was up before the player started is unknown")
+    elif events.get("ready") == "0":
+        reason("not_ready", f"the stack was not ready (every node in the graph, both outputs advertised and recorded) {events.get('ready_timeout_s', 'n/a')} s after the launch: "
+                            "the player started on a stack that was still coming up (ready.txt)")
+    if layout != "hypha" and events:
+        check = events.get("params_check")
+        if check is None:
+            reason("missing", "events.env has no `params_check`: verify_params.py did not run, so the parameters on the nodes are unchecked")
+        elif check != "ok":
+            failing = [line.strip() for line in (read_text(run_dir / "verify_params.txt") or "").splitlines() if line.startswith("FAIL") or line.startswith("       ")]
+            reason("params", "a parameter of the files did not reach its node with its value (verify_params.txt): " + ("; ".join(failing[:3])[:300] or "no detail"))
 
     unlisted = read_text(run_dir / "unlisted.txt")
     if unlisted is None:
@@ -491,6 +626,12 @@ def load_run(series: Path, layout: str, name: str, round_no, attempt, row: dict 
         run["thread_drops"] = drops
         for n, d in sorted(drops.items()):
             run["flags"].append(f"threads of {n} ({roles[n]}) fell from {d['from']} to {d['to']} ({d['drops']} time(s)): its context switches are a lower bound")
+        metrics["startup"] = startup_metrics(snapshots, events, by_role)
+        gone_at_tail = sorted(n for n, r in roles.items() if r in ("node", "launcher", "recorder") and proc(tail, n) is None)
+        gone_file = [line.strip() for line in (read_text(run_dir / "gone.txt") or "").splitlines() if line.strip()]
+        run["gone"] = sorted(set(gone_at_tail) | set(gone_file))
+        if run["gone"]:
+            reason("gone", "a node, the launcher or the recorder was gone before the end of the run or at the tail snapshot: " + ", ".join(run["gone"]))
         run["pss_missing"] = [n for n in by_role.get("node", []) if any(reading(p, n, "pss_kb") is None for p in points if proc(p, n))]
         if run["pss_missing"]:
             run["flags"].append("PSS not readable for " + ", ".join(sorted(run["pss_missing"])) + " in some samples (n/a, not 0)")
@@ -511,6 +652,8 @@ def load_run(series: Path, layout: str, name: str, round_no, attempt, row: dict 
         outputs = bags.read_outputs(run_dir, layout)
         run["counts"] = {"tracking": len(outputs["tracking"]), "kinematic": len(outputs["kinematic"])}
         run["tracks_per_frame_median"] = median_of([n for _, n in outputs["tracking"]])
+        if layout == "hypha":
+            state_findings(run, outputs.get("states") or {}, [n for n, r in roles.items() if r == "node"], reason)
         for key, topic in (("tracking", bags.TRACKING), ("kinematic", bags.KINEMATIC)):
             if run["counts"][key] == 0:
                 reason("empty_output", f"{topic} has 0 messages")
@@ -685,8 +828,9 @@ def equal_work(used, outputs, meta_env):
             result["ekf_run_to_run"][layout] = {"against": runs[0]["dir"], "runs": rows, **aggregate_differences(rows)}
     result["inputs"] = input_counts(used, meta_env)
     result["drop_checks"] = {
-        "hypha": "node logs scanned for a lost or dropped input (WARN/ERROR lines); the ~/state `dropped` counters of the nodes are not recorded by run_stack.sh, "
-                 "so a drop that no log line mentions is not detected",
+        "hypha": "node logs scanned for a lost or dropped input (WARN/ERROR lines), and the `dropped` counters of every node's ~/state (the last message of each in the "
+                 "run's recording, about a second before the player's end: the clock stops with it): an input with a dropped sample makes the run invalid. A node with no ~/state in the "
+                 "recording is named in the run's flags and its counters are unread",
         "ros2": "not derivable: `ros2 bag play` prints no count of what it sent and no subscriber of the stack keeps a count; the launch log is scanned like Hypha's "
                 "logs. A node that dropped inputs would show as an output count more than 1 % under the other layouts'",
     }
@@ -745,6 +889,15 @@ def noise_control(layouts):
             "warning": diff is not None and diff > NOISE_THRESHOLD_PCT, "stack_difference_pct": difference(*stack)}
 
 
+def steal_summary(layouts):
+    """The steal of the VM over the window of every run that has the reading: {runs_read, max_s, max_run}"""
+    values = [(d, v) for d, v in all_container_values(layouts, "steal_s") if v is not None]
+    if not values:
+        return {"runs_read": 0, "max_s": None, "max_run": None}
+    run, value = max(values, key=lambda x: x[1])
+    return {"runs_read": len(values), "max_s": value, "max_run": run}
+
+
 def analyse(series: Path, params_table: str | None = None):
     series = Path(series)
     meta_env = read_env(series / "meta.env") or {}
@@ -770,7 +923,7 @@ def analyse(series: Path, params_table: str | None = None):
     flagged = [r["dir"] for r in runs if r["flagged"]]
     meta = {"series": series.name, "env": meta_env, "runs_total": len(runs), "runs_invalid": len(invalid), "runs_flagged": len(flagged),
             "flagged": flagged, "window": "start snapshot to tail snapshot", "clk_tck": CLK_TCK, "min_clean_runs": MIN_CLEAN_RUNS,
-            "count_tolerance": COUNT_TOLERANCE, "params_table": params_table, "noise_control": noise_control(layouts)}
+            "count_tolerance": COUNT_TOLERANCE, "params_table": params_table, "noise_control": noise_control(layouts), "steal": steal_summary(layouts)}
     for r in runs:
         r["status"] = "invalid" if r["reasons"] else ("flagged" if r["flagged"] else "valid")
     return {"layouts": layouts, "equal_work": eq, "invalid": invalid, "meta": meta}
@@ -827,7 +980,8 @@ def headline_table(results, other):
             rtext = f"{r:.2f}"
             if round(r, 2) < 1:
                 note = "**Hypha is higher**"
-                worse.append(label)
+                if not label.startswith("context"):
+                    worse.append(label)
             elif round(r, 2) == 1:
                 note = "equal"
             else:
@@ -855,7 +1009,8 @@ def run_row(run):
     m = run.get("metrics") or {}
     stack, container = m.get("stack") or {}, m.get("container") or {}
     counts = run.get("counts") or {}
-    return (f"| {LABEL[run['layout']]} | {run['dir']} | {status} | {load} | {host['gate'] or 'n/a'} | {fmt(run['exit_code'], 0)} | "
+    vm = " / ".join(fmt(host.get(k), 2) for k in ("vm_load1", "vm_load5", "vm_load15"))
+    return (f"| {LABEL[run['layout']]} | {run['dir']} | {fmt(run.get('position'), 0)} | {status} | {load} | {fmt(host.get('load5_before'), 2)} / {fmt(host.get('load15_before'), 2)} | {host['gate'] or 'n/a'} | {vm} | {host.get('vm_gate') or 'n/a'} | {fmt(run['exit_code'], 0)} | "
             f"{fmt(run.get('window_s'), 1)} | {fmt(counts.get('tracking'), 0)} | {fmt(counts.get('kinematic'), 0)} | {fmt(stack.get('cpu_s'), 1)} | "
             f"{fmt(stack.get('pss_mean_mib'), 1)} | {fmt(container.get('anon_shmem_tail_mib'), 1)} | {'; '.join(run['flags']) or ''} |")
 
@@ -912,6 +1067,22 @@ def pool_text(layouts):
             + (f" (and of {len(seen) - 1} other topic(s))" if len(seen) > 1 else "") + "; a reservation, not touched memory: the shmem figures above are what was touched.")
 
 
+def tail_text(results):
+    runs = [r for l in LAYOUTS for r in results["layouts"][l]["runs"]]
+    tails = sorted({r["events"].get("tail_s") for r in runs if r.get("events") and r["events"].get("tail_s")} or {(results["meta"]["env"] or {}).get("tail_s") or "n/a"})
+    return "/".join(tails)
+
+
+def perf_text(results):
+    runs = [r for l in LAYOUTS for r in results["layouts"][l]["runs"] if r.get("events")]
+    seen = {r["events"].get("perf_available") for r in runs} - {None}
+    if not seen:
+        return "not used; whether it was available in the containers is not recorded for this series."
+    if seen == {"0"}:
+        return "not used (`perf` is not installed in the containers; CPU time is read from /proc, no hardware counters)."
+    return "not used (CPU time is read from /proc, no hardware counters)" + (f"; `perf` is present in the containers of some run(s)." if "1" in seen else ".")
+
+
 def basis_description(entry):
     if not entry["n_used"]:
         return "no valid run"
@@ -936,10 +1107,108 @@ def noise_lines(noise):
     lines = [text]
     if noise["warning"]:
         stack = noise["stack_difference_pct"]
-        lines.append(f"**WARNING: that is more than {noise['threshold_pct']} %: the host noise exceeds the layout difference.** "
-                     + ("The difference between the two ROS 2 layouts in the stack total" + f" ({stack:.0f} %) is no larger than it. " if stack is not None and stack <= noise["difference_pct"] else "")
-                     + "Read the comparison of the two ROS 2 layouts with that noise in mind (more runs, a quieter host).")
+        if stack is not None and stack <= noise["difference_pct"]:
+            lines.append(f"**WARNING: that is more than {noise['threshold_pct']} % and no smaller than the difference between the two layouts in the stack total "
+                         f"({stack:.0f} %): the host noise exceeds the layout difference.** Read the comparison of the two ROS 2 layouts with that noise in mind "
+                         "(more runs, a quieter host).")
+        else:
+            lines.append(f"That is more than {noise['threshold_pct']} %, but smaller than the difference between the two layouts in the stack total"
+                         + ("" if stack is None else f" ({stack:.0f} %)") + ": the noise and the layout difference are comparable, not shown to be one and the other.")
+        lines.append("The difference of the shared nodes may be noise or an effect of the layout itself (thread contention in the one container, more DDS participants "
+                     "in the other), and this control cannot tell which.")
     return lines
+
+
+def toolchain_lines(env):
+    """The compiler and library versions of the two images (meta.env `toolchain_<side>_<what>`), and what they imply."""
+    sides = {side: {k[len(f"toolchain_{side}_"):]: v for k, v in env.items() if k.startswith(f"toolchain_{side}_")} for side in ("hypha", "ros2")}
+    if not sides["hypha"] and not sides["ros2"]:
+        return ["- Toolchains: not recorded for this series (meta.env has no `toolchain_*`)."]
+    names = ("gcc", "os", "libc6", "libstdc++6", "libpcl-dev", "libeigen3-dev", "ros-humble-rclcpp", "ros-humble-cyclonedds")
+    lines = []
+    for side, label in (("hypha", "Hypha builder image (the nodes are built and run in it)"), ("ros2", "ROS 2 image")):
+        items = sides[side]
+        lines.append(f"- {label}: " + ("n/a" if not items else "; ".join((items[n] if n == "gcc" else f"{n} {items[n]}") for n in names if n in items and items[n] != "not installed")) + ".")
+    keys = [n for n in names if n in sides["hypha"] and n in sides["ros2"] and "not installed" not in (sides["hypha"][n], sides["ros2"][n])]
+    different = [n for n in keys if sides["hypha"][n] != sides["ros2"][n]]
+    if different:
+        lines.append("- **The two sides are not built with the same compiler and libraries** (" + ", ".join(different) + "): a newer compiler, libc or PCL/Eigen changes the cost of "
+                     "a node by itself. Per node that cuts both ways (a newer toolchain is not slower by rule), so no per-node figure here is a statement about the framework alone.")
+    elif keys:
+        lines.append("- The compiler and the libraries compared above are the same on both sides.")
+    return lines
+
+
+def runtime_name(env):
+    """the container runtime as meta.env names it (`OrbStack (docker 29.8.2, runtime runc)` -> `OrbStack`); n/a without it"""
+    text = (env.get("container_runtime") or "").strip()
+    return text.split(" (")[0] if text else "n/a"
+
+
+def order_lines(layouts):
+    """the layout order of each round, from the position of every first attempt"""
+    rounds = {}
+    for layout in LAYOUTS:
+        for r in layouts[layout]["runs"]:
+            if r["attempt"] == 1 and r.get("position") is not None:
+                rounds.setdefault(r["round"], []).append((r["position"], layout))
+    if not rounds:
+        return ["Layout order: not recorded for this series (no position in runs.tsv)."]
+    text = "; ".join(f"round {n}: " + ", ".join(LABEL[l] for _, l in sorted(items)) for n, items in sorted(rounds.items()))
+    return [f"Layout order: rotated by one every round, so that no layout always follows the same predecessor and the load it leaves in the VM (position column of the table of runs): {text}."]
+
+
+def all_container_values(layouts, key):
+    """[(run dir, value)] of container.<key> over every run that has metrics, whether it is used or not"""
+    return [(r["dir"], r["metrics"]["container"].get(key)) for l in LAYOUTS for r in layouts[l]["runs"] if r.get("metrics")]
+
+
+def kernel_memory_lines(results):
+    layouts = results["layouts"]
+    charged = [v for _, v in all_container_values(layouts, "kernel_charged_tail_mib") if v is not None]
+    socks = [v for _, v in all_container_values(layouts, "sock_mem_peak_delta_mib") if v is not None]
+    lines = []
+    if not charged:
+        lines.append("Kernel memory: `memory.stat` of the cgroup has no `sock`, `kernel` or `slab` key in any run, so whether the cgroup is charged for kernel memory is unknown.")
+    elif max(charged) == 0:
+        lines.append(f"Kernel memory: this VM charges no kernel memory to the cgroup (`sock`, `kernel` and `slab` of `memory.stat` are 0 at the tail in all {len(charged)} run(s) read). "
+                     "The kernel socket buffers of ROS 2's DDS (UDP) and the kernel stacks of its threads are therefore in neither anon + shmem nor `memory.current`, and not in PSS "
+                     "(which counts user pages): without the rows below they are invisible, and ROS 2 would look cheaper than it is.")
+    else:
+        lines.append(f"Kernel memory: the cgroup is charged for kernel memory here (`sock` + `kernel` + `slab` at the tail: largest {max(charged):.1f} MiB over {len(charged)} run(s)); "
+                     "that part is in `memory.current` but not in anon + shmem or PSS.")
+    if socks:
+        lines.append("Kernel socket buffers are read from `/proc/net/sockstat`: its TCP and UDP `mem` counters are the kernel's protocol-wide ones, so every container of the VM is in them "
+                     "(measured: a buffer filled in one container shows in the `mem` of another). The report therefore gives their growth over the start snapshot of the run "
+                     f"(largest peak growth over all {len(socks)} run(s) read: {max(socks):.1f} MiB); a container that is busy on the network at the same time is in the figure. "
+                     "The socket counts and the fragment memory are those of the container's own network namespace.")
+    else:
+        lines.append("`/proc/net/sockstat` was not readable in any run: the kernel socket buffers are not measured.")
+    return lines
+
+
+def steal_lines(meta):
+    steal = meta.get("steal") or {}
+    if not steal.get("runs_read"):
+        return ["CPU steal (`/proc/stat`) was not readable in any run: stolen time is not visible here."]
+    if steal["max_s"] == 0:
+        return [f"CPU steal (`/proc/stat`, the VM's) is 0 in all {steal['runs_read']} run(s) read. A hypervisor that does not report steal also shows 0: this figure "
+                "does not show that the host did not take CPU time from the VM, so host contention is not visible through it; the load gates and the host load of each run are the only "
+                "controls."]
+    return [f"CPU steal (`/proc/stat`, the VM's) over the window: largest {steal['max_s']:.2f} s ({steal['max_run']}), {steal['runs_read']} run(s) read: "
+            "time the hypervisor took from the VM, i.e. host contention that the load gates did not stop."]
+
+
+def startup_table(results):
+    layouts = results["layouts"]
+    lines = ["## Startup (before the window)", "",
+             "From the launch to ready (every node in the graph, both outputs advertised and recorded), measured at the `ready` snapshot; the window starts after the settle. "
+             "ROS 2 loads the nodes of a container and discovers them over DDS; Hypha's nodes find each other through shared memory. "
+             "The memory figures are those at the moment of ready, the CPU is what the processes had used since they started.", "",
+             "| figure | " + " | ".join(f"{LABEL[l]} (n={layouts[l]['n_used']})" for l in LAYOUTS) + " |", "|---|---|---|---|"]
+    for label, key, digits in STARTUP_ROWS:
+        lines.append(f"| {label} | " + " | ".join(cell(results, l, f"startup.{key}", digits) for l in LAYOUTS) + " |")
+    return lines + [""]
 
 
 def render(results) -> str:
@@ -963,6 +1232,9 @@ def render(results) -> str:
         w("")
         w(line)
     w("")
+    for line in order_lines(layouts):
+        w(line)
+        w("")
     w("Ratios are ros2 / hypha, so a ratio above 1 means ROS 2 uses more. Cells are the median over the used runs (min–max where there is more than one). "
       "The stack is the sum over the processes of role `node` between the start snapshot and the tail snapshot; the launcher, the player and the recorder "
       "are never in it.")
@@ -981,11 +1253,15 @@ def render(results) -> str:
         else:
             w(f"No headline metric is higher on Hypha than on {LABEL[other]}.")
         w("")
-    w("Memory: the headline figures are the container's anon + shmem at the tail snapshot and the PSS sum of the nodes. PSS divides a shared page among the "
-      "processes that map it, so Hypha's iceoryx2 shared memory is in the PSS of the nodes **and** of `hypha play` and `hypha record`, which map it too: the "
-      "share that falls on the player and the recorder is not in the stack sum (the row \"of which PSS of shared memory\" shows what the nodes hold). "
+    w("Memory: the headline is the PSS sum of the nodes (mean over the window and peak); the container's anon + shmem is context, because it also holds the launcher "
+      "and the recorder, whose implementations differ by side. PSS divides a shared page among the processes that map it, so Hypha's iceoryx2 shared memory is in the "
+      "PSS of the nodes **and** of `hypha play` and `hypha record`, which map it too: the share that falls on the player and the recorder is not in the stack sum "
+      "(the row \"of which PSS of shared memory\" shows what the nodes hold). "
       "The file cache and `memory.peak` of the cgroup are context only: the player reads " + bag_sizes_text(env) + ", and the VM reclaims cache on its own.")
     w("")
+    for line in kernel_memory_lines(results):
+        w(line)
+        w("")
     w("## Figures per layout")
     w("")
     out.extend(scope_table(results, "stack", SCOPE_ROWS, "Stack only (processes of role node)"))
@@ -995,9 +1271,13 @@ def render(results) -> str:
     out.extend(scope_table(results, "recorder", SCOPE_ROWS, "Recorder (`hypha record` / `ros2 bag record`), apart"))
     out.extend(scope_table(results, "launcher", SCOPE_ROWS, "Launcher (`ros2 launch`), apart"))
     out.extend(scope_table(results, "everything", SCOPE_ROWS, "Everything: nodes, launcher, helper, player and recorder (the sampler is left out)"))
-    out.extend(scope_table(results, "container", CONTAINER_ROWS, "Container (cgroup totals, include the sampler and the readiness probe)"))
-    w("`/proc/stat` ctxt and the load average are those of the whole container VM (OrbStack), not of the cgroup: every other container that runs in the VM is in them.")
+    out.extend(scope_table(results, "container", CONTAINER_ROWS, "Container (cgroup totals, include the launcher, the recorder, the player and the sampler)"))
+    w(f"`/proc/stat` ctxt, steal and the load average are those of the whole container VM ({runtime_name(env)}), not of the cgroup: every other container that runs in the VM is in them.")
     w("")
+    for line in steal_lines(meta):
+        w(line)
+        w("")
+    out.extend(startup_table(results))
     w("## Figures per node")
     w("")
     w("Median over the used runs. In the composable layout the six perception nodes are threads of one process, `perception_container`, and cannot be told apart.")
@@ -1099,8 +1379,8 @@ def render(results) -> str:
     w("")
     w("## Every run")
     w("")
-    w("| layout | run | status | host load 1 min (before → after) | gate | exit | window s | tracking | kinematic | stack CPU s | PSS mean MiB | anon+shmem MiB | flags |")
-    w("|---|---|---|---|---|---|---|---|---|---|---|---|---|")
+    w("| layout | run | position | status | host load 1 min (before → after) | host load 5 / 15 min before | gate | VM load 1 / 5 / 15 min at the gate | VM gate | exit | window s | tracking | kinematic | stack CPU s | PSS mean MiB | container anon+shmem MiB (context) | flags |")
+    w("|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|")
     for layout in LAYOUTS:
         for run in layouts[layout]["runs"]:
             w(run_row(run))
@@ -1123,12 +1403,21 @@ def render(results) -> str:
     w(f"- Container: memory {env.get('container_memory', 'n/a')}, shm {env.get('container_shm_size', 'n/a')}, CPU quota {env.get('container_cpu_quota', 'n/a')}, "
       f"clock {env.get('clock_hz', 'n/a')} Hz, {env.get('settle_s', 'n/a')} s settle after ready, ready timeout {env.get('ready_timeout_s', 'n/a')} s; "
       f"page cache: {env.get('page_cache', 'n/a')}.")
-    w(f"- Host load gate: 1 min load below {env.get('load_limit', 'n/a')} for at most {env.get('load_wait_s', 'n/a')} s, then the run goes ahead and is flagged.")
+    w(f"- Load gates: the host's 1 min load below {env.get('load_limit', 'n/a')} for at most {env.get('load_wait_s', 'n/a')} s, and the container VM's own 1 min load (what the run before "
+      f"it left behind) below {env.get('vm_load_limit', 'n/a')} for at most {env.get('vm_load_wait_s', 'n/a')} s; then the run goes ahead and is flagged. The load of the VM during the window is "
+      "context only (the stack adds to it); it is not a headline figure.")
     w(f"- Commits: this repository `{env.get('repo_commit', 'n/a')[:12]}` (dirty files: {env.get('repo_dirty', 'n/a')}), Hypha `{env.get('hypha_commit', 'n/a')[:12]}`; "
       f"images `{env.get('ros2_image', 'n/a')}`, `{env.get('hypha_builder_image', 'n/a')}`.")
     w(f"- Inputs: {env.get('bag_hypha_bytes', 'n/a')} bytes mcap (sha256 `{env.get('bag_hypha_sha256', 'n/a')[:12]}`) for Hypha; the rewritten XYZIRC rosbag2 "
       f"({env.get('bag_ros2_xyzirc_bytes', 'n/a')} bytes, sha256 `{env.get('bag_ros2_xyzirc_sha256', 'n/a')[:12]}`) for ROS 2: the same recording.")
-    w("- Window: from the snapshot just before the player starts to the snapshot 3 s after it exits (the stack finishes the last inputs); startup and the settle are outside it.")
+    w(f"- Window: from the snapshot just before the player starts to the snapshot {tail_text(results)} s after it exits (the stack finishes the last inputs); startup and the settle are outside it.")
+    w(f"- perf: {perf_text(results)}")
+    w("- Parameters: on ROS 2 `verify_params.py` ran once per run, after ready and before the settle, and checked every parameter of the files on its node (a run where one did not "
+      "arrive is invalid, reason `params`); Hypha reads its TOML directly and has no such step. Hypha's recorder also records the `~/state` of every node, and the "
+      "last one of each is read: an input with dropped samples makes a run invalid; ROS 2 has no counterpart (see Dropped inputs).")
+    w("- Toolchains:")
+    for line in toolchain_lines(env):
+        w("  " + line)
     w("- Context switches of a thread that exits during the run are lost with it, so the figures of a process that starts and stops threads are lower bounds. "
       + single_thread_text(layouts) + " A process whose thread count fell between two points is flagged in the table of runs.")
     w(f"- CPU time is read from /proc/<pid>/stat in clock ticks and converted with {meta['clk_tck']} ticks per second (USER_HZ of Linux). The peak CPU is the largest "

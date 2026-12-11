@@ -7,6 +7,10 @@ mcap or lz4 package; CI has none either).
 Both return {"tracking": [(stamp_ns, objects)], "kinematic": [(stamp_ns, x, y)]} in the order of recording: the header stamp of each message of
 /perception/object_recognition/tracking/objects (and the number of tracked objects in it) and of /localization/kinematic_state (and the position of its
 pose). Anything that is not as expected raises BagError: the report then says that the run's outputs could not be read, it never counts them as 0.
+
+Hypha's recording also holds the `~/state` (`/<node>/state`, hypha_msgs/NodeState, published every second of the clock) of every node: read_hypha_outputs adds
+"states": {node: the last NodeState decoded} (a node whose state is not in the recording is not in it). The clock stops with the player, so the last state of a node is
+at most about a second before the end of the player: its `dropped` counters are those of the whole window up to there.
 """
 from __future__ import annotations
 
@@ -180,6 +184,39 @@ def decode_ros1_tracked_objects(payload: bytes):
     return stamp, count
 
 
+def decode_ros1_node_state(payload: bytes):
+    """hypha_msgs/NodeState -> {node, state, inputs: [{topic, verdict, dropped, rejected, undecodable}], log_lines_dropped}; ROS 1 serialisation (strings with a u32
+    length, no alignment): node, state u8, inputs[] (topic, data_type, md5, verdict u8, age_nanos u64, stagnant u8, dropped u64, rejected u64, undecodable u64),
+    log_lines_dropped u64, log_write_failures u64, checks[] (not read)"""
+    i = 0
+
+    def string():
+        nonlocal i
+        (n,) = struct.unpack_from("<I", payload, i)
+        value = payload[i + 4:i + 4 + n]
+        if len(value) != n:
+            raise IndexError("a string runs past the end")
+        i += 4 + n
+        return value.decode(errors="replace")
+    node = string()
+    state = payload[i]
+    i += 1
+    (count,) = struct.unpack_from("<I", payload, i)
+    i += 4
+    inputs = []
+    for _ in range(count):
+        topic = string()
+        string()
+        string()
+        verdict = payload[i]
+        i += 1
+        _age, _stagnant, dropped, rejected, undecodable = struct.unpack_from("<QBQQQ", payload, i)
+        i += 33
+        inputs.append({"topic": topic, "verdict": verdict, "dropped": dropped, "rejected": rejected, "undecodable": undecodable})
+    (log_dropped,) = struct.unpack_from("<Q", payload, i)
+    return {"node": node, "state": state, "inputs": inputs, "log_lines_dropped": log_dropped}
+
+
 class _Cdr:
     def __init__(self, payload: bytes):
         if len(payload) < 4 or payload[1] not in (1, 3):  # 0x0001 little endian CDR (0x0003: with parameter list headers, also little endian)
@@ -239,7 +276,17 @@ def _decode_all(messages: dict, kinematic, tracking) -> dict:
 
 def read_hypha_outputs(path: Path) -> dict:
     messages = {topic: [payload for _, payload in rows] for topic, rows in mcap_messages(Path(path)).items()}
-    return _decode_all(messages, decode_ros1_odometry, decode_ros1_tracked_objects)
+    result = _decode_all(messages, decode_ros1_odometry, decode_ros1_tracked_objects)
+    states = {}
+    for topic, rows in messages.items():
+        if topic.endswith("/state") and rows and topic.count("/") == 2:
+            try:
+                state = decode_ros1_node_state(rows[-1])
+            except (struct.error, IndexError):
+                raise BagError(f"the last message of {topic} does not decode as a NodeState") from None
+            states[state["node"]] = state
+    result["states"] = states
+    return result
 
 
 def read_ros2_outputs(directory: Path) -> dict:

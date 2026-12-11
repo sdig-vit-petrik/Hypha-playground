@@ -270,6 +270,12 @@ class Launch(unittest.TestCase):
             # a copy of the comparison where the wiring differs, the system's file elsewhere
             self.assertEqual(config.startswith("compare/autoware/hypha/"), (HYPHA / f"{name}.toml").exists(), name)
 
+    def test_nodes_txt_is_the_node_table_of_params_py(self):
+        # run_stack.sh starts the nodes of nodes.txt, the ROS 2 launch and verify_params.py use params.NODES: the two lists must be the same set, not only the same number
+        names = [l.split()[0] for l in (HYPHA / "nodes.txt").read_text().splitlines() if l.strip() and not l.startswith("#")]
+        self.assertEqual(len(names), len(set(names)))
+        self.assertEqual(set(names), set(params.NODES))
+
     def test_the_two_topics_of_the_plan_exist(self):
         everything = {to for node in topics.NODE for _f, to in topics.NODE[node][1]}
         self.assertIn("/perception/object_recognition/tracking/objects", everything)

@@ -147,9 +147,10 @@ quota, `--shm-size 2g`, a tmpfs at `/tmp/iceoryx2`, on every side; the ROS 2 con
 inside it: the stack on CPUs 2-7, and the player, the recorder of the two outputs and the sampler on 8-9 (`taskset`). Ready is every node in the graph (`hypha node list`,
 the ROS 2 graph through `ros2/ready.py`) and each output topic advertised and subscribed (by the recorder), or 20 s; then `SETTLE_S` (5) more seconds on both sides, because a
 ROS 2 sample sent before DDS matched its reader is lost (a run that started the player 2 s after ready had its first GNSS pose without orientation and the tracker never got a
-transform); the window is from the start of the player to its exit. `sample.py` (once a second, plus snapshots at ready, at the start and at the end of the window) reads the same
+transform); the window is from the start of the player to its exit. `sample.py` (once a second, plus snapshots at ready, at the start, at the end of the window and at the tail) reads the same
 fields on both sides: per process, summed over its threads, the context switches, threads, CPU ticks, RSS, and PSS/USS from `smaps_rollup` (shared memory, Hypha's iceoryx2
-in `/dev/shm`, is in PSS); per container, `cpu.stat`, `memory.current`/`peak`, `memory.stat` anon/file/shmem, the load and the `/dev/shm` use. `shm-end.txt` and `cgroup-*.txt`
+in `/dev/shm`, is in PSS); per container, `cpu.stat`, `memory.current`/`peak`, `memory.stat` anon/file/shmem and the kernel keys (`sock`, `kernel`, `slab`, `kernel_stack`), the load,
+the `steal` column of the first `cpu` line of `/proc/stat` and the `/dev/shm` use, and the socket counters of `/proc/net/sockstat` and `sockstat6`. `shm-end.txt` and `cgroup-*.txt`
 keep the raw `df`/`du` and cgroup files. The roles of `pids.txt` are node, launcher (ROS 2: `ros2 launch`), helper (a `ros2 daemon`, if one runs: none does), player,
 recorder and sampler; the composable container is `perception_container` with the six nodes it hosts in the last column. The ROS 2 recorder writes sqlite3 (`outputs/`):
 the image has no mcap storage plugin; Hypha's is `outputs.mcap`. `python3 -m unittest compare/autoware/test_sample.py` tests the sampler against a fake `/proc`.
@@ -158,29 +159,49 @@ Reading the numbers (what the container runtime and the cgroup make of them):
 - The runtime is OrbStack (Docker 29.8.2, runc, a Linux 7.2.12-orbstack VM; not Docker Desktop); `meta.env` of a series names it and the kernel. That kernel has no PSI, so
   `cpu_pressure` of `sample.py` is `null` there.
 - cgroup v2 charges a page-cache page to the cgroup that touched it first: the bag that the player reads, and the binaries, would be charged to whichever run read them first.
-  `compare-autoware.sh` drops the page cache of the VM before every run (`drop_caches.txt` in the run's directory). The container memory figure to read is anon + shmem
-  (`memory.stat`); `file` and `memory.peak` (which includes file cache) are context only. The 326 MB mcap of Hypha and the 492 MB bag of ROS 2 are still read by the player in
-  the container, so `file` differs by side by construction, and the VM reclaims cache on its own (in a checked series, `file` was 369/618/490 MB for hypha/composable/multiprocess at the end of the window and 373/80/493 MB after the tail).
-- The container totals (`cpu.stat`, `memory.stat`) include the player, the recorder, the sampler and the readiness probe, whose implementations differ by side (`ros2 bag play` and
+  `compare-autoware.sh` drops the page cache of the VM before every run (`drop_caches.txt` in the run's directory, by an alpine container pinned by digest). The memory figure to read
+  is the PSS sum of the nodes; the container's anon + shmem is context (it also holds the launcher and the recorder); `file` and `memory.peak` (which includes file cache) are context
+  too. The mcap of Hypha and the (larger) bag of ROS 2 are still read by the player in the container, so `file` differs by side by construction, and the VM reclaims cache on its own
+  (the `file` figure at the end of the window and after the tail of one run can differ by hundreds of MB).
+- This VM charges no kernel memory to the cgroup (`sock`, `kernel` and `slab` of `memory.stat` are 0), so the kernel socket buffers of ROS 2's DDS (UDP) and the kernel stacks of its
+  threads are in neither anon + shmem nor PSS. `sample.py` therefore also reads `/proc/net/sockstat`: its TCP and UDP `mem` counters are the kernel's protocol-wide ones (a buffer
+  filled in one container shows in the `mem` of another), so the report uses their growth over the start snapshot; the socket counts and the fragment memory are those of the container's
+  own network namespace. The report states the zero charge from the data of each series, not from this text.
+- `steal` is read from `/proc/stat` (the VM's). A hypervisor that does not report it shows 0, which the report says in those words.
+- The container totals (`cpu.stat`, `memory.stat`) include the launcher, the player, the recorder and the sampler, whose implementations differ by side (`ros2 bag play` and
   `ros2 bag record` are Python processes, `hypha play` and `hypha record` are Rust). The totals of the stack are the sums over the processes of role `node`; the launcher of ROS 2 is
   reported apart.
 - The window of the stack's work is the `start` snapshot (taken just before the player starts: the stack is idle after the settle) to the `tail` snapshot (`TAIL_S`, 3 s after the player
   exits: the stack finishes the last inputs); the `end` snapshot is the player's exit. `unlisted.txt` of a run lists any process of the container that is neither in `pids.txt` nor
-  one of the runner's own tools; one that is not empty makes the run invalid for Task 5.
+  one of the runner's own tools; one that is not empty makes the run invalid. A node, the launcher or the recorder that is gone at the tail ends the run with exit 3 (reason `gone`).
+- Once per ROS 2 run, after the `ready` snapshot and before the settle (so outside the window), `ros2/verify_params.py /params --defaults --no-daemon` checks that every parameter of the
+  files reached its node with its value and type (`verify_params.txt`, `params_check` in `events.env`); a failure makes the run invalid (reason `params`). Hypha reads its TOML
+  directly and has no such step. Hypha's recorder also records the `~/state` of every node (`/<node>/state`, once a second of the
+  clock), and the report reads the last one of each (hypha_msgs/NodeState): an input with a dropped sample makes the run invalid. (`hypha doctor` at the tail would find every
+  node silent: the clock stops with the player and a state is published only while it runs.) ROS 2 has no counterpart. A run that was not ready (`ready=0`) is invalid (reason `not_ready`).
+- The order of the layouts rotates by one every round (hypha, composable, multiprocess; then composable, multiprocess, hypha; ...), so that no layout always follows the same
+  predecessor; `compare-autoware.sh --order <rounds>` prints it. Before every run two gates wait for a quiet machine: the host's 1 minute load average and the container VM's own
+  (`/proc/loadavg`, read by a throwaway container: it is what the run before left behind); a gate that times out flags the run. The load during the window is context only.
+  A run that is invalid for a reason the script can see (exit code, throttling, cache not dropped, `unlisted.txt`, a daemon, not ready, parameters) is run once more; the retry stays
+  in the series whatever its outcome.
+- `meta.env` records the compiler and the versions of the libraries of both images (`toolchain_<side>_*`: gcc, libc, libstdc++, PCL, Eigen, and the ROS packages of the ROS 2 side); the
+  two sides are not built with the same toolchain, and the report says so.
 - The context switches of a thread that exits during the run are lost with it (the kernel counts them per thread and only the live threads are read): ROS 2 processes start and stop
   threads, the Hypha nodes are single-threaded, so the ROS 2 count is a lower bound and Hypha's is not undercounted. CPU ticks are read from the process and keep the time of exited threads.
-- `meta.env` holds the sha256 of the twelve Hypha executables and of the SDK's libraries, of the three bags, and the image ids.
+- `meta.env` holds the sha256 of the twelve Hypha executables and of the SDK's libraries, of the three bags, the image ids and the toolchains.
 
 ## The report (`report.py`, `bags.py`)
 
 `python3 compare/autoware/report.py build/compare/autoware/<series> > report.md` reads the run directories of a series (`runs.tsv`, or the directory names), writes `<series>/results.json`
 (`layouts.<layout>.{runs[], median, min, max}`, `equal_work`, `invalid[]`, `meta`) and prints the report. The window is the `start` to the `tail` snapshot; stack totals are sums over the
 processes of role `node`; launcher, helper, player and recorder are apart. A run is **invalid**, listed with its reason and left out of every median, when: the exit code is not 0; the
-container was throttled; `unlisted.txt` is not empty; a ros2 daemon was running at the end; the page cache was not dropped; an output topic has no message; an output count differs by more
-than 1 % from the median over all runs of all layouts that are not invalid for another reason (so a layout that is consistently off invalidates only its own runs); a node log has a WARN or ERROR line about a lost or dropped input; or a file
-that these checks need is missing. A run with `gate=timeout` in `host_load.txt` is **flagged** (shown, marked host loaded, counted in the headline); medians use the valid runs, and
-only those that are not flagged where a layout has 3 or more. Two things are not derivable and the report says so: Hypha's `~/state` dropped counters are not recorded by
-`run_stack.sh` (only what a node logs is found), and `ros2 bag play` prints no count of what it sent and the ROS 2 subscribers keep none (an input drop would show as a short
-output count). A process other than the player that is missing from the `start` snapshot makes a run invalid (`missing`: its start-up would count in the window; for the recorder or a helper, a flag and n/a figures); only the player counts from 0. The report also has a per-process CPU table per run and a noise control: the localization nodes are the same processes in both ROS 2 layouts, and a summed CPU that differs by more than 25 % between the two layouts' medians prints a warning that the host noise exceeds the layout difference. A WARN/ERROR line about a lost or dropped input invalidates a Hypha run; in the ROS 2 launch log it is only a flag. The EKF difference interpolates the Hypha trajectory linearly at the header stamps of each ROS 2 message (the two sides' stamps are not on the same grid).
+container was throttled; `unlisted.txt` is not empty; a ros2 daemon was running at the end; the page cache was not dropped; the stack was not ready before the player started (`not_ready`); on ROS 2 a parameter did not reach its node (`params`); a node, the launcher or
+the recorder was gone at the tail (`gone`); an output topic has no message; an output count differs by more
+than 1 % from the median over all runs of all layouts that are not invalid for another reason (so a layout that is consistently off invalidates only its own runs); a node log has a WARN or ERROR line about a lost or dropped input, or on Hypha the `dropped`
+counter of an input in a node's `~/state` is above 0; or a file that these checks need is missing. A run with `gate=timeout` or `vm_gate=timeout` in `host_load.txt` is **flagged** (shown, marked host loaded, counted in the headline); medians use the valid runs, and
+only those that are not flagged where a layout has 3 or more. One thing is not derivable and the report says so: `ros2 bag play` prints no count of what it sent and the ROS 2 subscribers keep none (an input drop would show as a short
+output count). A process other than the player that is missing from the `start` snapshot makes a run invalid (`missing`: its start-up would count in the window; for the recorder or a helper, a flag and n/a figures); only the player counts from 0. The report also has a per-process CPU table per run and a noise control: the localization nodes are the same processes in both ROS 2 layouts, and a summed CPU that differs by more than 25 % between the two layouts' medians prints a warning that the host noise exceeds the layout difference only where the layout difference in the stack total is no larger than it (otherwise it calls the two comparable).
+The headline memory is the PSS sum of the nodes; the container's anon + shmem, the kernel socket buffers and the load are context. The report also has the start-up figures (time to ready,
+CPU and memory at the ready snapshot), the steal of the VM (and says when it is always 0), the toolchains of both images, the order of the layouts per round and the VM's load at the gate. A WARN/ERROR line about a lost or dropped input invalidates a Hypha run; in the ROS 2 launch log it is only a flag. The EKF difference interpolates the Hypha trajectory linearly at the header stamps of each ROS 2 message (the two sides' stamps are not on the same grid).
 `bags.py` reads the recordings with the standard library: Hypha's mcap (lz4 chunks, ROS 1 serialised messages) and rosbag2 sqlite3 (CDR); `test_report.py` writes both byte by byte.
 The unit tests of `compare/autoware` run in `scripts/test-all.sh` (no argument, or `compare-autoware`), Python 3.11 or later.

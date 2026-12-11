@@ -53,14 +53,26 @@ def lz4_frame_raw(data):
     return b"\x04\x22\x4d\x18" + bytes([0x60, 0x70, 0x00]) + struct.pack("<I", len(data) | 0x80000000) + data + struct.pack("<I", 0)
 
 
-def write_mcap(path, tracking, kinematic, compress=True):
-    """tracking: [(stamp_ns, n)], kinematic: [(stamp_ns, x, y)]"""
+def ros1_node_state(node, inputs, log_dropped=0):
+    """hypha_msgs/NodeState: node, state, inputs[] (topic, data_type, md5, verdict, age_nanos, stagnant, dropped, rejected, undecodable), log counters, checks[]"""
+    out = mstring(node) + bytes([0]) + struct.pack("<I", len(inputs))
+    for topic, dropped in inputs:
+        out += mstring(topic) + mstring("pkg/T") + mstring("d9d213e8c146065ec958333c617eb1a6") + bytes([0]) + struct.pack("<QBQQQ", 5, 0, dropped, 0, 0)
+    return out + struct.pack("<QQ", log_dropped, 0) + struct.pack("<I", 0)
+
+
+def write_mcap(path, tracking, kinematic, compress=True, states=()):
+    """tracking: [(stamp_ns, n)], kinematic: [(stamp_ns, x, y)], states: [(node, [(topic, dropped)])] one NodeState message each (the last is what counts)"""
     out = b"\x89MCAP0\r\n" + record(1, mstring("") + mstring(""))
     out += record(3, struct.pack("<H", 1) + mstring("nav_msgs/Odometry") + mstring("ros1msg") + struct.pack("<I", 0))
     out += record(3, struct.pack("<H", 2) + mstring("autoware_perception_msgs/TrackedObjects") + mstring("ros1msg") + struct.pack("<I", 0))
     out += record(4, struct.pack("<HH", 1, 1) + mstring(bags.KINEMATIC) + mstring("ros1") + struct.pack("<I", 0))
     out += record(4, struct.pack("<HH", 2, 2) + mstring(bags.TRACKING) + mstring("ros1") + struct.pack("<I", 0))
     inner = b""
+    for k, (node, inputs) in enumerate(states):
+        out += record(4, struct.pack("<HH", 10 + k, 0) + mstring(f"/{node}/state") + mstring("ros1") + struct.pack("<I", 0))
+        for j in range(2):  # an earlier message with more drops than the last would be a decreasing counter; the last one is the one read
+            inner += record(5, struct.pack("<HIQQ", 10 + k, j, 5 + j, 5 + j) + ros1_node_state(node, inputs))
     for i, (stamp, x, y) in enumerate(kinematic):
         inner += record(5, struct.pack("<HIQQ", 1, i, stamp, stamp) + ros1_odometry(stamp, x, y))
     for i, (stamp, n) in enumerate(tracking):
@@ -128,10 +140,14 @@ def proc_entry(role, pid, ticks=0, vol=0, invol=0, threads=1, pss=1000, rss=2000
             "threads": threads, "rss_kb": rss, "pss_kb": pss, "uss_kb": 500, "pss_shmem_kb": pss_shmem}
 
 
-def container(t, usage_usec, anon=100 * 2**20, shmem=0, throttled=0, ctxt=0, load=1.0):
+def container(t, usage_usec, anon=100 * 2**20, shmem=0, throttled=0, ctxt=0, load=1.0, steal=0, cpu_total=0, kernel=(0, 0, 0), udp_pages=0, sockets=0, frag=0):
     return {"cpu_pressure": None, "cpu_usage_usec": usage_usec, "cpu_user_usec": usage_usec, "cpu_system_usec": 0, "nr_periods": 0, "nr_throttled": throttled,
             "throttled_usec": 0, "memory_current": 200 * 2**20, "memory_peak": 300 * 2**20, "mem_anon": anon, "mem_file": 50 * 2**20, "mem_shmem": shmem,
-            "loadavg": [load, load, load], "ctxt": ctxt, "shm": {"/dev/shm": {"total_kb": 2097152, "used_kb": 1024}}}
+            "loadavg": [load, load + 1, load + 2], "ctxt": ctxt, "shm": {"/dev/shm": {"total_kb": 2097152, "used_kb": 1024}},
+            "cpu_steal_ticks": steal, "cpu_total_ticks": cpu_total,
+            "mem_sock": kernel[0], "mem_kernel": kernel[1], "mem_slab": kernel[2], "mem_kernel_stack": 2 * 2**20, "mem_pagetables": 0,
+            "sockstat": {"page_size": 4096, "sockets_used": 20, "tcp_inuse": 0, "tcp_mem_pages": 3, "udp_inuse": sockets, "udp_mem_pages": 100 + udp_pages, "frag_inuse": 0,
+                         "frag_memory_bytes": frag, "tcp6_inuse": 0, "udp6_inuse": 0}}
 
 
 class Series:
@@ -146,7 +162,8 @@ class Series:
 
     def add(self, layout, number, attempt=1, tracking=360, kinematic=1800, exit_code=0, gate="ok", load1=0.5, load1_after=0.6, throttled=0, unlisted="",
             cache="yes", daemon=False, pss=1000, cpu_ticks=1000, nodes=2, speed=10.0, offset=0.0, log="", stack_threads=(1, 1), extra_node_threads=None,
-            tracks=100, vol=500, invol=50, name=None, shmem=0):
+            tracks=100, vol=500, invol=50, name=None, shmem=0, ready=1, params_check="ok", states=None, vm_load=(0.3, 0.2, 0.1), vm_gate="ok", position=None,
+            steal=0, kernel=(0, 0, 0), udp_pages=0, sockets=0, frag=0, dead_at_tail=None, gone_file=None, ready_cpu=10):
         # the figures grow linearly over the 40 s of the window (start to tail); the player is gone at `end` and `tail`
         name = name or (f"{layout}-{number}" + ("-retry" if attempt > 1 else ""))
         run = self.dir / name
@@ -186,20 +203,31 @@ class Series:
         def snap(label, frac, with_player):
             return {"t": T0 + frac * window, "mono": 0, "label": label, "processes": procs(frac, with_player, threads_at),
                     "container": container(T0 + frac * window, int(1_000_000 + 20_000_000 * frac), shmem=shmem, throttled=throttled, ctxt=int(1_000_000 + 40_000 * 40 * frac),
-                                           load=1.0 + frac)}
+                                           load=1.0 + frac, steal=int(500 + steal * frac), cpu_total=int(10_000 + 4000 * frac), kernel=kernel,
+                                           udp_pages=int(udp_pages * (1 - abs(2 * frac - 1))), sockets=sockets, frag=int(frag * frac))}
 
         snaps = [snap("ready", -0.2, False), snap("start", 0.0, False), snap("end", 0.925, True), snap("tail", 1.0, True)]
         # the player is gone at `end` and at `tail`
         for s in snaps[2:]:
             s["processes"]["player"] = proc_entry("player", 60, alive=False)
+        for dead in (dead_at_tail or []):
+            snaps[3]["processes"][dead] = proc_entry("node", 100, alive=False)
         (run / "snapshots.jsonl").write_text("".join(json.dumps(s) + "\n" for s in snaps))
         samples = [snap(None, i / window, True) for i in range(0, 38)]
         for s in samples:
             s.pop("label")
         (run / "samples.jsonl").write_text("".join(json.dumps(s) + "\n" for s in samples))
-        (run / "events.env").write_text("layout=%s\nt_play_start=%f\nt_play_end=%f\nplayer_rc=0\nwindow_s=37.0\nstatus=0\n" % (layout, T0, T0 + 37) + ("daemon_at_end=1\n" if daemon else ""))
+        (run / "events.env").write_text("layout=%s\nt_play_start=%f\nt_play_end=%f\nplayer_rc=0\nwindow_s=37.0\nstatus=0\nready=%d\nready_timeout_s=20\ntime_to_ready_s=%.3f\n"
+                                        "tail_s=3\nperf_available=0\n" % (layout, T0, T0 + 37, ready, 8.5)
+                                        + ("daemon_at_end=1\n" if daemon else "") + (f"params_check={params_check}\n" if layout != "hypha" and params_check else "")
+                                        )
+        if layout != "hypha":
+            (run / "verify_params.txt").write_text("FAIL /perception/x:\n       a: the node does not declare it\n" if params_check == "failed" else "ok   /x: 3 parameters\n")
+        if gone_file:
+            (run / "gone.txt").write_text("\n".join(gone_file) + "\n")
         (run / "exit_code").write_text(f"{exit_code}\n")
-        (run / "host_load.txt").write_text(f"load1={load1}\nwaited_s=0\nlimit=3.0\ngate={gate}\ntime=2026-12-11T00:00:00Z\nload1_after={load1_after}\n")
+        (run / "host_load.txt").write_text(f"load1={load1}\nload5=4.5\nload15=6.5\nwaited_s=0\nlimit=3.0\ngate={gate}\ntime=2026-12-11T00:00:00Z\n"
+                                           f"vm_load1={vm_load[0]}\nvm_load5={vm_load[1]}\nvm_load15={vm_load[2]}\nvm_limit=2.0\nvm_waited_s=0\nvm_gate={vm_gate}\nload1_after={load1_after}\n")
         (run / "drop_caches.txt").write_text(f"before:\nafter:\ncache_dropped={cache}\n")
         (run / "unlisted.txt").write_text(unlisted)
         (run / "node-logs" / ("launch.log" if layout != "hypha" else "n0.log")).write_text(log)
@@ -211,11 +239,13 @@ class Series:
             kin.append((stamp, speed * (stamp - 10**9 * 1000) / 1e9 + offset, 0.0))
         trk = [(10**9 * 1000 + i * 100_000_000, tracks + (i % 3)) for i in range(tracking)]
         if layout == "hypha":
-            write_mcap(run / "outputs.mcap", trk, kin)
+            node_states = [(n, [("/in/a", 0), ("/in/b", 0)]) for n in names] if states is None else states
+            write_mcap(run / "outputs.mcap", trk, kin, states=node_states)
         else:
             write_db3(run / "outputs", trk, kin)
-        self.rows.append("\t".join([layout, str(number), str(attempt), name, str(exit_code), str(throttled), gate, cache, "yes"]))
-        (self.dir / "runs.tsv").write_text("layout\tround\tattempt\tdir\texit_code\tnr_throttled\tload_gate\tcache_dropped\tvalid\n" + "\n".join(self.rows) + "\n")
+        self.rows.append("\t".join([layout, str(number), str(attempt), str(position if position is not None else report.LAYOUTS.index(layout) + 1), name, str(exit_code),
+                                    str(throttled), gate, vm_gate, cache, "yes", "-"]))
+        (self.dir / "runs.tsv").write_text("layout\tround\tattempt\tposition\tdir\texit_code\tnr_throttled\tload_gate\tvm_gate\tcache_dropped\tvalid\twhy\n" + "\n".join(self.rows) + "\n")
         return run
 
     def analyse(self):
@@ -268,7 +298,7 @@ class BagTests(unittest.TestCase):
 
     def test_mcap_with_lz4_chunk(self):
         write_mcap(self.dir / "o.mcap", self.tracking, self.kinematic)
-        self.assertEqual(bags.read_hypha_outputs(self.dir / "o.mcap"), {"tracking": self.tracking, "kinematic": self.kinematic})
+        self.assertEqual(bags.read_hypha_outputs(self.dir / "o.mcap"), {"tracking": self.tracking, "kinematic": self.kinematic, "states": {}})
 
     def test_mcap_with_top_level_messages(self):
         write_mcap(self.dir / "o.mcap", self.tracking, self.kinematic, compress=False)
@@ -666,6 +696,385 @@ class ReportTests(unittest.TestCase):
     def test_drop_checks_say_what_is_not_derivable(self):
         text = report.render(self.three().analyse())
         self.assertIn("not derivable", text)
+
+
+def edit_snapshots(run, change):
+    snaps = [json.loads(line) for line in (run / "snapshots.jsonl").read_text().splitlines()]
+    for snap in snaps:
+        change(snap)
+    (run / "snapshots.jsonl").write_text("".join(json.dumps(x) + "\n" for x in snaps))
+
+
+class FinalFixTests(unittest.TestCase):
+    """The findings of the whole-branch review: readiness, parameters, nodes gone at the tail, steal, sockets, start-up, toolchains, the noise wording"""
+
+    def test_not_ready_run_is_invalid(self):
+        s = Series(self)
+        s.add("hypha", 1, ready=0)
+        s.add("composable", 1)
+        results = s.analyse()
+        self.assertEqual(reasons(results, "hypha-1"), ["not_ready"])
+        self.assertEqual(reasons(results, "composable-1"), [])
+        self.assertIn("20 s after the launch", results["invalid"][0]["reasons"][0]["text"])
+
+    def test_events_without_ready_is_a_missing_file_not_a_ready_run(self):
+        s = Series(self)
+        run = s.add("hypha", 1)
+        text = (run / "events.env").read_text().replace("ready=1\n", "")
+        (run / "events.env").write_text(text)
+        self.assertEqual(reasons(s.analyse(), "hypha-1"), ["missing"])
+
+    def test_params_check_failed_is_invalid_on_ros2_and_names_the_failure(self):
+        s = Series(self)
+        s.add("multiprocess", 1, params_check="failed")
+        s.add("composable", 1)
+        s.add("hypha", 1)
+        results = s.analyse()
+        self.assertEqual(reasons(results, "multiprocess-1"), ["params"])
+        self.assertIn("the node does not declare it", results["invalid"][0]["reasons"][0]["text"])
+        self.assertEqual(reasons(results, "composable-1"), [])
+        self.assertEqual(reasons(results, "hypha-1"), [])  # Hypha has no such step and none is asked of it
+
+    def test_params_check_absent_on_ros2_is_missing(self):
+        s = Series(self)
+        s.add("composable", 1, params_check=None)
+        self.assertEqual(reasons(s.analyse(), "composable-1"), ["missing"])
+
+    def test_a_node_gone_at_the_tail_is_invalid(self):
+        s = Series(self)
+        s.add("multiprocess", 1, dead_at_tail=["n1"])
+        results = s.analyse()
+        self.assertEqual(reasons(results, "multiprocess-1"), ["gone"])
+        self.assertIn("n1", results["invalid"][0]["reasons"][0]["text"])
+
+    def test_gone_file_of_the_runner_is_invalid_too(self):
+        s = Series(self)
+        s.add("hypha", 1, gone_file=["n0"])
+        self.assertEqual(reasons(s.analyse(), "hypha-1"), ["gone"])
+
+    def test_launcher_missing_from_the_start_snapshot_is_invalid(self):
+        s = Series(self)
+        run = s.add("composable", 1)
+        edit_snapshots(run, lambda snap: snap["processes"].pop("launcher") if snap["label"] == "start" else None)
+        results = s.analyse()
+        self.assertEqual(reasons(results, "composable-1"), ["missing"])
+        self.assertIn("launcher launcher", results["invalid"][0]["reasons"][0]["text"])
+
+    def test_a_missing_stack_node_makes_the_point_n_a_not_a_smaller_sum(self):
+        # PSS of two nodes, 1000 kB each: a point at which one of them is gone is n/a, it is not 1000 kB
+        s = Series(self)
+        run = s.add("hypha", 1, nodes=2, pss=1000)
+        data = report.read_jsonl(run / "snapshots.jsonl") + report.read_jsonl(run / "samples.jsonl")
+        by = {x.get("label"): x for x in data if x.get("label")}
+        points = report.window_points(report.read_jsonl(run / "snapshots.jsonl"), report.read_jsonl(run / "samples.jsonl"))[0]
+        start = by["start"]
+        victim = points[len(points) // 2]
+        victim["processes"]["n1"] = {"pid": 101, "alive": False, "role": "node"}
+        m = report.scope_metrics(["n0", "n1"], points, start, 40.0)
+        self.assertAlmostEqual(m["pss_mean_mib"], 2000 / 1024)  # the other points are all 2 x 1000 kB, the point of the gap is left out
+        self.assertAlmostEqual(m["pss_peak_mib"], 2000 / 1024)
+        # the player may be absent from a point (gone at end and tail): that stays a sum of the processes there
+        m = report.scope_metrics(["n0", "n1", "player"], points, start, 40.0, late_ok=("player",))
+        self.assertIsNotNone(m["pss_mean_mib"])
+        # and with no allowance a gone process is n/a everywhere it is gone
+        self.assertIsNone(report.scope_metrics(["n0", "player"], [p for p in points if p["processes"].get("player", {}).get("alive") is False], start, 40.0)["pss_mean_mib"])
+
+    def test_steal_is_a_delta_in_seconds_and_a_zero_reading_is_said(self):
+        s = Series(self)
+        s.add("hypha", 1, steal=0)
+        results = s.analyse()
+        c = results["layouts"]["hypha"]["runs"][0]["metrics"]["container"]
+        self.assertEqual(c["steal_s"], 0.0)
+        self.assertEqual(c["steal_pct_of_vm_cpu"], 0.0)
+        self.assertEqual(results["meta"]["steal"], {"runs_read": 1, "max_s": 0.0, "max_run": "hypha-1"})
+        text = report.render(results)
+        self.assertIn("is 0 in all 1 run(s) read", text)
+        self.assertIn("host contention is not visible through it", text)
+
+    def test_nonzero_steal_is_reported_with_its_run(self):
+        s = Series(self)
+        s.add("hypha", 1, steal=0)
+        s.add("composable", 1, steal=200)  # 2.0 s over the window of 40 s, of 4000 ticks of VM time
+        results = s.analyse()
+        c = results["layouts"]["composable"]["runs"][0]["metrics"]["container"]
+        self.assertAlmostEqual(c["steal_s"], 2.0)
+        self.assertAlmostEqual(c["steal_pct_of_vm_cpu"], 5.0)
+        self.assertIn("largest 2.00 s (composable-1)", report.render(results))
+
+    def test_steal_not_readable_is_n_a_not_0(self):
+        s = Series(self)
+        run = s.add("hypha", 1)
+        for name in ("snapshots.jsonl", "samples.jsonl"):
+            rows = report.read_jsonl(run / name)
+            for row in rows:
+                row["container"]["cpu_steal_ticks"] = None
+                row["container"]["cpu_total_ticks"] = None
+            (run / name).write_text("".join(json.dumps(x) + "\n" for x in rows))
+        results = s.analyse()
+        self.assertIsNone(results["layouts"]["hypha"]["runs"][0]["metrics"]["container"]["steal_s"])
+        self.assertEqual(results["meta"]["steal"]["runs_read"], 0)
+        self.assertIn("not readable in any run", report.render(results))
+
+    def test_socket_memory_is_a_growth_over_the_start_snapshot(self):
+        s = Series(self)
+        s.add("composable", 1, udp_pages=256, sockets=25, frag=8 * 2**20)  # 256 pages of 4096 B = 1 MiB over the start at the middle of the window
+        c = s.analyse()["layouts"]["composable"]["runs"][0]["metrics"]["container"]
+        self.assertGreater(c["sock_mem_peak_delta_mib"], 0.9)
+        self.assertLessEqual(c["sock_mem_peak_delta_mib"], 1.0)
+        self.assertAlmostEqual(c["sock_mem_tail_delta_mib"], 0.0)  # back to the baseline at tail
+        self.assertEqual(c["udp_sockets_tail"], 25)  # udp6 reads 0 in the fake: a zero reading adds 0
+        self.assertAlmostEqual(c["frag_memory_peak_mib"], 8.0)
+
+    def test_socket_memory_without_sockstat_is_n_a(self):
+        s = Series(self)
+        run = s.add("composable", 1)
+        for name in ("snapshots.jsonl", "samples.jsonl"):
+            rows = report.read_jsonl(run / name)
+            for row in rows:
+                row["container"]["sockstat"] = None
+            (run / name).write_text("".join(json.dumps(x) + "\n" for x in rows))
+        results = s.analyse()
+        c = results["layouts"]["composable"]["runs"][0]["metrics"]["container"]
+        self.assertIsNone(c["sock_mem_peak_delta_mib"])
+        self.assertIsNone(c["udp_sockets_tail"])
+        self.assertIn("`/proc/net/sockstat` was not readable in any run", report.render(results))
+
+    def test_the_kernel_memory_text_follows_the_data(self):
+        s = Series(self)
+        s.add("hypha", 1)
+        s.add("composable", 1, udp_pages=100)
+        text = report.render(s.analyse())
+        self.assertIn("this VM charges no kernel memory to the cgroup", text)
+        self.assertIn("ROS 2 would look cheaper than it is", text)
+        s2 = Series(self)
+        s2.add("composable", 1, kernel=(2 * 2**20, 0, 3 * 2**20))
+        text2 = report.render(s2.analyse())
+        self.assertNotIn("this VM charges no kernel memory", text2)
+        self.assertIn("the cgroup is charged for kernel memory here", text2)
+
+    def test_memory_headline_is_the_pss_sum_and_the_container_is_context(self):
+        s = Series(self)
+        s.add("hypha", 1)
+        s.add("composable", 1)
+        text = report.render(s.analyse())
+        headline = text.split("## Headline: hypha against ros2-composable")[1].split("## Headline")[0]
+        self.assertIn("memory: PSS sum of the nodes, mean over the window", headline)
+        self.assertIn("context: memory of the container (incl. launcher and recorder): anon + shmem at tail", headline)
+        self.assertNotIn("load average", headline)  # the VM's load is context in the container table, not a headline figure
+        self.assertIn("load average, 1 min, mean over the window (VM-wide", text)
+
+    def test_startup_section(self):
+        s = Series(self)
+        s.add("hypha", 1)
+        s.add("composable", 1)
+        results = s.analyse()
+        st = results["layouts"]["hypha"]["runs"][0]["metrics"]["startup"]
+        self.assertAlmostEqual(st["time_to_ready_s"], 8.5)
+        self.assertAlmostEqual(st["cpu_at_ready_s"], 2 * int(10 + 1000 / 2 * -0.2) / 100)  # two nodes at the `ready` snapshot (frac -0.2)
+        self.assertAlmostEqual(st["pss_at_ready_mib"], 2000 / 1024)
+        self.assertAlmostEqual(st["memory_peak_at_ready_mib"], 300.0)
+        self.assertIsNone(report.get(results["layouts"]["hypha"]["runs"][0]["metrics"], "startup.launcher_cpu_at_ready_s"))  # no launcher on Hypha: n/a
+        text = report.render(results)
+        self.assertIn("## Startup (before the window)", text)
+        self.assertIn("time to ready", text)
+        self.assertIn("| PSS sum of the nodes at ready, MiB | 2.0 |", text)
+
+    def test_startup_without_a_ready_snapshot_is_n_a(self):
+        s = Series(self)
+        run = s.add("hypha", 1)
+        rows = [r for r in report.read_jsonl(run / "snapshots.jsonl") if r["label"] != "ready"]
+        (run / "snapshots.jsonl").write_text("".join(json.dumps(x) + "\n" for x in rows))
+        st = s.analyse()["layouts"]["hypha"]["runs"][0]["metrics"]["startup"]
+        self.assertIsNone(st["cpu_at_ready_s"])
+        self.assertIsNone(st["pss_at_ready_mib"])
+        self.assertIsNone(st["memory_peak_at_ready_mib"])
+
+    def test_dropped_counters_of_the_state_make_a_hypha_run_invalid(self):
+        s = Series(self)
+        s.add("hypha", 1, states=[("n0", [("/applanix/lvx_client/gnss/fix", 17), ("/b", 0)]), ("n1", [("/x", 0)])])
+        results = s.analyse()
+        self.assertEqual(reasons(results, "hypha-1"), ["dropped_input"])
+        self.assertIn("n0 reports 17 dropped", results["invalid"][0]["reasons"][0]["text"])
+        self.assertEqual(s.run(results, "hypha-1")["state_dropped"], [{"node": "n0", "topic": "/applanix/lvx_client/gnss/fix", "dropped": 17}])
+
+    def test_a_node_without_a_state_in_the_recording_is_a_flag_not_a_drop(self):
+        s = Series(self)
+        s.add("hypha", 1, states=[("n0", [("/a", 0)])])  # n1 published none
+        r = s.run(s.analyse(), "hypha-1")
+        self.assertEqual(r["reasons"], [])
+        self.assertEqual(r["state_silent"], ["n1"])
+        self.assertTrue(any("their dropped counters are unread" in f for f in r["flags"]))
+
+    def test_a_recording_with_no_state_at_all_is_missing_not_clean(self):
+        s = Series(self)
+        s.add("hypha", 1, states=[])
+        self.assertEqual(reasons(s.analyse(), "hypha-1"), ["missing"])
+
+    def test_ros2_runs_have_no_state_check(self):
+        s = Series(self)
+        s.add("composable", 1)
+        r = s.run(s.analyse(), "composable-1")
+        self.assertEqual(r["reasons"], [])
+        self.assertIsNone(r["state_dropped"])
+
+    def test_node_state_decoder(self):
+        state = bags.decode_ros1_node_state(ros1_node_state("gnss_poser", [("/a", 3), ("/b", 0)], log_dropped=2))
+        self.assertEqual(state["node"], "gnss_poser")
+        self.assertEqual([(i["topic"], i["dropped"]) for i in state["inputs"]], [("/a", 3), ("/b", 0)])
+        self.assertEqual(state["log_lines_dropped"], 2)
+        with self.assertRaises(IndexError):
+            bags.decode_ros1_node_state(ros1_node_state("n", [("/a", 1)])[:20])
+
+    def test_vm_gate_timeout_flags_the_run_and_the_table_shows_the_vm_load(self):
+        s = Series(self)
+        s.add("hypha", 1, vm_load=(2.5, 1.5, 0.75), vm_gate="timeout")
+        s.add("composable", 1)
+        results = s.analyse()
+        self.assertTrue(s.run(results, "hypha-1")["flagged"])
+        self.assertFalse(s.run(results, "composable-1")["flagged"])
+        row = next(line for line in report.render(results).splitlines() if line.startswith("| hypha | hypha-1 |"))
+        self.assertIn("2.50 / 1.50 / 0.75", row)
+        self.assertIn("4.50 / 6.50", row)  # the host's 5 and 15 minute load before the run
+        self.assertIn("timeout", row)
+
+    def test_the_rotated_order_is_in_the_report_and_the_positions_are_kept(self):
+        s = Series(self)
+        for n, order in ((1, ("hypha", "composable", "multiprocess")), (2, ("composable", "multiprocess", "hypha"))):
+            for position, layout in enumerate(order, 1):
+                s.add(layout, n, position=position)
+        results = s.analyse()
+        self.assertEqual([r["position"] for r in results["layouts"]["hypha"]["runs"]], [1, 3])
+        text = report.render(results)
+        self.assertIn("round 1: hypha, ros2-composable, ros2-multiprocess; round 2: ros2-composable, ros2-multiprocess, hypha", text)
+
+    def test_toolchain_lines_name_a_difference_and_a_sameness(self):
+        env = {"toolchain_hypha_gcc": "gcc (Ubuntu 15.2.0-16ubuntu1) 15.2.0", "toolchain_hypha_libc6": "2.43", "toolchain_hypha_libpcl-dev": "1.15.1",
+               "toolchain_ros2_gcc": "gcc 11.4.0", "toolchain_ros2_libc6": "2.35", "toolchain_ros2_libpcl-dev": "1.12.1", "toolchain_ros2_ros-humble-rclcpp": "16.0.23"}
+        text = "\n".join(report.toolchain_lines(env))
+        self.assertIn("gcc (Ubuntu 15.2.0-16ubuntu1) 15.2.0; libc6 2.43", text)
+        self.assertIn("ros-humble-rclcpp 16.0.23", text)
+        self.assertIn("not built with the same compiler and libraries** (gcc, libc6, libpcl-dev)", text)
+        self.assertIn("cuts both ways", text)
+        same = {k: "x" for k in env}
+        self.assertIn("are the same on both sides", "\n".join(report.toolchain_lines(same)))
+        self.assertIn("not recorded for this series", "\n".join(report.toolchain_lines({})))
+
+    def test_noise_wording_depends_on_the_stack_difference(self):
+        noisy = {"nodes": ["a"], "composable_cpu_s": 20.0, "multiprocess_cpu_s": 10.0, "difference_pct": 100.0, "threshold_pct": 25, "warning": True, "stack_difference_pct": 80.0}
+        text = "\n".join(report.noise_lines(noisy))
+        self.assertIn("the host noise exceeds the layout difference", text)
+        self.assertIn("may be noise or an effect of the layout itself (thread contention", text)
+        quiet_stack = dict(noisy, stack_difference_pct=300.0)
+        text = "\n".join(report.noise_lines(quiet_stack))
+        self.assertNotIn("the host noise exceeds the layout difference", text)
+        self.assertIn("comparable", text)
+        self.assertIn("(300 %)", text)
+        self.assertIn("thread contention", text)
+        self.assertNotIn("WARNING", text)
+
+    def test_text_comes_from_the_data_not_from_constants(self):
+        s = Series(self)
+        s.add("hypha", 1)
+        s.add("composable", 1)
+        results = s.analyse()
+        text = report.render(results)
+        self.assertNotIn("readiness probe", text)
+        self.assertIn("snapshot 3 s after it exits", text)
+        self.assertIn("whole container VM (test)", text)  # the runtime is the one of meta.env
+        for run in (r for l in results["layouts"].values() for r in l["runs"]):
+            run["events"]["tail_s"] = "7"
+        self.assertIn("snapshot 7 s after it exits", report.render(results))
+        self.assertIn("`perf` is not installed in the containers", report.render(results))
+
+    def test_load_averages_5_and_15_are_in_the_container_table(self):
+        s = Series(self)
+        s.add("hypha", 1)
+        c = s.analyse()["layouts"]["hypha"]["runs"][0]["metrics"]["container"]
+        self.assertAlmostEqual(c["load5_tail"], 3.0)   # the fake load is (2.0, 3.0, 4.0) at tail
+        self.assertAlmostEqual(c["load15_tail"], 4.0)
+        self.assertIn("load average, 15 min, at tail", report.render(s.analyse()))
+
+    def test_uss_row(self):
+        s = Series(self)
+        s.add("hypha", 1)
+        m = s.analyse()["layouts"]["hypha"]["runs"][0]["metrics"]["stack"]
+        self.assertAlmostEqual(m["uss_mean_mib"], 1000 / 1024)  # two nodes of 500 kB
+        self.assertIn("USS sum (private pages only), mean, MiB", report.render(s.analyse()))
+
+
+class OrderTests(unittest.TestCase):
+    """scripts/compare-autoware.sh --order: the layout order of each round, rotated; nothing is built or run"""
+
+    def order(self, rounds, layouts=None):
+        import os
+        import subprocess
+        env = dict(os.environ)
+        env.pop("LAYOUTS", None)
+        if layouts:
+            env["LAYOUTS"] = layouts
+        script = HERE.parent.parent / "scripts" / "compare-autoware.sh"
+        done = subprocess.run(["bash", str(script), "--order", str(rounds)], capture_output=True, text=True, env=env)
+        self.assertEqual(done.returncode, 0, done.stderr)
+        return done.stdout.splitlines()
+
+    def test_three_rounds_rotate_and_every_layout_has_every_position(self):
+        lines = self.order(3)
+        self.assertEqual(lines, ["round 1: hypha composable multiprocess", "round 2: composable multiprocess hypha", "round 3: multiprocess hypha composable"])
+        positions = {}
+        for line in lines:
+            for i, layout in enumerate(line.split(": ")[1].split()):
+                positions.setdefault(layout, set()).add(i)
+        self.assertTrue(all(p == {0, 1, 2} for p in positions.values()))
+
+    def test_round_four_starts_over_and_layouts_can_be_given(self):
+        self.assertEqual(self.order(4)[3], "round 4: hypha composable multiprocess")
+        self.assertEqual(self.order(2, "composable hypha"), ["round 1: composable hypha", "round 2: hypha composable"])
+
+
+class RetryTests(unittest.TestCase):
+    """scripts/compare-autoware.sh `record`: which runs the script retries (invalid for a reason it can see), run on directories made here"""
+
+    HARNESS = r"""
+set -euo pipefail
+src="$1"; series="$2"
+log() { :; }
+eval "$(sed -n '/^throttled() {/,/^}/p' "$src")"
+eval "$(sed -n '/^record() {/,/^}/p' "$src")"
+printf 'layout\tround\tattempt\tposition\tdir\texit_code\tnr_throttled\tload_gate\tvm_gate\tcache_dropped\tvalid\twhy\n' > "$series/runs.tsv"
+gate=ok; vm_gate=ok
+for case in good unlisted daemon not_ready cache params throttled exit3; do
+  mkdir -p "$series/$case"; : > "$series/$case/events.env"; : > "$series/$case/unlisted.txt"
+  nr=0; rc=0; dropped=yes
+  case "$case" in
+    unlisted) echo "  901  1  1 100 5 sleep 1000" > "$series/$case/unlisted.txt" ;;
+    daemon) echo "daemon_at_end=1" >> "$series/$case/events.env" ;;
+    not_ready) echo "ready=0" >> "$series/$case/events.env" ;;
+    cache) dropped=no ;;
+    params) echo "params_check=failed" >> "$series/$case/events.env" ;;
+    throttled) nr=2 ;;
+    exit3) rc=3 ;;
+  esac
+  echo "{\"container\":{\"nr_throttled\":$nr}}" > "$series/$case/samples.jsonl"
+  record hypha 1 1 1 "$case" || echo "retry $case"
+done
+"""
+
+    def test_what_is_retried_and_what_is_not(self):
+        import subprocess
+        import tempfile
+        script = HERE.parent.parent / "scripts" / "compare-autoware.sh"
+        with tempfile.TemporaryDirectory() as tmp:
+            done = subprocess.run(["bash", "-c", self.HARNESS, "harness", str(script), tmp], capture_output=True, text=True)
+            self.assertEqual(done.returncode, 0, done.stderr)
+            retried = sorted(line.split()[1] for line in done.stdout.splitlines() if line.startswith("retry "))
+            self.assertEqual(retried, ["cache", "daemon", "exit3", "not_ready", "params", "throttled", "unlisted"])
+            rows = {r["dir"]: r for r in report.read_runs_tsv(Path(tmp) / "runs.tsv")}
+            self.assertEqual(rows["good"]["valid"], "yes")
+            self.assertEqual(rows["good"]["why"], "-")
+            self.assertEqual(rows["unlisted"]["why"], "unlisted")
+            self.assertEqual(rows["not_ready"]["why"], "not_ready")
+            self.assertEqual(rows["throttled"]["why"], "throttled")
+            self.assertEqual(rows["exit3"]["why"], "exit_code")
 
 
 if __name__ == "__main__":
