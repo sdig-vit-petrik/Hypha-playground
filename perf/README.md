@@ -59,7 +59,7 @@ runs on host time, without it. So the systems run without it:
 - `arm6dof` and `nav2d` run on host time. The plant steps as a rate cycle (`SIM_HOST_TIME=1`, the patch) and every other node
   follows the host clock, as on a robot. (Since Hypha #453 a clock driver also runs open loop, but its nodes then follow
   `/clock`: simulated time, not the robot's.)
-- `autoware` is an open-loop playback (`HYPHA_ENABLE_LOCKSTEP` unset or 0, `replay-flow-control.md` §4.6): the player paces by
+- `autoware` is an open-loop playback (`HYPHA_OPEN_LOOP=1`, `replay-flow-control.md` §4.6): the player paces by
   `--rate 1` and the nodes follow `/clock` without reporting progress. They are on simulated time, so every input is copied
   into the cycle's history, which host time would read in place (Hypha #459). A copy seen there is not one of the vehicle.
 

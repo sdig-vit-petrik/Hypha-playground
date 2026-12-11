@@ -243,18 +243,13 @@ void writeSent(const std::vector<Event>& events, const std::vector<std::int64_t>
 }
 
 // What the node says about itself, as the last `~/state` it sent shows: its counts of samples it
-// dropped and rejected per input, and of the steps of its cycle.
+// dropped and rejected per input.
 void writeNodeState(const hypha_msgs::NodeState& state)
 {
     std::ofstream file("node_state.txt");
     for (const hypha_msgs::RequiredInput& input : state.inputs) {
         file << input.topic << " dropped=" << input.dropped << " rejected=" << input.rejected
              << " undecodable=" << input.undecodable << '\n';
-    }
-    for (const hypha_msgs::CycleState& cycle : state.cycles) {
-        file << "cycle steps=" << cycle.steps
-             << " missed_periods=" << cycle.missed_periods << " overruns=" << cycle.overruns
-             << " max_step_ns=" << cycle.max_step_nanos << '\n';
     }
 }
 

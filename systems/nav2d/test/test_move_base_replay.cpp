@@ -65,7 +65,7 @@ TEST(Nav2dReplay, MoveBaseSendsWhatTheMissionRecorded)
     // What the mission recorded, step by step: the command of the same step. Not bit for bit: the rollout planner
     // scores a few dozen trajectories, and a score that is a hair different (another libm or compiler, or the
     // transforms that a step on the bus had read, which a replay gives from the file) makes it choose the
-    // neighbour at some steps: 1.8 % of them where the fixture was recorded, 3 % on Linux arm64, 22 % on the x86
+    // neighbour at some steps: none where the fixture was recorded, 2 % on Linux arm64, 22 % on the x86
     // of CI. The neighbour is a command of nearly the same speed, so the tests are of what a regression changes:
     // how many commands differ, and by how much on the whole. A different parameter moves the mean at once. The
     // replay itself repeats to the bit (MoveBaseReplaysTheSameWayTwice).

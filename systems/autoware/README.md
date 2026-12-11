@@ -81,7 +81,7 @@ systems/autoware/launch/launch.sh down
 Watch the route bag. The slice's clouds come in its first 0.5 s, before the first GNSS fix, so the EKF has no pose for them and the
 viewer cannot place their boxes in the map.
 
-Every node follows the player's `/clock` and takes part in the lockstep, the EKF too (`AUTOWARE_EKF_LOCKSTEP=0` takes it out): the
+Every node follows the player's `/clock` and takes part in the lockstep, the EKF too (`AUTOWARE_EKF_OPEN_LOOP=1` takes it out): the
 player sends the next 20 ms of the bag when they have finished the last, so the slowest (the clustering) sets the pace, and no sample is
 lost between them. The chunks are 20 ms (`ISUZU_CHUNK`), the period of the EKF. On the route bag a lap plays at about real time. One to
 four times a lap a node misses a wake-up and the replay stops for 200 ms, then catches up at twice real time (Hypha #439, #440). The

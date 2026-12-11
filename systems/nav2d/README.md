@@ -67,8 +67,8 @@ node's rate) and compare what the node sends with what was recorded:
 
 | Test | Node | Replayed in | Compared with |
 |---|---|---|---|
-| `nav2d_twist_mux_replay_test` | `twist_mux` | `/nav_vel`, `/safety_lock` | `/cmd_vel`: the same 1882 commands, to the bit |
-| `nav2d_move_base_replay_test` | `move_base` | `/odometry/filtered`, `/scan`, `/map`, the goals, `/tf` | `/nav_vel` and `/move_base/status`: at most 3 % of the commands differ (1.8 % when recorded), both goals SUCCEEDED |
+| `nav2d_twist_mux_replay_test` | `twist_mux` | `/nav_vel`, `/safety_lock` | `/cmd_vel`: the same 1871 commands, to the bit |
+| `nav2d_move_base_replay_test` | `move_base` | `/odometry/filtered`, `/scan`, `/map`, the goals, `/tf` | `/nav_vel` and `/move_base/status`: at most 3 % of the commands differ (none when recorded), both goals SUCCEEDED |
 | `nav2d_amcl_replay_test` | `amcl` | `/scan`, `/map`, `/tf` | `/amcl_pose`: the same 40 poses (to the bit where it was recorded; the test allows 5 cm for another platform's `libm`), ending at the second goal |
 | `nav2d_safety_watchdog_replay_test` | `safety_watchdog` | the `~/state` of the three nodes | released and never locked again; locks when one node's states are left out |
 | `nav2d_fixture_test` | | | the recording: both goals reached, none aborted, the robot in the room, the commands inside the limits |

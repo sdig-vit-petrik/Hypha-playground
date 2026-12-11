@@ -3,8 +3,8 @@
 // watchdog is the installed binary, in a process of its own, as it runs on a robot. A velocity command
 // goes to twist_mux, which forwards it unless its lock `safety` (the watchdog's /safety_lock) is set. A
 // node that degrades or goes silent, or a watchdog that dies, stops the velocity. twist_mux's own
-// state and wiring are read in the process (hypha::nodeState(), hypha::introspect()): they are what
-// the watchdog reads of a node on the bus.
+// state is read in the process (hypha::nodeState()): it is what the watchdog reads of a node on the
+// bus; the watchdog's own ports are read from the bus (hypha::listTopics()).
 
 #include <hypha/hypha.h>
 
@@ -159,40 +159,27 @@ TEST_F(SafetyWatchdogBus, TwistMuxForwardsTheVelocityWhileTheWatchedNodesAreHeal
     EXPECT_FALSE(*this->lockValue);
     EXPECT_TRUE(this->flows(milliseconds(400)));
 
-    // the lock that the table [ports.inputs.safety] makes: a required input on /safety_lock with its silence limit
-    const auto introspection = hypha::introspect();
-    ASSERT_TRUE(introspection.has_value());
-    const auto lock = std::ranges::find(introspection->input_bindings, std::string("/safety_lock"), &hypha_msgs::IntrospectedInput::topic);
-    ASSERT_NE(lock, introspection->input_bindings.end());
-    EXPECT_TRUE(lock->required);
-    EXPECT_EQ(lock->mode, hypha_msgs::IntrospectedInput::MODE_LATEST);
-    EXPECT_EQ(lock->silence_nanos, 500'000'000U);
-    EXPECT_TRUE(std::ranges::any_of(introspection->publishers, [](const hypha_msgs::IntrospectedEndpoint& endpoint) {
-        return endpoint.topic == "/cmd_vel_out";
-    }));
-
+    // the lock that the table [ports.inputs.safety] makes: a required input on /safety_lock (only required
+    // inputs are in the node state), usable while the watchdog sends it
     const auto state = hypha::nodeState();
     ASSERT_TRUE(state.has_value());
     EXPECT_EQ(state->state, NodeState::INPUTS_USABLE);
     EXPECT_EQ(verdictOf(*state, "/safety_lock"), hypha_msgs::RequiredInput::USABLE);
 
-    // the watchdog process's own manifest (~/introspection, latched): it reads the state of each watched node and
-    // sends the lock
-    std::optional<hypha_msgs::NodeIntrospection> manifest;
-    const auto manifestSubscriber = this->node->subscribe<hypha_msgs::NodeIntrospection>(
-        hypha::Topic{"/safety_watchdog/introspection"},
-        [&manifest](const hypha::Subscriber<hypha_msgs::NodeIntrospection>::ConstPtr& message) { manifest = *message; });
-    for (int turn = 0; turn < 200 && !manifest.has_value(); ++turn) {
-        ASSERT_TRUE(this->node->runFor(10_ms).ok());
-    }
-    ASSERT_TRUE(manifest.has_value()) << "no manifest from the watchdog";
-    const auto has = [](const std::vector<hypha_msgs::IntrospectedEndpoint>& endpoints, const std::string& topic) {
-        return std::ranges::any_of(endpoints, [&topic](const hypha_msgs::IntrospectedEndpoint& endpoint) { return endpoint.topic == topic; });
+    // the watchdog process on the bus: alive, it reads the state of each watched node and sends the lock (the
+    // ports outside this process are the watchdog's)
+    EXPECT_TRUE(std::ranges::any_of(hypha::listNodes(), [this](const hypha::NodeInfo& info) {
+        return info.pid == static_cast<int32_t>(this->child) && info.alive;
+    }));
+    const auto topics = hypha::listTopics();
+    ASSERT_TRUE(topics.has_value());
+    const auto ports = [&topics](const std::string& name) {
+        const auto found = std::ranges::find(*topics, name, &hypha::TopicInfo::name);
+        return found == topics->end() ? std::pair<size_t, size_t>{0, 0} : std::pair{found->publishers, found->subscribers};
     };
-    EXPECT_EQ(manifest->pid, static_cast<int32_t>(this->child));
-    EXPECT_TRUE(has(manifest->subscribers, "/alpha/state"));
-    EXPECT_TRUE(has(manifest->subscribers, "/beta/state"));
-    EXPECT_TRUE(has(manifest->publishers, "/safety_lock"));
+    EXPECT_GE(ports("/alpha/state").second, 1U);
+    EXPECT_GE(ports("/beta/state").second, 1U);
+    EXPECT_GE(ports("/safety_lock").first, 1U);
 }
 
 // A node that degrades locks twist_mux: no velocity passes, until it is healthy again and the lock is released.
