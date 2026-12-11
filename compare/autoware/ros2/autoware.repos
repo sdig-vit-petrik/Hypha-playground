@@ -1,0 +1,51 @@
+# The sources of the ROS 2 side of the Autoware comparison, at the commits of the ports (ports/*/UPSTREAM.md, scripts/fetch-vendor.sh).
+# Every repository is named by its commit (vcs import --shallow fetches a commit by its hash).
+repositories:
+  autoware_core:                    # tag 1.10.0
+    type: git
+    url: https://github.com/autowarefoundation/autoware_core.git
+    version: 384bcd47e6d2fd21e5954a915153aa5303b34a53
+  autoware_universe:                # tag 0.53.2
+    type: git
+    url: https://github.com/autowarefoundation/autoware_universe.git
+    version: 62a5739d4d5a34f27f6aa15702c8ff59fa4d862c
+  applanix:
+    type: git
+    url: https://github.com/autowarefoundation/applanix.git
+    version: 6689c1ba2796b2c6cc77a6e9c5dd1c1507d8f862
+  autoware_utils:
+    type: git
+    url: https://github.com/autowarefoundation/autoware_utils.git
+    version: 9cb6f102ab4fce01a1ba1b847c9a57e822184268
+  autoware_msgs:
+    type: git
+    url: https://github.com/autowarefoundation/autoware_msgs.git
+    version: bb8e7bf5d97168663e0e7b357929e4fcdbd3a967
+  autoware_internal_msgs:
+    type: git
+    url: https://github.com/autowarefoundation/autoware_internal_msgs.git
+    version: 4144effa727d194554ad78d343683201bbbbc427
+  autoware_lanelet2_extension:
+    type: git
+    url: https://github.com/autowarefoundation/autoware_lanelet2_extension.git
+    version: b1df9ed04d361562b08b1a0ac33451c2031b8f8c
+  tier4_autoware_msgs:
+    type: git
+    url: https://github.com/tier4/tier4_autoware_msgs.git
+    version: ed0b9e86ff72598178c9030ec1b52515ef98d69a
+  muSSP:
+    type: git
+    url: https://github.com/tier4/muSSP.git
+    version: c79e98fd5e658f4f90c06d93472faa977bc873b9
+  autoware_cmake:                   # not named by a port (cmake macros only); the last tag before the autoware_core commit (2026-09-30)
+    type: git
+    url: https://github.com/autowarefoundation/autoware_cmake.git
+    version: 1.4.0
+  autoware_adapi_msgs:              # the interface of autoware_component_interface_specs (map_projection_loader); the last tag before the pin
+    type: git
+    url: https://github.com/autowarefoundation/autoware_adapi_msgs.git
+    version: 1.9.2
+  autoware_cuda:                    # autoware_shape_estimation depends on its meta, utils and TensorRT packages, which build without CUDA; the tag of build_depends_stable.repos
+    type: git
+    url: https://github.com/autowarefoundation/autoware_cuda.git
+    version: ee709ac98b4e5d6105288d7ace9062281d52dfb7  # tag 1.0.0
