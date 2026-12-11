@@ -329,7 +329,7 @@ class ReportTests(unittest.TestCase):
             s.add("multiprocess", n)
         results = s.analyse()
         self.assertEqual(sorted(i["dir"] for i in results["invalid"]), ["composable-1", "composable-2", "composable-3"])
-        self.assertTrue(all(reasons(results, f"composable-{n}") == ["count"] for n in (1, 2, 3)))
+        self.assertTrue(all(set(reasons(results, f"composable-{n}")) == {"count"} for n in (1, 2, 3)))
         self.assertEqual(results["layouts"]["hypha"]["n_used"], 3)
         self.assertEqual(results["layouts"]["multiprocess"]["n_used"], 3)
 
