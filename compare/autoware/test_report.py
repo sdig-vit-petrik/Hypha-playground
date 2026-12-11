@@ -314,10 +314,24 @@ class ReportTests(unittest.TestCase):
         s = Series(self)
         s.add("hypha", 1, tracking=365)
         s.add("composable", 1, tracking=340)
+        s.add("multiprocess", 1, tracking=365)
         results = s.analyse()
-        self.assertIn("count", reasons(results, "composable-1"))
+        self.assertEqual(reasons(results, "composable-1"), ["count"])
+        self.assertEqual(reasons(results, "hypha-1"), [])
         self.assertEqual(results["layouts"]["composable"]["n_used"], 0)
         self.assertTrue(any(i["dir"] == "composable-1" for i in results["invalid"]))
+
+    def test_consistently_off_layout_invalidates_only_itself(self):
+        s = Series(self)
+        for n in (1, 2, 3):
+            s.add("hypha", n)
+            s.add("composable", n, tracking=324, kinematic=1620)  # 10 % low in every run
+            s.add("multiprocess", n)
+        results = s.analyse()
+        self.assertEqual(sorted(i["dir"] for i in results["invalid"]), ["composable-1", "composable-2", "composable-3"])
+        self.assertTrue(all(reasons(results, f"composable-{n}") == ["count"] for n in (1, 2, 3)))
+        self.assertEqual(results["layouts"]["hypha"]["n_used"], 3)
+        self.assertEqual(results["layouts"]["multiprocess"]["n_used"], 3)
 
     def test_one_stray_run_is_the_only_one_invalid(self):
         s = Series(self)

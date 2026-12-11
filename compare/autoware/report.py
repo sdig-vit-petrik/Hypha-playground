@@ -12,7 +12,7 @@ What is measured, and how (the rulings of the comparison):
   The file cache and memory.peak of the cgroup are context only. A PSS that was not readable is `n/a`, never 0.
 - A run is INVALID (listed with the reason, never hidden, left out of every median) when: the exit code is not 0; the container was throttled; a process of the
   container was not listed (unlisted.txt); a ros2 daemon was running at the end; the page cache was not dropped; an output topic has no message; an output count
-  differs by more than 1 % from the median of the other layouts' valid runs; a node dropped an input (node logs); or a file that these checks need is missing.
+  differs by more than 1 % from the median over all runs of all layouts that are not invalid for another reason; a node dropped an input (node logs); or a file that these checks need is missing.
 - A run whose host load gate timed out is FLAGGED ("host loaded"). Medians are over the valid runs; where a layout has 3 or more that are valid and not flagged,
   over those only.
 - Ratios are ros2-composable / hypha and ros2-multiprocess / hypha, so above 1 means ROS 2 uses more; below 1 Hypha uses more, which the report says.
@@ -508,9 +508,8 @@ def discover_runs(series: Path):
 
 
 def apply_count_validity(runs):
-    """An output count that differs by more than 1 % from the median of the other layouts' valid runs makes a run invalid (reason `count`).
-    'Valid' for the reference means: no other reason. Every run of every layout is judged against the others, so a layout that disagrees with the rest is
-    listed, and when two layouts disagree, both are."""
+    """An output count that differs by more than 1 % from the reference makes a run invalid (reason `count`). The reference of an output topic is the median over
+    ALL runs of ALL layouts that are not invalid for another reason, so a layout that is consistently off invalidates only its own runs."""
     reference_pool = [r for r in runs if r["counts"] and not r["reasons"]]
     for run in runs:
         if not run["counts"]:
@@ -518,14 +517,14 @@ def apply_count_validity(runs):
         for key, topic in (("tracking", bags.TRACKING), ("kinematic", bags.KINEMATIC)):
             if run["counts"][key] == 0:
                 continue  # already invalid as empty
-            others = [r["counts"][key] for r in reference_pool if r["layout"] != run["layout"]]
-            if not others:
-                run.setdefault("notes", []).append(f"{key} count not compared: no valid run of another layout")
+            pool = [r["counts"][key] for r in reference_pool]
+            if not pool:
+                run.setdefault("notes", []).append(f"{key} count not compared: no run to compare with")
                 continue
-            ref = statistics.median(others)
+            ref = statistics.median(pool)
             if ref == 0 or abs(run["counts"][key] - ref) / ref > COUNT_TOLERANCE:
-                run["reasons"].append({"code": "count", "text": f"{topic}: {run['counts'][key]} messages against {ref:g} (the median of the other layouts' "
-                                                              f"valid runs), more than {COUNT_TOLERANCE:.0%} apart"})
+                run["reasons"].append({"code": "count", "text": f"{topic}: {run['counts'][key]} messages against {ref:g} (the median over all valid runs "
+                                                              f"of all layouts), more than {COUNT_TOLERANCE:.0%} apart"})
 
 
 def select_runs(runs):
@@ -904,7 +903,7 @@ def render(results) -> str:
         c = eq["counts"][layout]
         w(f"| {LABEL[layout]} | " + " | ".join(cell(results, layout, f"counts.{k}", 0) for k in ("tracking", "kinematic")) + " |")
     w("")
-    w(f"A run whose count differs by more than {COUNT_TOLERANCE:.0%} from the median of the other layouts' valid runs is invalid. A count that is 0 is invalid whatever the others have.")
+    w(f"A run whose count differs by more than {COUNT_TOLERANCE:.0%} from the median over all runs of all layouts that are not invalid for another reason is invalid. A count that is 0 is invalid whatever the others have.")
     w("")
     if eq["inputs"]:
         inp = eq["inputs"]

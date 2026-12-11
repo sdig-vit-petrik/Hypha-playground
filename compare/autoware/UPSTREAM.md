@@ -177,7 +177,7 @@ Reading the numbers (what the container runtime and the cgroup make of them):
 (`layouts.<layout>.{runs[], median, min, max}`, `equal_work`, `invalid[]`, `meta`) and prints the report. The window is the `start` to the `tail` snapshot; stack totals are sums over the
 processes of role `node`; launcher, helper, player and recorder are apart. A run is **invalid**, listed with its reason and left out of every median, when: the exit code is not 0; the
 container was throttled; `unlisted.txt` is not empty; a ros2 daemon was running at the end; the page cache was not dropped; an output topic has no message; an output count differs by more
-than 1 % from the median of the other layouts' valid runs (so two layouts that disagree are both listed); a node log has a WARN or ERROR line about a lost or dropped input; or a file
+than 1 % from the median over all runs of all layouts that are not invalid for another reason (so a layout that is consistently off invalidates only its own runs); a node log has a WARN or ERROR line about a lost or dropped input; or a file
 that these checks need is missing. A run with `gate=timeout` in `host_load.txt` is **flagged** (shown, marked host loaded, counted in the headline); medians use the valid runs, and
 only those that are not flagged where a layout has 3 or more. Two things are not derivable and the report says so: Hypha's `~/state` dropped counters are not recorded by
 `run_stack.sh` (only what a node logs is found), and `ros2 bag play` prints no count of what it sent and the ROS 2 subscribers keep none (an input drop would show as a short
