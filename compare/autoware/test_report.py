@@ -1251,9 +1251,9 @@ class CheckRunTests(unittest.TestCase):
         s.add("hypha", 1, tracking=0)
         s.add("composable", 1, ready=0)
         s.add("hypha", 2, states=[("n0", [("/a", 3)]), ("n1", [("/b", 0)])])
-        self.assertEqual(self.check(s.dir, "hypha-1", "hypha"), (1, ["empty_output"]))
-        self.assertEqual(self.check(s.dir, "composable-1", "composable"), (1, ["not_ready"]))
-        self.assertEqual(self.check(s.dir, "hypha-2", "hypha"), (1, ["dropped_input"]))
+        self.assertEqual(self.check(s.dir, "hypha-1", "hypha"), (3, ["empty_output"]))
+        self.assertEqual(self.check(s.dir, "composable-1", "composable"), (3, ["not_ready"]))
+        self.assertEqual(self.check(s.dir, "hypha-2", "hypha"), (3, ["dropped_input"]))
 
     def test_the_count_is_not_one_of_them(self):
         # a count 20 % off the others is the report's `count` reason, which needs all runs: the run alone is clean
@@ -1269,14 +1269,48 @@ class CheckRunTests(unittest.TestCase):
         s.add("hypha", 1, dead_at_tail=["n1"])
         run = s.add("hypha", 2)
         (run / "unlisted.txt").unlink()
-        self.assertEqual(self.check(s.dir, "hypha-1", "hypha"), (1, ["gone"]))
-        self.assertEqual(self.check(s.dir, "hypha-2", "hypha"), (1, ["missing"]))
+        self.assertEqual(self.check(s.dir, "hypha-1", "hypha"), (3, ["gone"]))
+        self.assertEqual(self.check(s.dir, "hypha-2", "hypha"), (3, ["missing"]))
 
     def test_usage(self):
         import contextlib
         import io
         with contextlib.redirect_stderr(io.StringIO()):
             self.assertEqual(report.main(["--check-run", "x", "y", "nonsense"]), 2)
+
+    def test_a_crash_is_exit_2_with_a_traceback_not_reasons_and_not_a_clean_run(self):
+        import contextlib
+        import io
+        s = Series(self)
+        run = s.add("hypha", 1)
+        # a snapshots.jsonl whose start and tail have no `container`: load_run raises KeyError
+        edit_snapshots(run, lambda snap: snap.pop("container") if snap["label"] in ("start", "tail") else None)
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            code = report.main(["--check-run", str(s.dir), "hypha-1", "hypha"])
+        self.assertEqual(code, 2)
+        self.assertEqual(out.getvalue(), "")
+        self.assertIn("KeyError", err.getvalue())
+
+    def test_the_script_function_makes_a_crash_a_reason_of_its_own(self):
+        import subprocess
+        s = Series(self)
+        run = s.add("hypha", 1)
+        edit_snapshots(run, lambda snap: snap.pop("container") if snap["label"] in ("start", "tail") else None)
+        s.add("hypha", 2)
+        script = HERE.parent.parent / "scripts" / "compare-autoware.sh"
+        harness = ('set -euo pipefail; src="$1"; root="$2"; series="$3"; log() { echo "log: $*" >&2; }\n'
+                   'eval "$(sed -n \'/^check_run() {/,/^}/p\' "$src")"\n'
+                   'echo "crash:$(check_run hypha hypha-1)"; echo "good:$(check_run hypha hypha-2)"\n'
+                   'echo "missing_dir:$(check_run hypha hypha-9 2>/dev/null)"\n')
+        (s.dir / "hypha-9").mkdir()
+        done = subprocess.run(["bash", "-c", harness, "harness", str(script), str(HERE.parent.parent), str(s.dir)], capture_output=True, text=True)
+        self.assertEqual(done.returncode, 0, done.stderr)
+        # an empty run directory is not a crash: several `missing` reasons and `outputs`
+        self.assertEqual(done.stdout.split()[:3], ["crash:check_failed", "good:", "missing_dir:missing"])
+        self.assertNotIn("check_failed", done.stdout.split()[2:])
+        self.assertIn("check_failed", done.stderr)
+        self.assertIn("KeyError", (s.dir / "hypha-1" / "check_run.err").read_text())
 
     def test_the_script_function_prints_the_codes_and_keeps_the_texts(self):
         import subprocess

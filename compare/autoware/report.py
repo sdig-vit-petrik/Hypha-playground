@@ -2,7 +2,7 @@
 """The report of a series of the Autoware comparison (hypha, ros2-composable, ros2-multiprocess): validity of every run, the figures, the equal-work checks.
 
     report.py <series dir> [--params-table FILE | --no-params-table] > report.md      (also writes <series dir>/results.json)
-    report.py --check-run <series dir> <run dir name> <layout>      the reasons that make this run invalid on its own (no `count`: that needs all runs), one per line; exit 1 if any
+    report.py --check-run <series dir> <run dir name> <layout>      the reasons that make this run invalid on its own (no `count`: that needs all runs), one per line; exit 0 if none, 3 if any, 2 on usage or a crash
 
 <series dir> is what scripts/compare-autoware.sh writes: meta.env, runs.tsv and one directory per run (see run_stack.sh for what a run directory holds).
 
@@ -1588,6 +1588,9 @@ def params_table_text(series: Path, config: Path, image: str | None):
     return done.stdout if done.returncode == 0 and done.stdout.strip() else None
 
 
+CHECK_RUN_REASONS = 3  # the exit code of --check-run when the run has reasons; 0 none, 2 usage or a crash, 1 is what an uncaught exception would give
+
+
 def check_run(series: Path, run_dir_name: str, layout: str):
     """The reasons (codes) that make one run invalid and need no other run: load_run's, that is everything but `count` (which compares the output counts of all runs)."""
     run, _ = load_run(Path(series), layout, run_dir_name, None, None)
@@ -1598,14 +1601,19 @@ def main(argv=None) -> int:
     if argv is None:
         argv = sys.argv[1:]
     if argv[:1] == ["--check-run"]:
-        # report.py --check-run <series dir> <run dir name> <layout>: prints `<code>\t<text>` per reason of that run alone, exit 0 when there is none, 1 when there is one
+        # report.py --check-run <series dir> <run dir name> <layout>: prints `<code>\t<text>` per reason of that run alone, exit 0 when there is none, 3 when there is one, 2 on usage or an exception (traceback on stderr)
         if len(argv) != 4 or argv[3] not in LAYOUTS:
             sys.stderr.write("usage: report.py --check-run <series dir> <run dir name> <hypha|composable|multiprocess>\n")
             return 2
-        reasons = check_run(Path(argv[1]), argv[2], argv[3])
+        try:
+            reasons = check_run(Path(argv[1]), argv[2], argv[3])
+        except Exception:  # a crash must not look like "reasons found" (1, what an uncaught exception exits with) or like a clean run: 2, with the traceback on stderr
+            import traceback
+            traceback.print_exc()
+            return 2
         for r in reasons:
             sys.stdout.write(f"{r['code']}\t{r['text']}\n")
-        return 1 if reasons else 0
+        return CHECK_RUN_REASONS if reasons else 0
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("series", type=Path)
     parser.add_argument("--params-table", type=Path, help="the output of params.py --table, from a file (default: made here)")

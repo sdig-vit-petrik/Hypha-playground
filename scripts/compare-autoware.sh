@@ -361,11 +361,15 @@ PY
 }
 
 # check_run <layout> <dir name>: the codes (one per line) of the reasons that report.py derives from this run alone: empty_output, dropped_input, missing, gone, outputs, and
-# also those that the script sees itself. Not `count`: the counts are compared over all runs. The reasons with their text are kept in check_run.txt of the run.
+# also those that the script sees itself, and `check_failed` when report.py crashed (exit other than 0 or 3). Not `count`: the counts are compared over all runs. The reasons with their text are kept in check_run.txt of the run.
 check_run() {
   local out status=0 dir="$series/$2"
   out="$(python3 "$root/compare/autoware/report.py" --check-run "$series" "$2" "$1" 2> "$dir/check_run.err")" || status=$?
-  [ "$status" -le 1 ] || log "$2: report.py --check-run failed (exit $status, check_run.err): the report's reasons are not applied to this run"
+  # exit 0: no reason; 3: reasons (on stdout); anything else (2 usage or a crash, 1 an uncaught exception, 127 no python) means the run was not checked, which is a reason of its own
+  if [ "$status" != 0 ] && [ "$status" != 3 ]; then
+    log "$2: report.py --check-run failed (exit $status, check_run.err): the run is not checked, so it counts as invalid (check_failed)"
+    out="check_failed	report.py --check-run exited $status (check_run.err)"
+  fi
   printf '%s\n' "$out" > "$dir/check_run.txt"
   printf '%s\n' "$out" | cut -f1
 }

@@ -189,7 +189,7 @@ Reading the numbers (what the container runtime and the cgroup make of them):
   (`/proc/loadavg`, read by a throwaway container: it is what the run before left behind); a gate that times out flags the run. The load during the window is context only.
   A run that is invalid for a reason the script can see (exit code, throttling, cache not dropped, `unlisted.txt`, a daemon, not ready, parameters) or that the report derives from
   that run alone (`report.py --check-run <series> <run dir> <layout>`: an empty output, a dropped input, a missing file, a node gone, an unreadable recording; not the output counts, which
-  the report compares over all runs) is run once more; the retry stays in the series whatever its outcome, and `why` of `runs.tsv` names all the reasons.
+  the report compares over all runs) is run once more; the retry stays in the series whatever its outcome, and `why` of `runs.tsv` names all the reasons. If `--check-run` itself fails (a crash, a usage error), the run is not checked and counts as invalid with the reason `check_failed`.
 - Fast cores (`HOLD_FAST_CORES`, default 1 on macOS and 0 elsewhere; Hypha issue #113): on a quiet Apple-silicon Mac the host runs the short, periodic bursts of the VM on its efficiency
   cores, which adds CPU seconds to every stack and more to the lighter one, so a series on a quiet host understates the difference in CPU. During every run (a retry too) the script keeps one
   busy loop on each vCPU of the VM that is outside the cpuset of the stack's container (the VM's vCPUs 0..N-1 minus the cpuset: `0,1` for ten vCPUs and cpuset 2-9), in one detached container of
