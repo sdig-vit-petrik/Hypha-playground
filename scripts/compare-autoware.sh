@@ -17,13 +17,21 @@
 #
 # <layout> is hypha, composable or multiprocess. A run is invalid when its exit code is not 0, nr_throttled is above 0, the page cache was not dropped, the
 # container held a process nobody measured (unlisted.txt), a ros2 daemon ran (daemon_at_end), the stack was not ready (ready=0) or, on ROS 2, a parameter did not
-# reach its node (params_check=failed); the count validity of the outputs is for the report. An invalid run is run once more into <layout>-<n>-retry, and both
+# reach its node (params_check=failed); and for every reason that the report derives from the run alone (`report.py --check-run`: empty_output, dropped_input, missing, gone,
+# outputs, ...); only the count validity of the outputs, which compares all runs, is left for the report. An invalid run is run once more into <layout>-<n>-retry, and both
 # stay; if the retry is invalid too, it is recorded and the series goes on (the report lists both). A directory is never reused: every run, and
 # every series, has a new name (a Docker bind mount of a directory that was deleted and made again shows the old one).
 #
 # The containers (the same on every side): --cpuset-cpus 2-9 (the stack on 2-7, the player, the recorder and the sampler on 8,9, by taskset inside),
 # no CPU quota, --memory 6g with no swap (--memory-swap 6g), --shm-size 2g, a tmpfs at /tmp/iceoryx2. The ROS 2 containers also set the three sysctl that
 # Autoware's Cyclone DDS settings ask for.
+#
+# Fast cores (HOLD_FAST_CORES, default 1 on macOS, else 0; #113): on a quiet Apple-silicon Mac the host runs the short, periodic bursts of the VM on its efficiency cores,
+# which adds CPU seconds, and more to the lighter stack. During every run (a retry too) one detached container (pgcmp-<series>-<run>-hold, the same pinned alpine) runs one
+# busy loop on each vCPU of the VM that is outside the cpuset of the stack's container (VM CPUs 0..N-1 minus the cpuset: `0,1` for 10 vCPUs and 2-9), which keeps the
+# host on its performance cores (the stand-in for Linux's `performance` governor). It starts after the load gates, the cache drop and the sockstat baseline (that one is VM-wide
+# and must not see the loops) and is removed right after the run's `docker run` returns, and by the EXIT, INT and TERM trap. With no vCPU outside the cpuset the hold is off and
+# the log says so. meta.env: hold_fast_cores=0|1, hold_cpus; host_load.txt of a run: hold=on|off.
 #
 # Before every run the page cache of the container VM is dropped (drop_caches.txt in the run's directory; a privileged alpine container, pinned by digest,
 # writes /proc/sys/vm/drop_caches).
@@ -33,7 +41,7 @@
 # what the run before it left behind. Each waits up to LOAD_WAIT_S (600) and VM_LOAD_WAIT_S (default LOAD_WAIT_S) seconds and then runs anyway, recording
 # gate=timeout / vm_gate=timeout, and the run is flagged. The VM's load 1/5/15 at the gate is recorded (vm_load1, vm_load5, vm_load15).
 #
-# Environment: HYPHA_CHECKOUT (default <repo>/../Hypha; read only), HYPHA_COMMIT (default the file HYPHA_COMMIT), ISUZU_INPUT (the mcap of Hypha),
+# Environment: HOLD_FAST_CORES (0 or 1), HYPHA_CHECKOUT (default <repo>/../Hypha; read only), HYPHA_COMMIT (default the file HYPHA_COMMIT), ISUZU_INPUT (the mcap of Hypha),
 # ISUZU_DB3 (the rosbag2 bag of ROS 2), LAYOUTS (default "hypha composable multiprocess": the order of the first round), LOAD_LIMIT, LOAD_WAIT_S,
 # VM_LOAD_LIMIT, VM_LOAD_WAIT_S, SETTLE_S, READY_TIMEOUT and TAIL_S (see run_stack.sh), COMPARE_STACK_CPUS (2-7), COMPARE_PLAYER_CPUS (8,9), CMAKE_BUILD_PARALLEL_LEVEL, MAKEFLAGS, COLCON_WORKERS.
 set -euo pipefail
@@ -90,10 +98,44 @@ cpuset="2-9"
 case "$stack_cpus,$player_cpus" in 2-7,8,9) ;; *) cpuset="$stack_cpus,$player_cpus" ;; esac
 memory=6g
 shm=2g
+if [ "$(uname -s)" = Darwin ]; then hold_default=1; else hold_default=0; fi
+hold_fast_cores="${HOLD_FAST_CORES:-$hold_default}"
+case "$hold_fast_cores" in 0|1) ;; *) echo "HOLD_FAST_CORES is 0 or 1" >&2; exit 2 ;; esac
 series_root="$root/build/compare/autoware"
 series="$series_root/$(date -u +%Y%m%dT%H%M%SZ)"
 
 log() { echo "compare-autoware: $*" >&2; }
+
+# cpu_list <list>: the CPUs of a cpuset list ("2-7,8,9"), one per line
+cpu_list() {
+  local part
+  for part in ${1//,/ }; do
+    case "$part" in
+      *-*) seq "${part%-*}" "${part#*-}" ;;
+      *) echo "$part" ;;
+    esac
+  done
+}
+
+# hold_cpus_of <vm cpu count> <cpuset>: the vCPUs 0..count-1 that are not in the cpuset, as a comma separated list (empty when there is none)
+hold_cpus_of() {
+  local count="$1" taken free="" i
+  taken=" $(cpu_list "$2" | tr '\n' ' ') "
+  for ((i = 0; i < count; i++)); do
+    case "$taken" in *" $i "*) ;; *) free="$free${free:+,}$i" ;; esac
+  done
+  echo "$free"
+}
+
+# the container that holds the host's performance cores (see the header); empty when none runs. Removed by the trap whatever happens.
+hold_name=""
+hold_stop() {
+  if [ -n "$hold_name" ]; then docker rm -f "$hold_name" > /dev/null 2>&1 || true; fi
+  hold_name=""
+}
+trap hold_stop EXIT
+trap 'hold_stop; exit 130' INT
+trap 'hold_stop; exit 143' TERM
 [ -f "$mcap" ] && [ -f "$db3" ] || { log "no $mcap or $db3 (HYPHA_CHECKOUT, ISUZU_INPUT, ISUZU_DB3)"; exit 2; }
 
 # ------------------------------------------------------------------ both sides, built
@@ -116,6 +158,18 @@ if [ ! -f "$xyzirc/metadata.yaml" ]; then
   mv "$xyzirc.tmp" "$xyzirc"
 fi
 mkdir -p "$series"
+hold_cpus=""
+if [ "$hold_fast_cores" = 1 ]; then
+  vm_cpus="$(docker info --format '{{.NCPU}}')"
+  case "$vm_cpus" in ''|*[!0-9]*) vm_cpus=0 ;; esac
+  hold_cpus="$(hold_cpus_of "$vm_cpus" "$cpuset")"
+  if [ -z "$hold_cpus" ]; then
+    log "no fast-core hold: the VM has $vm_cpus vCPU(s) and the cpuset $cpuset takes all of them, so no vCPU is left for the busy loops"
+    hold_fast_cores=0
+  else
+    log "fast-core hold: busy loops on vCPU(s) $hold_cpus of the VM (outside the cpuset $cpuset) during every run"
+  fi
+fi
 python3 "$root/compare/autoware/params.py" "$root/systems/autoware/config" "$series/params" > /dev/null
 
 # ------------------------------------------------------------------ meta
@@ -170,6 +224,8 @@ toolchain() {
   echo "vm_load_limit=$vm_load_limit"
   echo "vm_load_wait_s=$vm_load_wait"
   echo "alpine_image=$alpine"
+  echo "hold_fast_cores=$hold_fast_cores"
+  echo "hold_cpus=$hold_cpus"
   echo "layout_order=the six permutations of the layouts in turn (round 7 starts over), from: $layouts"
   echo "bag_hypha=$mcap"
   echo "bag_hypha_bytes=$(stat -f %z "$mcap" 2>/dev/null || stat -c %s "$mcap")"
@@ -244,6 +300,23 @@ sockstat_baseline() {
   docker run --rm "$alpine" cat /proc/net/sockstat > "$1" 2> /dev/null || : > "$1"
 }
 
+# hold_start <run name> <file>: starts the container that keeps one busy loop on each hold vCPU and appends hold=on|off to the file; sets $hold_name while it runs. A hold
+# that cannot start is off (and logged): the run goes ahead, the file says so.
+hold_start() {
+  local count
+  hold_name=""
+  if [ "$hold_fast_cores" = 1 ]; then
+    count="$(cpu_list "$hold_cpus" | wc -l | tr -d ' ')"
+    if docker run -d --rm --name "pgcmp-$(basename "$series")-$1-hold" --cpuset-cpus "$hold_cpus" "$alpine" \
+         sh -c 'n=$1; while [ "$n" -gt 0 ]; do (while :; do :; done) & n=$((n - 1)); done; wait' sh "$count" > /dev/null 2>&1; then
+      hold_name="pgcmp-$(basename "$series")-$1-hold"
+    else
+      log "$1: the fast-core hold did not start: the run goes ahead without it (hold=off)"
+    fi
+  fi
+  echo "hold=$([ -n "$hold_name" ] && echo on || echo off)" >> "$2"
+}
+
 # run_one <layout> <dir name>: the exit code of the container in $rc
 run_one() {
   local layout="$1" name="$2" dir="$series/$2"
@@ -255,6 +328,7 @@ run_one() {
   vm_gate_on_load "$dir/host_load.txt"
   drop_caches "$dir/drop_caches.txt"
   sockstat_baseline "$dir/sockstat_baseline.txt"
+  hold_start "$name" "$dir/host_load.txt"
   case "$layout" in
     hypha)
       docker run "${opts[@]}" -e "SDK=/sdk/$commit" -e BAG=/bag/input.mcap -v hypha-playground-sdk:/sdk:ro -v "$mcap:/bag/input.mcap:ro" \
@@ -263,8 +337,9 @@ run_one() {
       docker run "${opts[@]}" --sysctl net.core.rmem_max=2147483647 --sysctl net.ipv4.ipfrag_time=3 --sysctl net.ipv4.ipfrag_high_thresh=134217728 \
         -e BAG=/bag -e PARAMS=/params -v "$xyzirc:/bag:ro" -v "$series/params:/params:ro" \
         "$ros_image" /repo/compare/autoware/run_stack.sh "$layout" /out > "$dir/runner.log" 2>&1 && rc=0 || rc=$? ;;
-    *) log "unknown layout $layout"; exit 2 ;;
+    *) hold_stop; log "unknown layout $layout"; exit 2 ;;
   esac
+  hold_stop
   echo "$rc" > "$dir/exit_code"
   echo "load1_after=$(host_load)" >> "$dir/host_load.txt"
 }
@@ -285,10 +360,20 @@ print(best)
 PY
 }
 
-# record <layout> <round> <attempt> <position> <dir name>: one line of runs.tsv; succeeds when the run is valid. The script sees the reasons that it can retry
-# (the rest of the checks, the counts of the outputs among them, are the report's)
+# check_run <layout> <dir name>: the codes (one per line) of the reasons that report.py derives from this run alone: empty_output, dropped_input, missing, gone, outputs, and
+# also those that the script sees itself. Not `count`: the counts are compared over all runs. The reasons with their text are kept in check_run.txt of the run.
+check_run() {
+  local out status=0 dir="$series/$2"
+  out="$(python3 "$root/compare/autoware/report.py" --check-run "$series" "$2" "$1" 2> "$dir/check_run.err")" || status=$?
+  [ "$status" -le 1 ] || log "$2: report.py --check-run failed (exit $status, check_run.err): the report's reasons are not applied to this run"
+  printf '%s\n' "$out" > "$dir/check_run.txt"
+  printf '%s\n' "$out" | cut -f1
+}
+
+# record <layout> <round> <attempt> <position> <dir name>: one line of runs.tsv; succeeds when the run is valid. The reasons are the ones that the script sees itself and
+# those that the report derives from the run alone (check_run); the counts of the outputs are the report's, over all runs
 record() {
-  local nr valid=yes dir="$series/$5" why=""
+  local nr valid=yes dir="$series/$5" why="" code
   nr="$(throttled "$dir")"
   [ "$rc" != 0 ] && why="$why,exit_code"
   [ "$nr" != 0 ] && why="$why,throttled"
@@ -297,6 +382,9 @@ record() {
   grep -q '^daemon_at_end=' "$dir/events.env" 2> /dev/null && why="$why,daemon_at_end"
   grep -q '^ready=0$' "$dir/events.env" 2> /dev/null && why="$why,not_ready"
   grep -q '^params_check=failed$' "$dir/events.env" 2> /dev/null && why="$why,params"
+  for code in $(check_run "$1" "$5"); do
+    case ",$why," in *",$code,"*) ;; *) why="$why,$code" ;; esac
+  done
   [ -n "$why" ] && valid=no
   why="${why#,}"
   printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$1" "$2" "$3" "$4" "$5" "$rc" "$nr" "$gate" "$vm_gate" "$dropped" "$valid" "${why:--}" >> "$series/runs.tsv"

@@ -2,6 +2,7 @@
 """The report of a series of the Autoware comparison (hypha, ros2-composable, ros2-multiprocess): validity of every run, the figures, the equal-work checks.
 
     report.py <series dir> [--params-table FILE | --no-params-table] > report.md      (also writes <series dir>/results.json)
+    report.py --check-run <series dir> <run dir name> <layout>      the reasons that make this run invalid on its own (no `count`: that needs all runs), one per line; exit 1 if any
 
 <series dir> is what scripts/compare-autoware.sh writes: meta.env, runs.tsv and one directory per run (see run_stack.sh for what a run directory holds).
 
@@ -27,6 +28,7 @@ from __future__ import annotations
 
 import argparse
 import bisect
+import itertools
 import json
 import math
 import re
@@ -281,16 +283,22 @@ def scope_metrics(names, points, start, window_s, late_ok=()):
             parts.append(None if after is None or before is None else after - before)
         return total(parts)
 
+    # Only a process of `late_ok` (the player: it is gone at the end and tail points) may be absent from a point. Any other process that is not alive at a point
+    # is not left out silently: the point is n/a for the sums, `points_n_a` counts those points and `dead` names the processes (load_run turns them into `gone`).
+    dead = {}
+    for point in points:
+        for name in names:
+            if name not in late_ok and proc(point, name) is None:
+                dead[name] = dead.get(name, 0) + 1
+    complete = [point for point in points if not any(name not in late_ok and proc(point, name) is None for name in names)]
+
     def per_point(field):
-        """the sum over the processes at each point. Only a process of `late_ok` (the player: it is gone at the end and tail points) may be absent from a point;
-        any other process that is not alive there, or is alive and has no reading (null PSS), makes the point n/a: it is not counted as 0 and the point is
-        left out (a run that lost a node is invalid anyway: exit 3 and the reason `gone`)"""
+        """the sum over the processes at each point at which every process but a `late_ok` one is alive; a point with a process that is alive and has no reading
+        (null PSS) is left out too (not counted as 0)"""
         out = []
-        for point in points:
+        for point in complete:
             alive = [name for name in names if proc(point, name) is not None]
-            if any(name not in late_ok and proc(point, name) is None for name in names):
-                out.append(None)
-            elif alive:
+            if alive:
                 out.append(total([reading(point, name, field) for name in alive]))
         return [v for v in out if v is not None]
 
@@ -323,6 +331,8 @@ def scope_metrics(names, points, start, window_s, late_ok=()):
         "ctx_per_s": None if vol is None or invol is None else (vol + invol) / window_s,
         "threads_tail": threads_tail,
         "threads_max": max(threads_all) if threads_all else None,
+        "points_n_a": len(points) - len(complete),
+        "dead": sorted(dead),
     }
 
 
@@ -478,16 +488,38 @@ DROP_WORDS = re.compile(r"\b(lost|dropped|dropping|overflow(?:ed)?)\b", re.I)
 LEVEL = re.compile(r"\[(WARN|WARNING|ERROR|FATAL)\]", re.I)
 
 
+SIM_STAMP = re.compile(r"\[sim (\d+(?:\.\d+)?)\]")
+EKF_ACTIVATED = re.compile(r"\[isuzu_initializer\] the EKF is activated")
+EKF_STAGING_DROP = re.compile(r"\[ekf_localizer\].*staging queue", re.I)
+
+
+def ekf_activation_time(run_dir: Path):
+    """The sim time (the `[sim <s>]` stamp) of the line `the EKF is activated` in node-logs/isuzu_initializer.log; None when the log or the line is not there."""
+    for line in (read_text(run_dir / "node-logs" / "isuzu_initializer.log") or "").splitlines():
+        if EKF_ACTIVATED.search(line):
+            stamp = SIM_STAMP.search(line)
+            if stamp:
+                return float(stamp.group(1))
+    return None
+
+
 def dropped_input_lines(run_dir: Path, layout: str):
-    """Lines of the node logs that report a lost or dropped input. Best effort: Hypha's per-node `dropped` counters (~/state) are not recorded by
-    run_stack.sh and a ROS 2 subscriber has no counter, so only what a node says in its log is found."""
+    """Lines of the node logs that report a lost or dropped input. Best effort: a ROS 2 subscriber has no counter, so only what a node says in its log is found; on
+    Hypha the `dropped` counters of each node's last `~/state` message in the recording are the other source (state_findings). One line is not counted on Hypha: a drop
+    of a staging queue of `ekf_localizer` stamped (`[sim <s>]`) before the sim time at which `isuzu_initializer` logged `the EKF is activated`, because the EKF's
+    `activate()` empties its staging queues, so what was dropped before it cannot change the output. Without that activation line (or on ROS 2) every line counts as before."""
     found = []
+    activated = ekf_activation_time(run_dir) if layout == "hypha" else None
     logs = [run_dir / "node-logs" / "launch.log"] if layout != "hypha" else sorted((run_dir / "node-logs").glob("*.log"))
     for log in logs:
         if log.name in ("player.log", "recorder.log", "sampler.log"):
             continue
         for line in (read_text(log) or "").splitlines():
             if LEVEL.search(line) and DROP_WORDS.search(line):
+                if activated is not None and EKF_STAGING_DROP.search(line):
+                    stamp = SIM_STAMP.search(line)
+                    if stamp and float(stamp.group(1)) < activated:
+                        continue
                 found.append(f"{log.name}: {line.strip()[:200]}")
     return found
 
@@ -548,7 +580,8 @@ def load_run(series: Path, layout: str, name: str, round_no, attempt, row: dict 
                    "load15_before": num(host.get("load15")), "gate": gate,
                    "waited_s": num(host.get("waited_s")), "limit": num(host.get("limit")),
                    "vm_load1": num(host.get("vm_load1")), "vm_load5": num(host.get("vm_load5")), "vm_load15": num(host.get("vm_load15")),
-                   "vm_gate": vm_gate, "vm_waited_s": num(host.get("vm_waited_s")), "vm_limit": num(host.get("vm_limit"))}
+                   "vm_gate": vm_gate, "vm_waited_s": num(host.get("vm_waited_s")), "vm_limit": num(host.get("vm_limit")),
+                   "hold": host.get("hold")}
     if host_text is None and gate is None:
         reason("missing", "host_load.txt is missing: the host load of the run is unknown")
     run["flagged"] = gate == "timeout" or vm_gate in ("timeout", "unknown")
@@ -651,7 +684,11 @@ def load_run(series: Path, layout: str, name: str, round_no, attempt, row: dict 
         metrics["startup"] = startup_metrics(snapshots, events, by_role)
         gone_at_tail = sorted(n for n, r in roles.items() if r in ("node", "launcher", "recorder") and proc(tail, n) is None)
         gone_file = [line.strip() for line in (read_text(run_dir / "gone.txt") or "").splitlines() if line.strip()]
-        run["gone"] = sorted(set(gone_at_tail) | set(gone_file))
+        # a node, the launcher or the recorder that is not alive at a point of the window (after the start snapshot) is gone too, whether or not it is back or
+        # unreadable at the tail: the sums over that point are n/a (scope_metrics) and that must show as a reason, not only as a shorter list of points
+        gone_in_window = sorted(n for n, r in roles.items() if r in ("node", "launcher", "recorder") and proc(start, n) is not None
+                                and any(p["t"] > start["t"] and proc(p, n) is None for p in points))
+        run["gone"] = sorted(set(gone_at_tail) | set(gone_file) | set(gone_in_window))
         if run["gone"]:
             reason("gone", "a node, the launcher or the recorder was gone before the end of the run or at the tail snapshot: " + ", ".join(run["gone"]))
         run["pss_missing"] = [n for n in by_role.get("node", []) if any(reading(p, n, "pss_kb") is None for p in points if proc(p, n))]
@@ -949,7 +986,8 @@ def analyse(series: Path, params_table: str | None = None):
     flagged = [r["dir"] for r in runs if r["flagged"]]
     meta = {"series": series.name, "env": meta_env, "runs_total": len(runs), "runs_invalid": len(invalid), "runs_flagged": len(flagged),
             "flagged": flagged, "window": "start snapshot to tail snapshot", "clk_tck": CLK_TCK, "min_clean_runs": MIN_CLEAN_RUNS,
-            "count_tolerance": COUNT_TOLERANCE, "params_table": params_table, "noise_control": noise_control(layouts), "steal": steal_summary(layouts)}
+            "count_tolerance": COUNT_TOLERANCE, "params_table": params_table, "noise_control": noise_control(layouts), "steal": steal_summary(layouts),
+            "hold_fast_cores": meta_env.get("hold_fast_cores"), "hold_cpus": meta_env.get("hold_cpus")}
     for r in runs:
         r["status"] = "invalid" if r["reasons"] else ("flagged" if r["flagged"] else "valid")
     return {"layouts": layouts, "equal_work": eq, "invalid": invalid, "meta": meta}
@@ -1139,15 +1177,19 @@ def noise_lines(noise):
     lines = [text]
     if noise["warning"]:
         stack = noise["stack_difference_pct"]
-        if stack is not None and stack <= noise["difference_pct"]:
-            lines.append(f"**WARNING: that is more than {noise['threshold_pct']} % and no smaller than the difference between the two layouts in the stack total "
-                         f"({stack:.0f} %): the host noise exceeds the layout difference.** Read the comparison of the two ROS 2 layouts with that noise in mind "
+        diff = noise["difference_pct"]
+        if stack is not None and stack < diff:
+            lines.append(f"**WARNING: that is more than {noise['threshold_pct']} % and larger than the difference between the two layouts in the stack total "
+                         f"({stack:.0f} %): if it is host noise, the noise exceeds the layout difference.** Read the comparison of the two ROS 2 layouts with that noise in mind "
                          "(more runs, a quieter host).")
+        elif stack is None:
+            lines.append(f"That is more than {noise['threshold_pct']} %, and the difference between the two layouts in the stack total is not known: the two cannot be compared.")
         else:
-            lines.append(f"That is more than {noise['threshold_pct']} %, but smaller than the difference between the two layouts in the stack total"
-                         + ("" if stack is None else f" ({stack:.0f} %)") + ": the noise and the layout difference are comparable, not shown to be one and the other.")
-        lines.append("The difference of the shared nodes may be noise or an effect of the layout itself (thread contention in the one container, more DDS participants "
-                     "in the other), and this control cannot tell which.")
+            relation = "as large as" if stack == diff else "larger than"
+            lines.append(f"That is more than {noise['threshold_pct']} %, but the difference between the two layouts in the stack total ({stack:.0f} %) is {relation} it: "
+                         "the noise and the layout difference are comparable, not shown to be one and the other.")
+        lines.append("The difference of the shared nodes may be noise or an effect of the layout itself on those nodes (thread contention in the one container, more DDS "
+                     "participants in the other), and this control cannot tell which.")
     return lines
 
 
@@ -1193,8 +1235,17 @@ def order_lines(layouts):
         for i, layout in enumerate(order):
             positions[(layout, i + 1)] = positions.get((layout, i + 1), 0) + 1
     complete = all(len(o) == len(LAYOUTS) for o in orders.values())
-    balanced = complete and len(orders) % 6 == 0 and len(set(positions.get((l, i), 0) for l in LAYOUTS for i in (1, 2, 3))) == 1
-    if balanced:
+    multiple = complete and len(orders) % 6 == 0
+    # a multiple of 6 rounds balances only if each of the six permutations ran equally often (equal positions alone also come from other mixes of orders)
+    permutations = {}
+    for order in orders.values():
+        permutations[tuple(order)] = permutations.get(tuple(order), 0) + 1
+    all_permutations = set(permutations) == set(itertools.permutations(LAYOUTS)) and len(set(permutations.values())) == 1
+    balanced = multiple and all_permutations and len(set(positions.get((l, i), 0) for l in LAYOUTS for i in (1, 2, 3))) == 1
+    if multiple and not balanced:
+        design = (f"The series has {len(orders)} complete rounds, a multiple of 6, but its orders are not each of the six permutations of the three layouts equally often, "
+                  "so the positions and predecessors are not balanced by design here: a layout's figures may carry the effect of the position it stood in or of the run before it.")
+    elif balanced:
         each = len(orders) // 3
         design = (f"The rounds ran the six permutations of the three layouts {len(orders) // 6} time(s) each, so every layout stood in every position {each} time(s) and, within a round, "
                   f"followed each of the two others {each} time(s). The first run of a round follows the last run of the round before it, which the design does not balance "
@@ -1244,6 +1295,19 @@ def kernel_memory_lines(results):
     return lines
 
 
+def hold_line(meta):
+    """One sentence on the condition the series ran under: performance cores held by busy loops on the VM's spare vCPUs, or not (meta.env `hold_fast_cores`, `hold_cpus`)."""
+    held = meta.get("hold_fast_cores")
+    env = meta.get("env") or {}
+    if held == "1":
+        return (f"Performance cores held: during every run (`hold=on` in its host_load.txt) busy loops ran on vCPU(s) {meta.get('hold_cpus') or 'n/a'} of the container VM, "
+                f"outside the stack's cpuset ({env.get('container_cpuset', 'n/a')}), so that the host kept the VM's bursts on its performance cores.")
+    if held == "0":
+        return ("Performance cores not held: no busy loop ran on the VM's spare vCPUs, so on an Apple-silicon host a quiet VM's short bursts may run on efficiency cores, "
+                "which adds CPU seconds, more to the lighter stack.")
+    return "Performance cores held or not: not recorded for this series (meta.env has no `hold_fast_cores`)."
+
+
 def steal_lines(meta):
     steal = meta.get("steal") or {}
     if not steal.get("runs_read"):
@@ -1280,6 +1344,8 @@ def render(results) -> str:
     for layout in LAYOUTS:
         e = layouts[layout]
         w(f"- {LABEL[layout]}: {e['n_runs']} run(s), {e['n_valid']} valid, {e['n_flagged']} flagged; medians over {e['n_used']}: {e['basis']}.")
+    w("")
+    w(hold_line(meta))
     if meta["runs_flagged"]:
         w("")
         w("A flagged run waited for the host load to fall under the limit and ran anyway (`gate=timeout`: another process kept the host busy), or waited for the VM's own load "
@@ -1522,7 +1588,24 @@ def params_table_text(series: Path, config: Path, image: str | None):
     return done.stdout if done.returncode == 0 and done.stdout.strip() else None
 
 
+def check_run(series: Path, run_dir_name: str, layout: str):
+    """The reasons (codes) that make one run invalid and need no other run: load_run's, that is everything but `count` (which compares the output counts of all runs)."""
+    run, _ = load_run(Path(series), layout, run_dir_name, None, None)
+    return run["reasons"]
+
+
 def main(argv=None) -> int:
+    if argv is None:
+        argv = sys.argv[1:]
+    if argv[:1] == ["--check-run"]:
+        # report.py --check-run <series dir> <run dir name> <layout>: prints `<code>\t<text>` per reason of that run alone, exit 0 when there is none, 1 when there is one
+        if len(argv) != 4 or argv[3] not in LAYOUTS:
+            sys.stderr.write("usage: report.py --check-run <series dir> <run dir name> <hypha|composable|multiprocess>\n")
+            return 2
+        reasons = check_run(Path(argv[1]), argv[2], argv[3])
+        for r in reasons:
+            sys.stdout.write(f"{r['code']}\t{r['text']}\n")
+        return 1 if reasons else 0
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("series", type=Path)
     parser.add_argument("--params-table", type=Path, help="the output of params.py --table, from a file (default: made here)")
