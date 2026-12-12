@@ -28,6 +28,8 @@ KINEMATIC=/localization/kinematic_state
 names=()
 pids=()
 cleanup() {
+  # nothing to stop when the script ended before a node started (an empty array is not a valid argument list for kill)
+  [ "${#pids[@]}" -gt 0 ] || return 0
   kill -INT "${pids[@]}" 2>/dev/null
   sleep 2
   kill -KILL "${pids[@]}" 2>/dev/null
@@ -50,7 +52,9 @@ HYPHA_OPEN_LOOP=1 hypha play --input "$bag" --clock --chunk 10 --rate 1 --topics
 player=$!
 names+=(player); pids+=("$player")
 sleep 4
+# the rates are measured over `seconds - 6` s, and for at least 1 s: `timeout` and `sleep` take a positive window, so a short run (6 s or less) would break
 window=$((seconds - 6))
+[ "$window" -ge 1 ] || window=1
 timeout "$((window + 5))" hypha topic hz "$TRACKING" --window 50 > "$out/hz_tracking.txt" 2>&1 &
 timeout "$((window + 5))" hypha topic hz "$KINEMATIC" --window 200 > "$out/hz_kinematic.txt" 2>&1 &
 sleep "$window"
