@@ -28,6 +28,14 @@ IsuzuInitializerNode::IsuzuInitializerNode(const rclcpp::NodeOptions& options) :
 void IsuzuInitializerNode::onPose(const geometry_msgs::msg::PoseWithCovarianceStamped::ConstSharedPtr& message)
 {
     if (!initial_pose_sent_) {
+        // The first pose that carries a covariance. Until the bag's first GSOF 50 (about 114 ms in), the driver's orientation has no RMS,
+        // so the poser's yaw variance is 0: an initial pose with a zero variance, followed by pose measurements with a zero variance,
+        // leaves the EKF's innovation covariance singular (LLT decomposition failed), and in some runs its state turns NaN. Hypha's first
+        // pose comes after the map projection info, which its loader sends about 0.3 s in, so it always has the GSOF 50's covariance.
+        const auto& covariance = message->pose.covariance;
+        if (!(covariance[0] > 0.0 && covariance[7] > 0.0 && covariance[35] > 0.0)) {
+            return;  // x, y and yaw: the next pose looks again
+        }
         if (wait_for_subscriber_ && pub_initialpose_->get_subscription_count() == 0) {
             return;  // the next pose looks again
         }

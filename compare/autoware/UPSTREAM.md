@@ -70,6 +70,13 @@ then activated through its `trigger_node_srv` service (`/localization/pose_twist
 initializer does. A call that fails, or has no reply within 1 s, is made again at the next pose; one call is in flight at a time. The topics and the
 service are those of `systems/autoware/config/isuzu_initializer.toml`.
 
+One difference from the Hypha side, written down because it changes behaviour: the ROS 2 node skips poses whose x, y or yaw variance is 0. Until the
+bag's first GSOF 50 (accuracy, 5 Hz) the driver's orientation carries no RMS, so the poser publishes a yaw variance of 0. In ROS 2 the map projection
+info is latched before the drive starts, so the poser publishes from the first GSOF 49, and an initial pose taken then leaves the EKF's innovation
+covariance singular ("LLT decomposition failed"); in some runs its state turned NaN and the tracker published nothing (#117). On Hypha the poser
+publishes only once the map projection info has arrived, about 0.3 s into the drive and after the first GSOF 50, so its first pose always has the
+covariance and the rule never applies there.
+
 Differences from the Hypha node that the framework makes: the request and reply topics of Hypha are a real service here; a sample published before the EKF's
 subscription is discovered is lost in DDS (not on Hypha's topics), so `wait_for_subscriber` (default true) holds the first pose until `/initialpose` has a
 subscriber, and a call is held until the service is discovered (`service_is_ready`); both only delay.

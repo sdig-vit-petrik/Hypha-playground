@@ -2,7 +2,8 @@
 
 /// @file
 /// IsuzuInitializerNode: what starts the localization of the stack on the Isuzu bags (systems/autoware/app/inc/autoware_system/isuzu_initializer.h
-/// of the Hypha side, the same logic). The first pose of the GNSS poser is sent as the initial pose of the EKF, once, and the EKF is then
+/// of the Hypha side, the same logic). The first pose of the GNSS poser with a covariance (x, y and yaw variances above 0) is sent as
+/// the initial pose of the EKF, once, and the EKF is then
 /// activated through its trigger service, as Autoware's pose initializer does. A call that fails, or has no reply within 1 s, is made again at
 /// the next pose of the poser. One call is in flight at a time.
 ///
