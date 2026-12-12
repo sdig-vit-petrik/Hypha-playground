@@ -654,7 +654,9 @@ class ReportTests(unittest.TestCase):
         self.assertTrue(noise["warning"])
         self.assertAlmostEqual(noise["difference_pct"], 100.0)
         text = report.render(results)
-        self.assertIn("the host noise exceeds the layout difference", text)
+        # here the two layouts differ by the shared nodes alone, so the stack difference is as large as the shared nodes' one: not "exceeds"
+        self.assertNotIn("exceeds the layout difference", text)
+        self.assertIn("is as large as it", text)
         self.assertIn("composable-1 | ", text)  # the per-process table has the run
 
     def test_noise_control_quiet_when_equal(self):
@@ -1033,11 +1035,11 @@ class FinalFixTests(unittest.TestCase):
     def test_noise_wording_depends_on_the_stack_difference(self):
         noisy = {"nodes": ["a"], "composable_cpu_s": 20.0, "multiprocess_cpu_s": 10.0, "difference_pct": 100.0, "threshold_pct": 25, "warning": True, "stack_difference_pct": 80.0}
         text = "\n".join(report.noise_lines(noisy))
-        self.assertIn("the host noise exceeds the layout difference", text)
-        self.assertIn("may be noise or an effect of the layout itself (thread contention", text)
+        self.assertIn("the noise exceeds the layout difference", text)
+        self.assertIn("may be noise or an effect of the layout itself on those nodes (thread contention", text)
         quiet_stack = dict(noisy, stack_difference_pct=300.0)
         text = "\n".join(report.noise_lines(quiet_stack))
-        self.assertNotIn("the host noise exceeds the layout difference", text)
+        self.assertNotIn("exceeds the layout difference", text)
         self.assertIn("comparable", text)
         self.assertIn("(300 %)", text)
         self.assertIn("thread contention", text)
@@ -1123,9 +1125,11 @@ src="$1"; series="$2"
 log() { :; }
 eval "$(sed -n '/^throttled() {/,/^}/p' "$src")"
 eval "$(sed -n '/^record() {/,/^}/p' "$src")"
+# the reasons that report.py would derive from the run alone: here a file of the run (the real check_run is tested on a real run directory below)
+check_run() { cut -f1 "$series/$2/fake_reasons" 2> /dev/null || true; }
 printf 'layout\tround\tattempt\tposition\tdir\texit_code\tnr_throttled\tload_gate\tvm_gate\tcache_dropped\tvalid\twhy\n' > "$series/runs.tsv"
 gate=ok; vm_gate=ok
-for case in good unlisted daemon not_ready cache params throttled exit3; do
+for case in good unlisted daemon not_ready cache params throttled exit3 empty dropped both; do
   mkdir -p "$series/$case"; : > "$series/$case/events.env"; : > "$series/$case/unlisted.txt"
   nr=0; rc=0; dropped=yes
   case "$case" in
@@ -1136,6 +1140,9 @@ for case in good unlisted daemon not_ready cache params throttled exit3; do
     params) echo "params_check=failed" >> "$series/$case/events.env" ;;
     throttled) nr=2 ;;
     exit3) rc=3 ;;
+    empty) printf 'empty_output\tx has 0 messages\n' > "$series/$case/fake_reasons" ;;
+    dropped) printf 'dropped_input\ta node reports a lost input\n' > "$series/$case/fake_reasons" ;;
+    both) echo "ready=0" >> "$series/$case/events.env"; printf 'not_ready\tx\ngone\ty\n' > "$series/$case/fake_reasons" ;;
   esac
   echo "{\"container\":{\"nr_throttled\":$nr}}" > "$series/$case/samples.jsonl"
   record hypha 1 1 1 "$case" || echo "retry $case"
@@ -1150,7 +1157,7 @@ done
             done = subprocess.run(["bash", "-c", self.HARNESS, "harness", str(script), tmp], capture_output=True, text=True)
             self.assertEqual(done.returncode, 0, done.stderr)
             retried = sorted(line.split()[1] for line in done.stdout.splitlines() if line.startswith("retry "))
-            self.assertEqual(retried, ["cache", "daemon", "exit3", "not_ready", "params", "throttled", "unlisted"])
+            self.assertEqual(retried, ["both", "cache", "daemon", "dropped", "empty", "exit3", "not_ready", "params", "throttled", "unlisted"])
             rows = {r["dir"]: r for r in report.read_runs_tsv(Path(tmp) / "runs.tsv")}
             self.assertEqual(rows["good"]["valid"], "yes")
             self.assertEqual(rows["good"]["why"], "-")
@@ -1158,6 +1165,379 @@ done
             self.assertEqual(rows["not_ready"]["why"], "not_ready")
             self.assertEqual(rows["throttled"]["why"], "throttled")
             self.assertEqual(rows["exit3"]["why"], "exit_code")
+            # the report's reasons of a run alone are retried on and are in `why`; one that the script saw too is there once
+            self.assertEqual(rows["empty"]["why"], "empty_output")
+            self.assertEqual(rows["empty"]["valid"], "no")
+            self.assertEqual(rows["dropped"]["why"], "dropped_input")
+            self.assertEqual(rows["both"]["why"], "not_ready,gone")
+
+
+# ---------------------------------------------------------------------------------------------------------------- #113 and #114: the fixes of the first series
+
+EKF_DROP = ("[2026-12-11T23:07:45.251Z] [sim {sim}] [WARN] [ekf_localizer] [EKF] Twist staging queue is exceeding max_queue_size (32); dropped 1 oldest message(s). "
+            "The timer callback may be starved. Consider increasing max_queue_size or reducing input frequency.\n")
+EKF_ACTIVATED = "[2026-12-11T23:07:45.281Z] [sim {sim}] [INFO] [isuzu_initializer] the EKF is activated\n"
+
+
+def write_logs(run, ekf=None, initializer=None):
+    (run / "node-logs" / "ekf_localizer.log").write_text(ekf or "")
+    if initializer is not None:
+        (run / "node-logs" / "isuzu_initializer.log").write_text(initializer)
+
+
+class EkfDropBeforeActivationTests(unittest.TestCase):
+    def test_a_staging_drop_before_the_ekf_is_activated_is_not_a_dropped_input(self):
+        s = Series(self)
+        run = s.add("hypha", 1)
+        write_logs(run, ekf=EKF_DROP.format(sim="1656074811.000000"), initializer="[sim 0.000000] [INFO] [hypha/transport] x\n" + EKF_ACTIVATED.format(sim="1656074811.031899"))
+        r = s.run(s.analyse(), "hypha-1")
+        self.assertEqual(r["reasons"], [])
+        self.assertEqual(r["dropped_input_lines"], [])
+
+    def test_a_staging_drop_after_the_activation_is_one(self):
+        s = Series(self)
+        run = s.add("hypha", 1)
+        write_logs(run, ekf=EKF_DROP.format(sim="1656074812.500000"), initializer=EKF_ACTIVATED.format(sim="1656074811.031899"))
+        r = s.run(s.analyse(), "hypha-1")
+        self.assertEqual([x["code"] for x in r["reasons"]], ["dropped_input"])
+        self.assertIn("ekf_localizer.log", r["dropped_input_lines"][0])
+
+    def test_without_an_activation_line_every_drop_counts_as_before(self):
+        for initializer in (None, "[sim 1.0] [INFO] [isuzu_initializer] the initial pose: 1, 2 in map\n"):
+            with self.subTest(initializer=initializer):
+                s = Series(self)
+                run = s.add("hypha", 1)
+                write_logs(run, ekf=EKF_DROP.format(sim="1656074811.000000"), initializer=initializer)
+                self.assertEqual(reasons(s.analyse(), "hypha-1"), ["dropped_input"])
+
+    def test_only_the_staging_queue_of_the_ekf_is_ignored(self):
+        s = Series(self)
+        run = s.add("hypha", 1)
+        other = "[2026-12-11T23:07:45.251Z] [sim 1656074811.000000] [WARN] [hypha/subscriber] subscriber of topic 'x' lost its transport\n"
+        write_logs(run, ekf=EKF_DROP.format(sim="1656074811.000000") + other, initializer=EKF_ACTIVATED.format(sim="1656074811.031899"))
+        r = s.run(s.analyse(), "hypha-1")
+        self.assertEqual([x["code"] for x in r["reasons"]], ["dropped_input"])
+        self.assertEqual(len(r["dropped_input_lines"]), 1)
+        self.assertIn("lost its transport", r["dropped_input_lines"][0])
+
+    def test_the_real_log_lines(self):
+        # the lines are those of the first series (20261211T224807Z hypha-3), copied
+        with tempfile.TemporaryDirectory() as tmp:
+            run = Path(tmp)
+            (run / "node-logs").mkdir()
+            write_logs(run, ekf="[2026-12-11T23:07:45.251Z] [sim 1656074811.000000] [WARN] [ekf_localizer] [EKF] Twist staging queue is exceeding max_queue_size (32); dropped 1 "
+                                "oldest message(s). The timer callback may be starved. Consider increasing max_queue_size or reducing input frequency.\n",
+                       initializer="[2026-12-11T23:07:45.281Z] [sim 1656074811.031899] [INFO] [isuzu_initializer] the EKF is activated\n")
+            self.assertEqual(report.ekf_activation_time(run), 1656074811.031899)
+            self.assertEqual(report.dropped_input_lines(run, "hypha"), [])
+
+
+class CheckRunTests(unittest.TestCase):
+    def check(self, series, name, layout):
+        import contextlib
+        import io
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            code = report.main(["--check-run", str(series), name, layout])
+        return code, [line.split("\t")[0] for line in out.getvalue().splitlines()]
+
+    def test_a_good_run_has_no_reason_and_exit_0(self):
+        s = Series(self)
+        s.add("hypha", 1)
+        self.assertEqual(self.check(s.dir, "hypha-1", "hypha"), (0, []))
+
+    def test_the_reasons_of_one_run_alone(self):
+        s = Series(self)
+        s.add("hypha", 1, tracking=0)
+        s.add("composable", 1, ready=0)
+        s.add("hypha", 2, states=[("n0", [("/a", 3)]), ("n1", [("/b", 0)])])
+        self.assertEqual(self.check(s.dir, "hypha-1", "hypha"), (3, ["empty_output"]))
+        self.assertEqual(self.check(s.dir, "composable-1", "composable"), (3, ["not_ready"]))
+        self.assertEqual(self.check(s.dir, "hypha-2", "hypha"), (3, ["dropped_input"]))
+
+    def test_the_count_is_not_one_of_them(self):
+        # a count 20 % off the others is the report's `count` reason, which needs all runs: the run alone is clean
+        s = Series(self)
+        s.add("hypha", 1)
+        s.add("hypha", 2, tracking=288)
+        s.add("hypha", 3)
+        self.assertEqual(self.check(s.dir, "hypha-2", "hypha"), (0, []))
+        self.assertEqual(reasons(s.analyse(), "hypha-2"), ["count"])
+
+    def test_a_gone_node_and_a_missing_file(self):
+        s = Series(self)
+        s.add("hypha", 1, dead_at_tail=["n1"])
+        run = s.add("hypha", 2)
+        (run / "unlisted.txt").unlink()
+        self.assertEqual(self.check(s.dir, "hypha-1", "hypha"), (3, ["gone"]))
+        self.assertEqual(self.check(s.dir, "hypha-2", "hypha"), (3, ["missing"]))
+
+    def test_usage(self):
+        import contextlib
+        import io
+        with contextlib.redirect_stderr(io.StringIO()):
+            self.assertEqual(report.main(["--check-run", "x", "y", "nonsense"]), 2)
+
+    def test_a_crash_is_exit_2_with_a_traceback_not_reasons_and_not_a_clean_run(self):
+        import contextlib
+        import io
+        s = Series(self)
+        run = s.add("hypha", 1)
+        # a snapshots.jsonl whose start and tail have no `container`: load_run raises KeyError
+        edit_snapshots(run, lambda snap: snap.pop("container") if snap["label"] in ("start", "tail") else None)
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            code = report.main(["--check-run", str(s.dir), "hypha-1", "hypha"])
+        self.assertEqual(code, 2)
+        self.assertEqual(out.getvalue(), "")
+        self.assertIn("KeyError", err.getvalue())
+
+    def test_the_script_function_makes_a_crash_a_reason_of_its_own(self):
+        import subprocess
+        s = Series(self)
+        run = s.add("hypha", 1)
+        edit_snapshots(run, lambda snap: snap.pop("container") if snap["label"] in ("start", "tail") else None)
+        s.add("hypha", 2)
+        script = HERE.parent.parent / "scripts" / "compare-autoware.sh"
+        harness = ('set -euo pipefail; src="$1"; root="$2"; series="$3"; log() { echo "log: $*" >&2; }\n'
+                   'eval "$(sed -n \'/^check_run() {/,/^}/p\' "$src")"\n'
+                   'echo "crash:$(check_run hypha hypha-1)"; echo "good:$(check_run hypha hypha-2)"\n'
+                   'echo "missing_dir:$(check_run hypha hypha-9 2>/dev/null)"\n')
+        (s.dir / "hypha-9").mkdir()
+        done = subprocess.run(["bash", "-c", harness, "harness", str(script), str(HERE.parent.parent), str(s.dir)], capture_output=True, text=True)
+        self.assertEqual(done.returncode, 0, done.stderr)
+        # an empty run directory is not a crash: several `missing` reasons and `outputs`
+        self.assertEqual(done.stdout.split()[:3], ["crash:check_failed", "good:", "missing_dir:missing"])
+        self.assertNotIn("check_failed", done.stdout.split()[2:])
+        self.assertIn("check_failed", done.stderr)
+        self.assertIn("KeyError", (s.dir / "hypha-1" / "check_run.err").read_text())
+
+    def test_the_script_function_prints_the_codes_and_keeps_the_texts(self):
+        import subprocess
+        s = Series(self)
+        s.add("hypha", 1, tracking=0)
+        s.add("hypha", 2)
+        script = HERE.parent.parent / "scripts" / "compare-autoware.sh"
+        harness = ('set -euo pipefail; src="$1"; root="$2"; series="$3"; log() { echo "log: $*" >&2; }\n'
+                   'eval "$(sed -n \'/^check_run() {/,/^}/p\' "$src")"\n'
+                   'echo "bad:$(check_run hypha hypha-1)"; echo "good:$(check_run hypha hypha-2)"\n')
+        done = subprocess.run(["bash", "-c", harness, "harness", str(script), str(HERE.parent.parent), str(s.dir)], capture_output=True, text=True)
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertEqual(done.stdout.split(), ["bad:empty_output", "good:"])
+        self.assertIn("has 0 messages", (s.dir / "hypha-1" / "check_run.txt").read_text())
+
+
+class OrderPermutationTests(unittest.TestCase):
+    def rounds(self, orders):
+        s = Series(self)
+        for n, order in enumerate(orders, 1):
+            for position, layout in enumerate(order, 1):
+                s.add(layout, n, position=position)
+        return "\n".join(report.order_lines(s.analyse()["layouts"]))
+
+    def test_twelve_rounds_of_each_permutation_twice_are_balanced(self):
+        P = [("hypha", "composable", "multiprocess"), ("hypha", "multiprocess", "composable"), ("composable", "hypha", "multiprocess"),
+             ("composable", "multiprocess", "hypha"), ("multiprocess", "hypha", "composable"), ("multiprocess", "composable", "hypha")]
+        text = self.rounds(P * 2)
+        self.assertIn("ran the six permutations of the three layouts 2 time(s) each, so every layout stood in every position 4 time(s)", text)
+
+    def test_six_rounds_with_balanced_positions_but_not_the_six_permutations_are_not_balanced(self):
+        # three cyclic shifts, twice: every layout is in every position twice, but only 3 of the 6 permutations ran, and always the same predecessors
+        shifts = [("hypha", "composable", "multiprocess"), ("composable", "multiprocess", "hypha"), ("multiprocess", "hypha", "composable")]
+        text = self.rounds(shifts * 2)
+        self.assertNotIn("ran the six permutations", text)
+        self.assertIn("a multiple of 6, but its orders are not each of the six permutations", text)
+
+    def test_six_rounds_with_one_permutation_twice_and_one_missing_are_not_balanced(self):
+        P = [("hypha", "composable", "multiprocess"), ("hypha", "multiprocess", "composable"), ("composable", "hypha", "multiprocess"),
+             ("composable", "multiprocess", "hypha"), ("multiprocess", "hypha", "composable"), ("multiprocess", "hypha", "composable")]
+        self.assertNotIn("ran the six permutations", self.rounds(P))
+
+
+class PerPointTests(unittest.TestCase):
+    def setUp(self):
+        self.s = Series(self)
+        self.run = self.s.add("composable", 1)
+        self.points, self.start = None, None
+
+    def window(self):
+        points = report.window_points(report.read_jsonl(self.run / "snapshots.jsonl"), report.read_jsonl(self.run / "samples.jsonl"))[0]
+        return points, next(p for p in points if p.get("label") == "start")
+
+    def test_a_dead_stack_node_is_counted_and_named_not_dropped_silently(self):
+        points, start = self.window()
+        points[len(points) // 2]["processes"]["n1"] = proc_entry("node", 101, alive=False)
+        m = report.scope_metrics(["n0", "n1"], points, start, 40.0)
+        self.assertEqual(m["points_n_a"], 1)
+        self.assertEqual(m["dead"], ["n1"])
+        # the player may end inside the window: that is no dead process and no n/a point
+        m = report.scope_metrics(["n0", "n1", "player"], points, start, 40.0, late_ok=("player",))
+        self.assertEqual(m["dead"], ["n1"])
+        self.assertEqual(report.scope_metrics(["n0", "n1", "player"], self.window()[0], start, 40.0, late_ok=("player",))["dead"], [])
+        self.assertEqual(report.scope_metrics(["n0", "n1", "player"], self.window()[0], start, 40.0, late_ok=("player",))["points_n_a"], 0)
+
+    def test_a_node_that_is_not_alive_at_a_sample_makes_the_run_invalid_gone_even_if_back_at_the_tail(self):
+        samples = [json.loads(line) for line in (self.run / "samples.jsonl").read_text().splitlines()]
+        samples[10]["processes"]["n1"] = proc_entry("node", 101, alive=False)
+        (self.run / "samples.jsonl").write_text("".join(json.dumps(x) + "\n" for x in samples))
+        results = self.s.analyse()
+        self.assertEqual(reasons(results, "composable-1"), ["gone"])
+        self.assertIn("n1", results["invalid"][0]["reasons"][0]["text"])
+        self.assertEqual(self.s.run(results, "composable-1")["metrics"]["stack"]["points_n_a"], 1)
+
+    def test_the_player_ending_inside_the_window_is_not_gone(self):
+        self.assertEqual(self.s.analyse()["invalid"], [])
+
+    def test_a_launcher_missing_from_the_start_snapshot_has_no_baseline_and_is_not_counted_from_zero(self):
+        points, start = self.window()
+        del start["processes"]["launcher"]
+        self.assertIsNone(report.scope_metrics(["launcher"], points, start, 40.0)["cpu_s"])
+        self.assertIsNotNone(report.scope_metrics(["launcher"], points, start, 40.0, late_ok=("launcher",))["cpu_s"])  # only an explicit allowance counts from 0
+
+
+class HoldReportTests(unittest.TestCase):
+    def test_meta_carries_the_hold_and_the_report_says_which_condition(self):
+        s = Series(self)
+        s.add("hypha", 1)
+        with open(s.dir / "meta.env", "a") as f:
+            f.write("hold_fast_cores=1\nhold_cpus=0,1\ncontainer_cpuset=2-9\n")
+        (s.dir / "hypha-1" / "host_load.txt").write_text((s.dir / "hypha-1" / "host_load.txt").read_text() + "hold=on\n")
+        results = s.analyse()
+        self.assertEqual(results["meta"]["hold_fast_cores"], "1")
+        self.assertEqual(results["meta"]["hold_cpus"], "0,1")
+        self.assertEqual(s.run(results, "hypha-1")["host"]["hold"], "on")
+        text = report.render(results)
+        self.assertIn("Performance cores held: during every run (`hold=on` in its host_load.txt) busy loops ran on vCPU(s) 0,1 of the container VM, outside the stack's cpuset (2-9)", text)
+
+    def test_not_held_and_not_recorded(self):
+        s = Series(self)
+        s.add("hypha", 1)
+        self.assertIn("Performance cores held or not: not recorded", report.render(s.analyse()))
+        with open(s.dir / "meta.env", "a") as f:
+            f.write("hold_fast_cores=0\nhold_cpus=\n")
+        results = s.analyse()
+        self.assertEqual(results["meta"]["hold_fast_cores"], "0")
+        self.assertIn("Performance cores not held:", report.render(results))
+
+
+class NoiseWordingTests(unittest.TestCase):
+    base = {"nodes": ["a"], "composable_cpu_s": 20.0, "multiprocess_cpu_s": 10.0, "difference_pct": 100.0, "threshold_pct": 25, "warning": True, "stack_difference_pct": 80.0}
+
+    def text(self, **change):
+        return "\n".join(report.noise_lines(dict(self.base, **change)))
+
+    def test_exceeds_only_when_the_noise_is_larger_than_the_stack_difference(self):
+        self.assertIn("the noise exceeds the layout difference", self.text())
+        self.assertNotIn("exceeds the layout difference", self.text(stack_difference_pct=100.0))
+        self.assertIn("as large as it", self.text(stack_difference_pct=100.0))
+        self.assertNotIn("exceeds the layout difference", self.text(stack_difference_pct=250.0))
+        self.assertIn("larger than it", self.text(stack_difference_pct=250.0))
+        self.assertNotIn("exceeds the layout difference", self.text(stack_difference_pct=None))
+        self.assertIn("is not known", self.text(stack_difference_pct=None))
+
+    def test_below_the_threshold_nothing_is_claimed(self):
+        text = self.text(difference_pct=10.0, warning=False, stack_difference_pct=5.0)
+        self.assertNotIn("exceeds", text)
+        self.assertNotIn("WARNING", text)
+
+    def test_a_layout_effect_on_the_shared_nodes_is_named_whenever_the_threshold_is_passed(self):
+        for stack in (80.0, 100.0, 250.0, None):
+            self.assertIn("an effect of the layout itself on those nodes", self.text(stack_difference_pct=stack))
+
+
+class HoldScriptTests(unittest.TestCase):
+    SCRIPT = HERE.parent.parent / "scripts" / "compare-autoware.sh"
+
+    def bash(self, body, **env):
+        import os
+        import subprocess
+        import tempfile
+        with tempfile.TemporaryDirectory() as tmp:
+            e = dict(os.environ, **env)
+            done = subprocess.run(["bash", "-c", body, "harness", str(self.SCRIPT), tmp], capture_output=True, text=True, env=e)
+        self.assertEqual(done.returncode, 0, done.stderr)
+        return done.stdout
+
+    def test_the_hold_cpus_are_the_vm_cpus_outside_the_cpuset(self):
+        body = ('set -euo pipefail; src="$1"\neval "$(sed -n \'/^cpu_list() {/,/^}/p;/^hold_cpus_of() {/,/^}/p\' "$src")"\n'
+                'for case in "10 2-9" "10 2-7,8,9" "12 2-7,10,11" "8 2-9" "4 0-3" "2 2-9" "3 0,2"; do set -- $case; echo "[$case] [$(hold_cpus_of "$1" "$2")]"; done\n')
+        self.assertEqual(self.bash(body).splitlines(), ["[10 2-9] [0,1]", "[10 2-7,8,9] [0,1]", "[12 2-7,10,11] [0,1,8,9]", "[8 2-9] [0,1]", "[4 0-3] []", "[2 2-9] [0,1]", "[3 0,2] [1]"])
+
+    FAKE = r"""
+set -euo pipefail
+src="$1"; tmp="$2"; LOG="$tmp/log"; : > "$LOG"
+series="$tmp/series-x"; mkdir -p "$series"; root=/r; builder=bld; commit=c; mcap=m.mcap; xyzirc=x; ros_image=ros; cpuset=2-9; memory=6g; shm=2g
+stack_cpus=2-7; player_cpus=8,9; tail_s=3; alpine=alpine@sha256:pinned; hold_cpus=0,1; hold_fast_cores=${HOLD:-1}
+log() { :; }
+eval "$(sed -n '/^cpu_list() {/,/^}/p;/^hold_stop() {/,/^}/p;/^hold_start() {/,/^}/p;/^run_one() {/,/^}/p' "$src")"
+hold_name=""
+host_load() { echo 0.1; }
+gate_on_load() { echo gate >> "$LOG"; echo gate=ok > "$1"; }
+vm_gate_on_load() { echo vm_gate >> "$LOG"; }
+drop_caches() { echo drop >> "$LOG"; }
+sockstat_baseline() { echo sockstat >> "$LOG"; }
+docker() {
+  case "$*" in
+    "run -d "*) echo "hold_up $*" >> "$LOG" ;;
+    "rm -f "*) echo "hold_down $*" >> "$LOG" ;;
+    *) echo "stack_run" >> "$LOG"; return "${STACK_RC:-0}" ;;
+  esac
+}
+run_one "${LAYOUT:-hypha}" "${LAYOUT:-hypha}-1"
+echo "after run_one: rc=$rc hold_name=[$hold_name]" >> "$LOG"
+cat "$LOG"; echo ---; cat "$series/${LAYOUT:-hypha}-1/host_load.txt"; echo ---; cat "$series/${LAYOUT:-hypha}-1/exit_code"
+"""
+
+    def test_the_hold_starts_after_the_gates_the_cache_drop_and_the_baseline_and_stops_right_after_the_run(self):
+        out = self.bash(self.FAKE)
+        log, host, code = out.split("---\n")
+        lines = log.splitlines()
+        self.assertEqual([l.split()[0] for l in lines], ["gate", "vm_gate", "drop", "sockstat", "hold_up", "stack_run", "hold_down", "after"])
+        up = lines[4]
+        self.assertIn("--name pgcmp-series-x-hypha-1-hold", up)
+        self.assertIn("--cpuset-cpus 0,1", up)
+        self.assertIn("alpine@sha256:pinned", up)
+        self.assertIn("sh -c", up)
+        self.assertTrue(up.rstrip().endswith("sh 2"), up)  # two busy loops, one per hold vCPU
+        self.assertIn("rm -f pgcmp-series-x-hypha-1-hold", lines[6])
+        self.assertIn("hold_name=[]", lines[7])
+        self.assertIn("hold=on", host)
+        self.assertEqual(code.strip(), "0")
+
+    def test_the_hold_is_removed_when_the_run_fails_too(self):
+        out = self.bash(self.FAKE, STACK_RC="3")
+        self.assertIn("rc=3", out)
+        self.assertEqual(sum(1 for l in out.splitlines() if l.startswith("hold_down")), 1)
+        self.assertEqual(out.split("---\n")[2].strip(), "3")
+
+    def test_with_the_hold_off_no_container_starts_and_the_run_says_hold_off(self):
+        out = self.bash(self.FAKE, HOLD="0")
+        log, host, _ = out.split("---\n")
+        self.assertNotIn("hold_up", log)
+        self.assertNotIn("hold_down", log)
+        self.assertIn("hold=off", host)
+
+    def test_the_trap_removes_the_hold_when_the_script_ends(self):
+        body = ('set -euo pipefail; src="$1"; tmp="$2"\n'
+                'docker() { echo "docker $*" >> "$tmp/log"; }\n'
+                'eval "$(sed -n \'/^hold_stop() {/,/^}/p\' "$src")"\n'
+                'trap hold_stop EXIT\nhold_name=pgcmp-x-hold\nexit 0\n')
+        import os
+        import subprocess
+        import tempfile
+        with tempfile.TemporaryDirectory() as tmp:
+            done = subprocess.run(["bash", "-c", body, "harness", str(self.SCRIPT), tmp], capture_output=True, text=True)
+            self.assertEqual(done.returncode, 0, done.stderr)
+            self.assertEqual((Path(tmp) / "log").read_text().strip(), "docker rm -f pgcmp-x-hold")
+        text = self.SCRIPT.read_text()
+        for line in ("trap hold_stop EXIT", "trap 'hold_stop; exit 130' INT", "trap 'hold_stop; exit 143' TERM"):
+            self.assertIn(line, text)
+
+    def test_the_default_is_on_for_darwin_only_and_the_meta_has_the_two_keys(self):
+        text = self.SCRIPT.read_text()
+        self.assertIn('if [ "$(uname -s)" = Darwin ]; then hold_default=1; else hold_default=0; fi', text)
+        self.assertIn('echo "hold_fast_cores=$hold_fast_cores"', text)
+        self.assertIn('echo "hold_cpus=$hold_cpus"', text)
 
 
 if __name__ == "__main__":

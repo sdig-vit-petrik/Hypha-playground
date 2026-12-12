@@ -31,8 +31,11 @@ command -v ccache > /dev/null && launcher=(-DCMAKE_C_COMPILER_LAUNCHER=ccache -D
 declare -A done_configure
 while read -r name executable _config; do
   case "$name" in ''|'#'*) continue ;; esac
-  project="$(grep -lE "(hypha_add_node\($executable |IN ITEMS .*\b$executable\b)" "$playground"/ports/*/CMakeLists.txt "$playground"/systems/autoware/app/CMakeLists.txt | head -n 1)"
-  [ -n "$project" ] || { echo "build.sh: no hypha_add_node($executable ...) in the ports" >&2; exit 1; }
+  # the whole name, delimited on both sides (a name that is the prefix of another, or is part of a longer item list, is not a match), and exactly one project
+  mapfile -t projects < <(grep -lE "(hypha_add_node\(${executable}[[:space:])]|IN ITEMS ([^)]* )?${executable}[ )])" "$playground"/ports/*/CMakeLists.txt "$playground"/systems/autoware/app/CMakeLists.txt || true)
+  [ "${#projects[@]}" -gt 0 ] || { echo "build.sh: no hypha_add_node($executable ...) in the ports" >&2; exit 1; }
+  [ "${#projects[@]}" -eq 1 ] || { echo "build.sh: $executable is in more than one project: ${projects[*]}" >&2; exit 1; }
+  project="${projects[0]}"
   source_dir="$(dirname "$project")"
   [ "$(basename "$source_dir")" = app ] && source_dir="$playground/systems/autoware"
   build_dir="$playground/build/$(basename "$source_dir")"

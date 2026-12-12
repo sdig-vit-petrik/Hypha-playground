@@ -5,10 +5,8 @@
 The sources of truth are the TOML files of the Hypha system (systems/autoware/config): the tests read the values from
 there, not from copies.
 """
-import re
 import sys
 import tempfile
-import tomllib
 import unittest
 from pathlib import Path
 
@@ -108,6 +106,20 @@ class Failing(unittest.TestCase):
 
 
 class Nodes(unittest.TestCase):
+    def test_the_toml_node_name_is_the_nodes_key_and_the_launch_name(self):
+        # the name a Hypha node has (`[node] name`), the key of params.NODES (the ROS 2 parameter file's node) and the name stack.launch.py gives the ROS 2 node (the keys of
+        # topics.NODE, which it iterates) are one: the comparison pairs the two sides by that name
+        self.assertEqual(sorted(topics.NODE), sorted(NODES))
+        listed = [line.split()[0] for line in (HYPHA / "nodes.txt").read_text().splitlines() if line.strip() and not line.startswith("#")]
+        self.assertEqual(sorted(listed), sorted(NODES))
+        for name in NODES:
+            with self.subTest(node=name):
+                self.assertEqual(params.load_toml(CONFIG / f"{name}.toml")["node"]["name"], name)
+                self.assertIn(name, params.NODES)
+        for copy in ("shape_estimation", "ekf_localizer"):  # the two copies of the Hypha side are run in place of the system's file
+            with self.subTest(copy=copy):
+                self.assertEqual(params.load_toml(HYPHA / f"{copy}.toml")["node"]["name"], copy)
+
     def test_every_node_has_a_mapping(self):
         self.assertEqual(sorted(params.NODES), sorted(NODES))
         for name in NODES:
@@ -252,8 +264,9 @@ class Launch(unittest.TestCase):
             copy = dict(params.leaves(params.load_toml(HYPHA / f"{name}.toml")))
             self.assertEqual(system.keys(), copy.keys(), name)
             changed = {k for k in system if system[k] != copy[k]}
-            self.assertEqual({(system[k], copy[k]) for k in changed},
-                             {(topic, instead) for (n, topic), (instead, _why) in self.COPIES.items() if n == name}, name)
+            expected = {(topic, instead): why for (n, topic), (instead, why) in self.COPIES.items() if n == name}
+            self.assertEqual({(system[k], copy[k]) for k in changed}, set(expected),
+                             f"{name}: the copy differs from the system's file in other topics than " + "; ".join(f"{t} -> {i} ({w})" for (t, i), w in expected.items()))
             # every other value, the parameters of the algorithm, is the system's own (and the ROS 2 side is made from the system's file)
             self.assertTrue(all(k[:1] == ("ports",) and k[-1] == "topic" for k in changed), name)
             self.assertEqual(params.translate_node(name, HYPHA), params.translate_node(name, CONFIG), name)
