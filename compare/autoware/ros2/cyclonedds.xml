@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!-- Autoware's recommended CycloneDDS configuration (the page "DDS settings for ROS 2 and Autoware" of the Autoware documentation): only the
+     loopback interface, no participant index (no limit of 32 participants on one host), the largest message of 65500 B, a socket receive
+     buffer of at least 10 MB and a writer history high watermark of 500 kB. Used with RMW_IMPLEMENTATION=rmw_cyclonedds_cpp and
+       CYCLONEDDS_URI=file:///repo/compare/autoware/ros2/cyclonedds.xml
+     One value differs from the page: multicast="true" on `lo` where the page has "default". The loopback interface of a container has no
+     MULTICAST flag, "default" then turns multicast off, and without multicast a participant index of "none" cannot discover its peers
+     (every process after the ninth fails with "Failed to find a free participant index"); "true" makes the page's file work.
+     The sysctl that go with it, set in the container by the runner: net.core.rmem_max=2147483647, net.ipv4.ipfrag_time=3,
+     net.ipv4.ipfrag_high_thresh=134217728. -->
+<CycloneDDS xmlns="https://cdds.io/config" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="https://cdds.io/config https://raw.githubusercontent.com/eclipse-cyclonedds/cyclonedds/master/etc/cyclonedds.xsd">
+  <Domain Id="any">
+    <General>
+      <Interfaces>
+        <NetworkInterface autodetermine="false" name="lo" priority="default" multicast="true" />
+      </Interfaces>
+      <AllowMulticast>default</AllowMulticast>
+      <MaxMessageSize>65500B</MaxMessageSize>
+    </General>
+    <Discovery>
+      <ParticipantIndex>none</ParticipantIndex>
+    </Discovery>
+    <Internal>
+      <SocketReceiveBufferSize min="10MB"/>
+      <Watermarks>
+        <WhcHigh>500kB</WhcHigh>
+      </Watermarks>
+    </Internal>
+  </Domain>
+</CycloneDDS>

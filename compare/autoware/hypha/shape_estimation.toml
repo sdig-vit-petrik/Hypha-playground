@@ -1,0 +1,16 @@
+# The shape estimation of the comparison's stack: systems/autoware/config/shape_estimation.toml with the one input topic changed. The camera
+# fusion is not in the reduced stack, so the clusters of the euclidean cluster go straight to the shape estimation (the ROS 2 side wires it the same).
+include = ["../../../ports/autoware_shape_estimation/config/autoware_shape_estimation.toml"]
+
+[ports.inputs.input]
+topic = "/perception/object_recognition/detection/clustering/objects_with_feature"
+silence_ms = 1000
+
+[ports.outputs.objects]
+topic = "/perception/object_recognition/detection/clustering/shape_estimation/objects"
+
+[ports.outputs.debug_cyclic_time_ms]
+topic = "/perception/object_recognition/detection/clustering/shape_estimation/debug/cyclic_time_ms"
+
+[ports.outputs.debug_processing_time_ms]
+topic = "/perception/object_recognition/detection/clustering/shape_estimation/debug/processing_time_ms"
