@@ -29,6 +29,16 @@ changes):
 Taken as values only: velodyne_driver/cfg/VelodyneNode.cfg (time_offset default 0.0 within
 -1.0 to 1.0; enabled default true) and the defaults in driver.cc and input.cc.
 
+## The node and its threads
+
+The node is one `hypha::Node` with a bell. The worker thread of `readLoop` keeps the blocking reads: `poll()` builds one scan
+from the packets and moves it into a queue of `kScanQueueDepth` (4) scans, where a full queue drops its oldest scan and
+counts it, and rings the bell. The step sends the queued scans on the `velodyne_packets` output and updates the
+diagnostics (`DiagnosticUpdater` on an `Output`, as `diagnostics`); only the step calls hypha. Upstream's diagnostics timer
+ran on each timeout of a read: the bell has a silence limit of 500 ms, and the step it runs updates the diagnostics when
+no scan comes. `VelodyneScan` is an array of packet structs, not a loanable field, so the scan is moved to the step and
+serialized once into the slot of the output.
+
 ## Not taken
 
 - Nodelet: src/driver/nodelet.cc, nodelet_velodyne.xml, launch/nodelet_manager.launch.

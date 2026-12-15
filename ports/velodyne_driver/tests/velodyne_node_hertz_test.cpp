@@ -10,6 +10,7 @@
 
 #include <diagnostic_msgs/DiagnosticArray.h>
 #include <hypha/hypha.h>
+#include <hypha/testing/bus.h>
 #include <velodyne_msgs/VelodyneScan.h>
 
 #include <gtest/gtest.h>
@@ -123,7 +124,7 @@ void writeCapture(const std::filesystem::path& path)
 class ScanCounter
 {
   public:
-    void onScan(const hypha::MessagePtr<velodyne_msgs::VelodyneScan>&)
+    void onScan(const hypha::testing::MessagePtr<velodyne_msgs::VelodyneScan>&)
     {
         ++this->count_;
     }
@@ -146,7 +147,7 @@ class ScanCounter
 class DiagnosticsCounter
 {
   public:
-    void onArray(const hypha::MessagePtr<diagnostic_msgs::DiagnosticArray>& array)
+    void onArray(const hypha::testing::MessagePtr<diagnostic_msgs::DiagnosticArray>& array)
     {
         ++this->arrays_;
         for (const diagnostic_msgs::DiagnosticStatus& status : array->status) {
@@ -226,14 +227,14 @@ TEST(VelodyneNodeHertz, ScanRateIsTenHertz)
     setenv("VELODYNE_TEST_MODEL", gModel.c_str(), 1);
     setenv("VELODYNE_TEST_PCAP", capture.c_str(), 1);
 
-    hypha::Node node("velodyne_hz_test");
+    hypha::testing::Bus node("velodyne_hz_test");
     ScanCounter counter;
-    const hypha::Subscriber<velodyne_msgs::VelodyneScan> subscriber =
+    const hypha::testing::Subscriber<velodyne_msgs::VelodyneScan> subscriber =
         node.subscribe<velodyne_msgs::VelodyneScan>(
             hypha::Topic{"/velodyne_packets"}, hypha::bind<&ScanCounter::onScan>(counter)
         );
     DiagnosticsCounter diagnostics;
-    const hypha::Subscriber<diagnostic_msgs::DiagnosticArray> diagnosticsSubscriber =
+    const hypha::testing::Subscriber<diagnostic_msgs::DiagnosticArray> diagnosticsSubscriber =
         node.subscribe<diagnostic_msgs::DiagnosticArray>(
             hypha::Topic{"/diagnostics"}, hypha::bind<&DiagnosticsCounter::onArray>(diagnostics)
         );

@@ -22,7 +22,7 @@ ResizeNode::ResizeNode()
     this->parameters_.width = hypha::config().required<int>("width");
 }
 
-void ResizeNode::setup(hypha::Node&)
+void ResizeNode::setup()
 {
     this->setTrigger(this->image);
 }

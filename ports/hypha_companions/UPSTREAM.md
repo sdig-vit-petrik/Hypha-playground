@@ -12,15 +12,15 @@ SDK's installed headers. Licence: Apache-2.0, Hypha's.
 | URL | https://github.com/sdig-vit-petrik/Hypha |
 | Commit | `1e8e0fde` (the last with them: `crates/hypha-cxx/companions/`) |
 
-- `include/hypha/tf/`: `Transforms` (the TF input of a cycle), `TransformBuffer`, the two broadcasters, `BufferCore`,
+- `include/hypha/tf/`: `Transforms` (the TF input of a cycle), `TransformBuffer` and the two broadcasters (helpers of a `hypha::testing::Bus`, for tests: a node has no plain subscriber or publisher), `BufferCore`,
   `testing::deliver` and `deliverStatic` for a `StepHarness`, `testing::feed` for a `McapReplay` (`replay.h`, which
   needs `hypha::testing_mcap`). Written for Hypha after tf2's API, not copied from it.
 - `include/hypha/diagnostic_updater.h`, `diagnostic_status.h`, `diagnostic_functions.h`: `DiagnosticUpdater` and its
   tasks, after ROS's `diagnostic_updater`, not copied from it. The updater reports its checks to `~/state` through the
   SDK's public `hypha::reportChecks`.
 - `include/hypha/camera_info.h`: the camera calibration in TOML as `sensor_msgs::CameraInfo`.
-- `include/hypha/worker.h`: `sleepFor` and `sleepUntil`, a worker's sleep that ends at `ApplicationNode::stopToken()`.
-- `include/hypha/handover.h`: `Handover<Kinds...>`, the bounded queue from foreign threads to the publishing worker.
+- `include/hypha/worker.h`: `sleepFor` and `sleepUntil`, a worker's sleep that ends at `Node::stopToken()`.
+- `include/hypha/handover.h`: `Handover<Kinds...>`, the bounded queue from foreign threads to the step of a node: `attach(bell)` makes each push ring the bell, and the step takes with `tryPop()`. (It was the queue to the publishing worker thread of an application node; `pop()` and `popFor()` remain for a thread that waits.)
 - `include/hypha/unaligned.h`: `UnalignedRef<T>`, what a mutable `PointCloud2Iterator` returns.
 
 - `include/hypha/companions/cycle_timer.h`: `hypha::companions::CycleTimer`, a second rate inside a step, polled with

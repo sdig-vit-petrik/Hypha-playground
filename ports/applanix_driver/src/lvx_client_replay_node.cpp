@@ -33,7 +33,7 @@ LvxClientReplayNode::LvxClientReplayNode()
 {
 }
 
-void LvxClientReplayNode::setup(hypha::Node&)
+void LvxClientReplayNode::setup()
 {
     this->setTrigger(this->ins_solution_49);
 }

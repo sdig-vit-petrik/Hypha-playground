@@ -1,5 +1,5 @@
 # amcl: the ROS 1 adaptive Monte Carlo localization (ros-planning/navigation) as one triggered
-# hypha::CycleNode, built against an installed Hypha SDK. The particle filter, the map and the sensor
+# hypha::Node, built against an installed Hypha SDK. The particle filter, the map and the sensor
 # models are upstream's C and C++, unchanged; the node is rewritten on the cycle API.
 #
 #   cmake -S ports/amcl -B build/amcl -DCMAKE_PREFIX_PATH=<prefix>

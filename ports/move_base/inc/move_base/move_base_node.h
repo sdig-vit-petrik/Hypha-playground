@@ -77,7 +77,7 @@ enum class RecoveryTrigger
   OSCILLATION_R
 };
 
-class MoveBaseNode final : public hypha::CycleNode
+class MoveBaseNode final : public hypha::Node
 {
 public:
   /// Reads the parameter file. @throws hypha::ConfigError for a value out of range, a layer or a
@@ -100,26 +100,25 @@ public:
   hypha::Output<geometry_msgs::PoseStamped>          current_goal{*this, "current_goal", hypha::latched, hypha::maxPayloadDynamic(kMaxSmallBytes)};
   hypha::Output<move_base_msgs::MoveBaseStatus>      status{*this, "status", hypha::latched, hypha::perStep(kMaxStatusPerStep), hypha::maxPayloadDynamic(kMaxSmallBytes)};
   hypha::Output<move_base_msgs::RecoveryStatus>      recovery_status{*this, "recovery_status", hypha::maxPayloadDynamic(kMaxSmallBytes)};
-  // The plans and the grids are large messages of one publisher: the policy of an occupancy grid
-  // (hypha::imageQos, 2 subscribers: a viewer and a recorder) and a bound on each.
-  hypha::Output<nav_msgs::Path>                      plan{*this, "plan", hypha::imageQos, hypha::maxPayloadDynamic(kMaxPathBytes)};
-  hypha::Output<nav_msgs::Path>                      global_plan{*this, "global_plan", hypha::imageQos, hypha::maxPayloadDynamic(kMaxPathBytes)};
-  hypha::Output<nav_msgs::Path>                      local_plan{*this, "local_plan", hypha::imageQos, hypha::maxPayloadDynamic(kMaxPathBytes)};
-  hypha::Output<nav_msgs::OccupancyGrid>             global_costmap{*this, "global_costmap", hypha::imageQos, hypha::maxPayloadDynamic(gridBound("global_costmap"))};
-  hypha::Output<nav_msgs::OccupancyGrid>             local_costmap{*this, "local_costmap", hypha::imageQos, hypha::maxPayloadDynamic(gridBound("local_costmap"))};
+  // The plans and the grids are large messages of one publisher: a bound on each.
+  hypha::Output<nav_msgs::Path>                      plan{*this, "plan", hypha::maxPayloadDynamic(kMaxPathBytes)};
+  hypha::Output<nav_msgs::Path>                      global_plan{*this, "global_plan", hypha::maxPayloadDynamic(kMaxPathBytes)};
+  hypha::Output<nav_msgs::Path>                      local_plan{*this, "local_plan", hypha::maxPayloadDynamic(kMaxPathBytes)};
+  hypha::Output<nav_msgs::OccupancyGrid>             global_costmap{*this, "global_costmap", hypha::maxPayloadDynamic(gridBound("global_costmap"))};
+  hypha::Output<nav_msgs::OccupancyGrid>             local_costmap{*this, "local_costmap", hypha::maxPayloadDynamic(gridBound("local_costmap"))};
 
-  hypha::Output<map_msgs::OccupancyGridUpdate>       global_costmap_updates{*this, "global_costmap_updates", hypha::imageQos, hypha::maxPayloadDynamic(gridBound("global_costmap"))};
-  hypha::Output<map_msgs::OccupancyGridUpdate>       local_costmap_updates{*this, "local_costmap_updates", hypha::imageQos, hypha::maxPayloadDynamic(gridBound("local_costmap"))};
+  hypha::Output<map_msgs::OccupancyGridUpdate>       global_costmap_updates{*this, "global_costmap_updates", hypha::maxPayloadDynamic(gridBound("global_costmap"))};
+  hypha::Output<map_msgs::OccupancyGridUpdate>       local_costmap_updates{*this, "local_costmap_updates", hypha::maxPayloadDynamic(gridBound("local_costmap"))};
   // the voxel layers': for a viewer, with the table of a topic only
-  hypha::Output<costmap_2d::VoxelGrid>               global_voxel_grid{*this, "global_voxel_grid", hypha::optionalTopic, hypha::imageQos, hypha::maxPayloadDynamic(4 * gridBound("global_costmap"))};
-  hypha::Output<costmap_2d::VoxelGrid>               local_voxel_grid{*this, "local_voxel_grid", hypha::optionalTopic, hypha::imageQos, hypha::maxPayloadDynamic(4 * gridBound("local_costmap"))};
-  hypha::Output<sensor_msgs::PointCloud2>            global_clearing_endpoints{*this, "global_clearing_endpoints", hypha::optionalTopic, hypha::cloudQos, hypha::maxPayloadDynamic(16 * gridBound("global_costmap"))};
-  hypha::Output<sensor_msgs::PointCloud2>            local_clearing_endpoints{*this, "local_clearing_endpoints", hypha::optionalTopic, hypha::cloudQos, hypha::maxPayloadDynamic(16 * gridBound("local_costmap"))};
+  hypha::Output<costmap_2d::VoxelGrid>               global_voxel_grid{*this, "global_voxel_grid", hypha::optionalTopic, hypha::maxPayloadDynamic(4 * gridBound("global_costmap"))};
+  hypha::Output<costmap_2d::VoxelGrid>               local_voxel_grid{*this, "local_voxel_grid", hypha::optionalTopic, hypha::maxPayloadDynamic(4 * gridBound("local_costmap"))};
+  hypha::Output<sensor_msgs::PointCloud2>            global_clearing_endpoints{*this, "global_clearing_endpoints", hypha::optionalTopic, hypha::maxPayloadDynamic(16 * gridBound("global_costmap"))};
+  hypha::Output<sensor_msgs::PointCloud2>            local_clearing_endpoints{*this, "local_clearing_endpoints", hypha::optionalTopic, hypha::maxPayloadDynamic(16 * gridBound("local_costmap"))};
   hypha::Output<geometry_msgs::PolygonStamped>       global_published_footprint{*this, "global_published_footprint", hypha::maxPayloadDynamic(kMaxSmallBytes)};
   hypha::Output<geometry_msgs::PolygonStamped>       local_published_footprint{*this, "local_published_footprint", hypha::maxPayloadDynamic(kMaxSmallBytes)};
   // for a viewer, with the table of a topic only: navfn's `potential` of cells (4 floats each) and the rollout planner's `cost_cloud` (7)
-  hypha::Output<sensor_msgs::PointCloud2>            potential{*this, "potential", hypha::optionalTopic, hypha::cloudQos, hypha::maxPayloadDynamic(16 * gridBound("global_costmap"))};
-  hypha::Output<sensor_msgs::PointCloud2>            cost_cloud{*this, "cost_cloud", hypha::optionalTopic, hypha::cloudQos, hypha::maxPayloadDynamic(28 * gridBound("local_costmap"))};
+  hypha::Output<sensor_msgs::PointCloud2>            potential{*this, "potential", hypha::optionalTopic, hypha::maxPayloadDynamic(16 * gridBound("global_costmap"))};
+  hypha::Output<sensor_msgs::PointCloud2>            cost_cloud{*this, "cost_cloud", hypha::optionalTopic, hypha::maxPayloadDynamic(28 * gridBound("local_costmap"))};
 
   // the services, as request and reply topics (ports/request_reply)
   request_reply::Server<nav_msgs::GetPlan> navfn_make_plan{*this, "navfn_make_plan"};

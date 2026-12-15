@@ -11,6 +11,7 @@
 // created when the replay begins.
 
 #include <hypha/hypha.h>
+#include <hypha/testing/bus.h>
 
 #include <geometry_msgs/Twist.h>
 #include <std_msgs/Bool.h>
@@ -112,7 +113,7 @@ void writeRows(const std::string& path, const std::vector<Event>& events, const 
 
 // Runs the node's callbacks, at least once, until the monotonic time `due`. A probe that is
 // late for an event still receives what has come, and the last SPIN_NANOS are not slept.
-void runUntil(hypha::Node& node, std::int64_t due)
+void runUntil(hypha::testing::Bus& node, std::int64_t due)
 {
     do {
         const std::int64_t wait = due - monotonicNanos();
@@ -140,9 +141,9 @@ int main(int argc, char** argv)
             }
         }
 
-        hypha::Node node("compare_probe");
-        std::map<std::string, hypha::Publisher<geometry_msgs::Twist>> twistPublishers;
-        std::map<std::string, hypha::Publisher<std_msgs::Bool>>       boolPublishers;
+        hypha::testing::Bus node("compare_probe");
+        std::map<std::string, hypha::testing::Publisher<geometry_msgs::Twist>> twistPublishers;
+        std::map<std::string, hypha::testing::Publisher<std_msgs::Bool>>       boolPublishers;
         for (const Event& event : events) {
             if (event.velocity && !twistPublishers.contains(event.topic)) {
                 twistPublishers.emplace(
@@ -157,7 +158,7 @@ int main(int argc, char** argv)
         std::size_t received = 0;
         const auto  output = node.subscribe<geometry_msgs::Twist>(
             hypha::Topic{OUTPUT_TOPIC},
-            [&](const hypha::MessagePtr<geometry_msgs::Twist>& message) {
+            [&](const hypha::testing::MessagePtr<geometry_msgs::Twist>& message) {
                 const std::int64_t now = monotonicNanos();
                 Row& row = rows[rowOfValue.at(static_cast<std::int64_t>(message->linear.x))];
                 if (!row.received) {

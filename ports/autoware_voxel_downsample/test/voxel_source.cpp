@@ -6,6 +6,7 @@
 //   voxel_source <input topic> <output topic> <seconds> <hz> <points>
 
 #include <hypha/hypha.h>
+#include <hypha/testing/bus.h>
 
 #include "voxel_fixtures.h"
 
@@ -30,7 +31,7 @@ struct MeasureLatency
 {
     std::vector<double>* latenciesMs;
 
-    void operator()(const hypha::MessagePtr<PointCloud2>& message) const
+    void operator()(const hypha::testing::MessagePtr<PointCloud2>& message) const
     {
         const std::optional<hypha::Time> sent = hypha::fromRosTime(message->header.stamp);
         if (!sent.has_value()) {
@@ -73,14 +74,14 @@ int main(int argc, char** argv)
     }
     voxel_fixtures::PointCloud2 cloud = voxel_fixtures::makeCloud(cloudPoints);
 
-    hypha::Node node("voxel_source");
+    hypha::testing::Bus node("voxel_source");
     // The publisher names its largest cloud (the input of the filter is bounded by its publisher).
     const hypha::MaxPayloadDynamic bound =
         hypha::maxPayloadDynamic(static_cast<uint64_t>(cloud.data.size()) + 4096U);
-    hypha::Publisher<PointCloud2> publisher =
+    hypha::testing::Publisher<PointCloud2> publisher =
         node.advertise<PointCloud2>(hypha::Topic{inputTopic}, bound);
     std::vector<double>            latenciesMs;
-    hypha::Subscriber<PointCloud2> output =
+    hypha::testing::Subscriber<PointCloud2> output =
         node.subscribe<PointCloud2>(hypha::Topic{outputTopic}, MeasureLatency{&latenciesMs});
 
     const hypha::Duration period = hypha::Duration::fromSeconds(1.0 / hz);

@@ -10,6 +10,7 @@
 // started_file is created when the replay begins.
 
 #include <hypha/hypha.h>
+#include <hypha/testing/bus.h>
 
 #include <sensor_msgs/Imu.h>
 #include <sensor_msgs/MagneticField.h>
@@ -184,7 +185,7 @@ void writeRows(const std::string& path, const std::vector<Row>& rows)
 
 // Runs the node's callbacks until done() or the timeout. True when done() came first.
 template <typename Done>
-bool runUntil(hypha::Node& node, Done done, std::chrono::steady_clock::duration timeout)
+bool runUntil(hypha::testing::Bus& node, Done done, std::chrono::steady_clock::duration timeout)
 {
     const auto deadline = std::chrono::steady_clock::now() + timeout;
     while (!done()) {
@@ -217,11 +218,11 @@ int main(int argc, char** argv)
         }
         std::size_t received = 0;
 
-        hypha::Node node("compare_probe");
+        hypha::testing::Bus node("compare_probe");
         auto        imuPub = node.advertise<sensor_msgs::Imu>(hypha::Topic{"/imu/data_raw"});
         auto        magPub = node.advertise<sensor_msgs::MagneticField>(hypha::Topic{"/imu/mag"});
         auto        imuSub = node.subscribe<sensor_msgs::Imu>(
-            hypha::Topic{"/imu/data"}, [&](const hypha::MessagePtr<sensor_msgs::Imu>& message) {
+            hypha::Topic{"/imu/data"}, [&](const hypha::testing::MessagePtr<sensor_msgs::Imu>& message) {
                 const std::int64_t now = monotonicNanos();
                 Row&               row = rows[rowOfStamp.at(stampNanos(message->header.stamp))];
                 if (!row.received) {
@@ -232,7 +233,7 @@ int main(int argc, char** argv)
             }
         );
         auto tfSub = node.subscribe<tf2_msgs::TFMessage>(
-            hypha::Topic{"/tf"}, [&](const hypha::MessagePtr<tf2_msgs::TFMessage>& message) {
+            hypha::Topic{"/tf"}, [&](const hypha::testing::MessagePtr<tf2_msgs::TFMessage>& message) {
                 const std::int64_t                     now = monotonicNanos();
                 const geometry_msgs::TransformStamped& t = message->transforms.at(0);
                 Row& row = rows[rowOfStamp.at(stampNanos(t.header.stamp))];
@@ -261,7 +262,7 @@ int main(int argc, char** argv)
         std::size_t        next = 0;
         const std::int64_t start =
             monotonicNanos() + periodNanos;  // the timer's first call is due then
-        const hypha::Timer timer = node.timer(hypha::Duration::fromNanos(periodNanos), [&] {
+        const hypha::testing::Timer timer = node.timer(hypha::Duration::fromNanos(periodNanos), [&] {
             while (next < samples.size()
                    && start + static_cast<std::int64_t>(next) * periodNanos <= monotonicNanos()) {
                 const sensor_msgs::Imu           imu = imuMessage(samples[next]);

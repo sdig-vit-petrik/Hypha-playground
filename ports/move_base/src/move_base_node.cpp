@@ -105,7 +105,7 @@ MoveBaseNode::MoveBaseNode()
       laser_ports_[source] = std::make_unique<LaserPort>(*this, source, hypha::optionalTopic, hypha::advisory, hypha::unsupervised);
     } else {
       cloud_ports_[source] = std::make_unique<CloudPort>(
-          *this, source, hypha::optionalTopic, hypha::advisory, hypha::unsupervised, hypha::perStep(hypha::cloudQos.maxDepth));
+          *this, source, hypha::optionalTopic, hypha::advisory, hypha::unsupervised, hypha::perStep(3));
     }
   }
 

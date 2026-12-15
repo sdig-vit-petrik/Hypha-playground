@@ -24,6 +24,7 @@ ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSI
 */
 
 #include <hypha/hypha.h>
+#include <optional>
 #include "nmea_msgs/Sentence.h"
 
 #include <unistd.h>
@@ -36,8 +37,9 @@ ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSI
 HYPHA_LOG_MODULE_INIT("nmea_serial_node")
 
 // The serial node. The device is opened and read by a reader thread (rx.cpp); the sentences of
-// nmea_sentence_out are written to it (tx.cpp). The 1 s timer retries the connection.
-class NmeaSerialNode final : public hypha::ApplicationNode
+// nmea_sentence_out are written to it (tx.cpp). The reader threads queue the sentences and ring the bell; the step sends them, and a silence of the bell of
+// 1 s runs the step that retries the connection.
+class NmeaSerialNode final : public hypha::Node
 {
   public:
     NmeaSerialNode()
@@ -54,20 +56,41 @@ class NmeaSerialNode final : public hypha::ApplicationNode
         rx_stop_all();
     }
 
-    void setup(hypha::Node& node) override
+    void setup() override
     {
-        this->sentence_ = node.advertise<nmea_msgs::Sentence>("nmea_sentence");
-        this->sentence_out_ = node.subscribe<nmea_msgs::Sentence>(
-            "nmea_sentence_out", hypha::bind<&NmeaSerialNode::transmit>(*this)
-        );
-        this->timer_ = node.timer(
-            hypha::Duration::fromSeconds(1.0), hypha::bind<&NmeaSerialNode::manage_connection>(*this)
-        );
+        // A sentence to write steps the node at once; the readers' sentences ring the bell.
+        this->setTrigger(this->sentence_out_);
+        this->bell_ = this->addBell(hypha::Duration::fromSeconds(1.0));
+    }
+
+    // Sends what the reader threads queued, writes each sentence of nmea_sentence_out to the device,
+    // and tries to open the device when no reader runs. The one thread that calls hypha.
+    void step(const hypha::CycleTime& time) override
+    {
+        for (nmea_msgs::Sentence& sentence : this->queue_.take(kSentencesPerStep))
+        {
+            this->sentence_.send(sentence);
+        }
+        if (this->queue_.size() > 0)
+        {
+            static_cast<void>(this->bell_.ring());
+        }
+        for (const nmea_msgs::Sentence& sentence : this->sentence_out_.samples())
+        {
+            this->transmit(sentence);
+        }
+        // The retry loop of the ROS node: one attempt for each second of step time.
+        const bool due = !this->attempted_.has_value() || time.now - *this->attempted_ >= hypha::Duration::fromSeconds(1.0);
+        if (due)
+        {
+            this->attempted_ = time.now;
+            this->manage_connection();
+        }
     }
 
   private:
     // Every sentence of nmea_sentence_out is written to the device.
-    void transmit(const hypha::MessagePtr<nmea_msgs::Sentence>& sentence)
+    void transmit(const nmea_msgs::Sentence& sentence)
     {
         tx_msg_broadcast(sentence, this->fail_);
     }
@@ -157,7 +180,7 @@ class NmeaSerialNode final : public hypha::ApplicationNode
         // Successful connection setup; kick off servicing thread.
         HYPHA_LOG_INFO("Successfully connected on {}.", this->port_);
         previous_success = 1;
-        rx_thread_start(this->sentence_, serial_fd, this->frame_id_, this->fail_, 1000000000 / this->baud_ * 10);
+        rx_thread_start(this->sink(), serial_fd, this->frame_id_, this->fail_, 1000000000 / this->baud_ * 10);
         return;
 
 close_serial:
@@ -171,13 +194,29 @@ retry_connection:
         }
     }
 
+    // What a reader thread does with a sentence: queue it and ring. An error of the ring means the node
+    // is gone, which the destructor's join of the readers follows.
+    SentenceSink sink()
+    {
+        return [this](nmea_msgs::Sentence&& sentence) {
+            this->queue_.push(std::move(sentence));
+            static_cast<void>(this->bell_.ring());
+        };
+    }
+
+    // The sentences one step sends, and the bound of the queue between the readers and the step.
+    static constexpr uint32_t kSentencesPerStep = 64;
+    static constexpr size_t   kQueueDepth = 1024;
+
     std::string                         port_;
     int32_t                             baud_;
     std::string                         frame_id_;
     FailFunction                        fail_;
-    hypha::Publisher<nmea_msgs::Sentence>  sentence_;
-    hypha::Subscriber<nmea_msgs::Sentence> sentence_out_;
-    hypha::Timer                        timer_;
+    Output<nmea_msgs::Sentence>         sentence_{*this, "nmea_sentence", perStep(kSentencesPerStep)};
+    Arrivals<nmea_msgs::Sentence>       sentence_out_{*this, "nmea_sentence_out", unsupervised, perStep(kSentencesPerStep)};
+    SentenceQueue                       queue_{kQueueDepth};
+    hypha::Bell                         bell_;
+    std::optional<hypha::Time>          attempted_;
 };
 
 int main(int argc, char** argv)

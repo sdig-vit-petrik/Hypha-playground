@@ -20,14 +20,14 @@
 
 namespace autoware_system {
 
-class IsuzuInitializerNode final : public hypha::CycleNode
+class IsuzuInitializerNode final : public hypha::Node
 {
   public:
     Arrivals<geometry_msgs::PoseWithCovarianceStamped> gnss_pose_cov{*this, "gnss_pose_cov", perStep(16)};
     Output<geometry_msgs::PoseWithCovarianceStamped>   initialpose{*this, "initialpose"};
     request_reply::Client<std_srvs::SetBool>           activate_ekf{*this, "activate_ekf"};
 
-    void setup(hypha::Node&) override;
+    void setup() override;
     void step(const hypha::CycleTime& time) override;
 
     bool initialPoseSent() const { return initial_pose_sent_; }

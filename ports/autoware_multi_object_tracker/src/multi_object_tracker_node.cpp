@@ -247,7 +247,7 @@ MultiObjectTrackerNode::MultiObjectTrackerNode()
     debugger_ = std::make_unique<TrackerDebugger>(rclcpp::get_logger("multi_object_tracker"), clock_, debug_settings_);
 }
 
-void MultiObjectTrackerNode::setup(hypha::Node&)
+void MultiObjectTrackerNode::setup()
 {
     // The ports that the file gives a topic are the parameters that ask for them: upstream created each with its parameter.
     if (params_.ego_source == EgoSource::ODOMETRY && !odometry.enabled()) {

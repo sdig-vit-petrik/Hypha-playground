@@ -1,9 +1,9 @@
 #pragma once
 
 /// @file
-/// What a worker thread of an ApplicationNode uses where a ROS 1 driver used `ros::ok()` and
+/// What a worker thread of a Node uses where a ROS 1 driver used `ros::ok()` and
 /// `ros::Duration::sleep()`: a sleep that ends when the node stops. The stop is the
-/// `std::stop_token` of ApplicationNode::stopToken(). Not part of hypha/hypha.h.
+/// `std::stop_token` of Node::stopToken(). Not part of hypha/hypha.h.
 ///
 ///     void grabLoop(std::stop_token stop)
 ///     {

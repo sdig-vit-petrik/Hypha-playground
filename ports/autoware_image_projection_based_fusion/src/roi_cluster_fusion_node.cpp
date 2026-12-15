@@ -84,7 +84,7 @@ RoiClusterFusionNode::Camera::Camera(
   window(window),
   unrectify(unrectify),
   approximate(approximate),
-  rois(cycle, "rois_" + name, kObjectsQos, hypha::perStep(queue_size)),
+  rois(cycle, "rois_" + name, hypha::perStep(queue_size)),
   camera_info(cycle, "camera_info_" + name)
 {
 }
@@ -118,7 +118,7 @@ RoiClusterFusionNode::RoiClusterFusionNode()
     }
 }
 
-void RoiClusterFusionNode::setup(hypha::Node&)
+void RoiClusterFusionNode::setup()
 {
     this->setTrigger(this->clusters);
     for (Camera& camera : this->cameras_) {

@@ -64,7 +64,7 @@ GnssPoserNode::GnssPoserNode()
     fix.setAlive(FixStamp{});
 }
 
-void GnssPoserNode::setup(hypha::Node&)
+void GnssPoserNode::setup()
 {
     this->setTrigger(this->fix);
 }

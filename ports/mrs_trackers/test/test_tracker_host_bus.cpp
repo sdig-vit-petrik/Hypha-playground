@@ -3,6 +3,7 @@
 // commands of the operator arrive on their topics.
 
 #include <hypha/hypha.h>
+#include <hypha/testing/bus.h>
 #include <hypha/message_stamp.h>
 
 #include <tracker_host/tracker_host.h>
@@ -27,7 +28,7 @@ template <typename M>
 struct Collect {
   std::vector<M> *received;
 
-  void operator()(const typename hypha::Subscriber<M>::ConstPtr &message) const {
+  void operator()(const typename hypha::testing::Subscriber<M>::ConstPtr &message) const {
     this->received->push_back(*message);
   }
 };
@@ -37,8 +38,8 @@ protected:
   void SetUp() override {
     node.emplace("tracker_bus", TRACKER_HOST_CONFIG);
     host = std::make_unique<TrackerHost>();
-    host->setup(*node);
-    const auto started = host->start(*node);
+    host->setup();
+    const auto started = host->start();
     ASSERT_TRUE(started.has_value()) << started.error();
 
     uav_state_out.emplace(node->advertise<mrs_msgs::UavState>(hypha::Topic{"/uav1/estimation_manager/uav_state"}));
@@ -84,13 +85,13 @@ protected:
     static_cast<void>(switch_out->publish(name));
   }
 
-  std::optional<hypha::Node>                                node;
+  std::optional<hypha::testing::Bus>                                node;
   std::unique_ptr<TrackerHost>                              host;
-  std::optional<hypha::Publisher<mrs_msgs::UavState>>       uav_state_out;
-  std::optional<hypha::Publisher<std_msgs::String>>         switch_out;
-  std::optional<hypha::Publisher<mrs_msgs::Reference>>      goto_out;
-  std::optional<hypha::Subscriber<mrs_msgs::TrackerCommand>> commands_in;
-  std::optional<hypha::Subscriber<tracker_host_msgs::HostStatus>> status_in;
+  std::optional<hypha::testing::Publisher<mrs_msgs::UavState>>       uav_state_out;
+  std::optional<hypha::testing::Publisher<std_msgs::String>>         switch_out;
+  std::optional<hypha::testing::Publisher<mrs_msgs::Reference>>      goto_out;
+  std::optional<hypha::testing::Subscriber<mrs_msgs::TrackerCommand>> commands_in;
+  std::optional<hypha::testing::Subscriber<tracker_host_msgs::HostStatus>> status_in;
   std::vector<mrs_msgs::TrackerCommand>                     commands;
   std::vector<tracker_host_msgs::HostStatus>                statuses;
   bool                                                      uav_state_running = true;

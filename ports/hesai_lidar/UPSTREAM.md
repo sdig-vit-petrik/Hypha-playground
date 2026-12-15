@@ -24,13 +24,15 @@ Ported (derived files keep the upstream licence header and the upstream expressi
 
 | Upstream (lines) | Port |
 |---|---|
-| `node/hesai_ros_driver_node.cc` (116), `src/manager/node_manager.h` (59), `src/manager/node_manager.cc` (113), the class of `src/manager/source_driver_ros1.hpp` (426, without `ToRosMsg`) | `src/hesai_ros_driver_node.cpp`: one `hypha::ApplicationNode` |
+| `node/hesai_ros_driver_node.cc` (116), `src/manager/node_manager.h` (59), `src/manager/node_manager.cc` (113), the class of `src/manager/source_driver_ros1.hpp` (426, without `ToRosMsg`) | `src/hesai_ros_driver_node.cpp`: one `hypha::Node` with a bell |
 | the `ToRosMsg` overloads of `src/manager/source_driver_ros1.hpp` | `src/to_ros_msg.cpp`, `inc/hesai_lidar/to_ros_msg.h` |
 | `src/manager/source_drive_common.hpp` (103, shared with ROS 2, read here because the node's parameters are in it) | `src/read_driver_param.cpp`, `inc/hesai_lidar/read_driver_param.h` |
 
-The point cloud's `ToRosMsg` is split, marked `hypha port:`, into `CloudHead` (the fields, the log line and the stamp) and `WriteCloudPoints` (the points), so that `PublishRosMsg` writes the points once, into the slot of the publisher (`Publisher::loan`, Hypha #255); `ToRosMsg` is the two over a message, as before. `onPointCloud` publishes the cloud from the SDK's thread, which alone publishes clouds, instead of handing it to the worker; a refused loan publishes the message. The bytes on the bus are the same.
+The point cloud's `ToRosMsg` is split, marked `hypha port:`, into `CloudHead` (the fields, the log line and the stamp) and `WriteCloudPoints` (the points); `ToRosMsg` is the two over a message, as before. The SDK reuses its frame once the callback returns, so `onPointCloud` converts the cloud into a message on the SDK's thread (the one copy of the SDK's points) and hands it over like every other kind; the step copies its points into the slot of the `points` output (`Output::sendInPlace`, the second copy; a slot that is not free sends the message as it is). A node has one thread that calls hypha, the step: it sends at most one cloud and one frame of packets, and sixteen of every other kind, for each step, and the bell rings again for the rest. The bytes on the bus are the same.
 
-New, with no upstream counterpart: `inc/hesai_lidar/qos.h`, `config/hesai_lidar.toml`, `launch/hesai_lidar_units.toml`, `CMakeLists.txt`, and everything in `test/`. The SDK's threads hand their messages to the worker through `hypha::Handover` (`handover_depth` messages of each kind), which the node's stop token ends.
+The node ends at the end of a pcap as before, but the check is a step: the bell has a silence limit of `pcap_end_wait_s`, and the fallback step that it runs asks the SDK whether the pcap has ended.
+
+New, with no upstream counterpart: `config/hesai_lidar.toml`, `launch/hesai_lidar_units.toml`, `CMakeLists.txt`, and everything in `test/`. The SDK's threads hand their messages to the step through `hypha::Handover` (`handover_depth` messages of each kind), which rings the bell of the node.
 
 Not taken, out of scope or replaced: `src/utility/yaml_reader.hpp` (YAML, replaced by TOML), `config/config.yaml` (its values are in `config/hesai_lidar.toml`), `launch/start.launch` (replaced by `launch/hesai_lidar_units.toml`; its one parameter `config_path` is the argument of `runNode`), `rviz/`, `package.xml`, `CMakeLists.txt` (catkin), `README.md`, `change notes.md`, the ROS 2 files (`src/manager/source_driver_ros2.hpp`, `msg/msg_ros2/`, `launch/*.py`, `node/hesai_ros_driver_node.cu`), and the SDK's own sample programs (`test/test.cc`, `test/multi_test.cc`, `tool/`, `tool_ptc/`: not built, `DISENABLE_TEST_CC`).
 

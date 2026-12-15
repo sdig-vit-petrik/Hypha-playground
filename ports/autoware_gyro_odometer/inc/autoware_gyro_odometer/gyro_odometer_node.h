@@ -28,7 +28,7 @@
 
 namespace autoware_gyro_odometer {
 
-class GyroOdometerNode final : public hypha::CycleNode
+class GyroOdometerNode final : public hypha::Node
 {
   public:
     Arrivals<geometry_msgs::TwistWithCovarianceStamped> vehicle_twist{*this, "vehicle_twist_with_covariance", perStep(16)};
@@ -49,7 +49,7 @@ class GyroOdometerNode final : public hypha::CycleNode
     /// Reads the parameters. @throws hypha::ConfigError for a value that is out of range or missing.
     GyroOdometerNode();
 
-    void setup(hypha::Node&) override;
+    void setup() override;
     void step(const hypha::CycleTime& time) override;
 
     bool imuTransformed() const

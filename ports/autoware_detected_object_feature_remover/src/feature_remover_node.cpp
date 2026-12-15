@@ -12,7 +12,7 @@ DetectedObjectFeatureRemoverNode::DetectedObjectFeatureRemoverNode()
 {
 }
 
-void DetectedObjectFeatureRemoverNode::setup(hypha::Node&)
+void DetectedObjectFeatureRemoverNode::setup()
 {
     this->setTrigger(this->input);
 }

@@ -5,6 +5,7 @@
 // answered, as fast as it does, and the outputs carry the time of the step.
 
 #include <hypha/hypha.h>
+#include <hypha/testing/bus.h>
 
 #include "clock_peer.h"
 #include "map_fixture.h"
@@ -47,7 +48,7 @@ struct Collect
 {
     std::vector<M>* received;
 
-    void operator()(const typename hypha::Subscriber<M>::ConstPtr& message) const
+    void operator()(const typename hypha::testing::Subscriber<M>::ConstPtr& message) const
     {
         this->received->push_back(*message);
     }
@@ -107,19 +108,19 @@ class Nav2dSimBus : public ::testing::Test
         this->subscribe<sensor_msgs::LaserScan>("/scan", this->outputs.scan);
         this->subscribe<sensor_msgs::Imu>("/imu", this->outputs.imu);
         this->subscribe<sensor_msgs::JointState>("/joint_states", this->outputs.joints);
-        this->command.emplace(hypha::Node().advertise<geometry_msgs::Twist>(hypha::Topic{"/cmd_vel"}));
+        this->command.emplace(hypha::testing::Bus().advertise<geometry_msgs::Twist>(hypha::Topic{"/cmd_vel"}));
         if (!this->map_pub.has_value()) {
-            this->map_pub.emplace(hypha::Node().advertise<nav_msgs::OccupancyGrid>(hypha::Topic{"/map"}, hypha::latched));
+            this->map_pub.emplace(hypha::testing::Bus().advertise<nav_msgs::OccupancyGrid>(hypha::Topic{"/map"}, hypha::latched));
         }
-        const auto started = this->sim->start(*this->node);
+        const auto started = this->sim->start();
         ASSERT_TRUE(started.has_value()) << started.error();
     }
 
     template <typename M>
     void subscribe(const std::string& topic, std::vector<M>& into)
     {
-        this->subscribers.push_back(std::make_shared<hypha::Subscriber<M>>(
-            hypha::Node().subscribe<M>(hypha::Topic{topic}, Collect<M>{&into})));
+        this->subscribers.push_back(std::make_shared<hypha::testing::Subscriber<M>>(
+            hypha::testing::Bus().subscribe<M>(hypha::Topic{topic}, Collect<M>{&into})));
     }
 
     /// Runs the node until the plant has stepped @p steps times (at most about 20 s of host time).
@@ -138,13 +139,13 @@ class Nav2dSimBus : public ::testing::Test
         this->commanded = true;
     }
 
-    std::optional<hypha::Node>                               node;
+    std::optional<hypha::testing::Bus>                               node;
     std::unique_ptr<ClockPeer>                               peer;
     std::unique_ptr<Nav2dSim>                                sim;
     Outputs                                                  outputs;
     std::vector<std::shared_ptr<void>>                       subscribers;
-    std::optional<hypha::Publisher<geometry_msgs::Twist>>    command;
-    std::optional<hypha::Publisher<nav_msgs::OccupancyGrid>> map_pub;
+    std::optional<hypha::testing::Publisher<geometry_msgs::Twist>>    command;
+    std::optional<hypha::testing::Publisher<nav_msgs::OccupancyGrid>> map_pub;
     bool                                                     commanded{false};
     double                                                   linear{0.0};
     double                                                   angular{0.0};

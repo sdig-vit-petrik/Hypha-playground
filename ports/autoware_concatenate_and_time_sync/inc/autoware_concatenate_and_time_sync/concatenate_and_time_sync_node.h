@@ -38,7 +38,7 @@
 
 namespace autoware_concatenate_and_time_sync {
 
-class ConcatenateAndTimeSyncNode final : public hypha::CycleNode
+class ConcatenateAndTimeSyncNode final : public hypha::Node
 {
   public:
     using PointCloud2 = sensor_msgs::PointCloud2;
@@ -65,7 +65,7 @@ class ConcatenateAndTimeSyncNode final : public hypha::CycleNode
     /// Reads the parameters. @throws hypha::ConfigError for a value that is out of range or missing.
     ConcatenateAndTimeSyncNode();
 
-    void setup(hypha::Node&) override;
+    void setup() override;
     void step(const hypha::CycleTime& time) override;
 
     hypha::Output<PointCloud2> output;

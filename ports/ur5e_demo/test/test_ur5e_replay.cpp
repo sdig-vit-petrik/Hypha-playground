@@ -13,6 +13,7 @@
 // of 1e-6 rad for the plant, whose contacts-free dynamics are MuJoCo's.
 
 #include <hypha/hypha.h>
+#include <hypha/testing/bus.h>
 #include <hypha/testing.h>
 #include <hypha/testing/mcap_replay.h>
 
@@ -45,7 +46,7 @@ struct Replayed
 /// The controller on the recorded /joint_states: what it sent at each step.
 Replayed replayController()
 {
-    hypha::Node                session("ur5e_control", UR5E_CONTROL_CONFIG);
+    hypha::testing::Bus                session("ur5e_control", UR5E_CONTROL_CONFIG);
     ur5e_demo::Ur5eControl     node;
     StepHarness                harness(node);
     McapReplay                 replay(UR5E_FIXTURE, kRate);
@@ -66,7 +67,7 @@ Replayed replayController()
 /// The plant on the recorded /joint_command: what it sent at each step.
 Replayed replayPlant()
 {
-    hypha::Node           session("ur5e_sim", UR5E_SIM_CONFIG);
+    hypha::testing::Bus           session("ur5e_sim", UR5E_SIM_CONFIG);
     ur5e_demo::Ur5eSim    node;
     StepHarness           harness(node);
     McapReplay            replay(UR5E_FIXTURE, kRate);

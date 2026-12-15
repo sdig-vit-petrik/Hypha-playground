@@ -6,6 +6,7 @@
 // gives every test a domain of its own). The test process joins the bus as a node of its own.
 
 #include <hypha/hypha.h>
+#include <hypha/testing/bus.h>
 #include <nmea_msgs/Sentence.h>
 
 #include <gtest/gtest.h>
@@ -145,7 +146,7 @@ class PortTest : public ::testing::Test
   protected:
     void SetUp() override
     {
-        this->bus = std::make_unique<hypha::Node>("nmea_comms_test");
+        this->bus = std::make_unique<hypha::testing::Bus>("nmea_comms_test");
         this->received = this->bus->subscribe<Sentence>(
             hypha::Topic{"/nmea_sentence"}, hypha::bind<&SentenceLog::onSentence>(this->log)
         );
@@ -169,9 +170,9 @@ class PortTest : public ::testing::Test
 
     // Declared in the order of their use: each endpoint is destroyed before the node it belongs to.
     SentenceLog                  log;
-    std::unique_ptr<hypha::Node> bus;
-    hypha::Subscriber<Sentence>  received;
-    hypha::Publisher<Sentence>   published;
+    std::unique_ptr<hypha::testing::Bus> bus;
+    hypha::testing::Subscriber<Sentence>  received;
+    hypha::testing::Publisher<Sentence>   published;
 };
 
 class NMEASocketTest : public PortTest

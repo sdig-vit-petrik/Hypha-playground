@@ -5,6 +5,7 @@
 // /move_base/status and the plan. The loop is closed over the bus, in real time at 20 Hz.
 
 #include <hypha/hypha.h>
+#include <hypha/testing/bus.h>
 #include <hypha/tf/broadcaster.h>
 #include <hypha/tf/transform_buffer.h>
 
@@ -32,7 +33,7 @@ struct Collect
 {
     std::vector<M>* received;
 
-    void operator()(const typename hypha::Subscriber<M>::ConstPtr& message) const
+    void operator()(const typename hypha::testing::Subscriber<M>::ConstPtr& message) const
     {
         this->received->push_back(*message);
     }
@@ -55,21 +56,21 @@ class MoveBaseBus : public ::testing::Test
         this->goalPublisher.emplace(this->node->advertise<geometry_msgs::PoseStamped>(hypha::Topic{"/move_base_simple/goal"}));
         this->cancelPublisher.emplace(this->node->advertise<std_msgs::Empty>(hypha::Topic{"/move_base/cancel"}));
         this->cmdSubscriber.emplace(this->node->subscribe<geometry_msgs::Twist>(
-            hypha::Topic{"/cmd_vel"}, [this](const hypha::Subscriber<geometry_msgs::Twist>::ConstPtr& message) {
+            hypha::Topic{"/cmd_vel"}, [this](const hypha::testing::Subscriber<geometry_msgs::Twist>::ConstPtr& message) {
                 this->command = *message;
                 ++this->commands;
             }));
         this->statusSubscriber.emplace(this->node->subscribe<MoveBaseStatus>(
             hypha::Topic{"/move_base/status"}, Collect<MoveBaseStatus>{&this->statuses}));
         this->planSubscriber.emplace(this->node->subscribe<nav_msgs::Path>(
-            hypha::Topic{"/move_base/NavfnROS/plan"}, Collect<nav_msgs::Path>{&this->plans}, hypha::imageQos));  // the policy of the port: a large message
+            hypha::Topic{"/move_base/NavfnROS/plan"}, Collect<nav_msgs::Path>{&this->plans}));  // the policy of the port: a large message
 
         // the laser is on the base, once and for all
         ASSERT_TRUE(this->staticPublisher->send(move_base_test::stamped(
             move_base_test::planar(move_base_test::kMount), "base_link", "laser", hypha::toRosTime(hypha::now()))));
 
         this->moveBase = std::make_unique<MoveBaseNode>();
-        const auto started = this->moveBase->start(*this->node);
+        const auto started = this->moveBase->start();
         ASSERT_TRUE(started.has_value()) << started.error();
     }
 
@@ -131,18 +132,18 @@ class MoveBaseBus : public ::testing::Test
 
     nav_msgs::OccupancyGrid                          known;
     std::unique_ptr<move_base_test::ParameterFile>   parameters;
-    std::optional<hypha::Node>                       node;
+    std::optional<hypha::testing::Bus>                       node;
     std::unique_ptr<MoveBaseNode>                    moveBase;
     std::optional<hypha::TransformBroadcaster>       tfPublisher;
     std::optional<hypha::StaticTransformBroadcaster> staticPublisher;
-    std::optional<hypha::Publisher<nav_msgs::OccupancyGrid>>     mapPublisher;
-    std::optional<hypha::Publisher<sensor_msgs::LaserScan>>      scanPublisher;
-    std::optional<hypha::Publisher<nav_msgs::Odometry>>          odomPublisher;
-    std::optional<hypha::Publisher<geometry_msgs::PoseStamped>>  goalPublisher;
-    std::optional<hypha::Publisher<std_msgs::Empty>>             cancelPublisher;
-    std::optional<hypha::Subscriber<geometry_msgs::Twist>>       cmdSubscriber;
-    std::optional<hypha::Subscriber<MoveBaseStatus>>             statusSubscriber;
-    std::optional<hypha::Subscriber<nav_msgs::Path>>             planSubscriber;
+    std::optional<hypha::testing::Publisher<nav_msgs::OccupancyGrid>>     mapPublisher;
+    std::optional<hypha::testing::Publisher<sensor_msgs::LaserScan>>      scanPublisher;
+    std::optional<hypha::testing::Publisher<nav_msgs::Odometry>>          odomPublisher;
+    std::optional<hypha::testing::Publisher<geometry_msgs::PoseStamped>>  goalPublisher;
+    std::optional<hypha::testing::Publisher<std_msgs::Empty>>             cancelPublisher;
+    std::optional<hypha::testing::Subscriber<geometry_msgs::Twist>>       cmdSubscriber;
+    std::optional<hypha::testing::Subscriber<MoveBaseStatus>>             statusSubscriber;
+    std::optional<hypha::testing::Subscriber<nav_msgs::Path>>             planSubscriber;
     move_base_test::Robot                            robot{move_base_test::kStart};
     geometry_msgs::Twist                             command;
     int                                              commands{0};

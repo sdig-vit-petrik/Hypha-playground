@@ -60,7 +60,7 @@ GroundFilterNode::GroundFilterNode()
     ground_filter_ = std::make_unique<autoware::ground_filter::GroundFilter>(param_);
 }
 
-void GroundFilterNode::setup(hypha::Node&)
+void GroundFilterNode::setup()
 {
     this->setTrigger(this->input);
 }

@@ -1,17 +1,18 @@
 #pragma once
 
 /// @file
-/// TransformBuffer: the transforms of `/tf` and `/tf_static` in a plain node (an
-/// ApplicationNode or a Node), over two ordinary subscribers and a tf::BufferCore. Not
-/// part of hypha/hypha.h.
+/// TransformBuffer: the transforms of `/tf` and `/tf_static` on a testing::Bus, over two
+/// ordinary subscribers and a tf::BufferCore: a test's way to ask where a frame is. A node
+/// looks transforms up with a `hypha::Transforms` port. Needs the testing feature of the SDK;
+/// not part of hypha/hypha.h.
 ///
-///     hypha::TransformBuffer tf{node};
+///     hypha::TransformBuffer tf{bus};
 ///     const std::expected<geometry_msgs::TransformStamped, hypha::TransformError> found =
 ///         tf.lookup("map", "lidar", *hypha::fromRosTime(scan.header.stamp));
 
 #include "hypha/detail/report.h"
-#include "hypha/node.h"
-#include "hypha/subscriber.h"
+#include "hypha/testing/bus.h"
+#include "hypha/testing/subscriber.h"
 #include "hypha/tf/buffer_core.h"
 #include "hypha/topic.h"
 #include "hypha_base/time.h"
@@ -29,31 +30,29 @@
 
 namespace hypha {
 
-/// @brief The transforms of `/tf` and `/tf_static` of a plain node, kept for `cache` per
+/// @brief The transforms of `/tf` and `/tf_static` of a testing::Bus, kept for `cache` per
 ///        frame (default 10 s), looked up by frame and time.
 ///
-/// The node's run puts each TFMessage into the buffer as it arrives, with no cut, on either
+/// The bus's run puts each TFMessage into the buffer as it arrives, with no cut, on either
 /// clock. Threading: lookup() and lookupLatest() may be called from any thread while the
 /// object lives; one lock guards the buffer per message or lookup, and no lookup waits on
-/// the transport. Construct and destroy it on the thread that configures the node, never
-/// while node.run() runs on another thread. Nothing is ingested unless the node runs.
+/// the transport. Construct and destroy it on the thread that configures the bus, never
+/// while bus.run() runs on another thread. Nothing is ingested unless the bus runs.
 ///
-/// A default-constructed buffer holds nothing, like a default Publisher: a member of an
-/// application, assigned in setup() as `tf_ = hypha::TransformBuffer(node);`. A lookup
-/// on it, or on a buffer that was moved from, throws std::runtime_error.
+/// A default-constructed buffer holds nothing, like a default Publisher: a member of a fixture,
+/// assigned as `tf_ = hypha::TransformBuffer(bus);`. A lookup on it, or on a buffer that was
+/// moved from, throws std::runtime_error.
 class TransformBuffer
 {
   public:
     TransformBuffer() = default;
 
-    /// @brief Subscribe @p topics (default `/tf`, `/tf_static`) on the policy
-    ///        `hypha::tfQos` and keep @p cache of dynamic transforms per frame. Create it
-    ///        before node.run().
+    /// @brief Subscribe @p topics (default `/tf`, `/tf_static`) and keep @p cache of dynamic
+    ///        transforms per frame. Create it before bus.run().
     /// @throws std::invalid_argument for a cache that is not positive or one topic named
-    ///         twice. ConfigError when a topic exists with another policy (QosMismatch).
-    ///         std::runtime_error for any other refusal of a subscribe.
+    ///         twice. std::runtime_error for a refusal of a subscribe.
     explicit TransformBuffer(
-        Node& node, TransformTopics topics = {}, Duration cache = tf::DEFAULT_CACHE
+        testing::Bus& bus, TransformTopics topics = {}, Duration cache = tf::DEFAULT_CACHE
     )
         : shared_(std::make_shared<Shared>(cache, topics))
     {
@@ -65,9 +64,9 @@ class TransformBuffer
         // TransformTopics::staticOnly(): no dynamic transform is read.
         if (!topics.tf.empty()) {
             this->dynamic_ =
-                node.subscribe<tf2_msgs::TFMessage>(Topic{topics.tf}, Ingest{this->shared_, false});
+                bus.subscribe<tf2_msgs::TFMessage>(Topic{topics.tf}, Ingest{this->shared_, false});
         }
-        this->fixed_ = node.subscribe<tf2_msgs::TFMessage>(
+        this->fixed_ = bus.subscribe<tf2_msgs::TFMessage>(
             Topic{topics.tfStatic}, Ingest{this->shared_, true}
         );
     }
@@ -137,7 +136,7 @@ class TransformBuffer
         std::shared_ptr<Shared> shared;
         bool                    isStatic;
 
-        void operator()(const MessagePtr<tf2_msgs::TFMessage>& message) const
+        void operator()(const testing::MessagePtr<tf2_msgs::TFMessage>& message) const
         {
             tf::IngestReport report{};
             {
@@ -162,7 +161,7 @@ class TransformBuffer
         if (!this->isValid()) {
             throw std::runtime_error(
                 "hypha: TransformBuffer::lookup() on a buffer that was never created or was "
-                "moved from: assign TransformBuffer(node) to it in setup()"
+                "moved from: assign TransformBuffer(bus) to it"
             );
         }
         const std::lock_guard<std::mutex> lock(this->shared_->mutex);
@@ -170,8 +169,8 @@ class TransformBuffer
     }
 
     std::shared_ptr<Shared>         shared_;
-    Subscriber<tf2_msgs::TFMessage> dynamic_;
-    Subscriber<tf2_msgs::TFMessage> fixed_;
+    testing::Subscriber<tf2_msgs::TFMessage> dynamic_;
+    testing::Subscriber<tf2_msgs::TFMessage> fixed_;
 };
 
 }  // namespace hypha

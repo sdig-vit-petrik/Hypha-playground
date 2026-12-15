@@ -1,5 +1,5 @@
 # safety_watchdog: a supervisor of the nodes of a bus that locks twist_mux, as one rate
-# hypha::CycleNode, built against an installed Hypha SDK.
+# hypha::Node, built against an installed Hypha SDK.
 #
 #   cmake -S ports/safety_watchdog -B build/safety_watchdog -DCMAKE_PREFIX_PATH=<prefix>
 #   cmake --build build/safety_watchdog && ctest --test-dir build/safety_watchdog

@@ -2,7 +2,7 @@
 // (Hypha's fixture of its McapReplay tests) into a Transforms port. Base B = 100 s, a 50 ms
 // period; `map` -> `base` is x = 1.0 at B+20 and x = 2.0 at B+120.
 
-#include "hypha/cycle_node.h"
+#include "hypha/node.h"
 #include "hypha/hypha.h"
 #include "hypha/testing.h"
 #include "hypha/testing/mcap_replay.h"
@@ -23,7 +23,7 @@ constexpr int64_t kMilli = 1'000'000;
 const hypha::Hz   kRate{20.0};
 
 /// Looks up `map` -> `base` at the fixture's two TF stamps and between them, each step.
-class TfReader final : public hypha::CycleNode
+class TfReader final : public hypha::Node
 {
   public:
     hypha::Transforms tf{*this};

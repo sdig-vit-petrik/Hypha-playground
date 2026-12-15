@@ -5,6 +5,7 @@
 // of another libm; and the whole chain repeats to the bit.
 
 #include <hypha/tf/testing.h>
+#include <hypha/testing/bus.h>
 
 #include "autoware_crop_box_filter/crop_box_filter_node.h"
 #include "autoware_detected_object_feature_remover/feature_remover_node.h"
@@ -44,7 +45,7 @@ using Grid = nav_msgs::OccupancyGrid;
 /// from the file and steps it on a 10 Hz grid.
 std::vector<PointCloud2> crop(std::vector<PointCloud2>& inputs)
 {
-    hypha::Node                              session("autoware_replay_crop", autoware_test::config("crop_box_filter.toml"));
+    hypha::testing::Bus                              session("autoware_replay_crop", autoware_test::config("crop_box_filter.toml"));
     autoware_crop_box_filter::CropBoxFilterNode node;
     StepHarness                              harness(node);
     McapReplay                               reader(autoware_test::kFixture, hypha::Hz(10.0));
@@ -66,7 +67,7 @@ std::vector<PointCloud2> crop(std::vector<PointCloud2>& inputs)
 
 std::vector<PointCloud2> ground(const std::vector<PointCloud2>& clouds)
 {
-    hypha::Node                                 session("autoware_replay_ground", autoware_test::config("ground_filter.toml"));
+    hypha::testing::Bus                                 session("autoware_replay_ground", autoware_test::config("ground_filter.toml"));
     autoware_ground_filter::GroundFilterNode node;
     StepHarness                              harness(node);
     std::vector<PointCloud2>                 out;
@@ -84,7 +85,7 @@ std::vector<PointCloud2> ground(const std::vector<PointCloud2>& clouds)
 
 std::vector<Objects> cluster(const std::vector<PointCloud2>& clouds)
 {
-    hypha::Node session("autoware_replay_cluster", autoware_test::config("voxel_grid_based_euclidean_cluster.toml"));
+    hypha::testing::Bus session("autoware_replay_cluster", autoware_test::config("voxel_grid_based_euclidean_cluster.toml"));
     autoware_euclidean_cluster::VoxelGridBasedEuclideanClusterNode node;
     StepHarness harness(node);
     std::vector<Objects> out;
@@ -102,7 +103,7 @@ std::vector<Objects> cluster(const std::vector<PointCloud2>& clouds)
 
 std::vector<Objects> estimate(const std::vector<Objects>& clusters)
 {
-    hypha::Node                                          session("autoware_replay_shape", autoware_test::config("shape_estimation.toml"));
+    hypha::testing::Bus                                          session("autoware_replay_shape", autoware_test::config("shape_estimation.toml"));
     autoware_shape_estimation::ShapeEstimationNode node;
     StepHarness                                    harness(node);
     std::vector<Objects>                           out;
@@ -120,7 +121,7 @@ std::vector<Objects> estimate(const std::vector<Objects>& clusters)
 
 std::vector<Detections> removeFeatures(const std::vector<Objects>& shaped)
 {
-    hypha::Node session("autoware_replay_remover", autoware_test::config("detected_object_feature_remover.toml"));
+    hypha::testing::Bus session("autoware_replay_remover", autoware_test::config("detected_object_feature_remover.toml"));
     autoware_detected_object_feature_remover::DetectedObjectFeatureRemoverNode node;
     StepHarness harness(node);
     std::vector<Detections> out;
@@ -149,7 +150,7 @@ geometry_msgs::TransformStamped identity(const std::string& parent, const std::s
 /// The vehicle stands in the map: the slice has no pose before its clouds end (the localization is the other test).
 std::vector<Tracks> track(const std::vector<Detections>& detections, int idle)
 {
-    hypha::Node session("autoware_replay_tracker", autoware_test::config("multi_object_tracker.toml"));
+    hypha::testing::Bus session("autoware_replay_tracker", autoware_test::config("multi_object_tracker.toml"));
     autoware_multi_object_tracker::MultiObjectTrackerNode node;
     StepHarness harness(node);
     hypha::testing::deliverStatic(harness, node.transforms, {identity("map", "base_link")});
@@ -178,7 +179,7 @@ std::vector<Tracks> track(const std::vector<Detections>& detections, int idle)
 /// map (as for the tracker): the pair of a stamp arrives in one step.
 std::vector<Grid> occupancyGrids(const std::vector<PointCloud2>& raw, const std::vector<PointCloud2>& obstacles)
 {
-    hypha::Node session("autoware_replay_grid", autoware_test::config("occupancy_grid_map.toml"));
+    hypha::testing::Bus session("autoware_replay_grid", autoware_test::config("occupancy_grid_map.toml"));
     autoware_probabilistic_occupancy_grid_map::PointcloudBasedOccupancyGridMapNode node;
     StepHarness harness(node);
     hypha::testing::deliverStatic(harness, node.transforms, {identity("map", "base_link")});
@@ -521,7 +522,7 @@ std::vector<CompressedImage> frames(int index)
 // A process reads one parameter file: each stage makes its node, and ends it, before the next one is made.
 std::vector<Image> decompress(const std::string& name, const std::vector<CompressedImage>& compressed)
 {
-    hypha::Node session("autoware_replay_decompress_" + name, autoware_test::config("camera_" + name + "_decompressor.toml"));
+    hypha::testing::Bus session("autoware_replay_decompress_" + name, autoware_test::config("camera_" + name + "_decompressor.toml"));
     autoware_image_transport_decompressor::ImageTransportDecompressorNode node;
     StepHarness                                                           harness(node);
     std::vector<Image>                                                    out;
@@ -540,7 +541,7 @@ std::vector<Image> decompress(const std::string& name, const std::vector<Compres
 std::vector<Image> rectify(const std::string& name, int index, const std::vector<Image>& raw)
 {
     McapReplay                    reader(autoware_test::kFixture, hypha::Hz(10.0));
-    hypha::Node                   session("autoware_replay_rectify_" + name, autoware_test::config("camera_" + name + "_rectify.toml"));
+    hypha::testing::Bus                   session("autoware_replay_rectify_" + name, autoware_test::config("camera_" + name + "_rectify.toml"));
     image_proc_nodes::RectifyNode node;
     StepHarness                   harness(node);
     harness.deliver(node.camera_info, reader.read<CameraInfo>(topicOf(index, "camera_info")).front().message, hypha::Time::fromNanos(0));
@@ -562,7 +563,7 @@ std::vector<Objects> detect(const std::string& name, const std::vector<Image>& r
     // the detector loads its model and labels where the launch runs it, in systems/autoware: their paths are relative to it
     const std::filesystem::path before = std::filesystem::current_path();
     std::filesystem::current_path(std::filesystem::path(AUTOWARE_CONFIG_DIR).parent_path());
-    hypha::Node               session("autoware_replay_yolox_" + name, autoware_test::config("camera_" + name + "_yolox.toml"));
+    hypha::testing::Bus               session("autoware_replay_yolox_" + name, autoware_test::config("camera_" + name + "_yolox.toml"));
     autoware_yolox::YoloXNode node;
     std::filesystem::current_path(before);
     StepHarness          harness(node);
@@ -600,7 +601,7 @@ std::vector<Objects> fuse(const std::vector<Objects>& clusters)
     for (const auto& [index, name] : cameras) {
         rois.push_back(detections(index, name));
     }
-    hypha::Node                                      session("autoware_replay_fusion", autoware_test::config("roi_cluster_fusion.toml"));
+    hypha::testing::Bus                                      session("autoware_replay_fusion", autoware_test::config("roi_cluster_fusion.toml"));
     autoware_image_projection_based_fusion::RoiClusterFusionNode node;
     StepHarness                                                  harness(node);
 
@@ -746,7 +747,7 @@ TEST(AutowarePerceptionReplay, ADetectedTruckOfAStreetLabelsTheClusterBehindItAn
 
     std::vector<Objects> fused;
     {   // a process reads one parameter file: the fusion ends before the shape estimation starts
-    hypha::Node                                                  session("autoware_replay_street", autoware_test::config("roi_cluster_fusion.toml"));
+    hypha::testing::Bus                                                  session("autoware_replay_street", autoware_test::config("roi_cluster_fusion.toml"));
     autoware_image_projection_based_fusion::RoiClusterFusionNode node;
     StepHarness                                                  harness(node);
     geometry_msgs::TransformStamped                              optical;

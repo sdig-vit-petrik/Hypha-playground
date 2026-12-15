@@ -3,6 +3,7 @@
 // that Hypha takes the envelopes as messages (their definition and MD5) and that silence_ms keeps an old call out.
 
 #include <hypha/hypha.h>
+#include <hypha/testing/bus.h>
 #include <hypha/testing.h>
 
 #include <std_srvs/SetBool.h>
@@ -26,7 +27,7 @@ using Call = request_reply::Call<SetBool>;
 using Reply = request_reply::Reply<SetBool>;
 
 /// The example server: a switch that its calls set.
-class Switch : public hypha::CycleNode
+class Switch : public hypha::Node
 {
   public:
     request_reply::Server<SetBool> enable{*this, "enable"};
@@ -245,9 +246,9 @@ TEST(RequestReplyClient, RemembersTheLastAnsweredIdsOnly)
 // On the bus: Hypha takes the envelopes (their definition matches their MD5), and a call is answered.
 TEST(RequestReplyBus, ACallIsAnsweredOverTheBus)
 {
-    hypha::Node node("request_reply_bus", REQUEST_REPLY_TEST_CONFIG);
+    hypha::testing::Bus node("request_reply_bus", REQUEST_REPLY_TEST_CONFIG);
     Switch      server;
-    const auto  started = server.start(node);
+    const auto  started = server.start();
     ASSERT_TRUE(started.has_value()) << started.error();
 
     hypha::Cycle                    cycle("caller");
@@ -255,7 +256,7 @@ TEST(RequestReplyBus, ACallIsAnsweredOverTheBus)
     std::optional<uint64_t>         id;
     std::optional<Reply>            answer;
     cycle.setRate(hypha::Hz(100.0));
-    const auto calling = cycle.start(node, Caller{&client, &id, &answer});
+    const auto calling = cycle.start(Caller{&client, &id, &answer});
     ASSERT_TRUE(calling.has_value()) << calling.error();
 
     const auto end = std::chrono::steady_clock::now() + std::chrono::seconds(10);
@@ -273,22 +274,22 @@ TEST(RequestReplyBus, ACallIsAnsweredOverTheBus)
 // reaches the server's input and is refused by its age, counted in age_rejections_total; the switch never runs it.
 TEST(RequestReplyBus, AServerThatStartsLaterRefusesAnOldLatchedCall)
 {
-    hypha::Node node("request_reply_age", REQUEST_REPLY_TEST_CONFIG);
+    hypha::testing::Bus node("request_reply_age", REQUEST_REPLY_TEST_CONFIG);
     auto        publisher = node.advertise<Call>(hypha::Topic{"/switch/enable/request"}, hypha::latched);
     ASSERT_TRUE(publisher.publish(callOf(42, true)));
     std::this_thread::sleep_for(std::chrono::milliseconds(300));   // three times silence_ms: the call is old
 
     Switch     server;
-    const auto started = server.start(node);
+    const auto started = server.start();
     ASSERT_TRUE(started.has_value()) << started.error();
 
     uint64_t   rejected = 0;
     const auto end = std::chrono::steady_clock::now() + std::chrono::seconds(10);
     while (rejected == 0 && std::chrono::steady_clock::now() < end) {
         ASSERT_TRUE(node.runFor(1_ms).ok());
-        const auto health = server.enable.input.bindingHealth();
+        const auto health = server.enable.input.state();
         ASSERT_TRUE(health.has_value());
-        rejected = health->age_rejections_total;
+        rejected = health->ageRejections;
     }
     EXPECT_EQ(rejected, 1U);
     EXPECT_EQ(server.runs, 0);

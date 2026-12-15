@@ -3,7 +3,7 @@
 // Fixtures the DiagnosticUpdater tests share: a sink in place of a port, a cycle node that
 // sends on its Output, and a time in seconds.
 
-#include "hypha/cycle_node.h"
+#include "hypha/node.h"
 #include "hypha/diagnostic_updater.h"
 
 #include <diagnostic_msgs/DiagnosticArray.h>
@@ -35,7 +35,7 @@ struct Collect
 };
 
 /// A node as a port writes it: the updater sends on the Output of the cycle.
-class Driver final : public hypha::CycleNode
+class Driver final : public hypha::Node
 {
   public:
     Output<DiagnosticArray> diagnostics{*this, "diagnostics"};

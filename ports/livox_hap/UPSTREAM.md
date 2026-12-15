@@ -45,20 +45,20 @@ logic; the glue is replaced). The lines are `wc -l` of the upstream file:
 
 | Upstream | Port |
 |---|---|
-| `src/livox_ros_driver2.cpp` (235), `src/driver_node.cpp` (46), `src/driver_node.h` (77), `src/lds.cpp` (200), `src/lds.h` (83), `src/lds_lidar.cpp` (214), `src/lds_lidar.h` (94), `src/comm/semaphore.cpp` (41), `.h` (51), `src/comm/ldq.cpp` (150), `.h` (66), `src/comm/lidar_imu_data_queue.cpp` (69), `.h` (77), `src/comm/cache_index.cpp` (121), `.h` (54): the node, its threads, the data source and its queues | `src/livox_hap_node.cpp`: one `hypha::ApplicationNode`, one worker, the SDK's callbacks |
+| `src/livox_ros_driver2.cpp` (235), `src/driver_node.cpp` (46), `src/driver_node.h` (77), `src/lds.cpp` (200), `src/lds.h` (83), `src/lds_lidar.cpp` (214), `src/lds_lidar.h` (94), `src/comm/semaphore.cpp` (41), `.h` (51), `src/comm/ldq.cpp` (150), `.h` (66), `src/comm/lidar_imu_data_queue.cpp` (69), `.h` (77), `src/comm/cache_index.cpp` (121), `.h` (54): the node, its threads, the data source and its queues | `src/livox_hap_node.cpp`: one `hypha::Node` with a bell, the SDK's callbacks |
 | `src/comm/pub_handler.cpp` (511), `.h` (137), `src/comm/comm.h` (304), `comm.cpp` (70): the point conversion, the extrinsic and the framing, `LidarPubHandler` and the callback of `PubHandler` | `src/lidar_pub_handler.cpp`, `inc/livox_hap/lidar_pub_handler.h` |
-| `src/lddc.cpp` (703), `src/lddc.h` (163): the messages and their publishers | `src/to_ros_msg.cpp`, `inc/livox_hap/to_ros_msg.h`; the publishers are three `advertise` calls |
+| `src/lddc.cpp` (703), `src/lddc.h` (163): the messages and their publishers | `src/to_ros_msg.cpp`, `inc/livox_hap/to_ros_msg.h`; the publishers are three `Output` ports |
 | `src/call_back/livox_lidar_callback.cpp` (337), `.h` (69), `lidar_common_callback.cpp` (73), `.h` (40): the commands that bring the lidar up | `src/lidar_bring_up.cpp`, `inc/livox_hap/lidar_bring_up.h` |
 | `src/parse_cfg_file/parse_cfg_file.cpp` (67), `.h` (52), `parse_livox_lidar_cfg.cpp` (156), `.h` (57), `config/HAP_config.json` | `src/driver_config.cpp`, `inc/livox_hap/driver_config.h`, `config/livox_hap.toml` |
 
-The `PointCloud2` conversion is split, marked `hypha port:`, into `PointCloud2Head` and `WritePointCloud2Points`, so that `PublishPointCloud2` writes the points once, into the slot of the publisher (`Publisher::loan`, Hypha #255); `ToPointCloud2` is the two over a message, as before, and a refused loan publishes it. The bytes on the bus are the same.
+The `PointCloud2` conversion is split, marked `hypha port:`, into `PointCloud2Head` and `WritePointCloud2Points`, so that `SendPointCloud2` writes the points once, in the step, into the slot of the output (`Output::sendInPlace`); `ToPointCloud2` is the two over a message, as before, and a slot that is not free sends the same bytes as a message. The bytes on the bus are the same. The frame itself is assembled in the step: the SDK's thread queues the raw packets (`Handover`, which has no wait any more: the thread rings the bell), and the step makes the frames from them (`LidarPubHandler`) and writes the cloud of a frame straight into the slot. A step ends at its first frame (and at 64 IMU samples, the most that an output may send in a step), and the bell rings again for what is left. A frame above `max_points_per_frame` is not sent: the node logs `points not sent: TooLarge` and runs on (an output refuses it by failing the step).
 
 The upstream files in scope are these 29, 4,317 lines.
 
 What the port leaves out of the logic files, and why (the HAP only):
 
 - `PubHandler`'s second thread and queue (`RawDataProcess`, `raw_packet_queue_`), `Lds`' frame queue and semaphores,
-  the 3 s sleep of the two poll threads and the IMU queue: the node's one worker does what they did, behind one hand-over.
+  the 3 s sleep of the two poll threads and the IMU queue: the node's step does what they did, behind one hand-over.
 - `ProcessSphericalPoint`, `ProcessDoubleEchoPoint` and the data types 3 and 0x11: the HAP sends the data types 1 and 2 only (wiki 2.3).
 - The line count by lidar type (`line_num` of `kLineNumberMid360` and the default): the HAP's is 6.
 - `extrinsic_enable`, always false in the callback upstream: its branch was never taken.
@@ -69,7 +69,7 @@ What the port leaves out of the logic files, and why (the HAP only):
   lidar refuses it, and upstream treats a refused set command as acknowledged (below).
 - `lidar_summary_info.lidar_type` (8, "please don't revise this value"): the one value of the SDK2 path.
 
-New, with no upstream counterpart: `inc/livox_hap/handover.h`, `inc/livox_hap/qos.h`, `config/livox_hap.toml`,
+New, with no upstream counterpart: `inc/livox_hap/handover.h`, `config/livox_hap.toml`,
 `launch/livox_hap_units.toml`, `CMakeLists.txt`, and everything in `test/`.
 
 Not taken, out of scope: every other lidar's special cases (`kLineNumberMid360`, `Mid360CommandHandler` and its siblings are SDK
@@ -146,4 +146,4 @@ container build finds it. The SDK is not vendored into `ports/livox_hap`.
   and one with fewer bytes than its points (`ToRawPacket`, `HoldsAllPoints`), as three changes beyond the guide's section 5.
 - **`Uninit` leaves the SDK's IO threads running.** `LivoxLidarSdkUninit` removes the sockets and joins the detection thread; the
   three `IOThread`s of the `DeviceManager` are joined by its destructor, which is a static one (`io_thread.cpp`, `device_manager.cpp:896`).
-  The node calls `LivoxLidarSdkUninit` before it stops its worker, so that nothing is handed over any more.
+  The node calls `LivoxLidarSdkUninit` in its destructor, so that nothing is handed over or rung any more.

@@ -44,7 +44,7 @@ namespace twist_mux
  *
  * It is a triggered cycle: each sample of a velocity input steps it once.
  */
-class TwistMux final : public hypha::CycleNode
+class TwistMux final : public hypha::Node
 {
 public:
 

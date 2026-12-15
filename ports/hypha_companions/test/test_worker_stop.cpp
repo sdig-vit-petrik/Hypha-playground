@@ -1,4 +1,4 @@
-// What a worker thread of an ApplicationNode has to end at the node's stop (#263): a sleep
+// What a worker thread of a Node has to end at the node's stop (#263): a sleep
 // that returns early and says so. The worker sleeps for ten seconds;
 // every test here must be over within a few.
 
@@ -93,11 +93,31 @@ struct WorkerResult
 
 WorkerResult gResult;
 
-/// A worker that sleeps ten seconds on the node's stop; the node is stopped from outside.
-class SleepingWorkerApp final : public hypha::ApplicationNode
+/// A node with a rate and no work: the apps of the tests are about their threads.
+class IdleNode : public hypha::Node
 {
   public:
-    void started(hypha::Node&) override
+    void step(const hypha::CycleTime& /*time*/) override
+    {
+    }
+
+  protected:
+    void idleRate()
+    {
+        this->setRate(hypha::Hz(10.0));
+    }
+};
+
+/// A worker that sleeps ten seconds on the node's stop; the node is stopped from outside.
+class SleepingWorkerApp final : public IdleNode
+{
+  public:
+    void setup() override
+    {
+        this->idleRate();
+    }
+
+    void started() override
     {
         this->worker_.start(std::thread(Sleep{this->stopToken()}));
         this->stopper_.start(std::thread(StopAfter{milliseconds(300)}));
@@ -123,11 +143,12 @@ class SleepingWorkerApp final : public hypha::ApplicationNode
 
 /// Starts a sleeping worker in setup(), then refuses start-up: nothing stops the node
 /// but the failure, and the destructor joins the worker.
-class SetupFailsAfterWorkerApp final : public hypha::ApplicationNode
+class SetupFailsAfterWorkerApp final : public IdleNode
 {
   public:
-    void setup(hypha::Node&) override
+    void setup() override
     {
+        this->idleRate();
         this->worker_.start(std::thread(Sleep{this->stopToken()}));
         throw std::runtime_error("setup refused");
     }
@@ -148,10 +169,15 @@ class SetupFailsAfterWorkerApp final : public hypha::ApplicationNode
 };
 
 /// A worker that fails the run itself, then sleeps: the failure is the stop.
-class FailingWorkerApp final : public hypha::ApplicationNode
+class FailingWorkerApp final : public IdleNode
 {
   public:
-    void started(hypha::Node&) override
+    void setup() override
+    {
+        this->idleRate();
+    }
+
+    void started() override
     {
         this->worker_.start(std::thread(Fail{this, this->stopToken()}));
     }

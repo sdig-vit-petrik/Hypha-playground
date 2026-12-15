@@ -6,6 +6,7 @@
 // for the seconds of its first argument. Not a test.
 
 #include <hypha/hypha.h>
+#include <hypha/testing/bus.h>
 #include <hypha/message_stamp.h>
 
 #include <geometry_msgs/QuaternionStamped.h>
@@ -28,7 +29,7 @@ int main(int argc, char **argv) {
 
   const double seconds = argc > 1 ? std::atof(argv[1]) : 20.0;
 
-  hypha::Node node("control_probe");
+  hypha::testing::Bus node("control_probe");
 
   auto uav_state_out   = node.advertise<mrs_msgs::UavState>(hypha::Topic{"/uav1/estimation_manager/uav_state"});
   auto tracker_cmd_out = node.advertise<mrs_msgs::TrackerCommand>(hypha::Topic{"/uav1/control_manager/tracker_cmd"});
@@ -41,7 +42,7 @@ int main(int argc, char **argv) {
   Eigen::Vector3d rate = Eigen::Vector3d::Zero();
 
   auto rate_in = node.subscribe<mrs_msgs::HwApiAttitudeRateCmd>(hypha::Topic{"/uav1/hw_api/attitude_rate_cmd"},
-                                                               [&rate](const hypha::Subscriber<mrs_msgs::HwApiAttitudeRateCmd>::ConstPtr &cmd) {
+                                                               [&rate](const hypha::testing::Subscriber<mrs_msgs::HwApiAttitudeRateCmd>::ConstPtr &cmd) {
                                                                  rate = Eigen::Vector3d(cmd->body_rate.x, cmd->body_rate.y, cmd->body_rate.z);
                                                                });
 

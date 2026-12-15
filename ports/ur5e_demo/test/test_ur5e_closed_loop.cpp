@@ -6,6 +6,7 @@
 // is at each waypoint, to the millimetre, when the arm has stood there.
 
 #include <hypha/hypha.h>
+#include <hypha/testing/bus.h>
 
 #include "parameter_file.h"
 #include "ur5e_demo/ur5e_control.h"
@@ -44,7 +45,7 @@ struct Collect
 {
     std::vector<geometry_msgs::PoseStamped>* poses;
 
-    void operator()(const hypha::Subscriber<geometry_msgs::PoseStamped>::ConstPtr& message) const
+    void operator()(const hypha::testing::Subscriber<geometry_msgs::PoseStamped>::ConstPtr& message) const
     {
         this->poses->push_back(*message);
     }
@@ -54,7 +55,7 @@ struct CollectCommands
 {
     std::vector<int64_t>* stamps;
 
-    void operator()(const hypha::Subscriber<sensor_msgs::JointState>::ConstPtr& message) const
+    void operator()(const hypha::testing::Subscriber<sensor_msgs::JointState>::ConstPtr& message) const
     {
         this->stamps->push_back(nanosOf(message->header.stamp));
     }
@@ -113,7 +114,7 @@ class Ur5eClosedLoop : public ::testing::Test
 TEST_F(Ur5eClosedLoop, TheControllerStepsOncePerClockStepAndTheSimulatedToolReachesEachWaypoint)
 {
     ASSERT_EQ(::setenv("HYPHA_USE_SIM_TIME", "1", 1), 0);
-    hypha::Node node("ur5e_control", UR5E_CONTROL_CONFIG);
+    hypha::testing::Bus node("ur5e_control", UR5E_CONTROL_CONFIG);
     ur5e_demo::Ur5eControl control;
 
     // what the arm really did (MuJoCo's own forward kinematics), what the controller aimed at, and
@@ -121,10 +122,10 @@ TEST_F(Ur5eClosedLoop, TheControllerStepsOncePerClockStepAndTheSimulatedToolReac
     std::vector<geometry_msgs::PoseStamped> tool;
     std::vector<geometry_msgs::PoseStamped> targets;
     std::vector<int64_t>                    commands;
-    auto toolSubscriber = hypha::Node().subscribe<geometry_msgs::PoseStamped>(hypha::Topic{"/tcp_pose"}, Collect{&tool});
-    auto targetSubscriber = hypha::Node().subscribe<geometry_msgs::PoseStamped>(hypha::Topic{"/target_pose"}, Collect{&targets});
-    auto commandSubscriber = hypha::Node().subscribe<sensor_msgs::JointState>(hypha::Topic{"/joint_command"}, CollectCommands{&commands});
-    const auto started = control.start(node);
+    auto toolSubscriber = hypha::testing::Bus().subscribe<geometry_msgs::PoseStamped>(hypha::Topic{"/tcp_pose"}, Collect{&tool});
+    auto targetSubscriber = hypha::testing::Bus().subscribe<geometry_msgs::PoseStamped>(hypha::Topic{"/target_pose"}, Collect{&targets});
+    auto commandSubscriber = hypha::testing::Bus().subscribe<sensor_msgs::JointState>(hypha::Topic{"/joint_command"}, CollectCommands{&commands});
+    const auto started = control.start();
     ASSERT_TRUE(started.has_value()) << started.error();
 
     const auto begin = std::chrono::steady_clock::now();

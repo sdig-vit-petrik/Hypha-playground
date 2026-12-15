@@ -1,4 +1,4 @@
-# nav2d_sim: the plant of a 2D navigation stack as one hypha::CycleNode that drives /clock:
+# nav2d_sim: the plant of a 2D navigation stack as one hypha::Node that drives /clock:
 # a differential-drive robot in an occupancy grid, with its odometry, laser, IMU and wheels.
 # Built against an installed Hypha SDK; there is no upstream.
 #

@@ -103,7 +103,7 @@ type = "PR2JointsAnalyzer"
  * any analyzer is not properly specified, or returns false on initialization,
  * the aggregator will report the error and publish it in the aggregated output.
  */
-class Aggregator : public hypha::CycleNode
+class Aggregator : public hypha::Node
 { 
 public:
   /*!

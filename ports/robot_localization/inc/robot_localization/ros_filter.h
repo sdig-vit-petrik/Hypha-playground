@@ -110,7 +110,7 @@ typedef std::priority_queue<MeasurementPtr, std::vector<MeasurementPtr>, Measure
 //! queues them in the order of their header stamps, integrates the queue into the filter
 //! and publishes the filtered state, as the timer callback of the ROS node did.
 //!
-class RosEkf : public hypha::CycleNode
+class RosEkf : public hypha::Node
 {
   public:
     // Each input is a table [ports.inputs.<name>] with its topic, its silence_ms, its per_step
@@ -194,7 +194,7 @@ class RosEkf : public hypha::CycleNode
     void reset();
 
     //! @brief Sets the rate of the cycle
-    void setup(hypha::Node &node) override;
+    void setup() override;
 
     //! @brief Takes the samples of every input, then runs one periodic update
     void step(const hypha::CycleTime &time) override;

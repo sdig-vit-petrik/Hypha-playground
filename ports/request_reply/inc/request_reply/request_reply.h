@@ -31,7 +31,7 @@
 //   share ids. From the shell, give each call an id of its own (`id = $(date +%s%N)`).
 //
 // The input of either end is advisory: a request topic is silent most of the time, which says nothing about the
-// health of the node. A node that is no CycleNode serves on a ServiceCycle of its own.
+// health of the node. A Node serves on its own cycle (pass *this); a second cycle of the process serves on a ServiceCycle.
 
 #include <hypha/cycle_arrivals.h>
 #include <hypha/cycle_output.h>
@@ -352,17 +352,18 @@ class Client
     uint64_t          duplicates_ = 0;
 };
 
-/// A composed cycle for the servers of a plain node (one that is no CycleNode): its start throws hypha::ConfigError
-/// for a table that is missing or refused, as runNode() exits for a CycleNode, and std::runtime_error otherwise.
+/// A composed cycle for servers that run beside the cycle of the hypha::Node (its start throws hypha::ConfigError
+/// for a table that is missing or refused, as runNode() exits for a Node, and std::runtime_error otherwise). A Node
+/// that serves on its own cycle passes `*this` to Server and Client instead.
 class ServiceCycle : public hypha::Cycle
 {
   public:
     using hypha::Cycle::Cycle;
 
     template <typename Step>
-    void start(hypha::Node& node, Step step)
+    void start(Step step)
     {
-        const std::expected<void, std::string> started = hypha::Cycle::start(node, std::move(step));
+        const std::expected<void, std::string> started = hypha::Cycle::start(std::move(step));
         if (started) {
             return;
         }

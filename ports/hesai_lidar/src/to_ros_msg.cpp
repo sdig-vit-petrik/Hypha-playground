@@ -62,7 +62,7 @@ static_assert(sizeof(CloudPoint) == 26);
 namespace hesai_lidar {
 
 // hypha port: the cloud's fields (CloudHead) and its points (WriteCloudPoints) apart, so that the
-// points are written once, into the slot of the publisher (PublishRosMsg).
+// points are written once into a message (ToRosMsg); the node copies them into the slot of its output.
 sensor_msgs::PointCloud2 CloudHead(const LidarDecodedFrame<LidarPointXYZIRT>& frame, const std::string& frame_id)
 {
   sensor_msgs::PointCloud2 ros_msg;
@@ -122,22 +122,6 @@ sensor_msgs::PointCloud2 ToRosMsg(const LidarDecodedFrame<LidarPointXYZIRT>& fra
   ros_msg.data.resize(ros_msg.width * ros_msg.point_step);
   WriteCloudPoints(frame, std::as_writable_bytes(std::span(ros_msg.data)));
   return ros_msg;
-}
-
-bool PublishRosMsg(hypha::Publisher<sensor_msgs::PointCloud2>& publisher,
-                   const LidarDecodedFrame<LidarPointXYZIRT>& frame, const std::string& frame_id)
-{
-  sensor_msgs::PointCloud2 head = CloudHead(frame, frame_id);
-  const size_t bytes = static_cast<size_t>(head.width) * head.point_step;
-  auto loan = publisher.loan(std::move(head), bytes);
-  if (!loan) {
-    return false;
-  }
-  WriteCloudPoints(frame, loan->data());
-  if (!publisher.publish(std::move(*loan))) {
-    HYPHA_LOG_WARN_THROTTLE(1.0, "{} not sent: {}", publisher.topic(), publisher.lastPublishStatus().name());
-  }
-  return true;
 }
 
 hesai_ros_driver::UdpPacket ToRosMsg(const UdpPacket& ros_msg, double timestamp) {

@@ -27,6 +27,7 @@
 #include <hypha/hypha.h>
 
 #include <cstring>
+#include <optional>
 
 namespace livox_hap {
 
@@ -77,7 +78,7 @@ hypha_msgs::RosTime ToRosStamp(uint64_t timestamp) {
 }  // namespace
 
 // hypha port: the cloud's fields (PointCloud2Head) and its points (WritePointCloud2Points) apart, so
-// that the points are written once, into the slot of the publisher (PublishPointCloud2).
+// that the points are written once, into the slot of the output (SendPointCloud2).
 sensor_msgs::PointCloud2 PointCloud2Head(const PointFrame& frame, const std::string& frame_id) {
   sensor_msgs::PointCloud2 cloud;
   InitPointcloud2MsgHeader(cloud, frame_id);
@@ -115,14 +116,12 @@ sensor_msgs::PointCloud2 ToPointCloud2(const PointFrame& frame, const std::strin
   return cloud;
 }
 
-std::optional<hypha::Loan<sensor_msgs::PointCloud2>> LoanPointCloud2(
-    hypha::Publisher<sensor_msgs::PointCloud2>& publisher, const PointFrame& frame, const std::string& frame_id) {
-  auto loan = publisher.loan(PointCloud2Head(frame, frame_id), frame.points.size() * sizeof(LivoxPointXyzrtlt));
-  if (!loan) {
-    return std::nullopt;
-  }
-  WritePointCloud2Points(frame, loan->data());
-  return std::move(*loan);
+void SendPointCloud2(hypha::Output<sensor_msgs::PointCloud2>& output, const PointFrame& frame, const std::string& frame_id) {
+  const size_t bytes = frame.points.size() * sizeof(LivoxPointXyzrtlt);
+  output.sendInPlace(PointCloud2Head(frame, frame_id), bytes, [&frame, bytes](hypha::Loan<sensor_msgs::PointCloud2>& loan) {
+    WritePointCloud2Points(frame, loan.data());
+    return std::optional<size_t>(bytes);
+  });
 }
 
 livox_ros_driver2::CustomMsg ToCustomMsg(const PointFrame& frame, uint32_t handle,

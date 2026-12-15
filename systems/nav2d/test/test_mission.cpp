@@ -40,7 +40,7 @@ class MissionStep : public ::testing::Test
   protected:
     void SetUp() override
     {
-        session = std::make_unique<hypha::Node>("nav2d_mission", nav2d_test::config("nav2d_mission.toml"));
+        session = std::make_unique<hypha::testing::Bus>("nav2d_mission", nav2d_test::config("nav2d_mission.toml"));
         node = std::make_unique<Mission>();
         harness = std::make_unique<hypha::testing::StepHarness>(*node);
     }
@@ -62,7 +62,7 @@ class MissionStep : public ::testing::Test
         return harness->sent(node->goal);
     }
 
-    std::unique_ptr<hypha::Node>                 session;
+    std::unique_ptr<hypha::testing::Bus>                 session;
     std::unique_ptr<Mission>                     node;
     std::unique_ptr<hypha::testing::StepHarness> harness;
 };
@@ -139,7 +139,7 @@ struct LoopRig
     {
         path = (std::filesystem::temp_directory_path() / ("nav2d_mission_" + tag + "_" + std::to_string(::getpid()) + ".toml")).string();
         std::ofstream(path) << "include = [\"" << nav2d_test::config("nav2d_mission.toml") << "\"]\n" << extra;
-        session = std::make_unique<hypha::Node>("nav2d_mission", path);
+        session = std::make_unique<hypha::testing::Bus>("nav2d_mission", path);
         node = std::make_unique<Mission>();
         harness = std::make_unique<hypha::testing::StepHarness>(*node);
     }
@@ -175,7 +175,7 @@ struct LoopRig
         return goal;
     }
     std::string                                  path;
-    std::unique_ptr<hypha::Node>                 session;
+    std::unique_ptr<hypha::testing::Bus>                 session;
     std::unique_ptr<Mission>                     node;
     std::unique_ptr<hypha::testing::StepHarness> harness;
 };
@@ -256,7 +256,7 @@ TEST(MissionConfig, ItRefusesGoalListsOfDifferentLengths)
     // the file with one goal_yaw where it has two goals
     const std::string path = (std::filesystem::temp_directory_path() / ("nav2d_mission_test_" + std::to_string(::getpid()) + ".toml")).string();
     std::ofstream(path) << "include = [\"" << nav2d_test::config("nav2d_mission.toml") << "\"]\ngoal_yaw = [0.0]\n";
-    hypha::Node session("nav2d_mission", path);
+    hypha::testing::Bus session("nav2d_mission", path);
     EXPECT_THROW(Mission{}, hypha::ConfigError);
     std::error_code ignored;
     std::filesystem::remove(path, ignored);

@@ -12,6 +12,7 @@
 // 471 or so packets, 2.1 frames a second.
 
 #include <hypha/hypha.h>
+#include <hypha/testing/bus.h>
 
 #include <hypha_msgs/NodeState.h>
 
@@ -19,7 +20,6 @@
 #include <sensor_msgs/Imu.h>
 #include <sensor_msgs/PointCloud2.h>
 
-#include "livox_hap/qos.h"
 #include "stream_formulas.h"
 
 #include <gtest/gtest.h>
@@ -182,23 +182,23 @@ class Process
 /// What the test received from the node, in arrival order.
 struct Received
 {
-    void onCloud(const hypha::MessagePtr<PointCloud2>& cloud)
+    void onCloud(const hypha::testing::MessagePtr<PointCloud2>& cloud)
     {
         this->clouds.push_back(*cloud);
         this->cloudTimes.push_back(std::chrono::system_clock::now());
     }
 
-    void onCustom(const hypha::MessagePtr<CustomMsg>& message)
+    void onCustom(const hypha::testing::MessagePtr<CustomMsg>& message)
     {
         this->customs.push_back(*message);
     }
 
-    void onImu(const hypha::MessagePtr<Imu>& imu)
+    void onImu(const hypha::testing::MessagePtr<Imu>& imu)
     {
         this->imus.push_back(*imu);
     }
 
-    void onState(const hypha::MessagePtr<hypha_msgs::NodeState>&)
+    void onState(const hypha::testing::MessagePtr<hypha_msgs::NodeState>&)
     {
         ++this->states;
     }
@@ -265,7 +265,7 @@ class DriverTest : public ::testing::Test
         ASSERT_NE(host, "127.0.0.1") << "no IPv4 network interface is up: the simulated lidar is at 127.0.0.1, "
                                         "and the SDK needs another address of this host";
         setenv("LIVOX_TEST_HOST_IP", host.c_str(), 1);
-        this->bus = std::make_unique<hypha::Node>("livox_driver_test");
+        this->bus = std::make_unique<hypha::testing::Bus>("livox_driver_test");
         this->cloud = this->bus->subscribe<PointCloud2>(
             hypha::Topic{"/livox/lidar"}, hypha::bind<&Received::onCloud>(this->received)
         );
@@ -370,11 +370,11 @@ class DriverTest : public ::testing::Test
 
     // Declared in the order of their use: each endpoint is destroyed before the node it belongs to.
     Received                                  received;
-    std::unique_ptr<hypha::Node>              bus;
-    hypha::Subscriber<PointCloud2>            cloud;
-    hypha::Subscriber<CustomMsg>              custom;
-    hypha::Subscriber<Imu>                    imu;
-    hypha::Subscriber<hypha_msgs::NodeState>  state;
+    std::unique_ptr<hypha::testing::Bus>              bus;
+    hypha::testing::Subscriber<PointCloud2>            cloud;
+    hypha::testing::Subscriber<CustomMsg>              custom;
+    hypha::testing::Subscriber<Imu>                    imu;
+    hypha::testing::Subscriber<hypha_msgs::NodeState>  state;
     std::unique_ptr<Process>                  simulator;
     std::unique_ptr<Process>                  node;
     std::string                               summary;
@@ -642,14 +642,14 @@ TEST_F(DriverTest, ALidarOfAnotherAddressIsNotPublished)
     EXPECT_NE(log.find("found lidar not defined in the user-defined config"), std::string::npos) << log;
 }
 
-// A cloud above max_points_per_frame is refused by the publisher, and the node says so and runs on.
+// A cloud above max_points_per_frame is refused by the node, which says so and runs on.
 TEST_F(DriverTest, AFrameAboveItsBoundIsRefusedAndTheNodeRunsOn)
 {
     this->runStream(1500, this->config({{"max_points_per_frame = 100_000", "max_points_per_frame = 1000"}}), 0);
 
     EXPECT_EQ(this->nodeExit, 0);
     EXPECT_TRUE(this->received.clouds.empty());
-    EXPECT_NE(this->nodeLog.find("/livox/lidar not sent: TooLarge"), std::string::npos) << this->nodeLog;
+    EXPECT_NE(this->nodeLog.find("points not sent: TooLarge"), std::string::npos) << this->nodeLog;
 }
 
 // No lidar on the network: the node reports its state, publishes nothing, and ends on SIGTERM.

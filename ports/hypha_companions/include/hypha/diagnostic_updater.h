@@ -134,7 +134,7 @@ class DiagnosticUpdater
     DiagnosticUpdater() = default;
 
     /// @brief Publish on @p sink: an `Output<DiagnosticArray>` (it sends in the step that
-    ///        calls update()), or a `Publisher<DiagnosticArray>` (a refused publish throws
+    ///        calls update()), or a `testing::Publisher<DiagnosticArray>` (a refused publish throws
     ///        std::runtime_error with the status). @p sink must outlive the updater.
     /// @param nodeName Prefix of every task name, as ROS writes `<node>: <task>`. Empty: the
     ///        name of the node, read at the first update.

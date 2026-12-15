@@ -49,7 +49,7 @@ GyroOdometerNode::GyroOdometerNode()
     diagnostic_updater_.add("status", this, &GyroOdometerNode::statusDiagnostics);
 }
 
-void GyroOdometerNode::setup(hypha::Node&)
+void GyroOdometerNode::setup()
 {
     // One trigger: the IMU, the faster input; the twists of the vehicle that arrived are read in the same step, in the order of their
     // stamps. A second trigger of another publisher is a step of its own under simulated time, and the stamps of a cycle's

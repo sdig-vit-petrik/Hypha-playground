@@ -37,7 +37,7 @@
 
 namespace autoware_probabilistic_occupancy_grid_map {
 
-class PointcloudBasedOccupancyGridMapNode final : public hypha::CycleNode
+class PointcloudBasedOccupancyGridMapNode final : public hypha::Node
 {
   public:
     using PointCloud2 = sensor_msgs::PointCloud2;
@@ -47,10 +47,10 @@ class PointcloudBasedOccupancyGridMapNode final : public hypha::CycleNode
 
     // keep_last(1) of upstream's SensorDataQoS: the latest cloud is the one that counts; a few are kept for a step that takes more
     Arrivals<hypha::View<PointCloud2>> raw_pointcloud{
-        *this, "raw_pointcloud", hypha::cloudQos,
+        *this, "raw_pointcloud",
         perStep(hypha::config().required<uint32_t>("max_queue_size", hypha::constraints::range(1, 3)))};
     Arrivals<hypha::View<PointCloud2>> obstacle_pointcloud{
-        *this, "obstacle_pointcloud", hypha::cloudQos,
+        *this, "obstacle_pointcloud",
         perStep(hypha::config().required<uint32_t>("max_queue_size", hypha::constraints::range(1, 3)))};
     // one grid for each pair of a step: the bound of the queue; the payload is the grid's cells and a header
     Output<OccupancyGrid> occupancy_grid_map{
@@ -70,7 +70,7 @@ class PointcloudBasedOccupancyGridMapNode final : public hypha::CycleNode
     /// Reads the parameters. @throws hypha::ConfigError for a value that is out of range, missing, or not supported.
     PointcloudBasedOccupancyGridMapNode();
 
-    void setup(hypha::Node&) override;
+    void setup() override;
     void step(const hypha::CycleTime& time) override;
 
     uint64_t gridsPublished() const { return grids_; }

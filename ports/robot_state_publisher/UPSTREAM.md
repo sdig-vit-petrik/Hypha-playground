@@ -17,7 +17,7 @@ Copied from the commit with the licence headers kept, then edited.
 | `src/robot_state_publisher.cpp` | 180 | `src/robot_state_publisher.cpp`: `addChildren` (the walk of the tree into the moving and the fixed segments, the floating joint skipped), `prefix_frame`, and the two publish functions, which now return the transforms (`transforms`, `fixedTransforms`) in place of sending them |
 | `include/robot_state_publisher/robot_state_publisher.h` | 102 | `inc/robot_state_publisher/robot_state_publisher.h`: the class (without the broadcasters and the KDL segments) and `SegmentPair` (a `Joint` in place of a `KDL::Segment`) |
 | `src/joint_state_listener.cpp` | 175 | `src/joint_state_listener.cpp`: `callbackJointState` and `callbackFixedJoint` (the throttle per joint, `ignore_timestamp`, the mimic joints, the move backwards in time, the 30 s warning), `publish_frequency`, `listener_queue_size`, `use_tf_static`, `tf_prefix` |
-| `include/robot_state_publisher/joint_state_listener.h` | 94 | `inc/robot_state_publisher/joint_state_listener.h`: the node, a `hypha::CycleNode` |
+| `include/robot_state_publisher/joint_state_listener.h` | 94 | `inc/robot_state_publisher/joint_state_listener.h`: the node, a `hypha::Node` |
 | `src/robot_state_publisher_node.cpp` | 79 | `src/robot_state_publisher_node.cpp`: `main` is one `hypha::runNode` call; reading the model and finding the mimic joints moved to the constructor of `JointStateListener` |
 | `test/test_one_link.cpp` + `.launch` + `one_link.urdf` | 107 + 8 + 3 | re-expressed in `test/test_robot_state_publisher.cpp` and `test_robot_state_publisher_step.cpp` (`ARobotOfOneLink...`); the URDF is `test/one_link.urdf` |
 | `test/test_two_links_fixed_joint.cpp` + `.launch` + `.urdf` | 108 + 10 + 10 | re-expressed in `test/test_robot_state_publisher.cpp`, `..._step.cpp` and `..._bus.cpp`; the URDF is `test/two_links_fixed_joint.urdf` |
@@ -49,7 +49,7 @@ Not in the upstream, written for the port:
   of a revolute or prismatic joint (the publisher does not use it). It refuses what urdfdom
   refuses otherwise (no or two root links, two parents, a link or joint twice, an unknown link or
   type, a malformed number).
-- **The node.** Upstream is a subscription and a timer. The port is one `hypha::CycleNode` that
+- **The node.** Upstream is a subscription and a timer. The port is one `hypha::Node` that
   steps on each sample of `joint_states` (a trigger, `newestOnly` as `listener_queue_size = 1`) and,
   after the `silence_ms` of that input without one, in a fallback step: the timer. The input is
   `advisory`, so a robot that sends no joint states is not unhealthy. `silence_ms` is the interval
@@ -66,7 +66,7 @@ Not in the upstream, written for the port:
   sends an empty `TFMessage` for an empty vector, a `JointState` of no known joint and a robot of
   one link give one there. `hypha::StaticTransformBroadcaster` sends nothing for an empty vector either.
 - **Pool.** `/tf` and `/tf_static` carry the largest message a step can send, every transform of
-  the tree, as `maxPayloadDynamic`; the policy of the topic is `hypha::tfQos` as for every reader.
+  the tree, as `maxPayloadDynamic`.
 - **Not taken.** The `tf_prefix` search of the closest namespace (`searchParam`): `tf_prefix` is
   one key of the parameter file. The warning for a `JointState` older than 30 s and the one for
   an unknown joint are throttled as upstream, with `HYPHA_LOG_WARN_THROTTLE`.

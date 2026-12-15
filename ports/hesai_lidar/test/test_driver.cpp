@@ -8,6 +8,7 @@
 // never complete: 5 clouds in all, the first of 63744 points and the others of 64000.
 
 #include <hypha/hypha.h>
+#include <hypha/testing/bus.h>
 
 #include <hypha_msgs/NodeState.h>
 
@@ -16,7 +17,6 @@
 #include <hesai_ros_driver/UdpPacket.h>
 #include <sensor_msgs/PointCloud2.h>
 
-#include "hesai_lidar/qos.h"
 
 #include <gtest/gtest.h>
 
@@ -153,22 +153,22 @@ class NodeProcess
 /// What the test received from the node, in arrival order.
 struct Received
 {
-    void onCloud(const hypha::MessagePtr<PointCloud2>& cloud)
+    void onCloud(const hypha::testing::MessagePtr<PointCloud2>& cloud)
     {
         this->clouds.push_back(*cloud);
     }
 
-    void onLoss(const hypha::MessagePtr<LossPacket>& loss)
+    void onLoss(const hypha::testing::MessagePtr<LossPacket>& loss)
     {
         this->losses.push_back(*loss);
     }
 
-    void onFrame(const hypha::MessagePtr<UdpFrame>& frame)
+    void onFrame(const hypha::testing::MessagePtr<UdpFrame>& frame)
     {
         this->frames.push_back(*frame);
     }
 
-    void onPacket(const hypha::MessagePtr<UdpPacket>&)
+    void onPacket(const hypha::testing::MessagePtr<UdpPacket>&)
     {
         ++this->packets;
     }
@@ -206,7 +206,7 @@ class DriverTest : public ::testing::Test
         // Unless the environment names others (test/performance.sh plays a longer capture).
         setenv("HESAI_TEST_DIR", HESAI_TEST_DIR, 0);
         setenv("HESAI_TEST_PCAP", HESAI_TEST_PCAP, 0);
-        this->bus = std::make_unique<hypha::Node>("hesai_driver_test");
+        this->bus = std::make_unique<hypha::testing::Bus>("hesai_driver_test");
         this->cloud = this->bus->subscribe<PointCloud2>(
             hypha::Topic{"/lidar_points"}, hypha::bind<&Received::onCloud>(this->received)
         );
@@ -217,7 +217,8 @@ class DriverTest : public ::testing::Test
             hypha::Topic{"/lidar_packets"}, hypha::bind<&Received::onFrame>(this->received)
         );
         this->packet = this->bus->subscribe<UdpPacket>(
-            hypha::Topic{"/lidar_every_packet"}, hypha::bind<&Received::onPacket>(this->received)
+            hypha::Topic{"/lidar_every_packet"}, hypha::bind<&Received::onPacket>(this->received),
+            hypha::queueSize(256)  // a frame of 250 packets comes at once; the old policy of the topic held 512
         );
     }
 
@@ -259,11 +260,11 @@ class DriverTest : public ::testing::Test
 
     // Declared in the order of their use: each endpoint is destroyed before the node it belongs to.
     Received                      received;
-    std::unique_ptr<hypha::Node>  bus;
-    hypha::Subscriber<PointCloud2> cloud;
-    hypha::Subscriber<LossPacket> loss;
-    hypha::Subscriber<UdpFrame>   frame;
-    hypha::Subscriber<UdpPacket>  packet;
+    std::unique_ptr<hypha::testing::Bus>  bus;
+    hypha::testing::Subscriber<PointCloud2> cloud;
+    hypha::testing::Subscriber<LossPacket> loss;
+    hypha::testing::Subscriber<UdpFrame>   frame;
+    hypha::testing::Subscriber<UdpPacket>  packet;
     int                           exitCode = -1;
 };
 
@@ -394,14 +395,14 @@ TEST_F(DriverTest, TheRawPacketsAreSentWhenTheirTopicsAreSet)
     EXPECT_EQ(this->received.packets, static_cast<std::size_t>(kFrames * kPacketsPerFrame - 1));
 }
 
-// A cloud above cloud_max_bytes is refused by the publisher, and the node says so and runs on.
+// A cloud above cloud_max_bytes is refused by the node, which says so and runs on.
 TEST_F(DriverTest, ACloudAboveItsBoundIsRefusedAndTheNodeRunsOn)
 {
     this->runToTheEnd(this->config({{"cloud_max_bytes = 1_800_000", "cloud_max_bytes = 1_000_000"}}));
 
     EXPECT_EQ(this->exitCode, 0);
     EXPECT_TRUE(this->received.clouds.empty());
-    EXPECT_NE(readFile(this->outputPath()).find("/lidar_points not sent: TooLarge"), std::string::npos);
+    EXPECT_NE(readFile(this->outputPath()).find("points not sent: TooLarge"), std::string::npos);
 }
 
 // The capture played as fast as the SDK reads it, into a hand-over of depth 2: every cloud the SDK
@@ -456,14 +457,14 @@ TEST_F(DriverTest, ALiveSourceWaitingForItsLidarReportsItsStateAndEndsOnInterrup
 {
     struct States
     {
-        void onState(const hypha::MessagePtr<hypha_msgs::NodeState>&)
+        void onState(const hypha::testing::MessagePtr<hypha_msgs::NodeState>&)
         {
             ++this->count;
         }
 
         std::size_t count = 0;
     } states;
-    hypha::Subscriber<hypha_msgs::NodeState> state = this->bus->subscribe<hypha_msgs::NodeState>(
+    hypha::testing::Subscriber<hypha_msgs::NodeState> state = this->bus->subscribe<hypha_msgs::NodeState>(
         hypha::Topic{"/hesai_ros_driver_node/state"}, hypha::bind<&States::onState>(states)
     );
     const std::string path = this->config({

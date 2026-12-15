@@ -6,6 +6,7 @@
 // planner, each sending only what the other reads one step later, are a loop that runs.
 
 #include <hypha/hypha.h>
+#include <hypha/testing/bus.h>
 
 #include "nav2d_sim/nav2d_sim.h"
 #include "map_fixture.h"
@@ -45,7 +46,7 @@ int64_t nanosOf(const hypha_msgs::RosTime& stamp)
 
 /// A planner of 300 steps: drives forward at 0.5 m/s until it has gone 1 m, then stands.
 /// A wall at 3.9 m from the origin of the map is what the scan sees.
-class Planner final : public hypha::CycleNode
+class Planner final : public hypha::Node
 {
   public:
     Planner()
@@ -152,9 +153,9 @@ TEST_F(Nav2dSimDownstream, ADownstreamCycleStepsOncePerStepOfTheClockAndTheLoopR
 {
     // this process follows /clock, as every node of a simulated run does
     ASSERT_EQ(::setenv("HYPHA_USE_SIM_TIME", "1", 1), 0);
-    hypha::Node node("nav2d_sim_planner", NAV2D_SIM_PROBE_CONFIG);
+    hypha::testing::Bus node("nav2d_sim_planner", NAV2D_SIM_PROBE_CONFIG);
     Planner     planner;
-    const auto  started = planner.start(node);
+    const auto  started = planner.start();
     ASSERT_TRUE(started.has_value()) << started.error();
 
     for (int turn = 0; turn < 2000 && planner.steps.size() < 300; ++turn) {

@@ -67,6 +67,17 @@ TEST(Handover, ItDeliversInTheOrderOfArrivalAcrossKinds)
     EXPECT_EQ(queue.dropped(), 0U);
 }
 
+TEST(Handover, TryPopTakesTheOldestMessageAndNeverWaits)
+{
+    Pair queue(4U, std::stop_token{});
+    EXPECT_EQ(queue.tryPop(), std::nullopt);
+    EXPECT_FALSE(queue.push(1));
+    EXPECT_FALSE(queue.push(std::string("a")));
+    EXPECT_EQ(queue.tryPop(), Pair::Item{1});
+    EXPECT_EQ(queue.tryPop(), Pair::Item{std::string("a")});
+    EXPECT_EQ(queue.tryPop(), std::nullopt);
+}
+
 TEST(Handover, AFullKindDropsItsOldestAndCountsIt)
 {
     Pair queue(2U, std::stop_token{});
@@ -268,7 +279,7 @@ struct HandoverResult
 
 HandoverResult gResult;
 
-class HandoverApp final : public hypha::ApplicationNode
+class HandoverApp final : public hypha::Node
 {
   public:
     HandoverApp() : queue_(8U, this->stopToken())
@@ -280,21 +291,22 @@ class HandoverApp final : public hypha::ApplicationNode
 
     ~HandoverApp() override
     {
-        // The stop is requested by now: both threads end, the worker after it drained.
+        // The stop is requested by now: the pushing thread ends.
         if (this->sdk_.joinable()) {
             this->sdk_.join();
         }
-        if (this->worker_.joinable()) {
-            this->worker_.join();
-        }
+        gResult.endedAtStop = this->queue_.stopped();
         gResult.dropped = this->queue_.dropped();
     }
 
-    void started(hypha::Node&) override
+    // Every push of the vendor's thread rings this bell, which steps the node.
+    void setup() override
     {
-        this->worker_ = std::thread([this] {
-            this->serve();
-        });
+        this->queue_.attach(this->addBell());
+    }
+
+    void started() override
+    {
         this->sdk_ = std::thread([this] {
             for (int sample = 0; !this->stopToken().stop_requested(); ++sample) {
                 (void)this->queue_.push(sample);
@@ -303,23 +315,21 @@ class HandoverApp final : public hypha::ApplicationNode
         });
     }
 
-  private:
-    void serve()
+    void step(const hypha::CycleTime& /*time*/) override
     {
-        while (std::optional<hypha::Handover<int>::Item> item = this->queue_.pop()) {
+        while (std::optional<hypha::Handover<int>::Item> item = this->queue_.tryPop()) {
             if (++gResult.received == 20) {
                 hypha::requestStop();
             }
         }
-        gResult.endedAtStop = this->queue_.stopped();
     }
 
+  private:
     hypha::Handover<int> queue_;
-    std::thread          worker_;
     std::thread          sdk_;
 };
 
-TEST(Handover, ANodeEndsWhileItsWorkerWaitsOnTheHandover)
+TEST(Handover, ABellRungByThePushesStepsTheNodeThatDrainsTheHandover)
 {
     gResult.reset();
     EXPECT_TRUE(hypha::disableSimTime());

@@ -1,4 +1,4 @@
-# hello_cycle: one hypha::CycleNode at a fixed rate, built against an installed Hypha SDK.
+# hello_cycle: one hypha::Node at a fixed rate, built against an installed Hypha SDK.
 #
 #   cmake -S ports/hello_cycle -B build/hello_cycle -DCMAKE_PREFIX_PATH=<prefix>
 #   cmake --build build/hello_cycle && ctest --test-dir build/hello_cycle

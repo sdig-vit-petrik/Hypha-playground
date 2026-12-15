@@ -6,6 +6,7 @@
 #include <gtest/gtest.h>
 
 #include <hypha/hypha.h>
+#include <hypha/testing/bus.h>
 
 #include <sensor_msgs/CameraInfo.h>
 #include <sensor_msgs/Image.h>
@@ -14,7 +15,6 @@
 #include <thread>
 
 #include "arena_camera/arena_camera_node.h"
-#include "arena_camera/qos.h"
 #include "config_file.h"
 #include "fake_arena.h"
 #include "server_tables.h"
@@ -34,8 +34,8 @@ double seconds(const hypha_msgs::RosTime& stamp)
 
 struct Received
 {
-    void onImage(const hypha::MessagePtr<sensor_msgs::Image>& image) { this->images.push_back(*image); }
-    void onInfo(const hypha::MessagePtr<sensor_msgs::CameraInfo>& info) { this->infos.push_back(*info); }
+    void onImage(const hypha::testing::MessagePtr<sensor_msgs::Image>& image) { this->images.push_back(*image); }
+    void onInfo(const hypha::testing::MessagePtr<sensor_msgs::CameraInfo>& info) { this->infos.push_back(*info); }
 
     std::vector<sensor_msgs::Image>      images;
     std::vector<sensor_msgs::CameraInfo> infos;
@@ -61,15 +61,17 @@ class NodeTest : public ::testing::Test
                   "[ports.outputs.image_raw]\ntopic = \"~/image_raw\"\n"
                   "[ports.outputs.camera_info]\ntopic = \"~/camera_info\"\n" + kServerTables + tables
         );
-        this->bus = std::make_unique<hypha::Node>("arena_camera_test", path);
+        this->bus = std::make_unique<hypha::testing::Bus>("arena_camera_test", path);
     }
 
     // Starts the node; setup() and started() are what runNode calls.
     void start()
     {
         this->node = std::make_unique<arena_camera::ArenaCameraNode>();
-        this->node->setup(*this->bus);
-        this->node->started(*this->bus);
+        this->node->setup();
+        const auto begun = this->node->start();
+        ASSERT_TRUE(begun.has_value()) << begun.error();
+        this->node->started();
     }
 
     // Subscribes to both topics, as a viewer does.
@@ -100,10 +102,10 @@ class NodeTest : public ::testing::Test
     }
 
     Received                                     received;
-    std::unique_ptr<hypha::Node>                 bus;
+    std::unique_ptr<hypha::testing::Bus>                 bus;
     std::unique_ptr<arena_camera::ArenaCameraNode> node;
-    hypha::Subscriber<sensor_msgs::Image>        image;
-    hypha::Subscriber<sensor_msgs::CameraInfo>   info;
+    hypha::testing::Subscriber<sensor_msgs::Image>        image;
+    hypha::testing::Subscriber<sensor_msgs::CameraInfo>   info;
 };
 
 }  // namespace

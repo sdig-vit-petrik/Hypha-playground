@@ -32,7 +32,7 @@
 
 namespace nav2d {
 
-class Mission final : public hypha::CycleNode
+class Mission final : public hypha::Node
 {
 public:
   /// Reads the parameter file. @throws hypha::ConfigError for goal lists of different lengths or none.

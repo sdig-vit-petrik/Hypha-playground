@@ -504,7 +504,7 @@ namespace RobotLocalization
     }
   }
 
-  void RosEkf::setup(hypha::Node &)
+  void RosEkf::setup()
   {
     this->setRate(hypha::Hz(frequency_));
   }

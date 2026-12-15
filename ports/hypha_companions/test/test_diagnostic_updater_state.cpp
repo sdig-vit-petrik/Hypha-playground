@@ -2,12 +2,12 @@
 // hypha::reportChecks. The rules of a check (degrade, replace per owner, bounds) are decided
 // in hypha_node (node_state.rs, node_checks/tests.rs).
 
-#include "hypha/application_node.h"
-#include "hypha/cycle_node.h"
+#include "hypha/node.h"
 #include "hypha/diagnostic_functions.h"
 #include "hypha/diagnostic_updater.h"
 #include "hypha/hypha.h"
-#include "hypha/publisher.h"
+#include "hypha/testing/bus.h"
+#include "hypha/testing/publisher.h"
 #include "hypha/testing.h"
 #include <hypha_msgs/NodeState.h>
 
@@ -75,7 +75,7 @@ struct Device
 
 TEST(DiagnosticUpdaterState, ACheckThatThrowsSetsNothingOrReportsStaleIsNotReady)
 {
-    hypha::Node       node("checks_fault_state");
+    hypha::testing::Bus       node("checks_fault_state");
     DiagnosticUpdater updater;
     updater.add("Throws", [](DiagnosticStatusWrapper&) {
         throw std::runtime_error("boom");
@@ -99,7 +99,7 @@ TEST(DiagnosticUpdaterState, ACheckThatThrowsSetsNothingOrReportsStaleIsNotReady
 
 TEST(DiagnosticUpdaterState, TheSameChecksLeaveOnDiagnosticsWithTheNodeNameAndOnState)
 {
-    hypha::Node       node("checks_both");
+    hypha::testing::Bus       node("checks_both");
     Collect           sink;
     Device            device;
     DiagnosticUpdater updater{sink};
@@ -123,7 +123,7 @@ TEST(DiagnosticUpdaterState, TheSameChecksLeaveOnDiagnosticsWithTheNodeNameAndOn
 
 TEST(DiagnosticUpdaterState, AGoneUpdaterTakesItsRowsAtOnce)
 {
-    hypha::Node node("checks_removal");
+    hypha::testing::Bus node("checks_removal");
     {
         DiagnosticUpdater first;
         DiagnosticUpdater second;
@@ -145,7 +145,7 @@ TEST(DiagnosticUpdaterState, AGoneUpdaterTakesItsRowsAtOnce)
 
 TEST(DiagnosticUpdaterState, ARefusedReportThrowsAndTheArrayStillLeaves)
 {
-    hypha::Node       node("checks_refused");
+    hypha::testing::Bus       node("checks_refused");
     Collect           sink;
     DiagnosticUpdater updater{sink};
     for (int index = 0; index < 65; ++index) {
@@ -164,7 +164,7 @@ TEST(DiagnosticUpdaterState, ARefusedReportThrowsAndTheArrayStillLeaves)
 // What a ported driver writes: its step calls update(), and `~/state` carries the result.
 TEST(DiagnosticUpdaterState, ADriverWhoseDeviceIsAbsentIsDegradedOnTheBus)
 {
-    hypha::Node node("checks_driver");
+    hypha::testing::Bus node("checks_driver");
     Driver      driver;
     driver.connected = false;
     hypha::testing::StepHarness harness{driver};
@@ -180,8 +180,8 @@ TEST(DiagnosticUpdaterState, ADriverWhoseDeviceIsAbsentIsDegradedOnTheBus)
 
 namespace {
 
-// The ApplicationNode example of docs/cpp-api.md section 2.5, as written there.
-class ArenaCamera final : public hypha::ApplicationNode
+// The Node example of docs/cpp-api.md section 2.5: a rate node whose step runs its checks.
+class ArenaCamera final : public hypha::Node
 {
   public:
     ArenaCamera()
@@ -189,17 +189,19 @@ class ArenaCamera final : public hypha::ApplicationNode
         updater_.add("Device", this, &ArenaCamera::diagnoseDevice);
     }
 
-    void setup(hypha::Node& node) override
+    void setup() override
     {
-        // The timer is the period; its task runs on the run thread.
-        timer_ = node.timer(hypha::Duration::fromSeconds(1.0), [this] {
-            updater_.forceUpdate();
-        });
+        this->setRate(hypha::Hz(1.0));  // the step is the period
     }
 
-    void started(hypha::Node&) override
+    void started() override
     {
         updater_.forceUpdate();  // the first row at once, not after a period
+    }
+
+    void step(const hypha::CycleTime& /*time*/) override
+    {
+        updater_.update();
     }
 
     std::atomic<bool> connected_{false};
@@ -217,18 +219,17 @@ class ArenaCamera final : public hypha::ApplicationNode
     }
 
     hypha::DiagnosticUpdater updater_;
-    hypha::Timer             timer_;
     std::atomic<uint64_t>    noImage_{0};
 };
 
 }  // namespace
 
-TEST(DiagnosticUpdaterState, TheDocumentedApplicationExampleReportsTheAbsentCamera)
+TEST(DiagnosticUpdaterState, TheDocumentedNodeExampleReportsTheAbsentCamera)
 {
-    hypha::Node node("doc_camera");
+    hypha::testing::Bus node("doc_camera");
     ArenaCamera camera;
-    camera.setup(node);
-    camera.started(node);
+    camera.setup();
+    camera.started();
 
     const hypha_msgs::NodeState state = stateNow();
     EXPECT_EQ(state.state, hypha_msgs::NodeState::DEGRADED);

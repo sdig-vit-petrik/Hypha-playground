@@ -3,6 +3,7 @@
 // the commands arrive on their topics, and what the hardware API's topic carries is the command.
 
 #include <hypha/hypha.h>
+#include <hypha/testing/bus.h>
 #include <hypha/message_stamp.h>
 
 #include <control_host/control_host.h>
@@ -26,7 +27,7 @@ template <typename M>
 struct Collect {
   std::vector<M> *received;
 
-  void operator()(const typename hypha::Subscriber<M>::ConstPtr &message) const {
+  void operator()(const typename hypha::testing::Subscriber<M>::ConstPtr &message) const {
     this->received->push_back(*message);
   }
 };
@@ -36,8 +37,8 @@ protected:
   void SetUp() override {
     node.emplace("control_bus", CONTROL_HOST_CONFIG);
     host = std::make_unique<ControlHost>();
-    host->setup(*node);
-    const auto started = host->start(*node);
+    host->setup();
+    const auto started = host->start();
     ASSERT_TRUE(started.has_value()) << started.error();
 
     uav_state_out.emplace(node->advertise<mrs_msgs::UavState>(hypha::Topic{"/uav1/estimation_manager/uav_state"}));
@@ -97,14 +98,14 @@ protected:
     static_cast<void>(orientation_out->publish(message));
   }
 
-  std::optional<hypha::Node>                                           node;
+  std::optional<hypha::testing::Bus>                                           node;
   std::unique_ptr<ControlHost>                                         host;
-  std::optional<hypha::Publisher<mrs_msgs::UavState>>                  uav_state_out;
-  std::optional<hypha::Publisher<mrs_msgs::TrackerCommand>>            tracker_cmd_out;
-  std::optional<hypha::Publisher<geometry_msgs::QuaternionStamped>>    orientation_out;
-  std::optional<hypha::Publisher<std_msgs::String>>                    switch_out;
-  std::optional<hypha::Subscriber<mrs_msgs::HwApiAttitudeRateCmd>>     commands_in;
-  std::optional<hypha::Subscriber<control_host_msgs::HostStatus>>      status_in;
+  std::optional<hypha::testing::Publisher<mrs_msgs::UavState>>                  uav_state_out;
+  std::optional<hypha::testing::Publisher<mrs_msgs::TrackerCommand>>            tracker_cmd_out;
+  std::optional<hypha::testing::Publisher<geometry_msgs::QuaternionStamped>>    orientation_out;
+  std::optional<hypha::testing::Publisher<std_msgs::String>>                    switch_out;
+  std::optional<hypha::testing::Subscriber<mrs_msgs::HwApiAttitudeRateCmd>>     commands_in;
+  std::optional<hypha::testing::Subscriber<control_host_msgs::HostStatus>>      status_in;
   std::vector<mrs_msgs::HwApiAttitudeRateCmd>                          commands;
   std::vector<control_host_msgs::HostStatus>                           statuses;
   bool                                                                 uav_state_running = true;

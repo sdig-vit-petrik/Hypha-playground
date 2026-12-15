@@ -39,6 +39,17 @@ entries), `launch/tee.launch` (its remaps have no hypha equivalent; see the repo
 - The `package.xml` tag and the headers agree on BSD; the tag gives no clause count, the headers
   give three clauses.
 
+## The nodes and their threads
+
+Each node is one `hypha::Node` with a bell. The reader threads of `rx.cpp` read the device or the socket, make a sentence
+and give it to a `SentenceSink`: the node queues it in a `SentenceQueue` (1024 sentences, the oldest dropped and counted) and
+rings the bell. The step sends the queued sentences on the `nmea_sentence` output (up to 64 for each step; the bell rings
+again for the rest) and writes each sentence of the `nmea_sentence_out` input, a trigger of the cycle, to the device or to
+every client (`tx.cpp`, as `tx_msg_broadcast`, which now takes a `Sentence`). Upstream's `rx_thread_start` took a
+publisher, and the readers shared it under `publish_mutex`; the sink replaces both. The serial node's 1 s timer
+(`manage_connection`) is a bell with a silence limit of 1 s: the fallback step retries the connection, at most once for each
+second of step time.
+
 ## Message: nmea_msgs/Sentence
 
 - Not in the SDK (`.sdk/include` has no `nmea_msgs`).

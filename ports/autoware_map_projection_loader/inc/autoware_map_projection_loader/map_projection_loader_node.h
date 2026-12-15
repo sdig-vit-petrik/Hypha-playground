@@ -13,7 +13,7 @@
 
 namespace autoware_map_projection_loader {
 
-class MapProjectionLoaderNode final : public hypha::CycleNode
+class MapProjectionLoaderNode final : public hypha::Node
 {
   public:
     Output<autoware_map_msgs::MapProjectorInfo> map_projector_info{*this, "map_projector_info", latched};
@@ -21,7 +21,7 @@ class MapProjectionLoaderNode final : public hypha::CycleNode
     /// Reads the file. @throws hypha::ConfigError for a file that is missing or not a projection.
     MapProjectionLoaderNode();
 
-    void setup(hypha::Node&) override;
+    void setup() override;
     void step(const hypha::CycleTime& time) override;
 
     const autoware_map_msgs::MapProjectorInfo& info() const { return info_; }

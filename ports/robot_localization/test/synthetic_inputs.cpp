@@ -2,6 +2,7 @@
 // stamped when sent, for N seconds: a robot driving a circle at 1 m/s and 0.1 rad/s.
 // usage: ekf_synthetic_inputs <seconds> [odom_hz] [imu_hz]
 #include <hypha/hypha.h>
+#include <hypha/testing/bus.h>
 #include <hypha/message_stamp.h>
 #include <nav_msgs/Odometry.h>
 #include <sensor_msgs/Imu.h>
@@ -16,7 +17,7 @@ int main(int argc, char** argv)
     const double seconds = argc > 1 ? std::atof(argv[1]) : 10.0;
     const double odomHz = argc > 2 ? std::atof(argv[2]) : 50.0;
     const double imuHz = argc > 3 ? std::atof(argv[3]) : 100.0;
-    hypha::Node node("ekf_synthetic_inputs");
+    hypha::testing::Bus node("ekf_synthetic_inputs");
     auto odomPub = node.advertise<nav_msgs::Odometry>(hypha::Topic{"/perf/odom"});
     auto imuPub = node.advertise<sensor_msgs::Imu>(hypha::Topic{"/perf/imu"});
     const auto start = clk::now();

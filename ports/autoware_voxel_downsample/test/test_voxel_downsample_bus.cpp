@@ -3,6 +3,7 @@
 // equal to the core's result for that cloud, with the input's stamp and frame.
 
 #include <hypha/hypha.h>
+#include <hypha/testing/bus.h>
 
 #include "autoware_voxel_downsample/voxel_grid_downsample_node.h"
 #include "voxel_fixtures.h"
@@ -32,14 +33,14 @@ struct CollectClouds
 {
     std::vector<PointCloud2>* received;
 
-    void operator()(const hypha::MessagePtr<PointCloud2>& message) const
+    void operator()(const hypha::testing::MessagePtr<PointCloud2>& message) const
     {
         this->received->push_back(*message);
     }
 };
 
 /// Runs @p node until @p count clouds have arrived; false after 20 s of real time or when a run fails.
-bool runUntilCount(hypha::Node& node, const std::vector<PointCloud2>& received, size_t count)
+bool runUntilCount(hypha::testing::Bus& node, const std::vector<PointCloud2>& received, size_t count)
 {
     const auto giveUp = std::chrono::steady_clock::now() + std::chrono::seconds(20);
     while (received.size() < count) {
@@ -67,15 +68,15 @@ TEST(VoxelDownsampleBus, EachCloudOfTheInputComesOutAsTheCoreFiltersIt)
     const PointCloud2 second = makeCloud({{1.1F, 1.1F, 1.1F, 90.0F}, {1.2F, 1.2F, 1.2F, 30.0F}});
     std::vector<PointCloud2> received;
     {
-        hypha::Node                            node("voxel_downsample_test", VOXEL_DOWNSAMPLE_TEST_CONFIG);
+        hypha::testing::Bus                            node("voxel_downsample_test", VOXEL_DOWNSAMPLE_TEST_CONFIG);
         VoxelGridDownsampleNode                cycle;
-        cycle.setup(node);  // the trigger, as runNode calls it before the start
-        const std::expected<void, std::string> started = cycle.start(node);
+        cycle.setup();  // the trigger, as runNode calls it before the start
+        const std::expected<void, std::string> started = cycle.start();
         ASSERT_TRUE(started.has_value()) << started.error();
 
-        hypha::Publisher<PointCloud2> input = hypha::Node().advertise<PointCloud2>(
+        hypha::testing::Publisher<PointCloud2> input = hypha::testing::Bus().advertise<PointCloud2>(
             hypha::Topic{"/voxel_downsample_test/input"});
-        hypha::Subscriber<PointCloud2> output = hypha::Node().subscribe<PointCloud2>(
+        hypha::testing::Subscriber<PointCloud2> output = hypha::testing::Bus().subscribe<PointCloud2>(
             hypha::Topic{"/voxel_downsample_test/output"}, CollectClouds{&received});
 
         ASSERT_TRUE(input.publish(first));

@@ -42,7 +42,7 @@
 
 namespace autoware_ekf_localizer {
 
-class EkfLocalizerNode final : public hypha::CycleNode
+class EkfLocalizerNode final : public hypha::Node
 {
   public:
     Arrivals<geometry_msgs::PoseWithCovarianceStamped>  initialpose{*this, "initialpose", perStep(4)};
@@ -73,7 +73,7 @@ class EkfLocalizerNode final : public hypha::CycleNode
     /// Reads the parameters. @throws hypha::ConfigError for a value that is out of range or missing.
     EkfLocalizerNode();
 
-    void setup(hypha::Node&) override;
+    void setup() override;
     void step(const hypha::CycleTime& time) override;
 
   private:

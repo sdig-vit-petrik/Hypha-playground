@@ -1,5 +1,5 @@
 # move_base: the ROS 1 navigation executive (ros-planning/navigation: move_base, costmap_2d, navfn,
-# base_local_planner) as one hypha::CycleNode, built against an installed Hypha SDK.
+# base_local_planner) as one hypha::Node, built against an installed Hypha SDK.
 #
 #   cmake -S ports/move_base -B build/move_base -DCMAKE_PREFIX_PATH=<prefix>
 #   cmake --build build/move_base && ctest --test-dir build/move_base

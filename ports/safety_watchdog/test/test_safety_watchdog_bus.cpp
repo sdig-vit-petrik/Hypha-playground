@@ -7,6 +7,7 @@
 // bus; the watchdog's own ports are read from the bus (hypha::listTopics()).
 
 #include <hypha/hypha.h>
+#include <hypha/testing/bus.h>
 
 #include "twist_mux/twist_mux.h"
 
@@ -42,15 +43,15 @@ class SafetyWatchdogBus : public ::testing::Test
         this->velocity.emplace(this->node->advertise<geometry_msgs::Twist>(hypha::Topic{"/nav_vel"}));
         this->forwardedSubscriber.emplace(this->node->subscribe<geometry_msgs::Twist>(
             hypha::Topic{"/cmd_vel_out"},
-            [this](const hypha::Subscriber<geometry_msgs::Twist>::ConstPtr& message) {
+            [this](const hypha::testing::Subscriber<geometry_msgs::Twist>::ConstPtr& message) {
                 this->forwarded.push_back(*message);
             }));
         this->lockSubscriber.emplace(this->node->subscribe<std_msgs::Bool>(
             hypha::Topic{"/safety_lock"},
-            [this](const hypha::Subscriber<std_msgs::Bool>::ConstPtr& message) { this->lockValue = message->data; }));
+            [this](const hypha::testing::Subscriber<std_msgs::Bool>::ConstPtr& message) { this->lockValue = message->data; }));
 
         this->mux = std::make_unique<TwistMux>(std::vector<std::string>{"navigation"}, std::vector<std::string>{});  // the lock `safety` is made by the table of the parameter file
-        const auto muxStarted = this->mux->start(*this->node);
+        const auto muxStarted = this->mux->start();
         ASSERT_TRUE(muxStarted.has_value()) << muxStarted.error();
         this->startWatchdog();
     }
@@ -134,14 +135,14 @@ class SafetyWatchdogBus : public ::testing::Test
         return !this->forwarded.empty();
     }
 
-    std::optional<hypha::Node>                                  node;
+    std::optional<hypha::testing::Bus>                                  node;
     std::unique_ptr<TwistMux>                                   mux;
     pid_t                                                       child{0};
-    std::optional<hypha::Publisher<NodeState>>                  alpha;
-    std::optional<hypha::Publisher<NodeState>>                  beta;
-    std::optional<hypha::Publisher<geometry_msgs::Twist>>       velocity;
-    std::optional<hypha::Subscriber<geometry_msgs::Twist>>      forwardedSubscriber;
-    std::optional<hypha::Subscriber<std_msgs::Bool>>            lockSubscriber;
+    std::optional<hypha::testing::Publisher<NodeState>>                  alpha;
+    std::optional<hypha::testing::Publisher<NodeState>>                  beta;
+    std::optional<hypha::testing::Publisher<geometry_msgs::Twist>>       velocity;
+    std::optional<hypha::testing::Subscriber<geometry_msgs::Twist>>      forwardedSubscriber;
+    std::optional<hypha::testing::Subscriber<std_msgs::Bool>>            lockSubscriber;
     std::vector<geometry_msgs::Twist>                           forwarded;
     std::optional<bool>                                         lockValue;
     bool                                                        alphaSays{true};

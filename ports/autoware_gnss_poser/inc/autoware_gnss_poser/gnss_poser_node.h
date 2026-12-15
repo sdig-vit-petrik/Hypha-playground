@@ -31,7 +31,7 @@
 
 namespace autoware_gnss_poser {
 
-class GnssPoserNode final : public hypha::CycleNode
+class GnssPoserNode final : public hypha::Node
 {
   public:
     Arrivals<sensor_msgs::NavSatFix>                          fix{*this, "fix", perStep(16)};
@@ -52,7 +52,7 @@ class GnssPoserNode final : public hypha::CycleNode
     /// Reads the parameters. @throws hypha::ConfigError for a value that is out of range or missing.
     GnssPoserNode();
 
-    void setup(hypha::Node&) override;
+    void setup() override;
     void step(const hypha::CycleTime& time) override;
 
   private:

@@ -1,5 +1,5 @@
 # velodyne_driver: the Velodyne 3D LIDAR driver of ros-drivers/velodyne (master), as a
-# hypha::ApplicationNode with one worker thread for the blocking packet reads. Built against
+# hypha::Node with a bell and one worker thread for the blocking packet reads. Built against
 # an installed Hypha SDK and nothing else from the Hypha tree.
 #
 #   cmake -S ports/velodyne_driver -B build/velodyne_driver -DCMAKE_PREFIX_PATH=<prefix>

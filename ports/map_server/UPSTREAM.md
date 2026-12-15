@@ -35,6 +35,11 @@
   `/static_map/request` and `/static_map/reply`, `/change_map/request` and `/change_map/reply`, under the
   global names of upstream. A cycle of the node steps on each call and answers it with `mapCallback` or
   `changeMapCallback`, unchanged. The reply topic grows to the map, which is on the latched `/map` too.
+- The node: `MapServer` is a `hypha::Node`. It reads `map_file` and `frame_id` in its constructor, loads the map in `setup()`
+  (a map that cannot be loaded is a `ConfigError`, exit 78, where upstream called `exit(-1)`), and publishes the latched `/map`
+  and `/map_metadata` from its step. The first step is the ring of a bell in `started()`; a `change_map` call loads the new
+  map, and the step that answers it publishes it (once for the loads of a step). The two services are the ports of the
+  node's cycle, which steps on each call (their request inputs are its triggers). `src/main.cpp` is `runNode`.
 - Licence, as fact:
   - No `LICENSE` file in the repository root or in `map_server/`.
   - `package.xml`: `<license>BSD</license>`.

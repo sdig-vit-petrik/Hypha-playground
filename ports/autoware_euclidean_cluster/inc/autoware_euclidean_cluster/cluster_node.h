@@ -26,7 +26,6 @@
 #include "autoware/euclidean_cluster/euclidean_cluster.hpp"
 #include "autoware/euclidean_cluster/utils.hpp"
 #include "autoware/euclidean_cluster/voxel_grid_based_euclidean_cluster.hpp"
-#include "autoware_euclidean_cluster/qos.h"
 
 #include <autoware_utils_system/stop_watch.hpp>
 
@@ -58,7 +57,7 @@ struct VoxelGridBasedClustering
 };
 
 template <typename Clustering>
-class ClusterNode final : public hypha::CycleNode
+class ClusterNode final : public hypha::Node
 {
   public:
     using PointCloud2 = sensor_msgs::PointCloud2;
@@ -66,7 +65,7 @@ class ClusterNode final : public hypha::CycleNode
     using Float64Stamped = autoware_internal_debug_msgs::Float64Stamped;
 
     Arrivals<hypha::View<PointCloud2>> input{
-        *this, "input", hypha::cloudQos,
+        *this, "input",
         perStep(hypha::config().required<uint32_t>("max_queue_size", hypha::constraints::range(1, 3)))};
     // one output for each cloud of a step: the bound of the queue
     Output<Objects> output{
@@ -75,7 +74,7 @@ class ClusterNode final : public hypha::CycleNode
         maxPayloadDynamic(hypha::config().required<uint64_t>(
             "output_max_bytes", hypha::constraints::range(1, 1 << 30)))};
     Output<PointCloud2> debug_clusters{
-        *this, "debug_clusters", optionalTopic, hypha::cloudQos,
+        *this, "debug_clusters", optionalTopic,
         perStep(hypha::config().required<uint32_t>("max_queue_size", hypha::constraints::range(1, 3))),
         maxPayloadDynamic(hypha::config().required<uint64_t>(
             "output_max_bytes", hypha::constraints::range(1, 1 << 30)))};
@@ -87,7 +86,7 @@ class ClusterNode final : public hypha::CycleNode
     /// Reads the parameters. @throws hypha::ConfigError for a value that is out of range or missing.
     ClusterNode();
 
-    void setup(hypha::Node&) override;
+    void setup() override;
     void step(const hypha::CycleTime& time) override;
 
     uint64_t cloudsProcessed() const { return clouds_; }

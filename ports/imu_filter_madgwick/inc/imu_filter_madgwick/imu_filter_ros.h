@@ -41,7 +41,7 @@
 
 #include "imu_filter_madgwick/imu_filter.h"
 
-class ImuFilterRos final : public hypha::CycleNode
+class ImuFilterRos final : public hypha::Node
 {
     typedef sensor_msgs::Imu ImuMsg;
     typedef sensor_msgs::MagneticField MagMsg;
@@ -71,7 +71,7 @@ class ImuFilterRos final : public hypha::CycleNode
     void reset();
 
     // Each IMU message runs one step: the IMU input is the trigger.
-    void setup(hypha::Node& node) override;
+    void setup() override;
     void step(const hypha::CycleTime& time) override;
 
   private:

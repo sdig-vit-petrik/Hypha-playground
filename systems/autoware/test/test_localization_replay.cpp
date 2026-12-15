@@ -13,6 +13,7 @@
 #include "replay_support.h"
 
 #include <hypha/tf/testing.h>
+#include <hypha/testing/bus.h>
 #include <request_reply/testing.h>
 
 #include <autoware/geography_utils/projection.hpp>
@@ -72,7 +73,7 @@ void project(Chain& chain)
     const std::filesystem::path before = std::filesystem::current_path();
     std::filesystem::current_path(std::filesystem::path(AUTOWARE_CONFIG_DIR).parent_path());
     {
-        hypha::Node                                             session("autoware_replay_loader", autoware_test::config("map_projection_loader.toml"));
+        hypha::testing::Bus                                             session("autoware_replay_loader", autoware_test::config("map_projection_loader.toml"));
         autoware_map_projection_loader::MapProjectionLoaderNode node;
         StepHarness                                             harness(node);
         harness.step(node, stepAt(1'656'075'302'000'000'000LL));
@@ -85,7 +86,7 @@ void project(Chain& chain)
 
 void drive(Chain& chain)
 {
-    hypha::Node                                   session("autoware_replay_lvx", autoware_test::config("lvx_client.toml"));
+    hypha::testing::Bus                                   session("autoware_replay_lvx", autoware_test::config("lvx_client.toml"));
     applanix_driver_replay::LvxClientReplayNode node;
     StepHarness                                   harness(node);
     McapReplay                                    replay(autoware_test::kFixture, hypha::Hz(100.0));
@@ -112,7 +113,7 @@ void drive(Chain& chain)
 
 void pose(Chain& chain)
 {
-    hypha::Node                        session("autoware_replay_poser", autoware_test::config("gnss_poser.toml"));
+    hypha::testing::Bus                        session("autoware_replay_poser", autoware_test::config("gnss_poser.toml"));
     autoware_gnss_poser::GnssPoserNode node;
     StepHarness                        harness(node);
     hypha::testing::deliverStatic(harness, node.transforms, chain.statics);
@@ -134,7 +135,7 @@ void pose(Chain& chain)
 
 void initialize(Chain& chain)
 {
-    hypha::Node                           session("autoware_replay_initializer", autoware_test::config("isuzu_initializer.toml"));
+    hypha::testing::Bus                           session("autoware_replay_initializer", autoware_test::config("isuzu_initializer.toml"));
     autoware_system::IsuzuInitializerNode node;
     StepHarness                           harness(node);
     for (const auto& [at, message] : chain.poses) {
@@ -149,7 +150,7 @@ void initialize(Chain& chain)
 // The INS speed of the driver and the IMU of the bag, in the order of their times, through the gyro odometer (it steps on the IMU).
 void fuse(Chain& chain)
 {
-    hypha::Node                              session("autoware_replay_gyro", autoware_test::config("gyro_odometer.toml"));
+    hypha::testing::Bus                              session("autoware_replay_gyro", autoware_test::config("gyro_odometer.toml"));
     autoware_gyro_odometer::GyroOdometerNode node;
     StepHarness                              harness(node);
     hypha::testing::deliverStatic(harness, node.transforms, chain.statics);
@@ -175,7 +176,7 @@ void fuse(Chain& chain)
 
 void localize(Chain& chain)
 {
-    hypha::Node                              session("autoware_replay_ekf", autoware_test::config("ekf_localizer.toml"));
+    hypha::testing::Bus                              session("autoware_replay_ekf", autoware_test::config("ekf_localizer.toml"));
     autoware_ekf_localizer::EkfLocalizerNode node;
     StepHarness                              harness(node);
     ASSERT_FALSE(chain.poses.empty());

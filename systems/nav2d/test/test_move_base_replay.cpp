@@ -25,7 +25,7 @@ struct Outcome
 
 Outcome replayOnce()
 {
-    hypha::Node        session("move_base", nav2d_test::config("move_base.toml"));
+    hypha::testing::Bus        session("move_base", nav2d_test::config("move_base.toml"));
     MoveBaseNode       node;
     StepHarness        harness(node);
     McapReplay         replay(nav2d_test::kFixture, hypha::Hz(20.0));

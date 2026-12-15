@@ -8,7 +8,7 @@
 ///
 ///   in   /<node>/state   hypha_msgs/NodeState of each node of `watch` (a topic of its own each, which
 ///                        also follows a node that starts after the watchdog), newest only
-///   in   the registry    hypha::listNodes() of raw_api.h, every `registry_period_s`: a node that is
+///   in   the registry    hypha::listNodes() of graph.h, every `registry_period_s`: a node that is
 ///                        not alive is gone at once, not after `state_timeout_s`
 ///   out  /safety_lock    std_msgs/Bool, latched, in every step: true is locked (twist_mux's lock `safety`)
 ///   out  /diagnostics    one task, "Watched nodes": ERROR while locked, with the nodes and why
@@ -22,7 +22,7 @@
 
 #include <hypha/hypha.h>
 #include <hypha/diagnostic_updater.h>
-#include <hypha/raw_api.h>
+#include <hypha/graph.h>
 
 #include <diagnostic_msgs/DiagnosticArray.h>
 #include <hypha_msgs/NodeState.h>
@@ -38,7 +38,7 @@
 
 namespace safety_watchdog {
 
-class SafetyWatchdog final : public hypha::CycleNode
+class SafetyWatchdog final : public hypha::Node
 {
 public:
   /// What the registry says of the nodes: hypha::listNodes() unless a test gives another.

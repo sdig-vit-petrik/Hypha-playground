@@ -23,7 +23,7 @@ struct Forwarded
 Forwarded replayOnce()
 {
     // a Node holds the parameter file: feed() reads the topic of a port from it
-    hypha::Node          session("twist_mux", nav2d_test::config("twist_mux.toml"));
+    hypha::testing::Bus          session("twist_mux", nav2d_test::config("twist_mux.toml"));
     TwistMux             node(kVelocities, kLocks);
     StepHarness          harness(node);
     McapReplay           replay(nav2d_test::kFixture, hypha::Hz(20.0));

@@ -37,7 +37,6 @@
 #include <hypha/hypha.h>
 
 #include <cstddef>
-#include <optional>
 #include <span>
 
 #include <string>
@@ -66,11 +65,11 @@ constexpr uint64_t CustomMsgBytes(uint64_t points) { return kMessageHeaderBytes 
 sensor_msgs::PointCloud2 ToPointCloud2(const PointFrame& frame, const std::string& frame_id);
 
 /** hypha port: a cloud's fields; its points written into a cloud's data (width * point_step bytes);
- *  and both straight into a loan of @p publisher, to publish. None when it lends no slot. */
+ *  and both sent, in the step, straight into the slot of @p output (Output::sendInPlace): the points are
+ *  written once. A slot the output cannot lend gets the same bytes in memory of its own. */
 sensor_msgs::PointCloud2 PointCloud2Head(const PointFrame& frame, const std::string& frame_id);
 void WritePointCloud2Points(const PointFrame& frame, std::span<std::byte> data);
-std::optional<hypha::Loan<sensor_msgs::PointCloud2>> LoanPointCloud2(
-    hypha::Publisher<sensor_msgs::PointCloud2>& publisher, const PointFrame& frame, const std::string& frame_id);
+void SendPointCloud2(hypha::Output<sensor_msgs::PointCloud2>& output, const PointFrame& frame, const std::string& frame_id);
 
 livox_ros_driver2::CustomMsg ToCustomMsg(const PointFrame& frame, uint32_t handle,
                                          const std::string& frame_id);

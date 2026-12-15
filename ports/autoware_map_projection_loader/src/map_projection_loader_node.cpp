@@ -33,7 +33,7 @@ MapProjectionLoaderNode::MapProjectionLoaderNode() : info_(load())
     HYPHA_LOG_INFO("Loaded map projector info: {} ({})", info_.projector_type, info_.vertical_datum);
 }
 
-void MapProjectionLoaderNode::setup(hypha::Node&)
+void MapProjectionLoaderNode::setup()
 {
     this->setRate(hypha::Hz(1.0));
 }

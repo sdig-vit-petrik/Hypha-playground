@@ -55,7 +55,7 @@ ShapeEstimationNode::ShapeEstimationNode()
     stop_watch_.tic("processing_time");
 }
 
-void ShapeEstimationNode::setup(hypha::Node&)
+void ShapeEstimationNode::setup()
 {
     this->setTrigger(this->input);
 }

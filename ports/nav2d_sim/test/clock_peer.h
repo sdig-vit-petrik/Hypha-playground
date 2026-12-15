@@ -7,6 +7,8 @@
 // driver (crates/hypha-cxx/test/test_clock_driver.cpp) does the same.
 
 #include <hypha/hypha.h>
+#include <hypha/testing/bus.h>
+#include <hypha/testing/raw_api.h>
 
 #include <hypha_msgs/ReplayProgress.h>
 #include <rosgraph_msgs/Clock.h>
@@ -28,13 +30,13 @@ class ClockPeer
     explicit ClockPeer(std::string name, std::function<void(int64_t)> onClock = {})
         : name_(std::move(name)),
           onClock_(std::move(onClock)),
-          progress_(hypha::Node().advertise<hypha_msgs::ReplayProgress>(hypha::Topic{"/clock_progress"}))
+          progress_(hypha::testing::Bus().advertise<hypha_msgs::ReplayProgress>(hypha::Topic{"/clock_progress"}))
     {
-        const hypha::RawType clockType{
+        const hypha::testing::RawType clockType{
             .dataType = hypha::codec::dataType<rosgraph_msgs::Clock>(),
             .md5 = hypha::codec::md5Sum<rosgraph_msgs::Clock>()};
         auto subscribed =
-            hypha::subscribeRawOfType("/clock", clockType, [this](const hypha::RawSample& sample) {
+            hypha::testing::subscribeRawOfType("/clock", clockType, [this](const hypha::testing::RawSample& sample) {
                 if (sample.bytes.size() != 8) {
                     return;
                 }
@@ -72,8 +74,8 @@ class ClockPeer
   private:
     std::string                                        name_;
     std::function<void(int64_t)>                       onClock_;
-    hypha::Publisher<hypha_msgs::ReplayProgress>       progress_;
-    std::optional<hypha::RawSubscriber>                clock_;
+    hypha::testing::Publisher<hypha_msgs::ReplayProgress>       progress_;
+    std::optional<hypha::testing::RawSubscriber>                clock_;
     std::vector<int64_t>                               clocks_;
 };
 

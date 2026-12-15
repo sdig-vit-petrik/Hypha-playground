@@ -11,7 +11,7 @@
 
 namespace {
 
-class ModelPublisher final : public hypha::CycleNode
+class ModelPublisher final : public hypha::Node
 {
 public:
   ModelPublisher()

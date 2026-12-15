@@ -34,7 +34,9 @@
 #define VELODYNE_DRIVER_DRIVER_H
 
 #include <atomic>
+#include <deque>
 #include <memory>
+#include <mutex>
 #include <string>
 #include <thread>
 
@@ -51,22 +53,31 @@
 namespace velodyne_driver
 {
 
-class VelodyneDriver final : public hypha::ApplicationNode
+/// The scans the worker has read and the step has not sent: the depth of the queue between them.
+inline constexpr std::size_t kScanQueueDepth = 4;
+
+class VelodyneDriver final : public hypha::Node
 {
 public:
   VelodyneDriver();
   ~VelodyneDriver() override;
 
-  // The output topic is created here, before the worker thread starts.
-  void setup(hypha::Node& node) override;
+  // The bell: the worker rings it for each scan, and a silence of the device gives a step that
+  // keeps the diagnostics running.
+  void setup() override;
   // Starts the worker thread once every start-up check has passed.
-  void started(hypha::Node& node) override;
+  void started() override;
+  // Sends the scans the worker queued and updates the diagnostics: the only thread that calls hypha.
+  void step(const hypha::CycleTime& time) override;
 
+  // Reads one scan from the device and queues it for the step. The worker's call.
   bool poll(void);
 
 private:
   // Loop of the worker thread: poll until the node stops or the end of file.
   void readLoop();
+  // The worker's hand-over of a scan: never waits, drops the oldest scan at the depth.
+  void handOver(velodyne_msgs::VelodyneScan&& scan);
   // Dynamic reconfigure is not ported: the parameters are read once from the parameter
   // file, by design.
 
@@ -85,19 +96,24 @@ private:
   config_;
 
   std::unique_ptr<Input> input_;
-  hypha::Publisher<velodyne_msgs::VelodyneScan> output_;
+  Output<velodyne_msgs::VelodyneScan> output_{*this, "velodyne_packets", perStep(kScanQueueDepth)};
   int last_azimuth_;
 
   std::atomic<bool> stopping_{false};
   std::thread worker_;
+  hypha::Bell bell_;
 
-  /* diagnostics updater: published on `diagnostics` by the worker, which owns the publisher;
-     made in setup(), where the publisher is */
+  // The worker writes, the step reads: the scans between them, and the scans dropped at the depth.
+  std::mutex scans_mutex_;
+  std::deque<velodyne_msgs::VelodyneScan> scans_;
+  uint64_t scans_dropped_ = 0;
+
+  /* diagnostics updater: sends on `diagnostics` in the step, which owns the output */
   std::string device_name_;
   double diag_min_freq_;
   double diag_max_freq_;
   double diagnostic_frequency_tolerance_;
-  hypha::Publisher<diagnostic_msgs::DiagnosticArray> diagnostics_output_;
+  Output<diagnostic_msgs::DiagnosticArray> diagnostics_output_{*this, "diagnostics"};
   std::optional<hypha::DiagnosticUpdater> diagnostics_;
   std::optional<hypha::TopicDiagnostic> diag_topic_;
 };

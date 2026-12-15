@@ -51,7 +51,7 @@ CameraInfo calibrationOf(int camera)
 
 std::vector<Image> decompress(const std::vector<CompressedImage>& images)
 {
-    hypha::Node session("autoware_replay_decompressor", autoware_test::config("camera_top_decompressor.toml"));
+    hypha::testing::Bus session("autoware_replay_decompressor", autoware_test::config("camera_top_decompressor.toml"));
     autoware_image_transport_decompressor::ImageTransportDecompressorNode node;
     StepHarness harness(node);
     std::vector<Image> out;
@@ -69,7 +69,7 @@ std::vector<Image> decompress(const std::vector<CompressedImage>& images)
 
 std::vector<Image> rectify(const std::vector<Image>& images, const CameraInfo& info)
 {
-    hypha::Node session("autoware_replay_rectify", autoware_test::config("camera_top_rectify.toml"));
+    hypha::testing::Bus session("autoware_replay_rectify", autoware_test::config("camera_top_rectify.toml"));
     image_proc_nodes::RectifyNode node;
     StepHarness harness(node);
     harness.deliver(node.camera_info, info, hypha::Time::fromNanos(kStart));
@@ -94,7 +94,7 @@ struct Resized
 
 Resized resize(const std::vector<Image>& images, const CameraInfo& info)
 {
-    hypha::Node session("autoware_replay_resize", autoware_test::config("camera_top_resize.toml"));
+    hypha::testing::Bus session("autoware_replay_resize", autoware_test::config("camera_top_resize.toml"));
     image_proc_nodes::ResizeNode node;
     StepHarness harness(node);
     harness.deliver(node.camera_info, info, hypha::Time::fromNanos(kStart));

@@ -35,7 +35,7 @@ CropBoxFilterNode::CropBoxFilterNode()
     crop_box_filter_.emplace(config_);
 }
 
-void CropBoxFilterNode::setup(hypha::Node&)
+void CropBoxFilterNode::setup()
 {
     this->setTrigger(this->input);
 }

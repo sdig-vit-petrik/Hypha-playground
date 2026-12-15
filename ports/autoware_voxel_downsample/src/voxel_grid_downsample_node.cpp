@@ -6,7 +6,7 @@ HYPHA_LOG_MODULE_INIT("voxel_grid_downsample_filter")
 
 namespace autoware_voxel_downsample {
 
-void VoxelGridDownsampleNode::setup(hypha::Node&)
+void VoxelGridDownsampleNode::setup()
 {
     this->setTrigger(this->input);
 }

@@ -404,7 +404,7 @@ namespace {
 
 /// What a tf listener sees: a cycle with a Transforms port, stepped on the transforms the
 /// node sent. The lookups are made in its step, as a cycle makes them.
-class Listener final : public hypha::CycleNode
+class Listener final : public hypha::Node
 {
   public:
     using Answer = std::expected<TransformStamped, hypha::TransformError>;

@@ -4,7 +4,7 @@
 /// Transforms: the TF input of a cycle, a companion over two ordinary Arrivals
 /// ports on `/tf` and `/tf_static` and a tf::BufferCore. Not part of hypha/hypha.h.
 ///
-///     hypha::Transforms tf{*this};  // in a CycleNode: 10 s of history per frame
+///     hypha::Transforms tf{*this};  // in a Node: 10 s of history per frame
 ///     // step(): tf.lookup("map", "lidar", *hypha::fromRosTime(scan.header.stamp));
 ///
 /// Each step puts the samples its two inputs captured into the buffer before its first
@@ -14,7 +14,6 @@
 #include "hypha/cycle_arrivals.h"
 #include "hypha/cycle_port.h"
 #include "hypha/options.h"
-#include "hypha/qos.h"
 #include "hypha/status.h"
 #include "hypha/tf/buffer_core.h"
 #include "hypha/topic.h"
@@ -48,10 +47,8 @@ inline void feed(McapReplay&, Transforms&);
 /// @brief A cycle's TF input: the transforms of `/tf` and `/tf_static` its steps capture,
 ///        kept for `cache` per frame (default 10 s).
 ///
-/// Both inputs are advisory, unsupervised Arrivals with no table, on the policy `hypha::tfQos`,
-/// taking up to its maxDepth (32) samples per step; a step that finds more drops the oldest,
-/// counted in the input's bindingHealth() and logged. A topic that a tool or a raw
-/// endpoint created first with another policy refuses the start with QosMismatch.
+/// Both inputs are advisory, unsupervised Arrivals with no table, taking up to 32 samples per
+/// step; a step that finds more drops the oldest, counted in the input's state() and logged.
 class Transforms final : public Port
 {
   public:
@@ -110,7 +107,7 @@ class Transforms final : public Port
 
   private:
     /// The samples one step takes per topic: the deepest queue the `tf` policy allows.
-    static constexpr uint32_t DEPTH = QosOf<tf2_msgs::TFMessage>::value.maxDepth;
+    static constexpr uint32_t DEPTH = 32;
 
     friend void testing::deliver(
         testing::StepHarness&, Transforms&, std::vector<geometry_msgs::TransformStamped>
@@ -181,11 +178,11 @@ class Transforms final : public Port
             if (input == nullptr) {
                 continue;
             }
-            const std::expected<BindingHealth, Status> health = input->bindingHealth();
-            if (health.has_value() && health->capture.work_limit_drops > 0) {
+            const std::expected<InputState, Status> health = input->state();
+            if (health.has_value() && health->capture.workLimitDrops > 0) {
                 this->drops_.noteWarning(
                     "hypha: " + this->owner() + " dropped "
-                    + std::to_string(health->capture.work_limit_drops)
+                    + std::to_string(health->capture.workLimitDrops)
                     + " sample(s) sent before the step: more than " + std::to_string(DEPTH)
                     + " were pending"
                 );

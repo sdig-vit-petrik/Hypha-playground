@@ -3,6 +3,7 @@
 // What the replay tests of the system share: the slice of the Isuzu bag and the configuration of the nodes.
 
 #include <hypha/hypha.h>
+#include <hypha/testing/bus.h>
 #include <hypha/testing.h>
 #include <hypha/testing/mcap_replay.h>
 

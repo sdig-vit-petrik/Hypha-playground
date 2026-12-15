@@ -5,6 +5,7 @@
 #include <gtest/gtest.h>
 
 #include <hypha/hypha.h>
+#include <hypha/testing/bus.h>
 
 #include <sensor_msgs/CameraInfo.h>
 #include <sensor_msgs/Image.h>
@@ -12,7 +13,6 @@
 #include <fstream>
 #include <sstream>
 
-#include "arena_camera/qos.h"
 #include "config_file.h"
 #include "server_tables.h"
 #include "fake_arena.h"
@@ -24,8 +24,8 @@ using namespace std::chrono_literals;
 
 struct Received
 {
-    void onImage(const hypha::MessagePtr<sensor_msgs::Image>& image) { this->images.push_back(*image); }
-    void onInfo(const hypha::MessagePtr<sensor_msgs::CameraInfo>& info) { this->infos.push_back(*info); }
+    void onImage(const hypha::testing::MessagePtr<sensor_msgs::Image>& image) { this->images.push_back(*image); }
+    void onInfo(const hypha::testing::MessagePtr<sensor_msgs::CameraInfo>& info) { this->infos.push_back(*info); }
 
     std::vector<sensor_msgs::Image>      images;
     std::vector<sensor_msgs::CameraInfo> infos;
@@ -44,7 +44,7 @@ class ProcessTest : public ::testing::Test
   protected:
     void SetUp() override
     {
-        this->bus = std::make_unique<hypha::Node>("arena_camera_probe");
+        this->bus = std::make_unique<hypha::testing::Bus>("arena_camera_probe");
         this->image = this->bus->subscribe<sensor_msgs::Image>(
             hypha::Topic{"/arena_camera_node/image_raw"}, hypha::bind<&Received::onImage>(this->received)
         );
@@ -83,9 +83,9 @@ class ProcessTest : public ::testing::Test
     }
 
     Received                                   received;
-    std::unique_ptr<hypha::Node>               bus;
-    hypha::Subscriber<sensor_msgs::Image>      image;
-    hypha::Subscriber<sensor_msgs::CameraInfo> info;
+    std::unique_ptr<hypha::testing::Bus>               bus;
+    hypha::testing::Subscriber<sensor_msgs::Image>      image;
+    hypha::testing::Subscriber<sensor_msgs::CameraInfo> info;
 };
 
 }  // namespace

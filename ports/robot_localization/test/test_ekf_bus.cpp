@@ -4,6 +4,7 @@
 // outputs the harness leaves disabled (tf, accel_filtered), and the rate of the output.
 
 #include <hypha/hypha.h>
+#include <hypha/testing/bus.h>
 #include <hypha/message_stamp.h>
 #include <hypha/tf/broadcaster.h>
 #include <hypha/tf/transform_buffer.h>
@@ -34,7 +35,7 @@ struct Collect
 {
     std::vector<M>* received;
 
-    void operator()(const typename hypha::Subscriber<M>::ConstPtr& message) const
+    void operator()(const typename hypha::testing::Subscriber<M>::ConstPtr& message) const
     {
         this->received->push_back(*message);
     }
@@ -76,7 +77,7 @@ template <typename M>
 class Periodic
 {
   public:
-    Periodic(hypha::Publisher<M> publisher, M message, milliseconds period)
+    Periodic(hypha::testing::Publisher<M> publisher, M message, milliseconds period)
         : publisher_(std::move(publisher)), message_(std::move(message)), period_(period)
     {
     }
@@ -101,7 +102,7 @@ class Periodic
     }
 
   private:
-    hypha::Publisher<M>      publisher_;
+    hypha::testing::Publisher<M>      publisher_;
     M                        message_;
     milliseconds             period_;
     steady_clock::time_point due_{};
@@ -129,8 +130,8 @@ class EkfBus : public ::testing::Test
         this->file.emplace(lines);
         this->node.emplace("ekf_bus", this->file->path().c_str());
         this->ekf = std::make_unique<RosEkf>();
-        this->ekf->setup(*this->node);
-        const auto started = this->ekf->start(*this->node);
+        this->ekf->setup();
+        const auto started = this->ekf->start();
         ASSERT_TRUE(started.has_value()) << started.error();
         this->odometryOut.emplace(this->node->subscribe<nav_msgs::Odometry>(
             hypha::Topic{"/odometry/filtered"}, Collect<nav_msgs::Odometry>{&this->filtered}));
@@ -190,10 +191,10 @@ class EkfBus : public ::testing::Test
     }
 
     std::optional<ParameterFile>                      file;
-    std::optional<hypha::Node>                        node;
+    std::optional<hypha::testing::Bus>                        node;
     std::unique_ptr<RosEkf>                           ekf;
-    std::optional<hypha::Subscriber<nav_msgs::Odometry>> odometryOut;
-    std::optional<hypha::Subscriber<tf2_msgs::TFMessage>> tfOut;
+    std::optional<hypha::testing::Subscriber<nav_msgs::Odometry>> odometryOut;
+    std::optional<hypha::testing::Subscriber<tf2_msgs::TFMessage>> tfOut;
     std::vector<nav_msgs::Odometry>                   filtered;
     std::vector<tf2_msgs::TFMessage>                  transforms;
     std::vector<std::function<void(steady_clock::time_point)>> periodic;

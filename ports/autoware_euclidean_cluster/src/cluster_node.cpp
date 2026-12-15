@@ -89,7 +89,7 @@ ClusterNode<Clustering>::ClusterNode()
 }
 
 template <typename Clustering>
-void ClusterNode<Clustering>::setup(hypha::Node&)
+void ClusterNode<Clustering>::setup()
 {
     this->setTrigger(this->input);
 }

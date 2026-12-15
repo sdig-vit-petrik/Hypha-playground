@@ -43,10 +43,10 @@ MatchingStrategyType strategyOfFile()
 
 ConcatenateAndTimeSyncNode::CloudInput::CloudInput(hypha::Cycle& cycle, const std::string& name, uint32_t queue_size,
                                                    std::optional<uint64_t> cloud_max_bytes)
-: name(name), port(cycle, name, hypha::cloudQos, hypha::perStep(queue_size))
+: name(name), port(cycle, name, hypha::perStep(queue_size))
 {
     if (cloud_max_bytes) {
-        synchronized.emplace(cycle, name + "_synchronized", hypha::cloudQos, hypha::perStep(queue_size),
+        synchronized.emplace(cycle, name + "_synchronized", hypha::perStep(queue_size),
                              hypha::maxPayloadDynamic(*cloud_max_bytes));
     }
 }
@@ -54,7 +54,7 @@ ConcatenateAndTimeSyncNode::CloudInput::CloudInput(hypha::Cycle& cycle, const st
 // The parameters of the constructor of the node (concatenate_and_time_sync_node.ipp), by their names; `input_topics` is
 // `input_names`, the tables of the ports (UPSTREAM.md).
 ConcatenateAndTimeSyncNode::ConcatenateAndTimeSyncNode()
-: output(*this, "output", hypha::cloudQos,
+: output(*this, "output",
          hypha::perStep(hypha::config().required<uint32_t>("max_queue_size", constraints::range(1, 3))),
          hypha::maxPayloadDynamic(hypha::config().required<uint64_t>("cloud_max_bytes", constraints::range(1, 1 << 30)))),
   input_names_(hypha::config().requiredArray<std::string>("input_names")),
@@ -115,7 +115,7 @@ ConcatenateAndTimeSyncNode::ConcatenateAndTimeSyncNode()
     group_started_.assign(kCollectors, 0.0);
 }
 
-void ConcatenateAndTimeSyncNode::setup(hypha::Node&)
+void ConcatenateAndTimeSyncNode::setup()
 {
     for (const CloudInput& input : inputs_) {
         this->setTrigger(input.port);

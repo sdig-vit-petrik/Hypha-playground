@@ -3,8 +3,9 @@
 // the stamps of the transforms are data. The buffer's rules are tested in
 // test_tf_buffer_core.cpp.
 
-#include "hypha/cycle_node.h"
+#include "hypha/node.h"
 #include "hypha/hypha.h"
+#include "hypha/testing/bus.h"
 #include "hypha/testing.h"
 #include "hypha/tf/broadcaster.h"
 #include "hypha/tf/testing.h"
@@ -58,7 +59,7 @@ tf2_msgs::TFMessage message(const geometry_msgs::TransformStamped& item)
 }
 
 /// Asks its Transforms port for the latest map <- base and base <- lidar every step.
-class Mapper final : public hypha::CycleNode
+class Mapper final : public hypha::Node
 {
   public:
     explicit Mapper(hypha::TransformTopics names = topics()) : tf(*this, 10_s, std::move(names))
@@ -149,7 +150,7 @@ TEST(TfHarness, ALookupOutsideAStepThrowsAndSoDoesANonPositiveCache)
     hypha::testing::deliver(harness, mapper.tf, {transform("map", "base", 1, 1.0)});
     EXPECT_THROW(static_cast<void>(mapper.tf.lookupLatest("map", "base")), std::logic_error);
 
-    class NoCache final : public hypha::CycleNode
+    class NoCache final : public hypha::Node
     {
       public:
         NoCache() : tf(*this, hypha::Duration::fromNanos(0))
@@ -168,18 +169,18 @@ TEST(TfHarness, ALookupOutsideAStepThrowsAndSoDoesANonPositiveCache)
 
 TEST(TfPort, AStepFindsAPublishedAndALatchedTransform)
 {
-    hypha::Node node("tf_port_bus");
-    auto        statics = hypha::Node().advertise<tf2_msgs::TFMessage>(
+    hypha::testing::Bus node("tf_port_bus");
+    auto        statics = hypha::testing::Bus().advertise<tf2_msgs::TFMessage>(
         hypha::Topic{topics().tfStatic}, hypha::latched
     );
     ASSERT_TRUE(statics.publish(message(transform("base", "lidar", 0, 0.5))));
 
     // The cycle subscribes after the static publisher sent its only sample.
     Mapper     mapper;
-    const auto started = mapper.start(node);
+    const auto started = mapper.start();
     ASSERT_TRUE(started.has_value()) << started.error();
     EXPECT_THROW(static_cast<void>(mapper.tf.lookupLatest("map", "base")), std::logic_error);
-    auto publisher = hypha::Node().advertise<tf2_msgs::TFMessage>(hypha::Topic{topics().tf});
+    auto publisher = hypha::testing::Bus().advertise<tf2_msgs::TFMessage>(hypha::Topic{topics().tf});
     ASSERT_TRUE(hypha_test::runUntil(node, [&] {
         static_cast<void>(publisher.publish(message(transform("map", "base", 2, 1.5))));
         return mapper.found(0) && mapper.found(1);
@@ -191,7 +192,7 @@ TEST(TfPort, AStepFindsAPublishedAndALatchedTransform)
 
 TEST(TransformBuffer, ABroadcastAndALateStaticSetReachABufferAndARefusalSendsNothing)
 {
-    hypha::Node                       node("tfb_bus");
+    hypha::testing::Bus                       node("tfb_bus");
     hypha::StaticTransformBroadcaster statics{node, hypha::Topic{topics().tfStatic}};
     ASSERT_TRUE(statics.send(transform("map", "odom", 0, 1.0)));
     ASSERT_TRUE(statics.send(transform("base", "lidar", 0, 0.5)));
@@ -233,7 +234,7 @@ TEST(TransformBuffer, ABroadcastAndALateStaticSetReachABufferAndARefusalSendsNot
 
 TEST(TransformBuffer, TheConstructorRefusesWhatAStartWouldAndAMovedBufferKeepsItsTransforms)
 {
-    hypha::Node node("tfb_refusals");
+    hypha::testing::Bus node("tfb_refusals");
     EXPECT_THROW(
         static_cast<void>(hypha::TransformBuffer(node, topics(), 0_s)), std::invalid_argument
     );
@@ -261,25 +262,12 @@ TEST(TransformBuffer, TheConstructorRefusesWhatAStartWouldAndAMovedBufferKeepsIt
     never = std::move(first);
     EXPECT_TRUE(never.lookupLatest("base", "lidar").has_value());
     EXPECT_FALSE(first.isValid());  // NOLINT(bugprone-use-after-move): a moved-from buffer says so
-
-    auto other = node.advertise<tf2_msgs::TFMessage>(
-        hypha::Topic{testTopic("/tf_default")}, hypha::defaultQos
-    );
-    EXPECT_THROW(
-        static_cast<void>(hypha::TransformBuffer(
-            node,
-            hypha::TransformTopics{
-                .tf = testTopic("/tf_default"), .tfStatic = testTopic("/tf_static_2")
-            }
-        )),
-        hypha::ConfigError
-    );
 }
 
 namespace {
 
 // cpp-api/tf.md: a TF lookup in a step, and a cycle that checks the transforms it sends.
-class Planner final : public hypha::CycleNode
+class Planner final : public hypha::Node
 {
   public:
     Planner()

@@ -24,7 +24,7 @@
 ///   out  /tool_path      nav_msgs/Path: the trail of the tool (forward kinematics of the measured arm), the last
 ///                        `trail_points` of them, one each `trail_period_s`.
 ///   out  /diagnostics    the tracking error of the arm, the step time, and the steps missed and the sends failed
-///                        (the cycle's own counters, CycleNode::health()), once a second.
+///                        (the cycle's own counters, Cycle::health()), once a second.
 ///
 /// Four services, as request and reply topics (ports/request_reply), each call answered in the step that reads it:
 ///   home         std_srvs/Trigger    the arm goes to the joint positions `home` of the parameter file.
@@ -66,7 +66,7 @@ struct Waypoint
   double dwell_s;  ///< how long the arm stands there before the next one
 };
 
-class Ur5eControl final : public hypha::CycleNode
+class Ur5eControl final : public hypha::Node
 {
 public:
   /// Reads the parameter file. @throws hypha::ConfigError for a value out of range or a chain

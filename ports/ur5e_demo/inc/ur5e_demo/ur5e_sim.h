@@ -31,7 +31,7 @@
 
 namespace ur5e_demo {
 
-class Ur5eSim final : public hypha::CycleNode
+class Ur5eSim final : public hypha::Node
 {
   // before the outputs, whose payload bound is the size of the description
   std::string description_;

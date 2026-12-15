@@ -20,7 +20,7 @@ struct Outcome
 
 Outcome replayOnce()
 {
-    hypha::Node session("amcl", nav2d_test::config("amcl.toml"));
+    hypha::testing::Bus session("amcl", nav2d_test::config("amcl.toml"));
     AmclNode    node;
     StepHarness harness(node);
     McapReplay  replay(nav2d_test::kFixture, hypha::Hz(10.0));

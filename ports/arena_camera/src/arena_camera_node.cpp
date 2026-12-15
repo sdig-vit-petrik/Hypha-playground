@@ -28,17 +28,17 @@
  *****************************************************************************/
 
 // ArenaCameraNode::init, initAndRegister and spin, and main.cpp, of arena_camera_ros v1.5 as one
-// application node. The camera and the publishers belong to the worker thread.
+// node with a bell. The camera belongs to the worker thread, the outputs to the step.
 
 #include "arena_camera/arena_camera_node.h"
 #include <hypha_log/hypha_log.h>
 
 #include <chrono>
+#include <cstring>
 
 #include <hypha/worker.h>
 
 #include "arena_camera/camera_info.h"
-#include "arena_camera/qos.h"
 
 HYPHA_LOG_MODULE_INIT("arena_camera")
 
@@ -90,14 +90,6 @@ class SetterCommand final : public Command
 // What an Image takes besides its pixels: the header, the encoding and the sizes.
 constexpr uint64_t kImageOverheadBytes = 4096;
 
-template <typename Message>
-void send(hypha::Publisher<Message>& publisher, const Message& message)
-{
-    if (!publisher.publish(message)) {
-        HYPHA_LOG_WARN_THROTTLE(1.0, "{} not sent: {}", publisher.topic(), publisher.lastPublishStatus().name());
-    }
-}
-
 }  // namespace
 
 ArenaCameraNode::ArenaCameraNode()
@@ -105,6 +97,8 @@ ArenaCameraNode::ArenaCameraNode()
     , calibration_(readCalibration())
     , camera_info_path_(cameraInfoPath())
     , image_max_bytes_(hypha::config().required<uint64_t>("image_max_bytes", hypha::constraints::range(1, 1'000'000'000)))
+    , image_raw_(*this, "image_raw", hypha::maxPayloadDynamic(image_max_bytes_ + kImageOverheadBytes))
+    , camera_info_(*this, "camera_info")
 {
 }
 
@@ -200,12 +194,11 @@ bool ArenaCameraNode::idle(ArenaDevice& device, std::stop_token stop, std::chron
     }
 }
 
-void ArenaCameraNode::setup(hypha::Node& node)
+void ArenaCameraNode::setup()
 {
-    this->image_raw_ = node.advertise<sensor_msgs::Image>(
-        "image_raw", hypha::maxPayloadDynamic(this->image_max_bytes_ + kImageOverheadBytes)
-    );
-    this->camera_info_ = node.advertise<sensor_msgs::CameraInfo>("camera_info");
+    // The worker rings the bell for each image. Without one, a fallback step every 100 ms tells the
+    // worker whether anyone listens.
+    this->bell_ = this->addBell(hypha::Duration::fromMillis(100));
 
     // The services of upstream, each answered by what the callback of upstream did.
     this->serve(
@@ -278,7 +271,7 @@ void ArenaCameraNode::setup(hypha::Node& node)
     // A step hands the calls to the worker and sends what it answered: a call waits at most a period
     // for the worker, and the worker's answer at most a period for the step.
     this->services_.setRate(hypha::Hz(20.0));
-    this->services_.start(node, Serve{this});
+    this->services_.start(Serve{this});
 }
 
 // setCameraInfoService of camera_info_manager: the camera info is the one that was sent, and it is
@@ -293,6 +286,7 @@ void ArenaCameraNode::applyCameraInfo(const sensor_msgs::CameraInfo& info, arena
     this->calibration_ = Calibration{info, name};
     this->info_ = info;
     this->info_.header.frame_id = this->parameter_.camera_frame;
+    this->publishSettings();
 
     if (this->camera_info_path_.empty()) {
         response.success = false;
@@ -308,7 +302,7 @@ void ArenaCameraNode::applyCameraInfo(const sensor_msgs::CameraInfo& info, arena
     }
 }
 
-void ArenaCameraNode::started(hypha::Node& /*node*/)
+void ArenaCameraNode::started()
 {
     if (this->calibration_) {
         HYPHA_LOG_INFO("Camera is calibrated");
@@ -391,6 +385,7 @@ bool ArenaCameraNode::init(ArenaDevice& device, std::stop_token stop)
         ? this->calibration_->info
         : uncalibratedCameraInfo(this->parameter_.camera_frame, stream->info_width, stream->info_height);
     this->info_.header.frame_id = this->parameter_.camera_frame;
+    this->publishSettings();
     return true;
 }
 
@@ -433,51 +428,83 @@ bool ArenaCameraNode::spin(ArenaDevice& device, std::stop_token stop)
         return true;
     }
 
-    if (!this->sleeping_ && !this->nobodyListens() && !this->grabAndPublish(device)) {
+    if (!this->sleeping_ && !this->nobodyListens() && !this->grabAndHandOver(device)) {
         HYPHA_LOG_INFO("did not get image");
     }
     return true;
 }
 
-// Only a counted zero is nobody: a count that is not available may be a subscriber (guide 10.4).
-bool ArenaCameraNode::nobodyListens() const
+void ArenaCameraNode::publishSettings()
 {
-    return this->image_raw_.subscriberCount() == 0U && this->camera_info_.subscriberCount() == 0U;
+    const std::lock_guard lock(this->frame_mutex_);
+    this->sent_head_ = this->image_;
+    this->sent_head_.data.clear();
+    this->sent_info_ = this->info_;
 }
 
-// hypha port: the image is copied once, from the camera's buffer into the publisher's slot
-// (a loan, Hypha #255); a loan refused copies it into a message as before, and loses no frame.
-bool ArenaCameraNode::grabAndPublish(ArenaDevice& device)
+// Only a counted zero is nobody: a count that is not available may be a subscriber (guide 10.4).
+// The step sets it; the worker reads it.
+bool ArenaCameraNode::nobodyListens() const
 {
-    const size_t bytes = static_cast<size_t>(this->image_.height) * this->image_.step;
-    auto         loan = this->image_raw_.loan(this->image_, bytes);
-    if (!loan) {
-        sensor_msgs::Image image = this->image_;
-        if (!device.grabImage(image)) {
-            return false;
-        }
-        send(this->image_raw_, image);
-        this->publishInfo(image.header.stamp);
-        return true;
-    }
-    if (!device.grabImage(loan->message(), loan->data())) {
+    return !this->wanted_.load();
+}
+
+// The image is copied once from the camera's buffer into the worker's, and once from there into the
+// slot of the output in the step. A camera that keeps its buffer for the step to copy from would
+// save the first (Hypha #935).
+bool ArenaCameraNode::grabAndHandOver(ArenaDevice& device)
+{
+    if (!device.grabImage(this->image_)) {
         return false;
     }
-    const hypha_msgs::RosTime stamp = loan->message().header.stamp;
-    if (!this->image_raw_.publish(std::move(*loan))) {
-        HYPHA_LOG_WARN_THROTTLE(
-            1.0, "{} not sent: {}", this->image_raw_.topic(), this->image_raw_.lastPublishStatus().name()
-        );
+    {
+        const std::lock_guard lock(this->frame_mutex_);
+        if (this->frame_.has_value()) {
+            ++this->frames_dropped_;
+        }
+        Frame frame{this->image_.header.stamp, {}};
+        frame.pixels.swap(this->image_.data);
+        this->frame_ = std::move(frame);
     }
-    this->publishInfo(stamp);
+    // An error means the node is gone: the destructor ends this thread next.
+    static_cast<void>(this->bell_.ring());
     return true;
 }
 
-void ArenaCameraNode::publishInfo(const hypha_msgs::RosTime& stamp)
+void ArenaCameraNode::step(const hypha::CycleTime& /*time*/)
 {
+    const std::optional<size_t> images = this->image_raw_.subscriberCount();
+    const std::optional<size_t> infos = this->camera_info_.subscriberCount();
+    const bool                  nobody = images == 0U && infos == 0U;
+    this->wanted_.store(!nobody);
+
+    std::optional<Frame>    frame;
+    sensor_msgs::Image      head;
+    sensor_msgs::CameraInfo info;
+    {
+        const std::lock_guard lock(this->frame_mutex_);
+        if (!this->frame_.has_value()) {
+            return;
+        }
+        frame = std::move(this->frame_);
+        this->frame_.reset();
+        head = this->sent_head_;
+        info = this->sent_info_;
+    }
+    const size_t bytes = static_cast<size_t>(head.height) * head.step;
+    if (frame->pixels.size() != bytes) {
+        HYPHA_LOG_WARN_THROTTLE(1.0, "an image of {} bytes is not the {} of the stream: dropped", frame->pixels.size(), bytes);
+        return;
+    }
+    head.header.stamp = frame->stamp;
+    // hypha port: the image is copied into the slot of the output; a slot refused sends it as a message.
+    this->image_raw_.sendInPlace(head, bytes, [&frame, bytes](hypha::Loan<sensor_msgs::Image>& loan) {
+        std::memcpy(loan.data().data(), frame->pixels.data(), bytes);
+        return std::optional<size_t>(bytes);
+    });
     // the stamp of the camera info is the stamp of the image
-    this->info_.header.stamp = stamp;
-    send(this->camera_info_, this->info_);
+    info.header.stamp = frame->stamp;
+    this->camera_info_.send(info);
 }
 
 }  // namespace arena_camera

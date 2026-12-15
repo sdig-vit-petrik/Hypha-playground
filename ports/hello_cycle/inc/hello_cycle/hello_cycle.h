@@ -11,7 +11,7 @@
 
 namespace hello_cycle {
 
-class HelloCycle final : public hypha::CycleNode
+class HelloCycle final : public hypha::Node
 {
   public:
     using Float64 = std_msgs::Float64;

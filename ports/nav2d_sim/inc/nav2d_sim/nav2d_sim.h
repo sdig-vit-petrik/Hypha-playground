@@ -64,7 +64,7 @@ struct Covariances
   std::array<double, 3> imu_orientation, imu_angular_velocity, imu_linear_acceleration;
 };
 
-class Nav2dSim final : public hypha::CycleNode
+class Nav2dSim final : public hypha::Node
 {
 public:
   /// Reads the parameter file, as the other ports do. A value that is out of range, a sensor

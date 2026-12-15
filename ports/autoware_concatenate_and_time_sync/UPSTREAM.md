@@ -74,8 +74,7 @@ Messages, as they are (the SDK generates the types; the directory is shared, `po
 
 ## Files the port writes (not upstream)
 
-- The clouds are on `hypha::cloudQos`, the SDK's policy of a point cloud (publishers 1, subscribers 2, maxDepth 3), at every cloud port:
-  a topic refuses a port that names another policy, so the nodes of a chain agree on it.
+- The cloud ports name no policy: every topic has one shape in the SDK (the `hypha::cloudQos` option of the ports is gone with the QoS policies).
 - `inc/autoware_concatenate_and_time_sync/concatenate_and_time_sync_node.h`, `src/concatenate_and_time_sync_node.cpp`: the triggered cycle node.
 - `src/autoware_concatenate_and_time_sync.cpp`: `main`, one call of `hypha::runNode`.
 - `config/autoware_concatenate_and_time_sync.toml`: the upstream parameters, and `max_queue_size`, `cloud_max_bytes`, `tf_topic`.

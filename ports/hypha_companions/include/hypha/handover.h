@@ -1,20 +1,24 @@
 #pragma once
 
 /// @file
-/// The hand-over from a thread the node does not own to the thread that owns its publishers.
-/// A vendor SDK calls back on its own threads (a lidar's packet, cloud and IMU callbacks); a
-/// `Publisher` belongs to one thread, so those callbacks must not publish. They push into a
-/// Handover and one worker of the application pops and publishes: ROS 1's callback queue,
-/// bounded, with a counter on what it dropped.
+/// The hand-over from a thread the node does not own to the step of the node. A vendor SDK
+/// calls back on its own threads (a lidar's packet, cloud and IMU callbacks); an `Output`
+/// belongs to the step thread, so those callbacks must not send. They push into a Handover,
+/// which rings the bell of the node, and the step takes what is queued and sends it: ROS 1's
+/// callback queue, bounded, with a counter on what it dropped.
+///
+///     // setup(): the callbacks' push rings the bell of the node.
+///     handover_.attach(this->addBell());
 ///
 ///     // The vendor's callbacks, on its threads:
 ///     void onCloud(const Cloud& cloud) { handover_.push(toRos(cloud)); }
 ///     void onImu(const Imu& imu)       { handover_.push(toRos(imu)); }
 ///
-///     // The worker, the one user of the publishers (started in started(), joined in the
-///     // destructor); handover_ was built with this->stopToken():
-///     while (auto message = handover_.pop()) {
-///         std::visit([this](const auto& content) { this->send(content); }, *message);
+///     // The step, the one user of the outputs:
+///     void step(const hypha::CycleTime&) override {
+///         while (auto message = handover_.tryPop()) {
+///             std::visit([this](const auto& content) { this->send(content); }, *message);
+///         }
 ///     }
 ///
 /// Each kind of message has its own depth, so a burst of small messages never pushes a point
@@ -22,6 +26,7 @@
 /// warning in the log at most once a second. Nothing is dropped silently, and a push never
 /// waits.
 
+#include "hypha/cycle_runtime.h"
 #include "hypha/detail/report.h"
 
 #if !defined(HYPHA_NO_LOGGING)
@@ -94,9 +99,9 @@ inline void warnHandoverDropped(const std::string& kind, uint64_t droppedInAll)
 ///         one kind at its depth never displaces another. `pop()` returns them in the order
 ///         they were pushed, as a `std::variant<Kinds...>`.
 ///
-/// Thread-safe: `push()` from any thread, `pop()` from the one worker. Messages of one
-/// pushing thread arrive in the order that thread pushed them. The stop that ends a waiting
-/// `pop()` is the token given at construction, normally `ApplicationNode::stopToken()`.
+/// Thread-safe: `push()` from any thread, `tryPop()` (the step) or `pop()` (a thread that waits)
+/// from the one consumer. Messages of one pushing thread arrive in the order that thread pushed them. The stop that ends a waiting
+/// `pop()` is the token given at construction, normally `Node::stopToken()`.
 template <typename... Kinds>
 class Handover
 {
@@ -111,7 +116,7 @@ class Handover
 
     /// @brief Every kind has @p depth messages.
     /// @param stop Ends the waiting of `pop()` and `popFor()`: the node's, from
-    ///        `ApplicationNode::stopToken()`. A default token never stops them.
+    ///        `Node::stopToken()`. A default token never stops them.
     /// @throws std::invalid_argument for a depth of zero.
     Handover(std::size_t depth, std::stop_token stop) : Handover(filled(depth), std::move(stop))
     {
@@ -133,7 +138,14 @@ class Handover
     Handover(const Handover&) = delete;
     Handover& operator=(const Handover&) = delete;
 
-    /// @brief Hand over one message. Any thread; never waits.
+    /// @brief The bell that every push rings, from `Cycle::addBell()`. Call it before the
+    ///        threads that push start; the step is the bell's consumer.
+    void attach(Bell bell)
+    {
+        this->bell_ = std::move(bell);
+    }
+
+    /// @brief Hand over one message. Any thread; never waits. Rings the attached bell.
     ///
     /// A kind at its depth loses its oldest message, which is counted in `dropped()` and
     /// warned of in the log. A push after the stop is kept and counted like any other.
@@ -155,10 +167,19 @@ class Handover
             queue.push_back(Entry{this->arrived_++, std::move(item)});
         }
         this->wake_.notify_one();
+        // An error means the node is gone, or not started: the message stays queued.
+        static_cast<void>(this->bell_.ring());
         if (displaced) {
             detail::warnHandoverDropped(Handover::kindName(kind), droppedInAll);
         }
         return displaced;
+    }
+
+    /// @brief Take the oldest message if there is one; never waits. The step.
+    std::optional<Item> tryPop()
+    {
+        const std::lock_guard<std::mutex> lock(this->mutex_);
+        return this->takeLocked();
     }
 
     /// @brief Take the oldest message, waiting until there is one. The worker.
@@ -300,6 +321,7 @@ class Handover
     std::array<std::deque<Entry>, kKinds> queues_;
     std::array<uint64_t, kKinds>          dropped_{};
     uint64_t                              arrived_ = 0U;
+    Bell                                  bell_;
 };
 
 }  // namespace hypha

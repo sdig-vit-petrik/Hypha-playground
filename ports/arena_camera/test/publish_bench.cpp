@@ -6,6 +6,7 @@
 //   arena_camera_publish_bench <bytes> <frame_rate> <seconds>
 
 #include <hypha/hypha.h>
+#include <hypha/testing/bus.h>
 
 #include <sensor_msgs/Image.h>
 
@@ -17,7 +18,6 @@
 #include <thread>
 #include <vector>
 
-#include "arena_camera/qos.h"
 
 namespace {
 
@@ -46,7 +46,7 @@ int main(int argc, char** argv)
     const double rate = std::atof(argv[2]);
     const double seconds = std::atof(argv[3]);
 
-    hypha::Node bus("arena_camera_bench");
+    hypha::testing::Bus bus("arena_camera_bench");
     auto        publisher = bus.advertise<sensor_msgs::Image>(
         hypha::Topic{"/arena_camera_node/image_raw"}, hypha::maxPayloadDynamic(bytes + 4096)
     );

@@ -30,7 +30,7 @@ ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSI
 #include <hypha/hypha.h>
 #include <nmea_msgs/Sentence.h>
 
-void tx_msg_callback(const nmea_msgs::SentenceConstPtr sentence_msg_ptr, int fd, const FailFunction& fail);
+void tx_msg_callback(const nmea_msgs::Sentence& sentence, int fd, const FailFunction& fail);
 void tx_link_add(int fd);
 void tx_link_remove(int fd);
-void tx_msg_broadcast(const nmea_msgs::SentenceConstPtr& sentence_msg_ptr, const FailFunction& fail);
+void tx_msg_broadcast(const nmea_msgs::Sentence& sentence, const FailFunction& fail);

@@ -3,6 +3,7 @@
 // rate_publishers.py. The lock /lock_1 publishes false at 20 Hz, as in system.test.
 
 #include <hypha/hypha.h>
+#include <hypha/testing/bus.h>
 
 #include "twist_mux/twist_mux.h"
 
@@ -39,7 +40,7 @@ struct Collect
 {
     std::vector<Twist>* received;
 
-    void operator()(const hypha::Subscriber<Twist>::ConstPtr& message) const
+    void operator()(const hypha::testing::Subscriber<Twist>::ConstPtr& message) const
     {
         this->received->push_back(*message);
     }
@@ -50,7 +51,7 @@ template <typename M>
 class Repeated
 {
   public:
-    Repeated(hypha::Publisher<M> publisher, M message)
+    Repeated(hypha::testing::Publisher<M> publisher, M message)
         : publisher_(std::move(publisher)), message_(std::move(message))
     {
     }
@@ -74,7 +75,7 @@ class Repeated
     }
 
   private:
-    hypha::Publisher<M>   publisher_;
+    hypha::testing::Publisher<M>   publisher_;
     M                     message_;
     milliseconds          period_{0};  // 0: off
     steady_clock::time_point due_{};
@@ -87,7 +88,7 @@ class TwistMuxBus : public ::testing::Test
     {
         this->node.emplace("twist_mux_bus", TWIST_MUX_TEST_CONFIG);
         this->mux = std::make_unique<TwistMux>(kVelocities, kLocks);
-        const auto started = this->mux->start(*this->node);
+        const auto started = this->mux->start();
         ASSERT_TRUE(started.has_value()) << started.error();
         this->vel1.emplace(this->node->advertise<Twist>(hypha::Topic{"/vel_1"}), Twist{});
         this->vel3.emplace(this->node->advertise<Twist>(hypha::Topic{"/vel_3"}), Twist{});
@@ -121,12 +122,12 @@ class TwistMuxBus : public ::testing::Test
         }
     }
 
-    std::optional<hypha::Node>                   node;
+    std::optional<hypha::testing::Bus>                   node;
     std::unique_ptr<TwistMux>                    mux;
     std::optional<Repeated<Twist>>               vel1;
     std::optional<Repeated<Twist>>               vel3;
     std::optional<Repeated<Bool>>                lock1;
-    std::optional<hypha::Subscriber<Twist>>      output;
+    std::optional<hypha::testing::Subscriber<Twist>>      output;
     std::vector<Twist>                           forwarded;
 };
 

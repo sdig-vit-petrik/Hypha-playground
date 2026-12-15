@@ -29,10 +29,11 @@
 
 /* Author: Brian Gerkey */
 
-// Hypha port: the class is a plain hypha::Node client. Glue (ROS init, NodeHandle, advertise,
-// advertiseService, param, ROS_* logging) is replaced; the logic keeps its lines. static_map and
-// change_map are request and reply topics (ports/request_reply), served by a cycle of their own that
-// steps on each call and answers it with the callback of upstream.
+// Hypha port: the class is a hypha::Node. Glue (ROS init, NodeHandle, advertise, advertiseService,
+// param, ROS_* logging) is replaced; the logic keeps its lines. static_map and change_map are request
+// and reply topics (ports/request_reply), served by the cycle of the node, which steps on each call and
+// answers it with the callback of upstream. The map goes out, latched, in the step that follows a load:
+// the first step is the ring of the bell in started().
 // The class lives in this header so that test/rtest_map_server.cpp can drive it.
 
 #pragma once
@@ -64,67 +65,65 @@ void operator >> (const YAML::Node& node, T& i)
 }
 #endif
 
-class MapServer
+class MapServer final : public hypha::Node
 {
   public:
-    /** Trivial constructor */
-    MapServer(hypha::Node& node, const std::string& fname, double res)
+    /** Reads the parameters; the map is loaded in setup(), where the bus is. @p fname is the map of a test:
+     *  without it the node loads the map of the key map_file. */
+    explicit MapServer(const std::string& fname = {})
+      : fname_(fname.empty() ? hypha::config().required<std::string>("map_file") : fname)
+      , frame_id_(hypha::config().required<std::string>("frame_id"))
     {
-      std::string mapfname = "";
-      double origin[3];
-      int negate;
-      double occ_th, free_th;
-      MapMode mode = TRINARY;
-      frame_id_ = hypha::config().required<std::string>("frame_id");
+    }
 
-      // Latched publisher for metadata
-      metadata_pub_ = node.advertise<nav_msgs::MapMetaData>("map_metadata", hypha::latched);
-
-      // Latched publisher for data
-      map_pub_ = node.advertise<nav_msgs::OccupancyGrid>("map", hypha::latched);
-
-      // The deprecated two-argument interface is refused by hypha (one argument per node),
-      // so the caller passes 0.0 and the deprecated branch is not taken.
-      deprecated_ = (res != 0);
-      if (!deprecated_) {
-        if (!loadMapFromYaml(fname))
-        {
-          exit(-1);
-        }
-      } else {
-        if (!loadMapFromParams(fname, res))
-        {
-          exit(-1);
-        }
+    /** Load the map. The deprecated two-argument interface of upstream has no hypha form (one argument
+     *  per node): the node loads the map of the key map_file, as upstream did without a resolution. */
+    void setup() override
+    {
+      if (!loadMapFromYaml(fname_))
+      {
+        throw hypha::ConfigError("hypha: map_server could not load the map " + fname_);
       }
 
       // The services: static_map returns a copy of the current map, change_map changes the published
       // map. The cycle steps on each call.
-      services_.setTrigger(get_map_service_.input);
-      services_.setTrigger(change_map_service_.input);
-      services_.start(node, Serve{this});
+      setTrigger(get_map_service_.input);
+      setTrigger(change_map_service_.input);
+      // The first step publishes the latched map: started() rings.
+      bell_ = addBell();
+    }
+
+    void started() override
+    {
+      (void)bell_.ring();
+    }
+
+    /** The step: the calls of the services are answered, and the map that a load made goes out, latched. */
+    void step(const hypha::CycleTime&) override
+    {
+      for (auto& request : get_map_service_.requests()) onGetMapRequest(request);
+      for (auto& request : change_map_service_.requests()) onChangeMapRequest(request);
+      publishMap();
     }
 
   private:
-    /** The step of the services: each call is answered in the step that reads it. */
-    struct Serve
+    /** The map goes out once for the loads of a step. */
+    void publishMap()
     {
-      MapServer* server;
+      if (!map_pending_) return;
+      map_pending_ = false;
+      metadata_pub_.send( meta_data_message_ );
+      map_pub_.send( map_resp_.map );
+    }
 
-      void operator()(const hypha::CycleTime&) const
-      {
-        for (auto& request : server->get_map_service_.requests()) server->onGetMapRequest(request);
-        for (auto& request : server->change_map_service_.requests()) server->onChangeMapRequest(request);
-      }
-    };
-
-    hypha::Publisher<nav_msgs::OccupancyGrid>            map_pub_;
-    hypha::Publisher<nav_msgs::MapMetaData>              metadata_pub_;
-    // Declared before its ports, which release it first.
-    request_reply::ServiceCycle                          services_{"services"};
-    request_reply::Server<map_server_msgs::GetMap>       get_map_service_{services_, "static_map"};
-    request_reply::Server<map_server_msgs::LoadMap>      change_map_service_{services_, "change_map"};
-    bool deprecated_;
+    // Latched outputs: a late subscriber gets the last map.
+    Output<nav_msgs::OccupancyGrid>                      map_pub_{*this, "map", latched};
+    Output<nav_msgs::MapMetaData>                        metadata_pub_{*this, "map_metadata", latched};
+    request_reply::Server<map_server_msgs::GetMap>       get_map_service_{*this, "static_map"};
+    request_reply::Server<map_server_msgs::LoadMap>      change_map_service_{*this, "change_map"};
+    hypha::Bell bell_;
+    bool map_pending_ = false;
+    std::string fname_;
     std::string frame_id_;
 
     /** Callback invoked when someone requests our service */
@@ -200,9 +199,8 @@ class MapServer
                map_resp_.map.info.resolution);
       meta_data_message_ = map_resp_.map.info;
 
-      //Publish latched topics
-      metadata_pub_.publish( meta_data_message_ );
-      map_pub_.publish( map_resp_.map );
+      // The step publishes the latched topics
+      map_pending_ = true;
       return true;
     }
 

@@ -146,7 +146,7 @@ ControlHost::ControlHost() {
   }
 }
 
-void ControlHost::setup(hypha::Node &) {
+void ControlHost::setup() {
 
   this->setTrigger(uav_state);
 }

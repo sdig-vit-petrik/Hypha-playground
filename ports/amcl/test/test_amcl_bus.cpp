@@ -6,6 +6,7 @@
 // reply topics (ports/request_reply).
 
 #include <hypha/hypha.h>
+#include <hypha/testing/bus.h>
 #include <hypha/tf/broadcaster.h>
 #include <hypha/tf/transform_buffer.h>
 
@@ -36,7 +37,7 @@ struct Collect
 {
     std::vector<M>* received;
 
-    void operator()(const typename hypha::Subscriber<M>::ConstPtr& message) const
+    void operator()(const typename hypha::testing::Subscriber<M>::ConstPtr& message) const
     {
         this->received->push_back(*message);
     }
@@ -48,11 +49,11 @@ using GetMapReply = request_reply::Reply<map_server_msgs::GetMap>;
 /// The server of static_map: each call is answered with the map.
 struct MapServer
 {
-    hypha::Publisher<GetMapReply>* replies;
+    hypha::testing::Publisher<GetMapReply>* replies;
     const nav_msgs::OccupancyGrid* map;
     int*                           calls;
 
-    void operator()(const hypha::Subscriber<GetMapCall>::ConstPtr& call) const
+    void operator()(const hypha::testing::Subscriber<GetMapCall>::ConstPtr& call) const
     {
         GetMapReply reply;
         reply.id = call->id;
@@ -87,7 +88,7 @@ class AmclBus : public ::testing::Test
         ASSERT_TRUE(this->staticPublisher->send(laser));
 
         this->amcl = std::make_unique<AmclNode>();
-        const auto started = this->amcl->start(*this->node);
+        const auto started = this->amcl->start();
         ASSERT_TRUE(started.has_value()) << started.error();
     }
 
@@ -147,15 +148,15 @@ class AmclBus : public ::testing::Test
 
     nav_msgs::OccupancyGrid                          map;
     std::vector<Pose>                                route;
-    std::optional<hypha::Node>                       node;
-    std::optional<hypha::Publisher<GetMapReply>>     mapReplies;
-    std::optional<hypha::Subscriber<GetMapCall>>     mapCalls;
+    std::optional<hypha::testing::Bus>                       node;
+    std::optional<hypha::testing::Publisher<GetMapReply>>     mapReplies;
+    std::optional<hypha::testing::Subscriber<GetMapCall>>     mapCalls;
     std::unique_ptr<AmclNode>                        amcl;
     std::optional<hypha::TransformBroadcaster>       tfPublisher;
     std::optional<hypha::StaticTransformBroadcaster> staticPublisher;
-    std::optional<hypha::Publisher<sensor_msgs::LaserScan>> scanPublisher;
-    std::optional<hypha::Subscriber<tf2_msgs::TFMessage>> tfSubscriber;
-    std::optional<hypha::Subscriber<geometry_msgs::PoseWithCovarianceStamped>> poseSubscriber;
+    std::optional<hypha::testing::Publisher<sensor_msgs::LaserScan>> scanPublisher;
+    std::optional<hypha::testing::Subscriber<tf2_msgs::TFMessage>> tfSubscriber;
+    std::optional<hypha::testing::Subscriber<geometry_msgs::PoseWithCovarianceStamped>> poseSubscriber;
     std::vector<tf2_msgs::TFMessage>                 tfMessages;
     std::vector<geometry_msgs::PoseWithCovarianceStamped> poses;
     int                                              mapRequests{0};

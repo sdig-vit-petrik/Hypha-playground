@@ -6,7 +6,7 @@ HYPHA_LOG_MODULE_INIT("isuzu_initializer")
 
 namespace autoware_system {
 
-void IsuzuInitializerNode::setup(hypha::Node&)
+void IsuzuInitializerNode::setup()
 {
     this->setTrigger(this->gnss_pose_cov);
 }

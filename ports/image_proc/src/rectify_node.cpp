@@ -12,7 +12,7 @@ HYPHA_LOG_MODULE_INIT("image_proc_rectify")
 
 namespace image_proc_nodes {
 
-void RectifyNode::setup(hypha::Node&)
+void RectifyNode::setup()
 {
     this->setTrigger(this->image);
 }

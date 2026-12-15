@@ -20,7 +20,7 @@ struct Outcome
 /// Replays the states of the nodes named in @p fed (the others say nothing).
 Outcome replayOnce(const std::vector<std::string>& fed)
 {
-    hypha::Node      session("safety_watchdog", nav2d_test::config("safety_watchdog.toml"));
+    hypha::testing::Bus      session("safety_watchdog", nav2d_test::config("safety_watchdog.toml"));
     SafetyWatchdog   node;
     StepHarness      harness(node);
     McapReplay       replay(nav2d_test::kFixture, hypha::Hz(10.0));

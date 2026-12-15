@@ -43,27 +43,57 @@ HYPHA_LOG_MODULE_INIT("nmea_comms")
 #define RX_INITIAL_LENGTH 40
 #define RX_SUCCESSIVE_LENGTH 8
 
-// The reader threads of the socket node share one publisher: each publish runs under this lock.
-static std::mutex publish_mutex;
+void SentenceQueue::push(nmea_msgs::Sentence&& sentence)
+{
+  const std::lock_guard<std::mutex> lock(this->mutex_);
+  if (this->sentences_.size() >= this->depth_)
+  {
+    this->sentences_.pop_front();
+    ++this->dropped_;
+    HYPHA_LOG_WARN_THROTTLE(1.0, "sentence queue full: dropped the oldest ({} so far)", this->dropped_);
+  }
+  this->sentences_.push_back(std::move(sentence));
+}
 
-static void _handle_sentence(hypha::Publisher<nmea_msgs::Sentence>& publisher, hypha::Time& stamp, const char* sentence, const char* frame_id)
+std::deque<nmea_msgs::Sentence> SentenceQueue::take(size_t limit)
+{
+  const std::lock_guard<std::mutex> lock(this->mutex_);
+  std::deque<nmea_msgs::Sentence> taken;
+  while (taken.size() < limit && !this->sentences_.empty())
+  {
+    taken.push_back(std::move(this->sentences_.front()));
+    this->sentences_.pop_front();
+  }
+  return taken;
+}
+
+size_t SentenceQueue::size() const
+{
+  const std::lock_guard<std::mutex> lock(this->mutex_);
+  return this->sentences_.size();
+}
+
+uint64_t SentenceQueue::dropped() const
+{
+  const std::lock_guard<std::mutex> lock(this->mutex_);
+  return this->dropped_;
+}
+
+static void _handle_sentence(const SentenceSink& sink, hypha::Time& stamp, const char* sentence, const char* frame_id)
 {
   HYPHA_LOG_DEBUG("Sentence RX: {}", sentence);
 
-  static nmea_msgs::Sentence sentence_msg;
+  nmea_msgs::Sentence sentence_msg;
   sentence_msg.sentence = sentence;
   sentence_msg.header.stamp = hypha::toRosTime(stamp);
   sentence_msg.header.frame_id = frame_id;
-  const std::lock_guard<std::mutex> lock(publish_mutex);
-  if (!publisher.publish(sentence_msg)) {
-    HYPHA_LOG_WARN_THROTTLE(1.0, "sentence not sent: {}", publisher.lastPublishStatus().name());
-  }
+  sink(std::move(sentence_msg));
 }
 
 
 static std::atomic<int> threads_active{1};
 
-static void _thread_func(hypha::Publisher<nmea_msgs::Sentence>& pub, int fd, std::string frame_id, const FailFunction& fail, uint32_t byte_time_ns = 0)
+static void _thread_func(const SentenceSink& sink, int fd, std::string frame_id, const FailFunction& fail, uint32_t byte_time_ns = 0)
 {
   HYPHA_LOG_DEBUG("New connection handler thread beginning.");
 
@@ -187,7 +217,7 @@ static void _thread_func(hypha::Publisher<nmea_msgs::Sentence>& pub, int fd, std
       char* sentence_end = strchr(sentence, '\r');
       if (sentence_end == NULL) break;
       *sentence_end = '\0';
-      _handle_sentence(pub, now, sentence, frame_id.c_str());
+      _handle_sentence(sink, now, sentence, frame_id.c_str());
       buffer_read = sentence_end + 1;
     }
 
@@ -215,9 +245,9 @@ struct ReaderThread
 
 static std::list<std::unique_ptr<ReaderThread>> rx_threads;
 
-static void _thread_main(ReaderThread& reader, hypha::Publisher<nmea_msgs::Sentence>& pub, int fd, std::string frame_id, FailFunction fail, uint32_t byte_time_ns)
+static void _thread_main(ReaderThread& reader, SentenceSink sink, int fd, std::string frame_id, FailFunction fail, uint32_t byte_time_ns)
 {
-  _thread_func(pub, fd, frame_id, fail, byte_time_ns);
+  _thread_func(sink, fd, frame_id, fail, byte_time_ns);
   reader.finished = true;
 }
 
@@ -253,10 +283,10 @@ void rx_stop_all()
   HYPHA_LOG_INFO("Closed {} thread(s) cleanly.", thread_close_i);
 }
 
-void rx_thread_start(hypha::Publisher<nmea_msgs::Sentence>& publisher, int fd, std::string frame_id, FailFunction fail, uint32_t byte_time_ns)
+void rx_thread_start(SentenceSink sink, int fd, std::string frame_id, FailFunction fail, uint32_t byte_time_ns)
 {
   rx_prune_threads();
   std::unique_ptr<ReaderThread> reader = std::make_unique<ReaderThread>();
-  reader->thread = std::thread(_thread_main, std::ref(*reader), std::ref(publisher), fd, frame_id, fail, byte_time_ns);
+  reader->thread = std::thread(_thread_main, std::ref(*reader), std::move(sink), fd, frame_id, fail, byte_time_ns);
   rx_threads.push_back(std::move(reader));
 }

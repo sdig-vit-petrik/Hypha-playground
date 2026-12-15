@@ -2,16 +2,17 @@
 
 /// @file
 /// TransformBroadcaster sends dynamic transforms on `/tf`, StaticTransformBroadcaster
-/// static ones on a latched `/tf_static`, from a plain node. Both refuse a transform that
-/// transformRefusal() refuses, which every TF buffer would refuse. Not part of
-/// hypha/hypha.h.
+/// static ones on a latched `/tf_static`, from a testing::Bus: a test's way to feed the TF of
+/// a node. A node sends its transforms through an `Output<tf2_msgs::TFMessage>`. Both refuse a
+/// transform that transformRefusal() refuses, which every TF buffer would refuse. Needs the
+/// testing feature of the SDK; not part of hypha/hypha.h.
 ///
-///     hypha::TransformBroadcaster broadcaster{node};
+///     hypha::TransformBroadcaster broadcaster{bus};
 ///     if (!broadcaster.send(mapToBase)) { log(broadcaster.lastRefusal()); }
 
-#include "hypha/node.h"
 #include "hypha/options.h"
-#include "hypha/publisher.h"
+#include "hypha/testing/bus.h"
+#include "hypha/testing/publisher.h"
 #include "hypha/status.h"
 #include "hypha/tf/transform_check.h"
 #include "hypha/topic.h"
@@ -77,20 +78,19 @@ class SendReport
 /// @brief Sends dynamic transforms on `/tf`, each send() one TFMessage.
 ///
 /// A transform that transformRefusal() refuses is refused here, and nothing of its message
-/// is sent. Create it before node.run(); send() runs on one thread at a time.
+/// is sent. Create it before bus.run(); send() runs on one thread at a time.
 class TransformBroadcaster
 {
   public:
     /// @brief A broadcaster that was never created: send() sends nothing and returns false
-    ///        with lastPublishStatus() InvalidState. Assign `TransformBroadcaster(node)`
-    ///        to it in setup().
+    ///        with lastPublishStatus() InvalidState. Assign `TransformBroadcaster(bus)`
+    ///        to it.
     TransformBroadcaster() = default;
 
     /// @brief Advertise a TFMessage publisher on @p topic with the `tf` policy.
-    /// @throws std::runtime_error when the endpoint is refused; ConfigError for a topic
-    ///         that exists with another policy (QosMismatch).
-    explicit TransformBroadcaster(Node& node, Topic topic = Topic{"/tf"})
-        : publisher_(node.advertise<tf2_msgs::TFMessage>(std::move(topic)))
+    /// @throws std::runtime_error when the endpoint is refused.
+    explicit TransformBroadcaster(testing::Bus& bus, Topic topic = Topic{"/tf"})
+        : publisher_(bus.advertise<tf2_msgs::TFMessage>(std::move(topic)))
     {
     }
 
@@ -139,26 +139,25 @@ class TransformBroadcaster
     }
 
   private:
-    Publisher<tf2_msgs::TFMessage> publisher_;
-    tf::detail::SendReport         report_;
+    testing::Publisher<tf2_msgs::TFMessage> publisher_;
+    tf::detail::SendReport                  report_;
 };
 
 /// @brief Sends static transforms on a latched `/tf_static`, keeping every one it sent.
 ///
 /// Each send() publishes one message holding every transform sent so far, keyed by child
 /// frame. A transform that transformRefusal() refuses as static (the stamp is not read) is
-/// refused and not kept. Create it before node.run(); send() runs on one thread at a time.
+/// refused and not kept. Create it before bus.run(); send() runs on one thread at a time.
 class StaticTransformBroadcaster
 {
   public:
-    /// @brief As TransformBroadcaster(): a member assigned in setup().
+    /// @brief As TransformBroadcaster(): a member assigned later.
     StaticTransformBroadcaster() = default;
 
     /// @brief Advertise a latched TFMessage publisher on @p topic.
-    /// @throws std::runtime_error when the endpoint is refused; ConfigError for a topic
-    ///         that exists with another policy (QosMismatch).
-    explicit StaticTransformBroadcaster(Node& node, Topic topic = Topic{"/tf_static"})
-        : publisher_(node.advertise<tf2_msgs::TFMessage>(std::move(topic), latched))
+    /// @throws std::runtime_error when the endpoint is refused.
+    explicit StaticTransformBroadcaster(testing::Bus& bus, Topic topic = Topic{"/tf_static"})
+        : publisher_(bus.advertise<tf2_msgs::TFMessage>(std::move(topic), latched))
     {
     }
 
@@ -230,7 +229,7 @@ class StaticTransformBroadcaster
         this->kept_.push_back(transform);
     }
 
-    Publisher<tf2_msgs::TFMessage>               publisher_;
+    testing::Publisher<tf2_msgs::TFMessage>      publisher_;
     std::vector<geometry_msgs::TransformStamped> kept_;
     tf::detail::SendReport                       report_;
 };

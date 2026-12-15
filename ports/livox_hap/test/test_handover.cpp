@@ -21,9 +21,9 @@ TEST(Handover, PopReturnsMessagesInPushOrderWhateverTheirKind)
     queue.push(1);
     queue.push(std::string("two"));
     queue.push(3);
-    EXPECT_EQ(queue.pop(), Queue::Item{1});
-    EXPECT_EQ(queue.pop(), Queue::Item{std::string("two")});
-    EXPECT_EQ(queue.pop(), Queue::Item{3});
+    EXPECT_EQ(queue.tryPop(), Queue::Item{1});
+    EXPECT_EQ(queue.tryPop(), Queue::Item{std::string("two")});
+    EXPECT_EQ(queue.tryPop(), Queue::Item{3});
     EXPECT_EQ(queue.dropped(), 0U);
 }
 
@@ -41,8 +41,8 @@ TEST(Handover, KindAtItsDepthDropsItsOldestAndCountsIt)
     queue.push(2);
     queue.push(3);
     EXPECT_EQ(queue.dropped(), 1U);
-    EXPECT_EQ(queue.pop(), Queue::Item{2});
-    EXPECT_EQ(queue.pop(), Queue::Item{3});
+    EXPECT_EQ(queue.tryPop(), Queue::Item{2});
+    EXPECT_EQ(queue.tryPop(), Queue::Item{3});
 }
 
 TEST(Handover, ABurstOfPacketsLeavesTheImuSampleQueued)
@@ -53,28 +53,20 @@ TEST(Handover, ABurstOfPacketsLeavesTheImuSampleQueued)
         queue.push(packet);
     }
     EXPECT_EQ(queue.dropped(), 98U);
-    EXPECT_EQ(queue.pop(), Queue::Item{std::string("imu")});
-    EXPECT_EQ(queue.pop(), Queue::Item{98});
-    EXPECT_EQ(queue.pop(), Queue::Item{99});
+    EXPECT_EQ(queue.tryPop(), Queue::Item{std::string("imu")});
+    EXPECT_EQ(queue.tryPop(), Queue::Item{98});
+    EXPECT_EQ(queue.tryPop(), Queue::Item{99});
 }
 
-TEST(Handover, StopLetsTheWorkerDrainThenEnds)
+TEST(Handover, TryPopOfAnEmptyQueueReturnsEmptyAtOnce)
 {
     Queue queue(2U);
+    EXPECT_EQ(queue.tryPop(), std::nullopt);
     queue.push(7);
-    queue.stop();
-    EXPECT_EQ(queue.pop(), Queue::Item{7});
-    EXPECT_EQ(queue.pop(), std::nullopt);
-}
-
-TEST(Handover, StopWakesAWorkerWaitingOnAnEmptyQueue)
-{
-    Queue                      queue(2U);
-    std::optional<Queue::Item> result = 0;
-    std::thread                worker([&queue, &result] { result = queue.pop(); });
-    queue.stop();
-    worker.join();
-    EXPECT_EQ(result, std::nullopt);
+    EXPECT_EQ(queue.pending(), 1U);
+    EXPECT_EQ(queue.tryPop(), Queue::Item{7});
+    EXPECT_EQ(queue.tryPop(), std::nullopt);
+    EXPECT_EQ(queue.pending(), 0U);
 }
 
 TEST(Handover, MessagesPushedFromAnotherThreadArriveInOrder)
@@ -83,19 +75,15 @@ TEST(Handover, MessagesPushedFromAnotherThreadArriveInOrder)
     Queue            queue(static_cast<std::size_t>(kCount));
     std::vector<int> received;
 
-    std::thread worker([&queue, &received] {
-        for (std::optional<Queue::Item> item = queue.pop(); item.has_value(); item = queue.pop()) {
-            received.push_back(std::get<int>(*item));
-        }
-    });
     std::thread sdkThread([&queue] {
         for (int i = 0; i < kCount; ++i) {
             queue.push(i);
         }
-        queue.stop();
     });
     sdkThread.join();
-    worker.join();
+    for (std::optional<Queue::Item> item = queue.tryPop(); item.has_value(); item = queue.tryPop()) {
+        received.push_back(std::get<int>(*item));
+    }
 
     ASSERT_EQ(received.size(), static_cast<std::size_t>(kCount));
     for (int i = 0; i < kCount; ++i) {

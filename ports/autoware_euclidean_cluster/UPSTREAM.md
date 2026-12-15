@@ -67,13 +67,12 @@ What upstream takes from ROS packages, for the core and the test to compile as t
 
 ## The nodes (written for the port)
 
-`inc/autoware_euclidean_cluster/{cluster_node.h,qos.h}`, `src/cluster_node.cpp`, the two `main`s: one template over the clustering
+`inc/autoware_euclidean_cluster/cluster_node.h`, `src/cluster_node.cpp`, the two `main`s: one template over the clustering
 (`EuclideanClusterNode`, `VoxelGridBasedEuclideanClusterNode`), each a triggered cycle that does what upstream's `onPointCloud` does:
 the empty cloud is an empty list of objects with its header; otherwise the clusters, `output` with the header of the cloud, the debug
 cloud when it has a subscriber (`Output::hasSubscribers`), and the three debug numbers (cyclic time, processing time, pipeline latency
-against the time of the step). The parameters are the upstream names in `config/autoware_*.toml`; `max_queue_size` (1 to 3, the depth of
-`hypha::cloudQos`) and `output_max_bytes` (the bound of the output's shared memory) are added. The input is on `hypha::cloudQos`, the
-SDK's policy of a point cloud, as every cloud port of a chain of nodes has to be (a topic refuses a port that names another policy).
+against the time of the step). The parameters are the upstream names in `config/autoware_*.toml`; `max_queue_size` (1 to 3, the depth of the
+input) and `output_max_bytes` (the bound of the output's shared memory) are added. The ports name no policy: every topic has one shape in the SDK.
 
 Added by the issue (#12), not upstream: a `DiagnosticUpdater` task `status`, once a second: the clouds processed, the empty clouds,
 the clusters of the last cloud; always OK.

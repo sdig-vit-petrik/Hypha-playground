@@ -32,12 +32,12 @@ namespace control_host
 /// One step for each `uav_state` (a fallback step after its `silence_ms`). The controllers named in
 /// the parameter file `controllers` are built in the constructor; none is active at the start, the
 /// topic `switch_controller` activates one. The only modality of the output is the attitude rate.
-class ControlHost final : public hypha::CycleNode {
+class ControlHost final : public hypha::Node {
 
 public:
   ControlHost();
 
-  void setup(hypha::Node &node) override;
+  void setup() override;
   void step(const hypha::CycleTime &time) override;
 
   /// The trigger: one step per sample.

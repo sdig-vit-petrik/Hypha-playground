@@ -3,6 +3,7 @@
 // The helpers of the companions' bus tests, as Hypha's own tests have them (test_types.h there).
 
 #include "hypha/hypha.h"
+#include "hypha/testing/bus.h"
 
 #include <gtest/gtest.h>
 
@@ -19,7 +20,7 @@ namespace hypha_test {
 /// Ends with false after @p limit of host time, or when a run fails.
 template <typename Done>
 bool runUntil(
-    hypha::Node& node, Done&& done, std::chrono::milliseconds limit = std::chrono::seconds(20)
+    hypha::testing::Bus& node, Done&& done, std::chrono::milliseconds limit = std::chrono::seconds(20)
 )
 {
     const auto deadline = std::chrono::steady_clock::now() + limit;
@@ -38,7 +39,7 @@ bool runUntil(
 template <typename M>
 class Receiver
 {
-    using ConstPtr = typename hypha::Subscriber<M>::ConstPtr;
+    using ConstPtr = typename hypha::testing::Subscriber<M>::ConstPtr;
 
     struct State
     {
@@ -61,7 +62,7 @@ class Receiver
 
   public:
     explicit Receiver(const std::string& topic)
-        : subscriber_(hypha::Node().subscribe<M>(hypha::Topic{topic}, Store{this->state_}))
+        : subscriber_(hypha::testing::Bus().subscribe<M>(hypha::Topic{topic}, Store{this->state_}))
     {
     }
 
@@ -80,7 +81,7 @@ class Receiver
 
   private:
     std::shared_ptr<State> state_ = std::make_shared<State>();
-    hypha::Subscriber<M>   subscriber_;
+    hypha::testing::Subscriber<M>   subscriber_;
 };
 
 /// @brief A topic name unique to the running test.

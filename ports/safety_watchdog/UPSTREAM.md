@@ -12,7 +12,7 @@ beside `twist_mux` (a heartbeat or diagnostics monitor that publishes a lock), a
 | a literal-topic input made from the parameter file, `/<node>/state` for each name of `watch` | the nodes that must be there; follows a publisher that starts later |
 | `hypha::newestOnly` | on each of those: only the newest state of a node matters |
 | the inputs of `hypha_msgs/NodeState` (`RequiredInput`: `verdict`, `stagnant`) | the problem line names each input that makes a node `DEGRADED` or `WAITING`: never arrived, stale or stagnant |
-| `hypha::listNodes()` of `raw_api.h` | `registry_period_s`: a node that is not alive is gone at once, not after `state_timeout_s`; it is a call that can take long, so it is read once a second by default and an exception from it leaves the states to judge |
+| `hypha::listNodes()` of `graph.h` | `registry_period_s`: a node that is not alive is gone at once, not after `state_timeout_s`; it is a call that can take long, so it is read once a second by default and an exception from it leaves the states to judge |
 | `hypha::DiagnosticUpdater` | the task "Watched nodes": ERROR while a node is a problem (named with the inputs and the check that make it so), WARN while locked and waiting for the release time, OK; it is also a check of the watchdog's own `~/state` |
 | a latched `Output<std_msgs::Bool>` in every step | `/safety_lock`: the last value for a late `twist_mux`, and a message every 100 ms for its `silence_ms` |
 

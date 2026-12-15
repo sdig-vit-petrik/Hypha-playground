@@ -1,12 +1,13 @@
 // Re-expression of the upstream rostest (test/rtest.cpp) as a hypha test. The rostest started
-// map_server beside a client in ROS; here MapServer runs on its own hypha::Node in this process
-// and the client is a second Node. The cases, values and expected results are those of rtest.cpp.
+// map_server beside a client in ROS; here MapServer runs on its own hypha::testing::Bus in this process
+// and the client is a second Bus. The cases, values and expected results are those of rtest.cpp.
 // Upstream waited for the server with a ROS service wait and spun the client for
 // up to 5 s; here both nodes are run by runFor() until the answer or the topic arrives. The
 // services are request and reply topics (ports/request_reply): the second node publishes a call and reads
 // the reply of its id, and the shell calls them with `hypha topic pub`.
 
 #include <hypha/hypha.h>
+#include <hypha/testing/bus.h>
 
 #include "map_server/map_server_node.h"
 #include "map_server_msgs/GetMap.h"
@@ -54,9 +55,9 @@ struct Keep
 template <typename Srv>
 struct Client
 {
-    std::optional<hypha::Publisher<request_reply::Call<Srv>>>    calls;
+    std::optional<hypha::testing::Publisher<request_reply::Call<Srv>>>    calls;
     std::vector<request_reply::Reply<Srv>>                        replies;
-    std::optional<hypha::Subscriber<request_reply::Reply<Srv>>>  subscription;
+    std::optional<hypha::testing::Subscriber<request_reply::Reply<Srv>>>  subscription;
 
     struct Collect
     {
@@ -68,7 +69,7 @@ struct Client
         }
     };
 
-    Client(hypha::Node& node, const std::string& service)
+    Client(hypha::testing::Bus& node, const std::string& service)
     {
         this->calls.emplace(node.advertise<request_reply::Call<Srv>>(hypha::Topic{service + "/request"}));
         this->subscription.emplace(
@@ -93,10 +94,14 @@ class MapClientTest : public testing::Test
     void SetUp() override
     {
         this->configuration = std::make_unique<hypha::ConfigContext>(MAP_SERVER_TEST_CONFIG);
-        this->server = std::make_unique<hypha::Node>("map_server", MAP_SERVER_TEST_CONFIG);
-        this->mapServer = std::make_unique<MapServer>(
-            *this->server, std::string(MAP_SERVER_TEST_DIR) + "/testmap.yaml", 0.0);
-        this->client = std::make_unique<hypha::Node>("map_client_test");
+        this->server = std::make_unique<hypha::testing::Bus>("map_server", MAP_SERVER_TEST_CONFIG);
+        this->mapServer = std::make_unique<MapServer>(std::string(MAP_SERVER_TEST_DIR) + "/testmap.yaml");
+        // As runNode starts it: setup, the start of the cycle, started.
+        this->mapServer->setup();
+        const auto started = this->mapServer->start();
+        ASSERT_TRUE(started.has_value()) << started.error();
+        this->mapServer->started();
+        this->client = std::make_unique<hypha::testing::Bus>("map_client_test");
 
         this->mapSub = this->client->subscribe<OccupancyGridMsg>(
             hypha::Topic{"/map"}, Keep<OccupancyGridMsg>{&this->map});
@@ -186,16 +191,16 @@ class MapClientTest : public testing::Test
     }
 
     std::unique_ptr<hypha::ConfigContext> configuration;
-    std::unique_ptr<hypha::Node>          server;
+    std::unique_ptr<hypha::testing::Bus>          server;
     std::unique_ptr<MapServer>            mapServer;
-    std::unique_ptr<hypha::Node>          client;
+    std::unique_ptr<hypha::testing::Bus>          client;
 
     std::shared_ptr<const OccupancyGridMsg> map;
     std::shared_ptr<const MapMetaDataMsg>   metadata;
 
     // The endpoints are reset in TearDown, before the nodes they belong to.
-    std::optional<hypha::Subscriber<OccupancyGridMsg>> mapSub;
-    std::optional<hypha::Subscriber<MapMetaDataMsg>>   metadataSub;
+    std::optional<hypha::testing::Subscriber<OccupancyGridMsg>> mapSub;
+    std::optional<hypha::testing::Subscriber<MapMetaDataMsg>>   metadataSub;
     std::optional<Client<GetMap>>                      staticMap;
     std::optional<Client<LoadMap>>                     changeMap;
     uint64_t                                           lastId = 0;

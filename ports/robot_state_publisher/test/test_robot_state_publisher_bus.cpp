@@ -3,6 +3,7 @@
 // /tf_static. What upstream's launch files did with rostest and a tf2 listener.
 
 #include <hypha/hypha.h>
+#include <hypha/testing/bus.h>
 
 #include "parameter_file.h"
 #include "robot_state_publisher/joint_state_listener.h"
@@ -28,7 +29,7 @@ struct Collect
 {
     std::vector<TFMessage>* received;
 
-    void operator()(const hypha::Subscriber<TFMessage>::ConstPtr& message) const
+    void operator()(const hypha::testing::Subscriber<TFMessage>::ConstPtr& message) const
     {
         this->received->push_back(*message);
     }
@@ -42,7 +43,7 @@ class RobotStatePublisherBus : public ::testing::Test
         this->parameters = std::make_unique<rsp_test::ParameterFile>(urdf, parameters);
         this->node.emplace("robot_state_publisher_bus", this->parameters->path());
         this->listener = std::make_unique<JointStateListener>();
-        const auto started = this->listener->start(*this->node);
+        const auto started = this->listener->start();
         ASSERT_TRUE(started.has_value()) << started.error();
         this->joint_states.emplace(this->node->advertise<JointState>(hypha::Topic{"/joint_states"}));
     }
@@ -85,11 +86,11 @@ class RobotStatePublisherBus : public ::testing::Test
     }
 
     std::unique_ptr<rsp_test::ParameterFile>        parameters;
-    std::optional<hypha::Node>                      node;
+    std::optional<hypha::testing::Bus>                      node;
     std::unique_ptr<JointStateListener>             listener;
-    std::optional<hypha::Publisher<JointState>>     joint_states;
-    std::optional<hypha::Subscriber<TFMessage>>     tf_sub;
-    std::optional<hypha::Subscriber<TFMessage>>     tf_static_sub;
+    std::optional<hypha::testing::Publisher<JointState>>     joint_states;
+    std::optional<hypha::testing::Subscriber<TFMessage>>     tf_sub;
+    std::optional<hypha::testing::Subscriber<TFMessage>>     tf_static_sub;
     std::vector<TFMessage>                          tf;
     std::vector<TFMessage>                          tf_static;
 };

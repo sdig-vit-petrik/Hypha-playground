@@ -92,7 +92,7 @@ EkfLocalizerNode::EkfLocalizerNode()
     merged_diagnostic_status_.message = "OK";
 }
 
-void EkfLocalizerNode::setup(hypha::Node&)
+void EkfLocalizerNode::setup()
 {
     // upstream's timer_control_: the period of the filter
     this->setRate(hypha::Hz(params_.ekf_rate));

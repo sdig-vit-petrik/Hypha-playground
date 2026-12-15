@@ -19,7 +19,7 @@
 
 namespace autoware_voxel_downsample {
 
-class VoxelGridDownsampleNode final : public hypha::CycleNode
+class VoxelGridDownsampleNode final : public hypha::Node
 {
   public:
     using PointCloud2 = sensor_msgs::PointCloud2;
@@ -48,7 +48,7 @@ class VoxelGridDownsampleNode final : public hypha::CycleNode
     {
     }
 
-    void setup(hypha::Node&) override;
+    void setup() override;
     void step(const hypha::CycleTime& time) override;
 
   private:

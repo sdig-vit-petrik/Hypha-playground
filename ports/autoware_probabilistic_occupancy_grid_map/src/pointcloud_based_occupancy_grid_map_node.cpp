@@ -136,7 +136,7 @@ PointcloudBasedOccupancyGridMapNode::PointcloudBasedOccupancyGridMapNode()
     diagnostic_updater_.add("status", this, &PointcloudBasedOccupancyGridMapNode::statusDiagnostics);
 }
 
-void PointcloudBasedOccupancyGridMapNode::setup(hypha::Node&)
+void PointcloudBasedOccupancyGridMapNode::setup()
 {
     // One trigger, the obstacle cloud: it is made of the raw cloud, so it comes after it; the raw clouds that arrived are read in the
     // same step, in the order of their stamps (a second trigger of another publisher is a step of its own under simulated time).

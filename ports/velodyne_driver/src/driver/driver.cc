@@ -181,27 +181,27 @@ VelodyneDriver::~VelodyneDriver()
   }
 }
 
-void VelodyneDriver::setup(hypha::Node& node)
+void VelodyneDriver::setup()
 {
-  // raw packet output topic
-  this->output_ = node.advertise<velodyne_msgs::VelodyneScan>("velodyne_packets");
-
   // diagnostics: the rate and the stamp age of the scans, as upstream
-  this->diagnostics_output_ = node.advertise<diagnostic_msgs::DiagnosticArray>("diagnostics");
   this->diagnostics_.emplace(this->diagnostics_output_);
   this->diagnostics_->setHardwareID(device_name_);
   this->diag_topic_.emplace("velodyne_packets", *this->diagnostics_,
                             hypha::FrequencyStatusParam(&diag_min_freq_, &diag_max_freq_,
                                                         diagnostic_frequency_tolerance_, 10),
                             hypha::TimeStampStatusParam());
+  // The worker rings the bell for each scan. Upstream updated the diagnostics on each timeout of
+  // the read, also with no scan: a silence of half a second of the bell runs a step for it.
+  this->bell_ = this->addBell(hypha::Duration::fromMillis(500));
 }
 
-void VelodyneDriver::started(hypha::Node& /*node*/)
+void VelodyneDriver::started()
 {
   this->worker_ = std::thread(&VelodyneDriver::readLoop, this);
 }
 
-// The main loop of the ROS 1 node, on the worker thread: poll until the node stops.
+// The main loop of the ROS 1 node, on the worker thread: poll until the node stops. The worker
+// never calls hypha, except Bell::ring().
 void VelodyneDriver::readLoop()
 {
   while (!this->stopping_) {
@@ -210,14 +210,43 @@ void VelodyneDriver::readLoop()
       bool polled_ = this->poll();
       if (!polled_)
         HYPHA_LOG_ERROR_THROTTLE(1.0, "Velodyne - Failed to poll device.");
-      // upstream's diagnostics timer: an update when the period has passed, also without scans
-      this->diagnostics_->update();
     } catch (const std::exception& error) {
       // an exception that leaves a thread ends the process: fail the run instead
       this->failRun(error.what());
       return;
     }
   }
+}
+
+void VelodyneDriver::handOver(velodyne_msgs::VelodyneScan&& scan)
+{
+  {
+    const std::lock_guard<std::mutex> lock(this->scans_mutex_);
+    if (this->scans_.size() >= kScanQueueDepth) {
+      this->scans_.pop_front();
+      ++this->scans_dropped_;
+      HYPHA_LOG_WARN_THROTTLE(1.0, "hand-over full: dropped the oldest scan ({} so far)", this->scans_dropped_);
+    }
+    this->scans_.push_back(std::move(scan));
+  }
+  // An error means the node is gone: the destructor joins this thread next.
+  static_cast<void>(this->bell_.ring());
+}
+
+// The step: what the worker read goes out, the diagnostics run.
+void VelodyneDriver::step(const hypha::CycleTime& /*time*/)
+{
+  std::deque<velodyne_msgs::VelodyneScan> scans;
+  {
+    const std::lock_guard<std::mutex> lock(this->scans_mutex_);
+    scans.swap(this->scans_);
+  }
+  for (const velodyne_msgs::VelodyneScan& scan : scans) {
+    this->output_.send(scan);
+    // notify diagnostics that a message has been published, updating its status
+    diag_topic_->tick(scan.header.stamp);
+  }
+  this->diagnostics_->update();
 }
 
 /** poll the device
@@ -248,7 +277,7 @@ bool VelodyneDriver::poll(void)
         if (rc == 1) break;       // got a full packet?
         if (rc < 0) return false; // end of file reached?
         if (rc == 0) {            //timeout?
-          this->diagnostics_->update();  // upstream's diagnostics timer, while no packet comes
+          // upstream's diagnostics timer, while no packet comes: the bell's silence limit, in the step
           continue;
         }
       }
@@ -287,15 +316,15 @@ bool VelodyneDriver::poll(void)
           if (rc == 1) break;       // got a full packet?
           if (rc < 0) return false; // end of file reached?
           if (rc == 0) {            //timeout?
-            this->diagnostics_->update();  // upstream's diagnostics timer, while no packet comes
+            // upstream's diagnostics timer, while no packet comes: the bell's silence limit, in the step
             continue;
           }
         }
     }
   }
 
-  // publish message using time of last packet read
-  HYPHA_LOG_DEBUG("Publishing a full Velodyne scan.");
+  // queue the message, with the time of the last packet read, for the step
+  HYPHA_LOG_DEBUG("Queueing a full Velodyne scan.");
   if (config_.timestamp_first_packet){
     scan->header.stamp = scan->packets.front().stamp;
   }
@@ -303,14 +332,7 @@ bool VelodyneDriver::poll(void)
     scan->header.stamp = scan->packets.back().stamp;
   }
   scan->header.frame_id = config_.frame_id;
-  if (!this->output_.publish(*scan)) {
-    HYPHA_LOG_WARN_THROTTLE(1.0, "scan not sent: {}", this->output_.lastPublishStatus().name());
-  }
-
-  // notify diagnostics that a message has been published, updating
-  // its status
-  diag_topic_->tick(scan->header.stamp);
-  diagnostics_->update();
+  this->handOver(std::move(*scan));
 
   return true;
 }

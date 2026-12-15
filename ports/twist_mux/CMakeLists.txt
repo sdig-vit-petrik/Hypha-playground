@@ -1,4 +1,4 @@
-# twist_mux: the ROS 1 twist multiplexer as one triggered hypha::CycleNode, built against an
+# twist_mux: the ROS 1 twist multiplexer as one triggered hypha::Node, built against an
 # installed Hypha SDK.
 #
 #   cmake -S ports/twist_mux -B build/twist_mux -DCMAKE_PREFIX_PATH=<prefix>

@@ -25,16 +25,42 @@ ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSI
 
 #pragma once
 
+#include <deque>
 #include <functional>
+#include <mutex>
 #include <string>
 #include <stdint.h>
 
 #include <hypha/hypha.h>
 #include <nmea_msgs/Sentence.h>
 
-// A fatal failure of a reader or writer ends the run as failed: fail is hypha::ApplicationNode::failRun.
+// A fatal failure of a reader or writer ends the run as failed: fail is hypha::Node::failRun.
 using FailFunction = std::function<void(const std::string&)>;
 
-void rx_thread_start(hypha::Publisher<nmea_msgs::Sentence>& publisher, int fd, std::string frame_id, FailFunction fail, uint32_t byte_time_ns = 0);
+// What a reader thread does with a sentence it read: it never calls hypha, except to read the clock and
+// ring the bell of the node. The node's sink queues the sentence and rings; its step sends it.
+using SentenceSink = std::function<void(nmea_msgs::Sentence&&)>;
+
+// The sentences of the reader threads that the step has not sent. Bounded: a full queue drops its oldest
+// sentence and counts it. Thread-safe: push() from any reader, take() from the step.
+class SentenceQueue
+{
+public:
+  explicit SentenceQueue(size_t depth) : depth_(depth) {}
+
+  void push(nmea_msgs::Sentence&& sentence);
+  // At most @p limit sentences, the oldest first.
+  std::deque<nmea_msgs::Sentence> take(size_t limit);
+  size_t size() const;
+  uint64_t dropped() const;
+
+private:
+  const size_t depth_;
+  mutable std::mutex mutex_;
+  std::deque<nmea_msgs::Sentence> sentences_;
+  uint64_t dropped_ = 0;
+};
+
+void rx_thread_start(SentenceSink sink, int fd, std::string frame_id, FailFunction fail, uint32_t byte_time_ns = 0);
 void rx_stop_all();
 int rx_prune_threads();

@@ -20,25 +20,25 @@
 
 namespace image_proc_nodes {
 
-class RectifyNode final : public hypha::CycleNode
+class RectifyNode final : public hypha::Node
 {
   public:
     using Image = sensor_msgs::Image;
     using CameraInfo = sensor_msgs::CameraInfo;
 
     Arrivals<hypha::View<Image>> image{
-        *this, "image", hypha::imageQos,
+        *this, "image",
         perStep(hypha::config().required<uint32_t>("max_queue_size", hypha::constraints::range(1, 2)))};
     Latest<CameraInfo> camera_info{*this, "camera_info"};
     Output<Image> image_rect{
-        *this, "image_rect", hypha::imageQos,
+        *this, "image_rect",
         perStep(hypha::config().required<uint32_t>("max_queue_size", hypha::constraints::range(1, 2))),
         maxPayloadDynamic(hypha::config().required<uint64_t>(
             "image_max_bytes", hypha::constraints::range(1, 1 << 30)))};
 
     RectifyNode() : rectifier_(hypha::config().required<int>("interpolation", hypha::constraints::range(0, 4))) {}
 
-    void setup(hypha::Node&) override;
+    void setup() override;
     void step(const hypha::CycleTime& time) override;
 
   private:

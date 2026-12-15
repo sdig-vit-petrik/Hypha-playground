@@ -5,6 +5,7 @@
 #include "hypha/camera_info.h"
 #include "hypha/config.h"
 #include "hypha/hypha.h"
+#include "hypha/testing/bus.h"
 
 #include <gtest/gtest.h>
 #include <sensor_msgs/CameraInfo.h>
@@ -354,7 +355,7 @@ TEST(CameraInfo, ADriverReadsItsCalibrationFromACameraInfoUrlParameter)
     }
     ASSERT_TRUE(hypha::enableSimTime(hypha::Time::fromNanos(1000000000)));
     {
-        hypha::Node       node("camera_info_driver_test", (root / "node.toml").string());
+        hypha::testing::Bus       node("camera_info_driver_test", (root / "node.toml").string());
         const std::string url = hypha::config().path("camera_info_url");
         EXPECT_EQ(url, (root / "calib.toml").string());
         EXPECT_EQ(hypha::readCameraInfo(url).width, 640U);

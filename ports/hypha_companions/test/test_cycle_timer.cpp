@@ -1,11 +1,12 @@
 // CycleTimer (from Hypha's test_cycle_timer.cpp): a second rate inside a step, polled with the step's time. The unit tests
-// need no node; the StepHarness tests step a CycleNode at chosen times; the bus tests
+// need no node; the StepHarness tests step a Node at chosen times; the bus tests
 // start one, under simulated time (two runs, two ways of moving the clock, one tick
 // sequence) and on host time.
 
 #include <hypha/companions/cycle_timer.h>
-#include <hypha/cycle_node.h>
+#include <hypha/node.h>
 #include <hypha/hypha.h>
+#include <hypha/testing/bus.h>
 #include <hypha/testing.h>
 
 #include <gtest/gtest.h>
@@ -186,7 +187,7 @@ TEST(CycleTimer, CountsThePeriodsOfTheMrsTickerAtEveryStep)
 namespace {
 
 /// A 100 Hz control loop with a 10 Hz status timer.
-class Controller final : public hypha::CycleNode
+class Controller final : public hypha::Node
 {
   public:
     using Record = std::pair<int64_t, uint64_t>;  // (step in ms, periods)
@@ -271,7 +272,7 @@ TEST(CycleTimerStepHarness, TwoRunsAreEqual)
 namespace {
 
 /// A 30 Hz rate cycle with a 10 Hz timer: periods that do not divide.
-class Divider final : public hypha::CycleNode
+class Divider final : public hypha::Node
 {
   public:
     CycleTimer                        timer{hypha::Hz(10.0)};
@@ -280,7 +281,7 @@ class Divider final : public hypha::CycleNode
     std::optional<Time>                      first;
     std::optional<Time>                      last;
 
-    void setup(hypha::Node&) override
+    void setup() override
     {
         this->setRate(hypha::Hz(30.0));
     }
@@ -316,10 +317,10 @@ std::vector<std::pair<int64_t, int64_t>> simulatedRun(Duration step, Duration un
     EXPECT_TRUE(hypha::enableSimTime(Time::fromNanos(1'000'000'000)));
     std::vector<std::pair<int64_t, int64_t>> ticks;
     {
-        hypha::Node node("cycle_timer_sim_" + std::to_string(step.nanos()));
+        hypha::testing::Bus node("cycle_timer_sim_" + std::to_string(step.nanos()));
         Divider     divider;
-        divider.setup(node);
-        EXPECT_TRUE(divider.start(node).has_value());
+        divider.setup();
+        EXPECT_TRUE(divider.start().has_value());
         Duration moved{};
         while (moved < until) {
             EXPECT_TRUE(hypha::advanceSimTime(step));
@@ -357,10 +358,10 @@ TEST_F(CycleTimerBus, TwoSimulatedRunsGiveTheSameTicksHoweverTheClockMoves)
 
 TEST_F(CycleTimerBus, OnHostTimeEveryPeriodOfTheGridIsCounted)
 {
-    hypha::Node node("cycle_timer_host");
+    hypha::testing::Bus node("cycle_timer_host");
     Divider     divider;
-    divider.setup(node);
-    ASSERT_TRUE(divider.start(node).has_value());
+    divider.setup();
+    ASSERT_TRUE(divider.start().has_value());
     const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(30);
     while (divider.ticks.size() < 5 && std::chrono::steady_clock::now() < deadline) {
         ASSERT_TRUE(node.runFor(50_ms).ok());

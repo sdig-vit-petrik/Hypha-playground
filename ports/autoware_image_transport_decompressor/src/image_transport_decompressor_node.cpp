@@ -11,7 +11,7 @@ HYPHA_LOG_MODULE_INIT("image_transport_decompressor")
 
 namespace autoware_image_transport_decompressor {
 
-void ImageTransportDecompressorNode::setup(hypha::Node&)
+void ImageTransportDecompressorNode::setup()
 {
     this->setTrigger(this->input);
 }

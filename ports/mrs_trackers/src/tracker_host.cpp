@@ -92,7 +92,7 @@ TrackerHost::TrackerHost() {
   trackers_.at(active_tracker_idx_).tracker->activate(last_tracker_cmd_);
 }
 
-void TrackerHost::setup(hypha::Node &) {
+void TrackerHost::setup() {
 
   this->setTrigger(uav_state);
 }

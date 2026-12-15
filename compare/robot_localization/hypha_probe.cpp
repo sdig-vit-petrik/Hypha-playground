@@ -11,6 +11,7 @@
 // for it, so the update at D sees the messages sent before D, which is what the ROS probe does.
 
 #include <hypha/hypha.h>
+#include <hypha/testing/bus.h>
 
 #include <hypha_msgs/NodeState.h>
 #include <nav_msgs/Odometry.h>
@@ -255,7 +256,7 @@ void writeNodeState(const hypha_msgs::NodeState& state)
 
 // Runs the node's callbacks until done() or the timeout. True when done() came first.
 template <typename Done>
-bool runUntil(hypha::Node& node, Done done, std::chrono::steady_clock::duration timeout)
+bool runUntil(hypha::testing::Bus& node, Done done, std::chrono::steady_clock::duration timeout)
 {
     const auto deadline = std::chrono::steady_clock::now() + timeout;
     while (!done()) {
@@ -273,25 +274,25 @@ int runRealTime(
 {
     std::vector<std::int64_t> sent(events.size());
     Recorder                  recorder;
-    hypha::Node               node("compare_probe");
+    hypha::testing::Bus               node("compare_probe");
     auto odomPub = node.advertise<nav_msgs::Odometry>(hypha::Topic{ODOM_TOPIC});
     auto imuPub = node.advertise<sensor_msgs::Imu>(hypha::Topic{IMU_TOPIC});
     auto outputSub = node.subscribe<nav_msgs::Odometry>(
         hypha::Topic{OUTPUT_TOPIC},
-        [&](const hypha::MessagePtr<nav_msgs::Odometry>& message) {
+        [&](const hypha::testing::MessagePtr<nav_msgs::Odometry>& message) {
             recorder.onOutput(*message, monotonicNanos());
         }
     );
     auto tfSub = node.subscribe<tf2_msgs::TFMessage>(
         hypha::Topic{TF_TOPIC},
-        [&](const hypha::MessagePtr<tf2_msgs::TFMessage>& message) {
+        [&](const hypha::testing::MessagePtr<tf2_msgs::TFMessage>& message) {
             recorder.onTf(*message, monotonicNanos());
         }
     );
     std::optional<hypha_msgs::NodeState> filterState;
     auto stateSub = node.subscribe<hypha_msgs::NodeState>(
         hypha::Topic{STATE_TOPIC},
-        [&](const hypha::MessagePtr<hypha_msgs::NodeState>& message) {
+        [&](const hypha::testing::MessagePtr<hypha_msgs::NodeState>& message) {
             filterState = *message;
         }
     );
@@ -315,7 +316,7 @@ int runRealTime(
     const std::int64_t start = monotonicNanos();
     recorder.setStart(baseStamp);
     std::size_t        next = 0;
-    const hypha::Timer timer = node.timer(REPLAY_TIMER, [&] {
+    const hypha::testing::Timer timer = node.timer(REPLAY_TIMER, [&] {
         while (next < events.size() && start + events[next].t <= monotonicNanos()) {
             const Event& event = events[next];
             if (event.imu) {
@@ -357,7 +358,7 @@ int runRealTime(
 
 // The clock driver: each step reads what the filter sent for the step before and sends the rows
 // due at its time.
-class Driver final : public hypha::CycleNode
+class Driver final : public hypha::Node
 {
   public:
     Output<nav_msgs::Odometry>    odom{*this, "odom"};
@@ -380,7 +381,7 @@ class Driver final : public hypha::CycleNode
         this->recorder_.setStart(START_NS);
     }
 
-    void setup(hypha::Node&) override
+    void setup() override
     {
         this->setRate(hypha::Hz(this->stepHz_));
         hypha::ClockDriverOptions driver;

@@ -1,10 +1,12 @@
 #pragma once
 
 // The node of arena_camera_ros: init() and spin() of ArenaCameraNode and the loop of main.cpp,
-// on one worker thread that owns the camera and the two publishers. The services of the node
-// (the seven setters of upstream and set_camera_info) are request and reply topics
-// (ports/request_reply), served by a cycle of the node at 20 Hz: a step hands each call to the
-// worker, which runs it between two grabs, and sends the replies of the calls the worker ran.
+// on one worker thread that owns the camera. The worker grabs an image and rings the bell of the
+// node, whose step copies the image into the slot of the image output and sends it with its
+// CameraInfo: only the step calls hypha. The services of the node (the seven setters of upstream and
+// set_camera_info) are request and reply topics (ports/request_reply), served by a cycle of their
+// own at 20 Hz: a step of it hands each call to the worker, which runs it between two grabs, and
+// sends the replies of the calls the worker ran.
 
 #include <hypha/hypha.h>
 
@@ -42,7 +44,7 @@ namespace arena_camera {
 // A request of a service, held for the worker (arena_camera_node.cpp).
 class Command;
 
-class ArenaCameraNode final : public hypha::ApplicationNode
+class ArenaCameraNode final : public hypha::Node
 {
   public:
     // The bus is not joined yet: read and check the parameters.
@@ -51,8 +53,11 @@ class ArenaCameraNode final : public hypha::ApplicationNode
     // The worker ends as soon as it is asked to (every wait of it does), and closes the camera.
     ~ArenaCameraNode() override;
 
-    void setup(hypha::Node& node) override;
-    void started(hypha::Node& node) override;
+    void setup() override;
+    void started() override;
+    // Sends the image the worker grabbed with its CameraInfo, and tells the worker whether anyone
+    // listens.
+    void step(const hypha::CycleTime& time) override;
 
     /// True while the camera is started and the services answer; false while it is waited for, was
     /// removed or the node ends.
@@ -96,23 +101,40 @@ class ArenaCameraNode final : public hypha::ApplicationNode
     bool spin(ArenaDevice& device, std::stop_token stop);
 
     bool nobodyListens() const;
-    // Grabs an image into the image publisher's slot and publishes it with its CameraInfo.
+    // Grabs an image into the worker's buffer and hands it to the step.
     // @return False when the camera gave no image.
-    bool grabAndPublish(ArenaDevice& device);
-    void publishInfo(const hypha_msgs::RosTime& stamp);
+    bool grabAndHandOver(ArenaDevice& device);
+    // Sets what the step sends with the next image: the image's fields without its pixels, and its CameraInfo.
+    void publishSettings();
 
     CameraParameter            parameter_;
     std::optional<Calibration> calibration_;
     std::string                camera_info_path_;
     uint64_t                   image_max_bytes_;
 
-    hypha::Publisher<sensor_msgs::Image>      image_raw_;
-    hypha::Publisher<sensor_msgs::CameraInfo> camera_info_;
+    Output<sensor_msgs::Image>      image_raw_;
+    Output<sensor_msgs::CameraInfo> camera_info_;
+    hypha::Bell                     bell_;
 
-    // What the worker publishes: the image's fields without its pixels, and its CameraInfo,
-    // kept between frames.
+    // What the worker grabs into and what it sets the camera by: the image's fields and its pixels,
+    // and its CameraInfo, kept between frames. The worker's alone.
     sensor_msgs::Image      image_;
     sensor_msgs::CameraInfo info_;
+
+    // The hand-over from the worker to the step, under frame_mutex_: what the step sends with the
+    // next image, and the newest image the step has not sent (an older one is dropped).
+    struct Frame
+    {
+        hypha_msgs::RosTime  stamp;
+        std::vector<uint8_t> pixels;
+    };
+    std::mutex              frame_mutex_;
+    sensor_msgs::Image      sent_head_;  // the image's fields, no pixels
+    sensor_msgs::CameraInfo sent_info_;
+    std::optional<Frame>    frame_;
+    uint64_t                frames_dropped_ = 0;
+    // Set by the step, read by the worker: some subscriber may want an image.
+    std::atomic<bool>       wanted_{false};
 
     // The requests that wait for the worker, and the state of the camera for the handlers.
     std::mutex                            commands_mutex_;

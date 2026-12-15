@@ -37,7 +37,7 @@
 
 namespace applanix_driver_replay {
 
-class LvxClientReplayNode final : public hypha::CycleNode
+class LvxClientReplayNode final : public hypha::Node
 {
   public:
     Arrivals<applanix_msgs::NavigationSolutionGsof49>  ins_solution_49{*this, "gsof.ins_solution_49", perStep(16)};
@@ -57,7 +57,7 @@ class LvxClientReplayNode final : public hypha::CycleNode
     /// Reads the parameters. @throws hypha::ConfigError for a value that is out of range or missing.
     LvxClientReplayNode();
 
-    void setup(hypha::Node&) override;
+    void setup() override;
     void step(const hypha::CycleTime& time) override;
 
     bool hasLocalCartesian() const { return local_cartesian_.has_value(); }

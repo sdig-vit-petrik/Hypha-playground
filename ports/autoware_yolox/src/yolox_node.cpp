@@ -53,7 +53,7 @@ Detector makeDetector()
 
 YoloXNode::YoloXNode() : detector_(makeDetector()) {}
 
-void YoloXNode::setup(hypha::Node&)
+void YoloXNode::setup()
 {
     this->setTrigger(this->image);
 }

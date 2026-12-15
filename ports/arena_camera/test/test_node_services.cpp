@@ -8,6 +8,7 @@
 
 #include <hypha/camera_info.h>
 #include <hypha/hypha.h>
+#include <hypha/testing/bus.h>
 
 #include <camera_control_msgs/SetBinning.h>
 #include <camera_control_msgs/SetBrightness.h>
@@ -35,7 +36,6 @@
 #include <request_reply/request_reply.h>
 
 #include "arena_camera/arena_camera_node.h"
-#include "arena_camera/qos.h"
 #include "config_file.h"
 #include "fake_arena.h"
 #include "server_tables.h"
@@ -76,10 +76,12 @@ class ServicesTest : public ::testing::Test
     // The same, with the parameter file at @p path.
     void startFrom(const std::string& path)
     {
-        this->bus = std::make_unique<hypha::Node>("arena_camera_test", path);
+        this->bus = std::make_unique<hypha::testing::Bus>("arena_camera_test", path);
         this->node = std::make_unique<arena_camera::ArenaCameraNode>();
-        this->node->setup(*this->bus);
-        this->node->started(*this->bus);
+        this->node->setup();
+        const auto begun = this->node->start();
+        ASSERT_TRUE(begun.has_value()) << begun.error();
+        this->node->started();
         if (Camera::instance().isPlugged()) {
             this->waitReady();
         }
@@ -100,8 +102,8 @@ class ServicesTest : public ::testing::Test
             hypha::Topic{std::string(kNode) + "/camera_info"}, hypha::bind<&ServicesTest::onInfo>(*this));
     }
 
-    void onImage(const hypha::MessagePtr<sensor_msgs::Image>&) { ++this->images; }
-    void onInfo(const hypha::MessagePtr<sensor_msgs::CameraInfo>& message) { this->lastInfo = *message; }
+    void onImage(const hypha::testing::MessagePtr<sensor_msgs::Image>&) { ++this->images; }
+    void onInfo(const hypha::testing::MessagePtr<sensor_msgs::CameraInfo>& message) { this->lastInfo = *message; }
 
     void pump(double seconds)
     {
@@ -127,7 +129,7 @@ class ServicesTest : public ::testing::Test
         std::vector<request_reply::Reply<Srv>> replies;
         auto subscription = this->bus->template subscribe<request_reply::Reply<Srv>>(
             hypha::Topic{service + "/reply"},
-            [&replies](const hypha::MessagePtr<request_reply::Reply<Srv>>& reply) { replies.push_back(*reply); });
+            [&replies](const hypha::testing::MessagePtr<request_reply::Reply<Srv>>& reply) { replies.push_back(*reply); });
         EXPECT_TRUE(this->pumpUntil(2.0, [&] { return calls.subscriberCount().value_or(0) > 0; }));
         request_reply::Call<Srv> call;
         call.id = ++this->lastId;
@@ -174,10 +176,10 @@ class ServicesTest : public ::testing::Test
         return run;
     }
 
-    std::unique_ptr<hypha::Node>                   bus;
+    std::unique_ptr<hypha::testing::Bus>                   bus;
     std::unique_ptr<arena_camera::ArenaCameraNode> node;
-    hypha::Subscriber<sensor_msgs::Image>          image;
-    hypha::Subscriber<sensor_msgs::CameraInfo>     info;
+    hypha::testing::Subscriber<sensor_msgs::Image>          image;
+    hypha::testing::Subscriber<sensor_msgs::CameraInfo>     info;
     std::atomic<uint64_t>                          images{0};
     sensor_msgs::CameraInfo                        lastInfo;
     uint64_t                                       lastId = 0;
@@ -438,7 +440,7 @@ TEST_F(ServicesTest, TheOperatorCallsTheSettersFromTheShell)
     std::vector<request_reply::Reply<camera_control_msgs::SetExposure>> exposures;
     auto replies = this->bus->subscribe<request_reply::Reply<camera_control_msgs::SetExposure>>(
         hypha::Topic{std::string(kNode) + "/set_exposure/reply"},
-        [&exposures](const hypha::MessagePtr<request_reply::Reply<camera_control_msgs::SetExposure>>& reply) {
+        [&exposures](const hypha::testing::MessagePtr<request_reply::Reply<camera_control_msgs::SetExposure>>& reply) {
             exposures.push_back(*reply);
         });
 
@@ -467,7 +469,7 @@ TEST_F(ServicesTest, TheOperatorIsRefusedWhileTheCameraIsNotThere)
     std::vector<request_reply::Reply<camera_control_msgs::SetExposure>> exposures;
     auto replies = this->bus->subscribe<request_reply::Reply<camera_control_msgs::SetExposure>>(
         hypha::Topic{std::string(kNode) + "/set_exposure/reply"},
-        [&exposures](const hypha::MessagePtr<request_reply::Reply<camera_control_msgs::SetExposure>>& reply) {
+        [&exposures](const hypha::testing::MessagePtr<request_reply::Reply<camera_control_msgs::SetExposure>>& reply) {
             exposures.push_back(*reply);
         });
 

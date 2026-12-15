@@ -34,15 +34,7 @@
 
 namespace autoware_multi_object_tracker {
 
-namespace policies {
-
-// The service policy of the tracks and of the optional outputs: the scene of a step is a message of up to `output_max_bytes`, so the shared
-// memory of the pool is bounded by the depth: a few readers (a recorder, a bridge, the planner), eight steps' worth of publications.
-inline constexpr hypha::Qos tracks{.name = "tracks", .publishers = 1, .subscribers = 4, .maxDepth = 8};
-
-}  // namespace policies
-
-class MultiObjectTrackerNode final : public hypha::CycleNode
+class MultiObjectTrackerNode final : public hypha::Node
 {
   public:
     using Detections = autoware_perception_msgs::DetectedObjects;
@@ -61,22 +53,22 @@ class MultiObjectTrackerNode final : public hypha::CycleNode
         hypha::TransformTopics{.tf = hypha::config().optional<std::string>("tf_topic", std::string("/tf"))}};
 
     Output<Tracks> objects{
-        *this, "objects", policies::tracks, perStep(PUBLICATIONS_PER_STEP),
+        *this, "objects", perStep(PUBLICATIONS_PER_STEP),
         maxPayloadDynamic(hypha::config().required<uint64_t>("output_max_bytes", hypha::constraints::range(1, 1 << 30)))};
     Output<diagnostic_msgs::DiagnosticArray> diagnostics{*this, "diagnostics"};
     // upstream's optional ports: the file gives them a topic with the parameter that asks for them
     Arrivals<nav_msgs::Odometry> odometry{*this, "odometry", optionalTopic, perStep(32)};
     Output<Detections>           merged_objects{
-        *this, "merged_objects", policies::tracks, optionalTopic, perStep(PUBLICATIONS_PER_STEP),
+        *this, "merged_objects", optionalTopic, perStep(PUBLICATIONS_PER_STEP),
         maxPayloadDynamic(hypha::config().required<uint64_t>("output_max_bytes", hypha::constraints::range(1, 1 << 30)))};
     Output<Tracks> tentative_objects{
-        *this, "tentative_objects", policies::tracks, optionalTopic, perStep(PUBLICATIONS_PER_STEP),
+        *this, "tentative_objects", optionalTopic, perStep(PUBLICATIONS_PER_STEP),
         maxPayloadDynamic(hypha::config().required<uint64_t>("output_max_bytes", hypha::constraints::range(1, 1 << 30)))};
 
     /// Reads the parameters. @throws hypha::ConfigError for a value that is out of range or missing, or an inconsistent configuration.
     MultiObjectTrackerNode();
 
-    void setup(hypha::Node&) override;
+    void setup() override;
     void step(const hypha::CycleTime& time) override;
 
     /// The input port of the channel `index` (`detection01` is 0), for a test that delivers to it.

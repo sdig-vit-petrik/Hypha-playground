@@ -29,12 +29,12 @@ namespace tracker_host
 /// One step for each `uav_state` (a fallback step after its `silence_ms`). The trackers named in
 /// the parameter file `trackers` are built in the constructor; the tracker named `null_tracker`
 /// is active at the start.
-class TrackerHost final : public hypha::CycleNode {
+class TrackerHost final : public hypha::Node {
 
 public:
   TrackerHost();
 
-  void setup(hypha::Node &node) override;
+  void setup() override;
   void step(const hypha::CycleTime &time) override;
 
   /// The trigger: one step per sample.

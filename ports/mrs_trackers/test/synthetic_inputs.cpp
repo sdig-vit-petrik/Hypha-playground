@@ -4,6 +4,7 @@
 // the second after 12 s, and runs for the seconds of its first argument. Not a test.
 
 #include <hypha/hypha.h>
+#include <hypha/testing/bus.h>
 #include <hypha/message_stamp.h>
 
 #include <mrs_msgs/Reference.h>
@@ -23,7 +24,7 @@ int main(int argc, char **argv) {
 
   const double seconds = argc > 1 ? std::atof(argv[1]) : 20.0;
 
-  hypha::Node node("tracker_probe");
+  hypha::testing::Bus node("tracker_probe");
 
   auto uav_state_out = node.advertise<mrs_msgs::UavState>(hypha::Topic{"/uav1/estimation_manager/uav_state"});
   auto switch_out    = node.advertise<std_msgs::String>(hypha::Topic{"/uav1/tracker_host/switch_tracker"});
@@ -34,7 +35,7 @@ int main(int argc, char **argv) {
   state.pose.position.z    = 2.0;
   state.pose.orientation.w = 1.0;
 
-  const auto follow = [&state](const hypha::Subscriber<mrs_msgs::TrackerCommand>::ConstPtr &cmd) {
+  const auto follow = [&state](const hypha::testing::Subscriber<mrs_msgs::TrackerCommand>::ConstPtr &cmd) {
     state.pose.position.x    = cmd->position.x;
     state.pose.position.y    = cmd->position.y;
     state.pose.position.z    = cmd->position.z;

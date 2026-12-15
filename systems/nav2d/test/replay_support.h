@@ -4,6 +4,7 @@
 // first step.
 
 #include <hypha/hypha.h>
+#include <hypha/testing/bus.h>
 #include <hypha/tf/testing.h>
 #include <hypha/testing.h>
 #include <hypha/testing/mcap_replay.h>

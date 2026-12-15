@@ -1,12 +1,12 @@
 // The status tasks of a node, published as one DiagnosticArray: what ROS's
 // diagnostic_updater makes and a diagnostic_aggregator reads.
 
-#include "hypha/application_node.h"
-#include "hypha/cycle_node.h"
+#include "hypha/node.h"
 #include "hypha/diagnostic_functions.h"
 #include "hypha/diagnostic_updater.h"
 #include "hypha/hypha.h"
-#include "hypha/publisher.h"
+#include "hypha/testing/bus.h"
+#include "hypha/testing/publisher.h"
 #include "hypha/testing.h"
 #include <hypha_msgs/NodeState.h>
 
@@ -385,7 +385,7 @@ TEST(DiagnosticUpdater, ATopicDiagnosticAddsItselfAndReportsRateAndStamp)
 
 TEST(DiagnosticUpdater, ARefusedPublishIsAnErrorOfTheCallerNotALostArray)
 {
-    hypha::Publisher<DiagnosticArray> disabled;
+    hypha::testing::Publisher<DiagnosticArray> disabled;
     DiagnosticUpdater                 updater{disabled, "n"};
     updater.add("t", [](DiagnosticStatusWrapper& status) {
         status.summary(DiagnosticStatus::OK, "ok");
@@ -406,7 +406,7 @@ TEST(DiagnosticUpdater, WithoutANameAndWithoutANodeTheUpdateIsRefused)
     EXPECT_THROW(updater.forceUpdate(at(1.0)), std::logic_error);
 }
 
-TEST(DiagnosticUpdater, ACycleNodeSendsTheArrayOnItsOutputInTheStepThatIsDue)
+TEST(DiagnosticUpdater, ANodeSendsTheArrayOnItsOutputInTheStepThatIsDue)
 {
     Driver                      driver;
     hypha::testing::StepHarness harness{driver};
@@ -429,7 +429,7 @@ TEST(DiagnosticUpdater, ACycleNodeSendsTheArrayOnItsOutputInTheStepThatIsDue)
 }
 
 /// The form cpp-api gives a cycle with a sink: no node name of its own (#349).
-class Unnamed final : public hypha::CycleNode
+class Unnamed final : public hypha::Node
 {
   public:
     Output<DiagnosticArray> diagnostics{*this, "diagnostics"};
@@ -465,7 +465,7 @@ TEST(DiagnosticUpdater, InAStepHarnessAnUnnamedUpdaterTakesTheHarnessName)
 // What a diagnostic_aggregator subscribes: the array on the bus, as the ROS message.
 TEST(DiagnosticUpdater, AnAggregatorReceivesTheArrayOfAPublisherOnTheBus)
 {
-    hypha::Node node("diagnostics_test");
+    hypha::testing::Bus node("diagnostics_test");
     auto        publisher =
         node.advertise<DiagnosticArray>(hypha::Topic{hypha_test::testTopic("/diagnostics")});
     const hypha_test::Receiver<DiagnosticArray> arrays{hypha_test::testTopic("/diagnostics")};
@@ -495,19 +495,17 @@ TEST(DiagnosticUpdater, AnAggregatorReceivesTheArrayOfAPublisherOnTheBus)
     EXPECT_EQ(array.status[1].name, "arm: Joint 2");
 }
 
-// A system has many nodes with status tasks: more publishers than the default policy admits.
-TEST(DiagnosticUpdater, ManyNodesPublishOnTheDiagnosticsTopicUnderItsOwnPolicy)
+// A system has many nodes with status tasks: many publishers on the one diagnostics topic.
+TEST(DiagnosticUpdater, ManyNodesPublishOnTheDiagnosticsTopic)
 {
-    static_assert(hypha::QosOf<DiagnosticArray>::value.name == hypha::diagnosticsQos.name);
-    static_assert(hypha::diagnosticsQos.publishers > hypha::defaultQos.publishers);
-    hypha::Node                                    node("diagnostics_many_test");
-    std::vector<hypha::Publisher<DiagnosticArray>> publishers;
+    hypha::testing::Bus                                    node("diagnostics_many_test");
+    std::vector<hypha::testing::Publisher<DiagnosticArray>> publishers;
     for (int index = 0; index < 20; ++index) {
         publishers.push_back(node.advertise<DiagnosticArray>(
             hypha::Topic{hypha_test::testTopic("/diagnostics_many")}
         ));
     }
-    for (hypha::Publisher<DiagnosticArray>& publisher : publishers) {
+    for (hypha::testing::Publisher<DiagnosticArray>& publisher : publishers) {
         EXPECT_TRUE(publisher.publish(DiagnosticArray{}));
     }
 }
@@ -515,7 +513,7 @@ TEST(DiagnosticUpdater, ManyNodesPublishOnTheDiagnosticsTopicUnderItsOwnPolicy)
 namespace {
 
 // The example of docs/cpp-api.md section 2.5, as written there.
-class DocDriver final : public hypha::CycleNode
+class DocDriver final : public hypha::Node
 {
   public:
     Output<diagnostic_msgs::DiagnosticArray> diagnostics{*this, "diagnostics"};

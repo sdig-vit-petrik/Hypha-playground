@@ -42,7 +42,7 @@ HYPHA_LOG_MODULE_INIT("nmea_socket_node")
 
 // The socket node. A listener thread accepts TCP clients, and each client is read by a reader
 // thread (rx.cpp). The sentences of nmea_sentence_out are written to every connected client.
-class NmeaSocketNode final : public hypha::ApplicationNode
+class NmeaSocketNode final : public hypha::Node
 {
   public:
     NmeaSocketNode()
@@ -63,22 +63,39 @@ class NmeaSocketNode final : public hypha::ApplicationNode
         rx_stop_all();
     }
 
-    void setup(hypha::Node& node) override
+    void setup() override
     {
-        this->sentence_ = node.advertise<nmea_msgs::Sentence>("nmea_sentence");
-        this->sentence_out_ = node.subscribe<nmea_msgs::Sentence>(
-            "nmea_sentence_out", hypha::bind<&NmeaSocketNode::transmit>(*this)
-        );
+        // A sentence to write steps the node at once; the readers' sentences ring the bell.
+        this->setTrigger(this->sentence_out_);
+        this->bell_ = this->addBell();
     }
 
-    void started(hypha::Node& /*node*/) override
+    void started() override
     {
         this->listener_ = std::thread(&NmeaSocketNode::listen_loop, this);
     }
 
+    // Sends what the reader threads queued and writes each sentence of nmea_sentence_out to every
+    // connected client. The one thread that calls hypha.
+    void step(const hypha::CycleTime& /*time*/) override
+    {
+        for (nmea_msgs::Sentence& sentence : this->queue_.take(kSentencesPerStep))
+        {
+            this->sentence_.send(sentence);
+        }
+        if (this->queue_.size() > 0)
+        {
+            static_cast<void>(this->bell_.ring());
+        }
+        for (const nmea_msgs::Sentence& sentence : this->sentence_out_.samples())
+        {
+            this->transmit(sentence);
+        }
+    }
+
   private:
     // Every sentence of nmea_sentence_out is written to every connected client.
-    void transmit(const hypha::MessagePtr<nmea_msgs::Sentence>& sentence)
+    void transmit(const nmea_msgs::Sentence& sentence)
     {
         tx_msg_broadcast(sentence, this->fail_);
     }
@@ -147,7 +164,7 @@ class NmeaSocketNode final : public hypha::ApplicationNode
                 }
                 else
                 {
-                    rx_thread_start(this->sentence_, new_client_fd, this->frame_id_, this->fail_);
+                    rx_thread_start(this->sink(), new_client_fd, this->frame_id_, this->fail_);
                 }
             }
             else
@@ -160,13 +177,29 @@ class NmeaSocketNode final : public hypha::ApplicationNode
         close(listener_fd);
     }
 
+    // What a reader thread does with a sentence: queue it and ring. An error of the ring means the node
+    // is gone, which the destructor's join of the readers follows.
+    SentenceSink sink()
+    {
+        return [this](nmea_msgs::Sentence&& sentence) {
+            this->queue_.push(std::move(sentence));
+            static_cast<void>(this->bell_.ring());
+        };
+    }
+
+    // The sentences one step sends, and the bound of the queue between the readers and the step.
+    static constexpr uint32_t kSentencesPerStep = 64;
+    static constexpr size_t   kQueueDepth = 1024;
+
     int                                    port_;
     std::string                            frame_id_;
     FailFunction                           fail_;
     std::atomic<bool>                      stopping_{false};
     std::thread                            listener_;
-    hypha::Publisher<nmea_msgs::Sentence>  sentence_;
-    hypha::Subscriber<nmea_msgs::Sentence> sentence_out_;
+    Output<nmea_msgs::Sentence>            sentence_{*this, "nmea_sentence", perStep(kSentencesPerStep)};
+    Arrivals<nmea_msgs::Sentence>          sentence_out_{*this, "nmea_sentence_out", unsupervised, perStep(kSentencesPerStep)};
+    SentenceQueue                          queue_{kQueueDepth};
+    hypha::Bell                            bell_;
 };
 
 int main(int argc, char** argv)

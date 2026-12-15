@@ -54,22 +54,22 @@ void tx_link_remove(int fd)
   std::erase(transmit_fds, fd);
 }
 
-void tx_msg_broadcast(const nmea_msgs::SentenceConstPtr& sentence_msg_ptr, const FailFunction& fail)
+void tx_msg_broadcast(const nmea_msgs::Sentence& sentence, const FailFunction& fail)
 {
   const std::lock_guard<std::mutex> lock(transmit_mutex);
   for (const int fd : transmit_fds)
   {
-    tx_msg_callback(sentence_msg_ptr, fd, fail);
+    tx_msg_callback(sentence, fd, fail);
   }
 }
 
 
-void tx_msg_callback(const nmea_msgs::SentenceConstPtr sentence_msg_ptr, int fd, const FailFunction& fail)
+void tx_msg_callback(const nmea_msgs::Sentence& sentence, int fd, const FailFunction& fail)
 {
   static int consecutive_errors = 0;
 
   char buffer[256];
-  int buffer_length = snprintf(buffer, 256, "%s\r\n", sentence_msg_ptr->sentence.c_str());
+  int buffer_length = snprintf(buffer, 256, "%s\r\n", sentence.sentence.c_str());
 
   // No guarantee that write() will write everything, so we use poll() to block
   // on the availability of the fd for writing until the whole message has been
@@ -101,7 +101,7 @@ void tx_msg_callback(const nmea_msgs::SentenceConstPtr sentence_msg_ptr, int fd,
     else
     {
       HYPHA_LOG_WARN("Device write error; abandoning message ({}).",
-                     sentence_msg_ptr->sentence);
+                     sentence.sentence);
       if (++consecutive_errors >= 10)
       {
         HYPHA_LOG_FATAL("Killing node due to {} consecutive write errors.", consecutive_errors);

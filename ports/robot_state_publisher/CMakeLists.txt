@@ -1,4 +1,4 @@
-# robot_state_publisher: the ROS 1 robot_state_publisher as one triggered hypha::CycleNode,
+# robot_state_publisher: the ROS 1 robot_state_publisher as one triggered hypha::Node,
 # built against an installed Hypha SDK. The URDF is read with tinyxml2.
 #
 #   cmake -S ports/robot_state_publisher -B build/robot_state_publisher -DCMAKE_PREFIX_PATH=<prefix>

@@ -6,6 +6,7 @@
 //   arena_camera_probe <topic> <seconds>
 
 #include <hypha/hypha.h>
+#include <hypha/testing/bus.h>
 
 #include <sensor_msgs/Image.h>
 
@@ -14,14 +15,13 @@
 #include <cstdlib>
 #include <vector>
 
-#include "arena_camera/qos.h"
 #include "fake_arena.h"
 
 namespace {
 
 struct Frames
 {
-    void onImage(const hypha::MessagePtr<sensor_msgs::Image>& image)
+    void onImage(const hypha::testing::MessagePtr<sensor_msgs::Image>& image)
     {
         const hypha::Time arrived = hypha::now();
         const uint64_t    frame = fake_arena::frameOf(image->data.data());
@@ -64,9 +64,9 @@ int main(int argc, char** argv)
     }
     const double seconds = std::atof(argv[2]);
 
-    hypha::Node bus("arena_camera_probe");
+    hypha::testing::Bus bus("arena_camera_probe");
     Frames      frames;
-    hypha::Subscriber<sensor_msgs::Image> image =
+    hypha::testing::Subscriber<sensor_msgs::Image> image =
         bus.subscribe<sensor_msgs::Image>(hypha::Topic{argv[1]}, hypha::bind<&Frames::onImage>(frames));
 
     // The window starts with the first frame.

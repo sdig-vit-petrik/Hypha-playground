@@ -65,7 +65,7 @@ using MimicMap = std::map<std::string, Mimic>;
  * silence_ms of [ports.inputs.joint_states] is the fallback step: with `use_tf_static = false`
  * it must not exceed the publish interval, 1 / publish_frequency.
  */
-class JointStateListener final : public hypha::CycleNode
+class JointStateListener final : public hypha::Node
 {
   // before the outputs, whose payload bound is the size of the tree's transforms
   RobotStatePublisher state_publisher_;

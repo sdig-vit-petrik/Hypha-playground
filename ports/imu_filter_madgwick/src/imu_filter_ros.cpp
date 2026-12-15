@@ -125,7 +125,7 @@ ImuFilterRos::~ImuFilterRos()
     HYPHA_LOG_INFO("Destroying ImuFilter");
 }
 
-void ImuFilterRos::setup(hypha::Node&)
+void ImuFilterRos::setup()
 {
     this->setTrigger(this->imu_raw);
 }

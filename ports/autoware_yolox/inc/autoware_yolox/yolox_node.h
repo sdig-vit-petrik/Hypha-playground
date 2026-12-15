@@ -10,7 +10,6 @@
 /// - objects: the detections, an empty list for an image with none.
 
 #include <hypha/hypha.h>
-#include <hypha/qos.h>
 
 #include "autoware_yolox/yolox_detector.h"
 
@@ -22,20 +21,19 @@
 // cluster node's own (autoware_euclidean_cluster/qos.h) and two of them do not meet in one translation unit.
 namespace autoware_yolox {
 
-inline constexpr hypha::Qos kObjectsQos{.name = "cluster_objects", .publishers = 1, .subscribers = 2, .maxDepth = 3};
 
-class YoloXNode final : public hypha::CycleNode
+class YoloXNode final : public hypha::Node
 {
   public:
     using Image = sensor_msgs::Image;
     using Objects = tier4_perception_msgs::DetectedObjectsWithFeature;
 
     Arrivals<hypha::View<Image>> image{
-        *this, "image", hypha::imageQos,
+        *this, "image",
         perStep(hypha::config().required<uint32_t>("max_queue_size", hypha::constraints::range(1, 2)))};
     // one output for each image of a step: the bound of the queue
     Output<Objects> objects{
-        *this, "objects", kObjectsQos,
+        *this, "objects",
         perStep(hypha::config().required<uint32_t>("max_queue_size", hypha::constraints::range(1, 2))),
         maxPayloadDynamic(hypha::config().required<uint64_t>(
             "output_max_bytes", hypha::constraints::range(1, 1 << 30)))};
@@ -43,7 +41,7 @@ class YoloXNode final : public hypha::CycleNode
     /// Reads the parameters and the label files, and loads the model; a refusal stops the start with exit 78.
     YoloXNode();
 
-    void setup(hypha::Node&) override;
+    void setup() override;
     void step(const hypha::CycleTime& time) override;
 
   private:

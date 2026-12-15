@@ -26,7 +26,7 @@
  * File: livox_hap_node.cpp
  * Description: The Livox HAP driver node. The node (livox_ros_driver2.cpp), its poll threads
  *              (driver_node.cpp), the lidar data source (lds_lidar.cpp, lds.cpp) and the data
- *              distribution (lddc.cpp) of livox_ros_driver2, as one application node.
+ *              distribution (lddc.cpp) of livox_ros_driver2, as one node with a bell.
  */
 
 #include <hypha/hypha.h>
@@ -39,7 +39,6 @@
 #include "livox_hap/handover.h"
 #include "livox_hap/lidar_bring_up.h"
 #include "livox_hap/lidar_pub_handler.h"
-#include "livox_hap/qos.h"
 #include "livox_hap/to_ros_msg.h"
 
 #include <livox_lidar_api.h>
@@ -49,7 +48,6 @@
 #include <filesystem>
 #include <fstream>
 #include <optional>
-#include <thread>
 #include <variant>
 
 HYPHA_LOG_MODULE_INIT("livox_lidar_publisher")
@@ -61,7 +59,14 @@ using namespace livox_hap;
 // What the SDK's threads hand to the worker: a packet of points or of IMU data.
 using Handover = livox_hap::Handover<RawPacket, ImuData>;
 
-class LivoxLidarPublisher final : public hypha::ApplicationNode
+// The most IMU samples one step sends: the bound of the IMU output.
+constexpr uint32_t kImuPerStep = 64;
+
+// The node: the SDK's data thread queues what it hears and rings the bell; the step is the only
+// thread that calls hypha. It takes the packets from the queue, makes the frames from them
+// (LidarPubHandler, the poll threads and the pub_handler.cpp thread of upstream) and writes
+// each frame straight into the slot of its output.
+class LivoxLidarPublisher final : public hypha::Node
 {
   public:
     // The bus is not joined yet: read and check the parameters.
@@ -73,48 +78,67 @@ class LivoxLidarPublisher final : public hypha::ApplicationNode
         , handover_(hypha::config().required<uint32_t>("handover_depth", hypha::constraints::range(1, 1 << 20)))
         , bring_up_(config_.lidar_config)
         , lidar_(extrinsicOf(config_.lidar_config), config_.publish_freq)
+        // The publishers; an empty topic in [ports.outputs.<name>] leaves one off.
+        , points_(
+              *this, "points", hypha::optionalTopic,
+              hypha::maxPayloadDynamic(PointCloud2Bytes(max_points_per_frame_))
+          )
+        , custom_points_(
+              *this, "custom_points", hypha::optionalTopic,
+              hypha::maxPayloadDynamic(CustomMsgBytes(max_points_per_frame_))
+          )
+        , imu_(*this, "imu", hypha::optionalTopic, hypha::perStep(kImuPerStep))
     {
     }
 
-    // Stops the SDK, so that nothing is handed over any more, then the worker.
+    // Stops the SDK, so that nothing is handed over or rung any more.
     ~LivoxLidarPublisher() override
     {
         if (this->sdk_running_) {
             LivoxLidarRemovePointCloudObserver(this->observer_);
             LivoxLidarSdkUninit();
         }
-        this->handover_.stop();
-        if (this->worker_.joinable()) {
-            this->worker_.join();
-        }
         HYPHA_LOG_INFO("hand-over: {} messages dropped", this->handover_.dropped());
     }
 
-    // The publishers; an empty topic in [ports.outputs.<name>] leaves one off.
-    void setup(hypha::Node& node) override
+    // The step runs on each ring of the bell, which the SDK's thread gives after a packet.
+    void setup() override
     {
-        this->points_ = node.advertise<sensor_msgs::PointCloud2>(
-            "points", hypha::optionalTopic,
-            hypha::maxPayloadDynamic(PointCloud2Bytes(this->max_points_per_frame_))
-        );
-        this->custom_points_ = node.advertise<livox_ros_driver2::CustomMsg>(
-            "custom_points", hypha::optionalTopic,
-            hypha::maxPayloadDynamic(CustomMsgBytes(this->max_points_per_frame_))
-        );
-        this->imu_ = node.advertise<sensor_msgs::Imu>("imu", hypha::optionalTopic);
+        this->bell_ = this->addBell();
+    }
+
+    void started() override
+    {
         if (!this->points_.enabled() && !this->custom_points_.enabled()) {
             throw hypha::ConfigError("hypha: no cloud output: set a topic in [ports.outputs.points] or [ports.outputs.custom_points]");
         }
         this->publish_imu_ = this->imu_.enabled();
-    }
-
-    void started(hypha::Node& /*node*/) override
-    {
         HYPHA_LOG_INFO("Livox Ros Driver2 Version: {}", LIVOX_HAP_VERSION);
         this->initSdk();
         this->observer_ = LivoxLidarAddPointCloudObserver(onLidarPacket, this);
         SetLivoxLidarInfoChangeCallback(LidarBringUp::LidarInfoChangeCallback, &this->bring_up_);
-        this->worker_ = std::thread(&LivoxLidarPublisher::serve, this);
+    }
+
+    // It takes the queued messages in arrival order. A step ends at its first frame, or at the
+    // bound of its IMU output; what is left is for the next step, which a ring of the bell asks for.
+    void step(const hypha::CycleTime& /*time*/) override
+    {
+        uint32_t imu_samples = 0;
+        bool     frame_sent = false;
+        while (!frame_sent && imu_samples < kImuPerStep) {
+            std::optional<Handover::Item> message = this->handover_.tryPop();
+            if (!message.has_value()) {
+                return;
+            }
+            if (std::holds_alternative<ImuData>(*message)) {
+                imu_samples += this->process(std::get<ImuData>(*message)) ? 1U : 0U;
+            } else {
+                frame_sent = this->process(std::get<RawPacket>(*message));
+            }
+        }
+        if (this->handover_.pending() > 0U) {
+            static_cast<void>(this->bell_.ring());
+        }
     }
 
   private:
@@ -159,7 +183,9 @@ class LivoxLidarPublisher final : public hypha::ApplicationNode
         }
     }
 
-    // The SDK's thread. Never waits: a full queue drops the oldest message of its kind.
+    // The SDK's thread. Never waits: a full queue drops the oldest message of its kind. The
+    // ring answers an error only when the node is gone, which the SDK's stop in the destructor
+    // follows.
     void handOver(Handover::Item message)
     {
         const bool displaced = this->handover_.push(std::move(message));
@@ -168,65 +194,49 @@ class LivoxLidarPublisher final : public hypha::ApplicationNode
                 1.0, "hand-over full: dropped the oldest message ({} so far)", this->handover_.dropped()
             );
         }
+        static_cast<void>(this->bell_.ring());
     }
 
-    // The worker: the only user of the publishers once it runs. It is the thread
-    // RawDataProcess of pub_handler.cpp, which also made the frames, and the poll threads of
-    // driver_node.cpp, which published them.
-    void serve()
-    {
-        try {
-            while (std::optional<Handover::Item> message = this->handover_.pop()) {
-                std::visit([this](auto& content) { this->process(content); }, *message);
-            }
-        } catch (const std::exception& error) {
-            this->failRun(error.what());
-        }
-    }
-
-    void process(const RawPacket& packet)
+    // @return True when the packet completed a frame, which went out.
+    bool process(const RawPacket& packet)
     {
         this->lidar_.PointCloudProcess(packet);
         std::optional<PointFrame> frame = this->lidar_.CheckTimer();
         if (frame.has_value() && this->bring_up_.IsSampling()) {
             this->publish(*frame);
+            return true;
         }
+        return false;
     }
 
-    void process(const ImuData& imu_data)
+    // @return True when a sample went out.
+    bool process(const ImuData& imu_data)
     {
-        if (this->bring_up_.IsSampling()) {
-            this->send(this->imu_, ToImuMsg(imu_data, this->config_.frame_id));
+        if (!this->bring_up_.IsSampling()) {
+            return false;
         }
+        this->imu_.send(ToImuMsg(imu_data, this->config_.frame_id));
+        return true;
     }
 
     void publish(const PointFrame& frame)
     {
-        // hypha port: the cloud is written once, into the slot of the publisher; a slot refused
-        // sends it as a message.
+        // An output fails the step for a message above its bound: a frame above max_points_per_frame
+        // is counted and left out here, and the node runs on.
+        if (frame.points.size() > this->max_points_per_frame_) {
+            HYPHA_LOG_WARN_THROTTLE(
+                1.0, "points not sent: TooLarge ({} points, max_points_per_frame is {})", frame.points.size(),
+                this->max_points_per_frame_
+            );
+            return;
+        }
+        // hypha port: the cloud is written once, into the slot of the output.
         if (this->points_.enabled()) {
-            std::optional<hypha::Loan<sensor_msgs::PointCloud2>> loan =
-                LoanPointCloud2(this->points_, frame, this->config_.frame_id);
-            if (loan.has_value()) {
-                this->send(this->points_, std::move(*loan));
-            } else {
-                this->send(this->points_, ToPointCloud2(frame, this->config_.frame_id));
-            }
+            SendPointCloud2(this->points_, frame, this->config_.frame_id);
         }
         if (this->custom_points_.enabled()) {
-            this->send(
-                this->custom_points_,
+            this->custom_points_.send(
                 ToCustomMsg(frame, this->config_.lidar_config.handle, this->config_.frame_id)
-            );
-        }
-    }
-
-    template <typename Message, typename Sent>
-    void send(hypha::Publisher<Message>& publisher, Sent&& message)
-    {
-        if (!publisher.publish(std::forward<Sent>(message))) {
-            HYPHA_LOG_WARN_THROTTLE(
-                1.0, "{} not sent: {}", publisher.topic(), publisher.lastPublishStatus().name()
             );
         }
     }
@@ -236,13 +246,13 @@ class LivoxLidarPublisher final : public hypha::ApplicationNode
     Handover                                        handover_;
     LidarBringUp                                    bring_up_;
     LidarPubHandler                                 lidar_;
-    hypha::Publisher<sensor_msgs::PointCloud2>      points_;
-    hypha::Publisher<livox_ros_driver2::CustomMsg>  custom_points_;
-    hypha::Publisher<sensor_msgs::Imu>              imu_;
+    Output<sensor_msgs::PointCloud2>                points_;
+    Output<livox_ros_driver2::CustomMsg>            custom_points_;
+    Output<sensor_msgs::Imu>                        imu_;
+    hypha::Bell                                     bell_;
     bool                                            publish_imu_ = false;
     bool                                            sdk_running_ = false;
     uint16_t                                        observer_ = 0;
-    std::thread                                     worker_;
 };
 
 }  // namespace

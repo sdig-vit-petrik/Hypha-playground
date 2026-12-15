@@ -86,7 +86,7 @@ struct amcl_hyp_t
   pf_matrix_t pf_pose_cov;
 };
 
-class AmclNode final : public hypha::CycleNode
+class AmclNode final : public hypha::Node
 {
 public:
   /// Reads the parameter file. @throws hypha::ConfigError for a value out of range, or a model
