@@ -1,0 +1,259 @@
+# The soak simulator: the parameter file of the node (its one argument).
+#
+#   build/soak/bin/autoware_soak_simulator systems/autoware/soak/simulator/config/soak_simulator.toml
+#
+# The topics, the frames, the origin of the map and the covariances are the ones that the parameter files of the stack expect
+# (systems/autoware/config). Lengths are in metres, angles in radians and times in seconds unless a name says otherwise.
+
+seed = 20261222                # of the noise and of the ids of the objects: the same seed gives the same messages
+
+[node]
+name = "soak_simulator"
+
+[log]
+level = "info"
+console = true
+
+[frames]
+map = "map"
+base = "base_link"             # of the ego vehicle, on the ground: also the frame of the cloud, the IMU and the twist
+gnss = "gnss_ins_link"         # of the antenna
+
+[rates]
+navigation_hz = 100.0          # the steps: the fix, the orientation, the twist, the IMU and the true odometry
+lidar_hz = 10.0                # the cloud and the true objects
+
+# systems/autoware/config/map_projector_info.yaml: the origin of its LocalCartesian. Another origin moves the localization in the map.
+[map_origin]
+latitude = 40.81352651372146
+longitude = 29.362997372142644
+altitude = 0.0
+
+# The line of the road is x = center_x + the sum over k = 1, 2, ... of x_cos[k] cos(k a) + x_sin[k] sin(k a), and y in the same way, for a from 0
+# to 2 pi. This one is 530 m long with bends to both sides (the sharpest has a radius of 34 m), and the vehicle goes at 3.9 to 8.3 m/s.
+[route]
+lap_s = 90.0
+center_x = 0.0
+center_y = 0.0
+x_cos = [80.0, 8.0, 0.0, 8.0]
+x_sin = []
+y_cos = []
+y_sin = [75.0, -7.5, 0.0, 7.5]
+speed_variation = 0.3          # 0: a steady pace; 1: a stop at the slowest places
+speed_waves = 2                # the slow places of a lap
+
+# The other vehicles. offset: of the lane from the line of the road, positive on the left. laps: the times round the road during a lap of the ego
+# vehicle, a whole number, so the scene repeats with the lap; negative against the direction of the road, 0 parked. phase: where it starts, as a
+# part of the lap.
+[[vehicles]]                   # ahead in the lane of the ego vehicle
+offset = 0.0
+laps = 1
+phase = 0.05
+length = 4.4
+width = 1.8
+height = 1.5
+
+[[vehicles]]                   # behind it
+offset = 0.0
+laps = 1
+phase = 0.955
+length = 4.6
+width = 1.9
+height = 1.7
+
+[[vehicles]]                   # in the lane on the right, ahead
+offset = -3.8
+laps = 1
+phase = 0.03
+length = 4.2
+width = 1.8
+height = 1.6
+
+[[vehicles]]                   # oncoming, on the left
+offset = 4.0
+laps = -1
+phase = 0.15
+length = 4.5
+width = 1.8
+height = 1.5
+
+[[vehicles]]
+offset = 4.0
+laps = -1
+phase = 0.45
+length = 5.4
+width = 2.0
+height = 2.2
+
+[[vehicles]]
+offset = 4.0
+laps = -1
+phase = 0.8
+length = 4.3
+width = 1.8
+height = 1.5
+
+[[vehicles]]                   # parked beside the lane on the right
+offset = -7.5
+laps = 0
+phase = 0.2
+length = 4.4
+width = 1.8
+height = 1.5
+
+[[vehicles]]
+offset = -7.5
+laps = 0
+phase = 0.65
+length = 4.8
+width = 1.9
+height = 1.8
+
+# What stands beside the road, along it: like a parked vehicle, but of the class UNKNOWN in the true objects. phase: also the part of a lap after
+# which the ego vehicle passes it.
+[[fixtures]]                   # walls
+phase = 0.04
+offset = 11.0
+length = 16.0
+width = 0.3
+height = 2.4
+
+[[fixtures]]
+phase = 0.30
+offset = -12.0
+length = 18.0
+width = 0.3
+height = 2.0
+
+[[fixtures]]
+phase = 0.52
+offset = 11.0
+length = 16.0
+width = 0.3
+height = 2.4
+
+[[fixtures]]
+phase = 0.78
+offset = -12.0
+length = 14.0
+width = 0.3
+height = 2.0
+
+[[fixtures]]                   # houses
+phase = 0.12
+offset = -17.0
+length = 12.0
+width = 8.0
+height = 6.0
+
+[[fixtures]]
+phase = 0.40
+offset = 16.0
+length = 10.0
+width = 8.0
+height = 5.0
+
+[[fixtures]]
+phase = 0.60
+offset = -17.0
+length = 14.0
+width = 7.0
+height = 6.0
+
+[[fixtures]]
+phase = 0.90
+offset = 16.0
+length = 9.0
+width = 9.0
+height = 7.0
+
+[[fixtures]]                   # boxes and cabinets at the kerb
+phase = 0.18
+offset = 7.5
+length = 1.2
+width = 0.8
+height = 1.4
+
+[[fixtures]]
+phase = 0.35
+offset = 7.5
+length = 2.0
+width = 1.0
+height = 1.2
+
+[[fixtures]]
+phase = 0.48
+offset = -8.0
+length = 1.0
+width = 1.0
+height = 1.0
+
+[[fixtures]]
+phase = 0.70
+offset = 7.5
+length = 1.5
+width = 0.8
+height = 1.6
+
+[[fixtures]]
+phase = 0.85
+offset = -8.0
+length = 2.4
+width = 1.2
+height = 1.8
+
+# The lidar stands where the ground filter has its virtual lidar (autoware_ground_filter.toml). It casts channels x azimuth_steps rays a turn, and a
+# cloud has a point for each that meets something: that product is also the bound of the shared memory of the cloud. This one has about 82000 points,
+# as many as the clouds of the recorded drive (85000), so the stack has the load that it has there.
+[lidar]
+x = 1.37                       # in the base frame
+y = 0.0
+z = 2.5
+channels = 64
+azimuth_steps = 1440
+elevation_min_deg = -30.0
+elevation_max_deg = 2.0
+range_min = 0.5
+range_max = 80.0
+range_stddev = 0.02
+delay_ms = 170                 # from the stamp of a cloud to when it is sent, as in the recorded drive (165 to 175 ms). Below the period of the
+                               # localization (20 ms) the tracker and the grid map have no pose for the cloud yet, and drop it.
+visible_points = 10            # what has fewer points in the cloud is not in the true objects (the clusters of the stack have 10 or more)
+
+[gnss]
+position = [-0.4, 0.3, 1.8]    # of the antenna in the base frame: the static transform
+position_stddev = 0.02
+orientation_stddev = 0.002
+
+[twist]
+speed_stddev = 0.1             # m/s
+yaw_rate_stddev = 0.01         # rad/s
+
+[imu]
+orientation_stddev = 0.002
+angular_velocity_stddev = 0.005  # rad/s
+linear_acceleration_stddev = 0.05  # m/s^2
+
+[ports.outputs.fix]
+topic = "/applanix/lvx_client/gnss/fix"
+
+[ports.outputs.autoware_orientation]
+topic = "/applanix/lvx_client/autoware_orientation"
+
+[ports.outputs.twist]
+topic = "/applanix/lvx_client/twist_with_covariance"
+
+[ports.outputs.imu]
+topic = "/sensing/imu/imu_data"
+
+[ports.outputs.cloud]
+topic = "/sensing/lidar/concatenated/pointcloud"
+
+[ports.outputs.tf_static]
+topic = "/tf_static"
+
+[ports.outputs.truth_odometry]
+topic = "/soak/truth/odometry"
+
+[ports.outputs.truth_objects]
+topic = "/soak/truth/objects"
