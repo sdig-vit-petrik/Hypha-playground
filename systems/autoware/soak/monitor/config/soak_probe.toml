@@ -1,0 +1,64 @@
+# The probe of the soak run: reads the bus and writes one line of JSON a period (../judge.py has its format). soak.py sets the variables SOAK_*.
+
+output = "${SOAK_OUT}/probe.jsonl"
+period_s = "${SOAK_PERIOD_S}"          # a text, as a variable gives it; the --period of soak.py
+nodes = "${SOAK_NODES}"               # the nodes whose ~/state is watched, comma separated: those of the node list, so none is forgotten
+
+[log]
+level = "info"
+console = true
+slow_callback_ms = 0                  # a warning of the probe is no fault of the stack; a late probe shows as `late` in its lines
+
+# The pose of the EKF against the truth of the simulator.
+[ports.inputs.odometry]
+topic = "/localization/kinematic_state"
+
+[ports.inputs.truth_odometry]
+topic = "/soak/truth/odometry"
+
+# The tracks against the truth of the simulator.
+[ports.inputs.tracks]
+topic = "/perception/object_recognition/tracking/objects"
+
+[ports.inputs.truth_objects]
+topic = "/soak/truth/objects"
+
+[tracks]
+margin_m = 1.0                        # a track belongs to an object when its centre is in the object's box, widened by this
+stamp_tolerance_ms = 1.0              # the tracker keeps the stamp of the cloud, which the truth has too
+
+# The outputs whose rate, gaps and latency are recorded. The queue of a large message is short: its slots are shared memory of the publisher.
+[[outputs]]
+topic = "/localization/kinematic_state"
+type = "nav_msgs/Odometry"
+queue = 64
+
+[[outputs]]
+topic = "/sensing/gnss/pose_with_covariance"
+type = "geometry_msgs/PoseWithCovarianceStamped"
+queue = 64
+
+[[outputs]]
+topic = "/localization/twist_estimator/twist_with_covariance"
+type = "geometry_msgs/TwistWithCovarianceStamped"
+queue = 64
+
+[[outputs]]
+topic = "/perception/obstacle_segmentation/pointcloud"
+type = "sensor_msgs/PointCloud2"
+queue = 4
+
+[[outputs]]
+topic = "/perception/object_recognition/detection/clustering/objects"
+type = "autoware_perception_msgs/DetectedObjects"
+queue = 16
+
+[[outputs]]
+topic = "/perception/object_recognition/tracking/objects"
+type = "autoware_perception_msgs/TrackedObjects"
+queue = 16
+
+[[outputs]]
+topic = "/perception/occupancy_grid_map/map"
+type = "nav_msgs/OccupancyGrid"
+queue = 4

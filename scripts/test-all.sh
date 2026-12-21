@@ -5,8 +5,9 @@
 # in-container.sh, after fetching the vendor SDKs. Keeps going past a failed port and exits
 # non-zero when any failed. In GitHub Actions each port is a collapsible log group.
 #
-# The unit tests of compare/autoware (Python only, no Docker: the sampler, the parameter translation, the report) are a step of their own:
-# they run with no argument, or with the argument `compare-autoware` (alone, it skips the ports). They need Python 3.11 or later (tomllib).
+# The unit tests of compare/autoware (Python only, no Docker: the sampler, the parameter translation, the report) and of the soak monitor of
+# systems/autoware, which uses that sampler, are a step of their own: they run with no argument, or with the argument `compare-autoware`
+# (alone, it skips the ports). They need Python 3.11 or later (tomllib).
 set -uo pipefail
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -34,7 +35,9 @@ done
 if [ "$run_compare" = 1 ]; then
   [ -n "${GITHUB_ACTIONS:-}" ] && echo "::group::compare-autoware"
   if python3 -c 'import sys; sys.exit(sys.version_info < (3, 11))' 2> /dev/null; then
-    python3 -m unittest discover -s "$root/compare/autoware" -p 'test_*.py' || failed+=(compare-autoware)
+    for tests in compare/autoware systems/autoware/soak/monitor/test; do
+      python3 -m unittest discover -s "$root/$tests" -p 'test_*.py' || failed+=(compare-autoware)
+    done
   elif [ -n "${GITHUB_ACTIONS:-}" ]; then
     echo "test-all.sh: compare-autoware needs Python 3.11 or later (tomllib): $(python3 --version 2>&1)" >&2
     failed+=(compare-autoware)

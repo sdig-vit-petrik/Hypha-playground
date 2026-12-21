@@ -1,0 +1,37 @@
+{
+  "calibrated": false,
+  "note": "Starting values, not measured on the target. Calibrate: one hour on the target, `soak.py report <dir> --limits <changed copy>`, then the copy with calibrated true. What each limit means is in ../judge.py (LIMITS and below). null switches a check off. The simulator sends a cloud 170 ms after its stamp, as the recorded drive does, so 170 ms of max_p99_ms of the four outputs made from the cloud are its delay; their drift ratio of 1.0 leaves the drift to the floor, in added ms.",
+  "warmup_s": 600,
+  "window_s": 600,
+  "drift_period_s": 86400,
+  "max_clock_step_s": 0.1,
+  "process": {
+    "memory_mib_per_day": 0.25,
+    "memory_floor_mib": 1.0,
+    "memory_rise_mib": 4.0,
+    "max_thread_rise": 0,
+    "max_fd_rise": 4,
+    "cpu_drift_ratio": 1.2,
+    "cpu_drift_floor_pct": 2.0,
+    "max_dropped": 0,
+    "max_rejected": 0,
+    "max_undecodable": 0,
+    "max_error_lines": 0,
+    "max_not_usable": 0,
+    "watch_state": true
+  },
+  "processes": {},
+  "shm": {"memory_mib_per_day": 0.25, "memory_floor_mib": 1.0, "memory_rise_mib": 4.0},
+  "output": {"max_p99_ms": 100.0, "latency_drift_ratio": 1.25, "latency_drift_floor_ms": 3.0},
+  "outputs": {
+    "/localization/kinematic_state": {"max_gap_s": 0.5, "min_rate_hz": 45.0},
+    "/sensing/gnss/pose_with_covariance": {"max_gap_s": 0.5, "min_rate_hz": 90.0},
+    "/localization/twist_estimator/twist_with_covariance": {"max_gap_s": 0.5, "min_rate_hz": 90.0},
+    "/perception/obstacle_segmentation/pointcloud": {"max_gap_s": 1.0, "min_rate_hz": 9.0, "max_p99_ms": 270.0, "latency_drift_ratio": 1.0, "latency_drift_floor_ms": 10.0},
+    "/perception/object_recognition/detection/clustering/objects": {"max_gap_s": 1.0, "min_rate_hz": 9.0, "max_p99_ms": 320.0, "latency_drift_ratio": 1.0, "latency_drift_floor_ms": 10.0},
+    "/perception/object_recognition/tracking/objects": {"max_gap_s": 1.0, "min_rate_hz": 9.0, "max_p99_ms": 370.0, "latency_drift_ratio": 1.0, "latency_drift_floor_ms": 10.0},
+    "/perception/occupancy_grid_map/map": {"max_gap_s": 1.0, "min_rate_hz": 9.0, "max_p99_ms": 370.0, "latency_drift_ratio": 1.0, "latency_drift_floor_ms": 10.0}
+  },
+  "pose": {"max_xy_m": 0.2, "max_z_m": 0.2, "max_yaw_deg": 1.0, "max_unchecked": 0.01},
+  "tracks": {"max_missed": 0.1, "max_false_per_frame": 3.0, "max_p95_m": 3.0, "max_unchecked": 0.01}
+}
