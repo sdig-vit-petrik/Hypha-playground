@@ -2,7 +2,7 @@
 # with the upstream name and value (config/image_transport_decompressor.param.yaml).
 # "default" keeps the encoding the camera named, "rgb8" and "bgr8" force it.
 encoding = "default"
-# The depth of the input queue, 1 to 2: the depth of the service policy of the images (hypha::imageQos).
+# The depth of the input queue, 1 to 2.
 max_queue_size = 2
 # The largest decoded image, in bytes: the bound of the output's shared memory (added to the upstream
 # parameters; the ROS node had no bound). 2 MB holds 720 x 465 x 3 (1 MB) with room.

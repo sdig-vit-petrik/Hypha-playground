@@ -86,9 +86,8 @@ class TransformBroadcaster
     ///        to it in setup().
     TransformBroadcaster() = default;
 
-    /// @brief Advertise a TFMessage publisher on @p topic with the `tf` policy.
-    /// @throws std::runtime_error when the endpoint is refused; ConfigError for a topic
-    ///         that exists with another policy (QosMismatch).
+    /// @brief Advertise a TFMessage publisher on @p topic.
+    /// @throws std::runtime_error when the endpoint is refused.
     explicit TransformBroadcaster(Node& node, Topic topic = Topic{"/tf"})
         : publisher_(node.advertise<tf2_msgs::TFMessage>(std::move(topic)))
     {
@@ -155,8 +154,7 @@ class StaticTransformBroadcaster
     StaticTransformBroadcaster() = default;
 
     /// @brief Advertise a latched TFMessage publisher on @p topic.
-    /// @throws std::runtime_error when the endpoint is refused; ConfigError for a topic
-    ///         that exists with another policy (QosMismatch).
+    /// @throws std::runtime_error when the endpoint is refused.
     explicit StaticTransformBroadcaster(Node& node, Topic topic = Topic{"/tf_static"})
         : publisher_(node.advertise<tf2_msgs::TFMessage>(std::move(topic), latched))
     {

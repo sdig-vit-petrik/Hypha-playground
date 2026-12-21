@@ -286,9 +286,9 @@ TEST(RequestReplyBus, AServerThatStartsLaterRefusesAnOldLatchedCall)
     const auto end = std::chrono::steady_clock::now() + std::chrono::seconds(10);
     while (rejected == 0 && std::chrono::steady_clock::now() < end) {
         ASSERT_TRUE(node.runFor(1_ms).ok());
-        const auto health = server.enable.input.bindingHealth();
+        const auto health = server.enable.input.state();
         ASSERT_TRUE(health.has_value());
-        rejected = health->age_rejections_total;
+        rejected = health->ageRejections;
     }
     EXPECT_EQ(rejected, 1U);
     EXPECT_EQ(server.runs, 0);

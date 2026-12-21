@@ -15,9 +15,9 @@ ControllerContext ControllerContext::read(const hypha::ConfigView &config) {
   // the throttle model: `c` selects the full quadratic model, as upstream's initialize() did by loading it
   const int    n_motors = static_cast<int>(config.required<int64_t>("motor_params.n_motors", hypha::constraints::range(1, 64)));
   const double a        = config.required<double>("motor_params.a", positive);
-  const double b        = config.required<double>("motor_params.b", hypha::constraints::finite());
+  const double b        = config.required<double>("motor_params.b");
 
-  if (const std::optional<double> c = config.optional<double>("motor_params.c", hypha::constraints::finite())) {
+  if (const std::optional<double> c = config.optional<double>("motor_params.c")) {
     context.throttle_model = mrs_lib::quadratic_throttle_model::motor_params_t(n_motors, a, b, *c);
   } else {
     context.throttle_model = mrs_lib::quadratic_throttle_model::motor_params_t(n_motors, a, b);

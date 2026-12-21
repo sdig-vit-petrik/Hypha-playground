@@ -112,7 +112,7 @@ ControlHost::ControlHost() {
 
   const hypha::ConfigView settings = hypha::config();
 
-  const std::vector<std::string> names = settings.requiredArray<std::string>("controllers");
+  const std::vector<std::string> names = settings.required<std::vector<std::string>>("controllers");
 
   context_ = mrs_uav_managers::ControllerContext::read(settings);
 

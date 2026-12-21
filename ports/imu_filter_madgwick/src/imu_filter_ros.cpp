@@ -48,11 +48,11 @@ ImuFilterRos::ImuFilterRos()
     this->reverse_tf_ = hypha::config().required<bool>("reverse_tf");
     this->fixed_frame_ = hypha::config().required<std::string>("fixed_frame", hypha::constraints::nonempty());
     this->remove_gravity_vector_ = hypha::config().required<bool>("remove_gravity_vector");
-    double time_jump_threshold = hypha::config().required<double>("time_jump_threshold", hypha::constraints::finite());
+    double time_jump_threshold = hypha::config().required<double>("time_jump_threshold");
     this->time_jump_threshold_ = hypha::Duration::fromSeconds(time_jump_threshold);
 
-    double yaw_offset = hypha::config().required<double>("yaw_offset", hypha::constraints::finite());
-    double declination = hypha::config().required<double>("declination", hypha::constraints::finite());
+    double yaw_offset = hypha::config().required<double>("yaw_offset");
+    double declination = hypha::config().required<double>("declination");
     // create yaw offset quaternion
     yaw_offset_total_ = yaw_offset - declination;
     yaw_offsets_.setRPY(
@@ -78,7 +78,7 @@ ImuFilterRos::ImuFilterRos()
     }
     filter_.setWorldFrame(world_frame_);
 
-    constant_dt_ = hypha::config().required<double>("constant_dt", hypha::constraints::finite());
+    constant_dt_ = hypha::config().required<double>("constant_dt");
     // check for illegal constant_dt values
     if (constant_dt_ < 0.0)
     {

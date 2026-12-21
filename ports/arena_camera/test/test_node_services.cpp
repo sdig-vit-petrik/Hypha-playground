@@ -35,7 +35,6 @@
 #include <request_reply/request_reply.h>
 
 #include "arena_camera/arena_camera_node.h"
-#include "arena_camera/qos.h"
 #include "config_file.h"
 #include "fake_arena.h"
 #include "server_tables.h"

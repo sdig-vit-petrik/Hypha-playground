@@ -69,7 +69,7 @@ What the port leaves out of the logic files, and why (the HAP only):
   lidar refuses it, and upstream treats a refused set command as acknowledged (below).
 - `lidar_summary_info.lidar_type` (8, "please don't revise this value"): the one value of the SDK2 path.
 
-New, with no upstream counterpart: `inc/livox_hap/handover.h`, `inc/livox_hap/qos.h`, `config/livox_hap.toml`,
+New, with no upstream counterpart: `inc/livox_hap/handover.h`, `config/livox_hap.toml`,
 `launch/livox_hap_units.toml`, `CMakeLists.txt`, and everything in `test/`.
 
 Not taken, out of scope: every other lidar's special cases (`kLineNumberMid360`, `Mid360CommandHandler` and its siblings are SDK

@@ -59,7 +59,7 @@ namespace RobotLocalization
     // The names listed under @p key (odom_inputs, imu_inputs, pose_inputs or twist_inputs).
     std::vector<std::string> inputNames(const std::string &key)
     {
-      return hypha::config().optionalArray<std::string>(key).value_or(std::vector<std::string>());
+      return hypha::config().optional<std::vector<std::string>>(key).value_or(std::vector<std::string>());
     }
 
     // The queue_size of ROS 1: how many samples the input hands over in one step. At least the
@@ -74,7 +74,7 @@ namespace RobotLocalization
     std::vector<int> loadUpdateConfig(const std::string &topicName)
     {
       const std::array<bool, STATE_SIZE> topicConfig =
-        tableOf(topicName).requiredArray<bool, STATE_SIZE>("config");
+        tableOf(topicName).required<std::array<bool, STATE_SIZE>>("config");
       std::vector<int> updateVector(STATE_SIZE, 0);
 
       for (int i = 0; i < STATE_SIZE; i++)
@@ -111,7 +111,7 @@ namespace RobotLocalization
     std::optional<Eigen::MatrixXd> loadCovariance(const std::string &key)
     {
       const std::optional<std::array<double, STATE_SIZE * STATE_SIZE>> covarianceConfig =
-        hypha::config().optionalArray<double, STATE_SIZE * STATE_SIZE>(key);
+        hypha::config().optional<std::array<double, STATE_SIZE * STATE_SIZE>>(key);
       if (!covarianceConfig.has_value())
       {
         return std::nullopt;
@@ -411,7 +411,7 @@ namespace RobotLocalization
 
     // Transform future dating
     tfTimeOffset_ = hypha::Duration::fromSeconds(
-      params.optional<double>("transform_time_offset", 0.0, hypha::constraints::finite()));
+      params.optional<double>("transform_time_offset", 0.0));
 
     // transform_timeout has no counterpart: a lookup of the step never waits, and a measurement
     // whose transform is not there is dropped.
@@ -452,7 +452,7 @@ namespace RobotLocalization
 
     filter_.setUseDynamicProcessNoiseCovariance(params.optional<bool>("dynamic_process_noise_covariance", false));
 
-    if (const auto initialState = params.optionalArray<double, STATE_SIZE>("initial_state"))
+    if (const auto initialState = params.optional<std::array<double, STATE_SIZE>>("initial_state"))
     {
       Eigen::Map<const Eigen::VectorXd> eigenState(initialState->data(), initialState->size());
       filter_.setState(eigenState);

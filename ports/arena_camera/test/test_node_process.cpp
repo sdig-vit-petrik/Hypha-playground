@@ -12,7 +12,6 @@
 #include <fstream>
 #include <sstream>
 
-#include "arena_camera/qos.h"
 #include "config_file.h"
 #include "server_tables.h"
 #include "fake_arena.h"

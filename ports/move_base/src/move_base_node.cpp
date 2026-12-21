@@ -28,7 +28,7 @@ std::string stripSlash(const std::string& frame)
 uint64_t MoveBaseNode::gridBound(const std::string& costmap)
 {
   const hypha::ConfigView table(costmap);
-  for (const std::string& plugin : table.optionalArray<std::string>("plugins").value_or(std::vector<std::string>{})) {
+  for (const std::string& plugin : table.optional<std::vector<std::string>>("plugins").value_or(std::vector<std::string>{})) {
     const std::string type = hypha::ConfigView(table.name(plugin)).optional<std::string>("type", std::string());
     if (type == "static" || type == "costmap_2d::StaticLayer") {
       return kMaxStaticGridBytes;
@@ -105,7 +105,7 @@ MoveBaseNode::MoveBaseNode()
       laser_ports_[source] = std::make_unique<LaserPort>(*this, source, hypha::optionalTopic, hypha::advisory, hypha::unsupervised);
     } else {
       cloud_ports_[source] = std::make_unique<CloudPort>(
-          *this, source, hypha::optionalTopic, hypha::advisory, hypha::unsupervised, hypha::perStep(hypha::cloudQos.maxDepth));
+          *this, source, hypha::optionalTopic, hypha::advisory, hypha::unsupervised, hypha::perStep(3));
     }
   }
 
@@ -133,7 +133,7 @@ MoveBaseNode::~MoveBaseNode() = default;
 void MoveBaseNode::loadRecoveryBehaviors()
 {
   const hypha::ConfigView private_nh = hypha::config();
-  const std::optional<std::vector<std::string>> names = private_nh.optionalArray<std::string>("recovery_behaviors");
+  const std::optional<std::vector<std::string>> names = private_nh.optional<std::vector<std::string>>("recovery_behaviors");
   if (!names.has_value()) {
     // the default list of upstream: clear the costmaps around the robot, rotate, clear them further, rotate
     auto& list = recovery_behaviors_;

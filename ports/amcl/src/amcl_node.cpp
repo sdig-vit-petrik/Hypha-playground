@@ -207,12 +207,12 @@ void
 AmclNode::updatePoseFromParameters()
 {
   const hypha::ConfigView p = params();
-  init_pose_[0] = p.optional<double>("initial_pose_x", 0.0, constraints::finite());
-  init_pose_[1] = p.optional<double>("initial_pose_y", 0.0, constraints::finite());
-  init_pose_[2] = p.optional<double>("initial_pose_a", 0.0, constraints::finite());
-  init_cov_[0] = p.optional<double>("initial_cov_xx", 0.5 * 0.5, constraints::finite());
-  init_cov_[1] = p.optional<double>("initial_cov_yy", 0.5 * 0.5, constraints::finite());
-  init_cov_[2] = p.optional<double>("initial_cov_aa", (M_PI / 12.0) * (M_PI / 12.0), constraints::finite());
+  init_pose_[0] = p.optional<double>("initial_pose_x", 0.0);
+  init_pose_[1] = p.optional<double>("initial_pose_y", 0.0);
+  init_pose_[2] = p.optional<double>("initial_pose_a", 0.0);
+  init_cov_[0] = p.optional<double>("initial_cov_xx", 0.5 * 0.5);
+  init_cov_[1] = p.optional<double>("initial_cov_yy", 0.5 * 0.5);
+  init_cov_[2] = p.optional<double>("initial_cov_aa", (M_PI / 12.0) * (M_PI / 12.0));
 }
 
 void

@@ -35,7 +35,7 @@ convex hull) are the system's.
 
 `inc/autoware_detected_object_feature_remover/feature_remover_node.h`, `src/feature_remover_node.cpp`, `src/autoware_detected_object_feature_remover.cpp`: a
 triggered cycle that does what upstream's `objectCallback` does: each message of `input` is converted by `convertToDetectedObjects` and sent on `output`.
-Upstream's queue of 1 on both ends is `max_queue_size` here (1 to 3, the depth of the policy of the objects with features), and the
+Upstream's queue of 1 on both ends is `max_queue_size` here (1 to 3), and the
 parameter `run_convex_hull_conversion` (default false in upstream, set by no config file) is required in `config/autoware_detected_object_feature_remover.toml`.
 `output_max_bytes` bounds the output's shared memory. The input is on the policy `cluster_objects` of the clustering's and the shape
 estimation's output (the same type). The messages: `DetectedObjects.msg` is added to `ports/autoware_perception_msgs`.

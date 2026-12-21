@@ -65,7 +65,7 @@ TrackerHost::TrackerHost() {
 
   const hypha::ConfigView settings = hypha::config();
 
-  const std::vector<std::string> names             = settings.requiredArray<std::string>("trackers");
+  const std::vector<std::string> names             = settings.required<std::vector<std::string>>("trackers");
   const std::string              null_tracker_name = settings.required<std::string>("null_tracker", hypha::constraints::nonempty());
 
   for (const std::string &name : names) {

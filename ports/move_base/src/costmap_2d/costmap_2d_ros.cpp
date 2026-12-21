@@ -89,7 +89,7 @@ Costmap2DRos::Costmap2DRos(const std::string& name) :
 
   layered_costmap_ = std::make_unique<LayeredCostmap>(global_frame_, rolling_window, track_unknown_space);
 
-  const std::vector<std::string> plugins = params.requiredArray<std::string>("plugins");
+  const std::vector<std::string> plugins = params.required<std::vector<std::string>>("plugins");
   for (const std::string& pname : plugins)
   {
     const hypha::ConfigView plugin_params(params.name(pname));
@@ -117,8 +117,8 @@ Costmap2DRos::Costmap2DRos(const std::string& name) :
   const double map_width_meters = params.optional<double>("width", 10.0, constraints::range(0.1, 100000.0));
   const double map_height_meters = params.optional<double>("height", 10.0, constraints::range(0.1, 100000.0));
   const double resolution = params.optional<double>("resolution", 0.05, constraints::range(0.001, 50.0));
-  const double origin_x = params.optional<double>("origin_x", 0.0, constraints::finite());
-  const double origin_y = params.optional<double>("origin_y", 0.0, constraints::finite());
+  const double origin_x = params.optional<double>("origin_x", 0.0);
+  const double origin_y = params.optional<double>("origin_y", 0.0);
   footprint_padding_ = params.optional<double>("footprint_padding", 0.01, constraints::range(0.0, 10.0));
 
   setUnpaddedRobotFootprint(makeFootprintFromParams(params));

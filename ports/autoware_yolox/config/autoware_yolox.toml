@@ -10,7 +10,7 @@ input_width = 416
 input_height = 416
 score_threshold = 0.35
 nms_threshold = 0.7
-# The depth of the image queue, 1 to 2: the depth of the service policy of the images (hypha::imageQos).
+# The depth of the image queue, 1 to 2.
 max_queue_size = 2
 # The largest output (the detections), in bytes: the bound of the output's shared memory (added to the upstream parameters).
 output_max_bytes = 1000000

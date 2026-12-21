@@ -84,7 +84,7 @@ RoiClusterFusionNode::Camera::Camera(
   window(window),
   unrectify(unrectify),
   approximate(approximate),
-  rois(cycle, "rois_" + name, kObjectsQos, hypha::perStep(queue_size)),
+  rois(cycle, "rois_" + name, hypha::perStep(queue_size)),
   camera_info(cycle, "camera_info_" + name)
 {
 }
@@ -97,11 +97,11 @@ RoiClusterFusionNode::RoiClusterFusionNode()
   cell_height_(static_cast<float>(hypha::config().required<double>("approximation_grid_cell_height", constraints::positive())))
 {
     const hypha::ConfigView config = hypha::config();
-    const std::vector<std::string> names = config.requiredArray<std::string>("camera_names");
-    const std::vector<double> offsets = config.requiredArray<double>("rois_timestamp_offsets");
-    const std::vector<double> windows = hypha::config("matching_strategy").requiredArray<double>("rois_timestamp_noise_window");
-    const std::vector<bool> unrectified = config.requiredArray<bool>("point_project_to_unrectified_image");
-    const std::vector<bool> approximate = config.requiredArray<bool>("approximate_camera_projection");
+    const std::vector<std::string> names = config.required<std::vector<std::string>>("camera_names");
+    const std::vector<double> offsets = config.required<std::vector<double>>("rois_timestamp_offsets");
+    const std::vector<double> windows = hypha::config("matching_strategy").required<std::vector<double>>("rois_timestamp_noise_window");
+    const std::vector<bool> unrectified = config.required<std::vector<bool>>("point_project_to_unrectified_image");
+    const std::vector<bool> approximate = config.required<std::vector<bool>>("approximate_camera_projection");
     if (names.empty()) {
         throw hypha::ConfigError("hypha: camera_names is empty: the fusion needs a camera");
     }

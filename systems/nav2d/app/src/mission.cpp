@@ -14,9 +14,9 @@ namespace constraints = hypha::constraints;
 Mission::Mission()
 {
   const hypha::ConfigView p = hypha::config();
-  const std::vector<double> xs = p.requiredArray<double>("goal_x");
-  const std::vector<double> ys = p.requiredArray<double>("goal_y");
-  const std::vector<double> yaws = p.requiredArray<double>("goal_yaw");
+  const std::vector<double> xs = p.required<std::vector<double>>("goal_x");
+  const std::vector<double> ys = p.required<std::vector<double>>("goal_y");
+  const std::vector<double> yaws = p.required<std::vector<double>>("goal_yaw");
   if (xs.empty() || xs.size() != ys.size() || xs.size() != yaws.size()) {
     throw hypha::ConfigError("nav2d_mission: goal_x, goal_y and goal_yaw must have one value for each goal, and one goal at least");
   }

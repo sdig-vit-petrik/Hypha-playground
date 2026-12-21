@@ -5,7 +5,7 @@ min_points_per_cluster = 10
 tolerance_m = 0.7
 use_height = false
 
-# The depth of the input queue, 1 to 3: the depth of the service policy of the clouds (hypha::cloudQos).
+# The depth of the input queue, 1 to 3.
 max_queue_size = 3
 # The largest output (the clusters, and the debug cloud), in bytes: the bound of the output's shared memory (added to the
 # upstream parameters).

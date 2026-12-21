@@ -27,7 +27,7 @@ v_ratio = 0.1
 processing_time_tolerance_ms = 50.0                      # [ms]
 processing_time_consecutive_excess_tolerance_ms = 1000.0 # [ms]
 
-# The depth of the input queues, 1 to 3: the depth of the service policy of the clouds (hypha::cloudQos).
+# The depth of the input queues, 1 to 3.
 max_queue_size = 3
 # The largest grid, in bytes: the bound of the output's shared memory (added to the upstream parameters). A grid of the size
 # of map_length / map_resolution cells on a side takes the square of it, and a header.

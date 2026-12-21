@@ -25,12 +25,10 @@ class ImageTransportDecompressorNode final : public hypha::CycleNode
     using Image = sensor_msgs::Image;
 
     Arrivals<hypha::View<CompressedImage>> input{
-        *this, "input", hypha::imageQos,
-        perStep(hypha::config().required<uint32_t>("max_queue_size", hypha::constraints::range(1, 2)))};
+        *this, "input", perStep(hypha::config().required<uint32_t>("max_queue_size", hypha::constraints::range(1, 2)))};
     // one output for each image of a step: the bound of the queue
     Output<Image> output{
-        *this, "output", hypha::imageQos,
-        perStep(hypha::config().required<uint32_t>("max_queue_size", hypha::constraints::range(1, 2))),
+        *this, "output", perStep(hypha::config().required<uint32_t>("max_queue_size", hypha::constraints::range(1, 2))),
         maxPayloadDynamic(hypha::config().required<uint64_t>(
             "image_max_bytes", hypha::constraints::range(1, 1 << 30)))};
 

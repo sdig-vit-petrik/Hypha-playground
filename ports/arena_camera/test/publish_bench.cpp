@@ -17,7 +17,6 @@
 #include <thread>
 #include <vector>
 
-#include "arena_camera/qos.h"
 
 namespace {
 

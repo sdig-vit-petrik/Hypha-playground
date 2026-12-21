@@ -143,7 +143,7 @@ class LidarPubHandler {
   uint64_t publish_interval_ms_;
   bool timestamp_sync_ = false;
   bool first_ = true;
-  hypha::Time last_pub_time_;
+  hypha::SteadyTime last_pub_time_;
 };
 
 }  // namespace livox_hap
