@@ -156,6 +156,9 @@ void Plant::step(const std::array<Rotors, kUavs>& thrusts)
     if (effects_.drag) {
       apply(i + 1, uav, vehicle_.drag(vehicle_.uav_area, uav.velocity, wind_), Vec3::Zero());
     }
+    if (i == 0 && lasts(effects_.knock, now)) {
+      apply(i + 1, uav, effects_.knock->what, Vec3::Zero());
+    }
     const Cable           line = cable(i);
     const Vec3            pull = line.tension * line.direction;
     const Eigen::Vector4d rotors = wrench(vehicle_, given);

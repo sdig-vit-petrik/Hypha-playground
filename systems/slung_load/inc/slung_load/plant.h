@@ -45,6 +45,7 @@ struct Effects
 
   std::optional<Spell> push{};  ///< N on the load, at its middle
   std::optional<Spell> gust{};  ///< m/s, on top of the wind, on all
+  std::optional<Spell> knock{};  ///< N on the first aircraft, at its middle
 };
 
 class Plant

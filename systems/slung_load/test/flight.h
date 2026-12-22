@@ -35,6 +35,9 @@ public:
   double turn_deg{0};       ///< of the load around the aircraft, in the vertical plane
   double saturated_max{0};  ///< s, the longest that a rotor was at its most or at nothing
   double heading_end_deg{0};
+  double slack_max{0};      ///< s, the longest that a cable was slack
+  int    slack_phases{0};   ///< of the cable that had the most: how often it went slack
+  double tilt_max_deg{0};   ///< of an aircraft from upright
 
   void add(const Vehicle& vehicle, const State& x, const std::array<UavState, 4>& uavs, const std::array<Rotors, 4>& thrusts,
            const Vec3& wanted, double dt)
@@ -49,6 +52,13 @@ public:
     for (int i = 0; i < 4; ++i) {
       tension_min = std::min(tension_min, x[at::tension(i)]);
       tension_max = std::max(tension_max, x[at::tension(i)]);
+      tilt_max_deg = std::max(tilt_max_deg, std::acos(std::clamp((uavs[i].attitude * Vec3::UnitZ()).z(), -1.0, 1.0)) * 180 / std::numbers::pi);
+      if (x[at::tension(i)] > 0) {
+        slack_[i] = 0;
+      } else {
+        slack_phases = std::max(slack_phases, phases_[i] += slack_[i] == 0);
+        slack_max = std::max(slack_max, slack_[i] += dt);
+      }
       middle += uavs[i].position / 4;
       const Vec3 nose = uavs[i].attitude * Vec3::UnitX();
       heading_end_deg = std::max(heading_end_deg, std::abs(std::atan2(nose.y(), nose.x())) * 180 / std::numbers::pi);
@@ -73,6 +83,8 @@ private:
   double                                squares_{0}, angle_{0};
   long                                  count_{0};
   std::array<std::array<double, 4>, 4> saturated_{};
+  std::array<double, 4>                slack_{};
+  std::array<int, 4>                   phases_{};
 };
 
 /// What can fall silent on board; those of which there is one have the index 0.
@@ -312,9 +324,10 @@ inline Score fly(const Vehicle& vehicle, const Plan& plan, const Conditions& con
     plant.step(thrusts);
   }
   std::printf("load %.1f cm RMS, %.1f cm at most, %.1f cm at the end; tension %.2f to %.1f N; apart %.2f m; turn %.0f deg; "
-              "a rotor at its limit for %.0f ms; nose %.1f deg off at the end\n",
+              "a rotor at its limit for %.0f ms; nose %.1f deg off at the end; slack %d times, %.0f ms at most; tilt %.0f deg\n",
               100 * score.error_rms, 100 * score.error_max, 100 * score.error_end, score.tension_min, score.tension_max,
-              score.separation_min, score.turn_deg, 1000 * score.saturated_max, score.heading_end_deg);
+              score.separation_min, score.turn_deg, 1000 * score.saturated_max, score.heading_end_deg, score.slack_phases,
+              1000 * score.slack_max, score.tilt_max_deg);
   return score;
 }
 

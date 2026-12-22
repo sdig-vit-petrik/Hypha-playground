@@ -46,6 +46,12 @@ int main(int argc, char** argv)
         conditions.lost = value;
       } else if (name == "late") {
         conditions.late = value;
+      } else if (name == "lift") {
+        e.push = Spell{2.0, 2.4, Vec3(0, 0, value)};
+      } else if (name == "knock") {
+        e.knock = Spell{2.0, 2.3, value * Vec3(-0.6, -0.6, -0.53)};
+      } else if (name == "mass") {
+        e.mass_off = value;
       } else if (name == "mismatch") {
         e.stiffness_most = 1 + value * (e.stiffness_most - 1);
         e.length_off *= value;
