@@ -27,6 +27,13 @@ struct UavState
   Vec3               rate;                ///< body
 };
 
+/// What tells how much the rotors and the wind really push.
+struct Felt
+{
+  Vec3   accelerometer;  ///< m/s^2, body
+  Rotors rotor_speeds;   ///< rad/s
+};
+
 struct UavGains
 {
   double position, velocity;    ///< 1/s^2, 1/s
@@ -43,15 +50,21 @@ public:
   void follow(const HookTrajectory& trajectory);
 
   /// The thrusts of the rotors; nothing before there is a trajectory. @p tension is the measured one; without one
-  /// the planned counts.
-  std::optional<Rotors> step(double time, const UavState& state, std::optional<double> tension);
+  /// the planned counts. From what is @p felt it learns how strong the rotors are and how the wind pushes.
+  std::optional<Rotors> step(double time, const UavState& state, std::optional<double> tension, const std::optional<Felt>& felt = {});
 
 private:
+  void learn(double time, const UavState& state, const Vec3& pull, const Felt& felt);
+
   Vehicle   vehicle_;
   UavGains  gains_;
   WholeBody body_;
   /// Those that have not started, the earliest first. More than one: the next can arrive before the one before it starts.
   std::vector<HookTrajectory> next_;
+
+  double                thrust_factor_{1.0};   ///< what the rotors give, against the file
+  Vec3                  push_{Vec3::Zero()};   ///< N, world: what neither rotors nor cable explain
+  std::optional<double> learnt_;               ///< the time up to which they are learnt
 };
 
 }  // namespace slung_load

@@ -14,6 +14,11 @@ constexpr std::array<double, 4> kForward{1, -1, -1, 1}, kLeft{1, 1, -1, -1}, kTu
 constexpr double kYawMost = 0.1;  // N m. A rotor pays 16 N for each N m about z, and needs them to hold the tilt
 constexpr double kLevel = 0.94, kSteep = 0.87;  // cosines of 20 and 30 degrees: the nose is turned back below, left alone above
 
+constexpr double kFactorTime = 1.0, kPushTime = 0.3;  // s, over which what is felt is smoothed
+constexpr double kFactorOff = 0.2, kPushMost = 8.0;   // N in each axis: what is learnt goes no further
+constexpr double kThrustToLearn = 10.0;               // N: below it a factor says nothing
+constexpr double kLearnGap = 0.02;                    // s: a longer one counts as this
+
 }  // namespace
 
 Eigen::Vector4d wrench(const Vehicle& vehicle, const Rotors& thrusts)
@@ -60,7 +65,28 @@ void UavController::follow(const HookTrajectory& trajectory)
   }
 }
 
-std::optional<Rotors> UavController::step(double time, const UavState& state, std::optional<double> tension)
+void UavController::learn(double time, const UavState& state, const Vec3& pull, const Felt& felt)
+{
+  const double dt = learnt_ ? std::clamp(time - *learnt_, 0.0, kLearnGap) : 0.0;
+  learnt_ = time;
+  double thrust = 0;
+  for (double speed : felt.rotor_speeds) {
+    thrust += vehicle_.thrustOf(speed);
+  }
+  const Vec3 rest = vehicle_.uav_mass * felt.accelerometer - state.attitude.conjugate() * pull;  // rotors and air, body
+  if (!rest.allFinite() || !std::isfinite(thrust)) {
+    return;
+  }
+  if (thrust > kThrustToLearn) {
+    const double factor = std::clamp(rest.z() / thrust, 1.0 - kFactorOff, 1.0 + kFactorOff);
+    thrust_factor_ += dt / kFactorTime * (factor - thrust_factor_);
+  }
+  const Vec3 push = state.attitude * (rest - Vec3(0, 0, thrust_factor_ * thrust));
+  push_ += dt / kPushTime * (push.cwiseMax(-kPushMost).cwiseMin(kPushMost) - push_);
+}
+
+std::optional<Rotors> UavController::step(
+  double time, const UavState& state, std::optional<double> tension, const std::optional<Felt>& felt)
 {
   const auto later = std::ranges::find_if(next_, [&](const HookTrajectory& waiting) { return time < waiting.start - 1e-9; });
   if (later != next_.begin()) {
@@ -74,11 +100,17 @@ std::optional<Rotors> UavController::step(double time, const UavState& state, st
   const Eigen::Quaterniond to_body = state.attitude.conjugate();
   const Vec3               up = state.attitude * Vec3::UnitZ();
 
+  // the cable has the direction that is planned, and the tension it has
+  const Vec3 pull = want.pull.norm() > 1e-3 ? Vec3(tension.value_or(want.pull.norm()) * want.pull.normalized()) : Vec3::Zero();
+  if (felt) {
+    learn(time, state, pull, *felt);
+  }
+
   // The force counts on the cable's planned pull, not on the measured one: where a cable pulls more than planned the
   // aircraft gives way, and four aircraft on one load do not fight each other.
   const Vec3 acceleration = want.acceleration + gains_.position * (want.centre - state.position) +
                             gains_.velocity * (want.velocity - state.velocity);
-  const Vec3   force = vehicle_.uav_mass * (acceleration + Vec3(0, 0, vehicle_.gravity)) - want.pull;
+  const Vec3   force = vehicle_.uav_mass * (acceleration + Vec3(0, 0, vehicle_.gravity)) - want.pull - push_;
   const double size = force.norm();
   const Vec3   up_wanted = size > 1e-3 ? Vec3(force / size) : want.up;
 
@@ -91,7 +123,6 @@ std::optional<Rotors> UavController::step(double time, const UavState& state, st
   spin_up.z() = 0;
 
   // here the measured tension counts: the cable turns the aircraft with what it has
-  const Vec3 pull = want.pull.norm() > 1e-3 ? Vec3(tension.value_or(want.pull.norm()) * want.pull.normalized()) : Vec3::Zero();
   const Vec3 momentum = vehicle_.uav_inertia.cwiseProduct(state.rate);
   Vec3       torque = vehicle_.uav_inertia.cwiseProduct(spin_up) + state.rate.cross(momentum) -
                 vehicle_.uav_hook.cross(to_body * pull);
@@ -100,7 +131,7 @@ std::optional<Rotors> UavController::step(double time, const UavState& state, st
   const double level = std::clamp((up.z() - kSteep) / (kLevel - kSteep), 0.0, 1.0);
   const double heading = -gains_.heading * level * std::atan2(nose.y(), nose.x()) - gains_.heading_rate * state.rate.z();
   torque.z() = std::clamp(vehicle_.uav_inertia.z() * heading, -kYawMost, kYawMost);
-  return allocate(vehicle_, force.dot(up), torque);
+  return allocate(vehicle_, force.dot(up) / thrust_factor_, torque / thrust_factor_);
 }
 
 }  // namespace slung_load

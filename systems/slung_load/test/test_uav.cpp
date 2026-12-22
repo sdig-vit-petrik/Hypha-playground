@@ -144,19 +144,29 @@ struct Aircraft
 {
   const Vehicle& vehicle;
   UavState       state;
+  double         factor{1.0};         ///< of what the rotors give, against the file
+  Vec3           wind{Vec3::Zero()};  ///< the force of it, N
+  Vec3           specific_force{Vec3::Zero()};
 
   void step(const Rotors& thrusts, const Vec3& pull, double dt)
   {
-    const Eigen::Vector4d force = wrench(vehicle, thrusts);
+    const Eigen::Vector4d force = factor * wrench(vehicle, thrusts);
     const Vec3 up = state.attitude * Vec3::UnitZ();
-    const Vec3 acceleration = (force[0] * up + pull) / vehicle.uav_mass - Vec3(0, 0, vehicle.gravity);
+    const Vec3 acceleration = (force[0] * up + pull + wind) / vehicle.uav_mass - Vec3(0, 0, vehicle.gravity);
     const Vec3 momentum = vehicle.uav_inertia.cwiseProduct(state.rate);
     const Vec3 torque = force.tail<3>() + vehicle.uav_hook.cross(state.attitude.conjugate() * pull) - state.rate.cross(momentum);
+    specific_force = state.attitude.conjugate() * (acceleration + Vec3(0, 0, vehicle.gravity));
     state.velocity += dt * acceleration;
     state.position += dt * state.velocity;
     state.rate += dt * torque.cwiseQuotient(vehicle.uav_inertia);
     const Vec3 turn = dt * state.rate;
     state.attitude = (state.attitude * Eigen::Quaterniond(Eigen::AngleAxisd(turn.norm(), turn.normalized()))).normalized();
+  }
+  Felt felt(const Rotors& thrusts) const
+  {
+    Felt result{specific_force, {}};
+    std::ranges::transform(thrusts, result.rotor_speeds.begin(), [&](double thrust) { return vehicle.speedOf(thrust); });
+    return result;
   }
 };
 
@@ -172,6 +182,43 @@ TEST_F(UavTest, NothingIsCommandedBeforeATrajectory)
 {
   UavController controller(vehicle, kGains);
   EXPECT_FALSE(controller.step(0.0, {}, 5.0).has_value());
+}
+
+/// Hovers aircraft 0 with rotors that are weak or strong, in wind; how far it ends from where it should be.
+double hoverError(const Vehicle& vehicle, double factor, const Vec3& wind, double pulls_more)
+{
+  const auto     knot = hookOf(vehicle, Plan::hover(vehicle, {0, 0, 5}).state(0), 0, vehicle.still());
+  HookTrajectory still{0.0, 0.05, {knot, knot}};
+  WholeBody      body(vehicle);
+  body.follow(still);
+  const Motion  want = body.at(0.0);
+  UavController controller(vehicle, kGains);
+  controller.follow(still);
+  Aircraft   aircraft{vehicle, {want.centre, Vec3::Zero(), Eigen::Quaterniond::FromTwoVectors(Vec3::UnitZ(), want.up), Vec3::Zero()}, factor, wind};
+  Rotors     thrusts{};
+  const Vec3 pull = (want.pull.norm() + pulls_more) * want.pull.normalized();
+  for (int k = 0; k < 10000; ++k) {
+    std::optional<Felt> felt;
+    if (k > 0) {
+      felt = aircraft.felt(thrusts);
+    }
+    thrusts = controller.step(k * 0.001, aircraft.state, pull.norm(), felt).value();
+    aircraft.step(thrusts, pull, 0.001);
+  }
+  return (aircraft.state.position - want.centre).norm();
+}
+
+TEST_F(UavTest, WeakRotorsAndWindDoNotMoveAHover)
+{
+  EXPECT_LT(hoverError(vehicle, 0.95, Vec3::Zero(), 0), 0.005);
+  EXPECT_LT(hoverError(vehicle, 1.05, Vec3::Zero(), 0), 0.005);
+  EXPECT_LT(hoverError(vehicle, 1.0, Vec3(1.0, -0.5, 0), 0), 0.005);
+  EXPECT_LT(hoverError(vehicle, 0.95, Vec3(-1.0, 1.0, 0.3), 0), 0.01);
+}
+
+TEST_F(UavTest, ACableThatPullsMoreThanPlannedIsStillGivenWayTo)
+{
+  EXPECT_NEAR(hoverError(vehicle, 1.0, Vec3::Zero(), 2.0), 2.0 / (vehicle.uav_mass * kGains.position), 0.01);
 }
 
 TEST_F(UavTest, ItFliesItsPartOfTheLoop)

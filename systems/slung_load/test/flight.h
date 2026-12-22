@@ -81,6 +81,7 @@ struct Onboard
   std::vector<UavFilter> uavs;
   LoadFilter             load;
   std::array<double, 4>  tensions{};
+  std::array<Felt, 4>    felt{};
   long                   k{0};
 
   Onboard(const Plant& plant, const Vehicle& vehicle, const Effects& effects)
@@ -91,7 +92,9 @@ struct Onboard
   {
     if (k % 2 == 0) {
       for (int i = 0; i < 4; ++i) {
-        uavs[i].imu(now, sensors.uavImu(i));
+        const Imu imu = sensors.uavImu(i);
+        felt[i] = {imu.accelerometer, sensors.rotorSpeeds(i)};
+        uavs[i].imu(now, imu);
         if (k % 20 == 0) {
           uavs[i].fix(now, sensors.fix(i));
         }
@@ -150,6 +153,7 @@ inline Score fly(const Vehicle& vehicle, const Plan& plan, const Conditions& con
   const auto formation = [&] { return conditions.sensed ? onboard.load.formation().value() : plant.formation(); };
   const auto aircraft = [&](int i) { return conditions.sensed ? onboard.uavs[i].state().value() : plant.uav(i); };
   const auto tension = [&](int i) { return conditions.sensed ? onboard.tensions[i] : plant.tension(i); };
+  const auto felt = [&](int i) { return conditions.sensed ? std::optional<Felt>(onboard.felt[i]) : std::nullopt; };
   const auto look = [&](double now) {
     if (conditions.sensed) {
       onboard.step(now);
@@ -191,7 +195,7 @@ inline Score fly(const Vehicle& vehicle, const Plan& plan, const Conditions& con
     for (int i = 0; i < 4; ++i) {
       uavs[i] = plant.uav(i);
       if (k % 2 == 0) {
-        thrusts[i] = controllers[i].step(now, aircraft(i), tension(i)).value();
+        thrusts[i] = controllers[i].step(now, aircraft(i), tension(i), felt(i)).value();
       }
     }
     const State x = plant.formation();

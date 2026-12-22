@@ -21,7 +21,7 @@ constexpr double kWindTime = 10.0;                                              
 const Vec3       kWind(2.5, 2.5, 0.5);                                           // m/s, how strong one is
 constexpr double kSpinUp = 2.0;  // rad/s^2, that the torques of the cables leave open at each sample
 constexpr double kForce = 0.4;   // m/s^2, by which the forces fail to add up: load cells, and directions of the cables
-constexpr double kLength = 0.03; // m, a cable against the file, and the positions of its ends
+constexpr double kLength = 0.05; // m, a cable against the file, and the positions of its ends: neither averages out
 constexpr double kStretch = 0.3; // of the stretch, for a stiffness that is not that of the file
 
 }  // namespace
