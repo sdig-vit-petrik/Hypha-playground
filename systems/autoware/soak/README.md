@@ -82,6 +82,8 @@ Connect Foxglove to it and import `systems/autoware/launch/foxglove_layout.json`
 cloud by height, the tracks in cyan and the true objects as boxes: vehicles green, cyclists yellow, people magenta, the rest grey. Beside it are the
 view from above with the trail of the EKF, and its speed against the true one.
 
+- With the Hypha of `HYPHA_COMMIT` the vehicle stands still in the view, because `hypha foxglove` promises the viewer a time that it sends only when
+  there is a `/clock` (https://github.com/sdig-vit-petrik/Hypha/issues/975). The data itself arrives.
 - The vehicle build has no `hypha` tool. Take it from a normal build of the same commit of Hypha.
 - Without `-a` it listens on every network of the host, and asks for no login.
 - Watch a run of its own, not the one that sets the limits or the week: a viewer that is connected takes CPU and network.
