@@ -1,6 +1,8 @@
 # The rectification of the images of the right camera with the calibration that the bag sends beside them.
 include = ["../../../ports/image_proc/config/image_proc_rectify.toml"]
 
+image_max_bytes = 3000000      # 1280 x 720 x 3, the pictures of the soak run (soak/), with room
+
 [node]
 name = "image_proc_rectify_right"
 

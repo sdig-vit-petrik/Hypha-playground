@@ -34,16 +34,16 @@ struct Drive
 {
     /// A lap in steps of @p interval_ns, each at a cloud. One process has one parameter file at a time, so the simulator is gone before a node of
     /// the stack is made.
-    explicit Drive(const std::string& file, int64_t interval_ns)
+    explicit Drive(const std::string& scene, int64_t interval_ns)
     {
-        Rig rig(file);
+        Rig rig(scene);
         for (int64_t t = 0; t < rig.node.scene().route().lapNs(); t += interval_ns) {
             rig.step(t);
             if (t == 0) {
                 tree = rig.harness.sent(rig.node.tf_static).at(0);
             }
             steps.push_back({t, rig.harness.sent(rig.node.autoware_orientation).at(0), rig.harness.sent(rig.node.fix).at(0),
-                             rig.harness.sent(rig.node.truth_odometry).at(0), rig.harness.sent(rig.node.cloud)});
+                             rig.harness.sent(rig.node.truth_odometry).at(0), rig.lidar.harness.sent(rig.lidar.node.cloud)});
         }
     }
 
@@ -87,7 +87,7 @@ class Stack : public testing::TestWithParam<const char*>
 {
 };
 
-INSTANTIATE_TEST_SUITE_P(BothScenes, Stack, testing::Values(SOAK_SIMULATOR_CONFIG, SOAK_SIMULATOR_CITY),
+INSTANTIATE_TEST_SUITE_P(BothScenes, Stack, testing::Values(kOpenRoad, kCity),
                          [](const auto& info) { return std::string(info.index == 0 ? "OpenRoad" : "City"); });
 
 }  // namespace
@@ -141,7 +141,7 @@ TEST_P(Stack, TheGroundFilterTakesTheCloudAndLeavesWhatStandsOnTheGround)
         EXPECT_EQ(cloud.data.size(), size_t{cloud.width} * cloud.height * cloud.point_step);
         EXPECT_EQ(cloud.row_step, cloud.width * cloud.point_step);
         EXPECT_GT(cloud.width, 20'000U);
-        EXPECT_LT(hypha::serializedSize(cloud), 4'000'000U);  // cloud_max_bytes of the filters
+        EXPECT_LT(hypha::serializedSize(cloud), 6'000'000U);  // cloud_max_bytes of the filters
 
         const hypha::CycleTime time = timeOf(sent.elapsed_ns);
         harness.deliver(filter.input, std::vector{cloud}, time.now);

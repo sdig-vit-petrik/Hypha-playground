@@ -24,12 +24,10 @@ struct Side
     double                front;
     int                   direction;  // of the traffic
 };
-constexpr Side kRight{-2.5, -4.2, -5.4, -6.0, {-7.0, -7.8, -8.6}, -9.6, 1};
-constexpr Side kLeft{6.3, 8.0, 9.2, 9.8, {10.8, 11.6, 12.4}, 13.4, -1};
+constexpr Side kRight{-2.5, -4.2, City::KERB_RIGHT, -6.0, {-7.0, -7.8, -8.6}, -9.6, 1};
+constexpr Side kLeft{6.3, 8.0, City::KERB_LEFT, 9.8, {10.8, 11.6, 12.4}, 13.4, -1};
 
 /// A cross street, from its middle [m].
-constexpr double kStreetLane = 1.9;
-constexpr double kStreetKerb = 4.5;
 constexpr double kStreetFront = 7.5;
 constexpr double kStreetSpeed = 8.0;  // [m/s]
 
@@ -214,7 +212,7 @@ class Builder
             }
         }
         city.things = std::move(things_);
-        city.terrain = Terrain(p_.ground, map_.area, [this](double x, double y) { return map_.zone(x, y) != RoadMap::ROAD && this->toStreet(x, y) > kStreetKerb; });
+        city.terrain = Terrain(p_.ground, map_.area, [this](double x, double y) { return map_.zone(x, y) != RoadMap::ROAD && this->toStreet(x, y) > City::STREET_KERB; });
     }
 
   private:
@@ -410,8 +408,8 @@ class Builder
             const Street& street = streets_[static_cast<size_t>(pass % 2)];
             Spot          middle = street.middle;
             middle.heading += dice_.chance(0.5) ? 0.0 : std::numbers::pi;
-            const Spot    from = beside(middle, -street.half, -kStreetLane);
-            const Spot    to = beside(middle, street.half, -kStreetLane);
+            const Spot    from = beside(middle, -street.half, -City::STREET_LANE);
+            const Spot    to = beside(middle, street.half, -City::STREET_LANE);
             const bool    truck = dice_.chance(0.2);
             Thing         thing{Spot{}, truck ? 7.0 : dice_.uniform(4.0, 4.8), truck ? 2.3 : 1.85, truck ? 3.0 : dice_.uniform(1.4, 1.7), truck ? Kind::TRUCK : Kind::CAR};
             const int64_t arrives = route_.lapNs() * (2 * pass + 1) / 8;

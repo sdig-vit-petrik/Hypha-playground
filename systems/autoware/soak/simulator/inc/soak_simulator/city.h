@@ -21,6 +21,11 @@ struct City
 {
     /// The lane of the oncoming traffic [m] beside the line of the road.
     static constexpr double ONCOMING = 3.9;
+    /// The kerbs of the road [m] beside its line, and of a cross street and its lanes beside the middle of the street.
+    static constexpr double KERB_RIGHT = -5.4;
+    static constexpr double KERB_LEFT = 9.2;
+    static constexpr double STREET_KERB = 4.5;
+    static constexpr double STREET_LANE = 1.9;
 
     struct Parameters
     {

@@ -13,10 +13,7 @@
 #include <array>
 #include <cmath>
 #include <cstring>
-#include <filesystem>
-#include <fstream>
 #include <map>
-#include <sstream>
 #include <vector>
 
 namespace {
@@ -38,41 +35,26 @@ std::vector<LidarPoint> pointsOf(const sensor_msgs::PointCloud2& cloud)
 }
 
 /// Every byte the steps at @p elapsed sent.
-std::vector<std::vector<uint8_t>> bytesOf(Rig& rig, const std::vector<int64_t>& elapsed, int64_t start = kStart)
+std::vector<std::vector<uint8_t>> bytesOf(Rig& rig, const std::vector<int64_t>& elapsed)
 {
     std::vector<std::vector<uint8_t>> bytes;
-    const auto                        add = [&](const auto& port) {
-        for (const auto& message : rig.harness.sent(port)) {
+    const auto                        add = [&](auto& process, const auto& port) {
+        for (const auto& message : process.harness.sent(port)) {
             bytes.push_back(hypha::codec::encode(message));
         }
     };
     for (const int64_t t : elapsed) {
-        rig.step(t, start);
-        add(rig.node.tf_static);
-        add(rig.node.autoware_orientation);
-        add(rig.node.fix);
-        add(rig.node.twist);
-        add(rig.node.imu);
-        add(rig.node.truth_odometry);
-        add(rig.node.cloud);
-        add(rig.node.truth_objects);
+        rig.step(t);
+        add(rig, rig.node.tf_static);
+        add(rig, rig.node.autoware_orientation);
+        add(rig, rig.node.fix);
+        add(rig, rig.node.twist);
+        add(rig, rig.node.imu);
+        add(rig, rig.node.truth_odometry);
+        add(rig.lidar, rig.lidar.node.cloud);
+        add(rig.lidar, rig.lidar.node.truth_objects);
     }
     return bytes;
-}
-
-/// The shipped file with the first @p from replaced by @p to.
-std::string changed(const std::string& name, const std::string& from, const std::string& to)
-{
-    std::ifstream     shipped(SOAK_SIMULATOR_CONFIG);
-    std::stringstream text;
-    text << shipped.rdbuf();
-    std::string content = text.str();
-    const auto  at = content.find(from);
-    EXPECT_NE(at, std::string::npos) << from;
-    content.replace(at, from.size(), to);
-    const auto path = std::filesystem::path(SOAK_SIMULATOR_TEST_DIR) / (name + ".toml");
-    std::ofstream(path) << content;
-    return path.string();
 }
 
 /// A shipped file, after how long its scene repeats, and how close its things come to each other.
@@ -89,7 +71,7 @@ class BothScenes : public testing::TestWithParam<Shipped>
 };
 
 INSTANTIATE_TEST_SUITE_P(SoakSimulator, BothScenes,
-                         testing::Values(Shipped{"OpenRoad", SOAK_SIMULATOR_CONFIG, kLap, 0.2}, Shipped{"City", SOAK_SIMULATOR_CITY, 600 * kSecond, 0.1}),
+                         testing::Values(Shipped{"OpenRoad", kOpenRoad, kLap, 0.2}, Shipped{"City", kCity, 600 * kSecond, 0.1}),
                          [](const auto& info) { return std::string(info.param.name); });
 
 }  // namespace
@@ -106,8 +88,8 @@ TEST(SoakSimulator, TheRatesAreTheOnesOfTheFileOnALateHostToo)
     EXPECT_EQ(rig.harness.allSent(rig.node.twist).size(), 300U);
     EXPECT_EQ(rig.harness.allSent(rig.node.imu).size(), 300U);
     EXPECT_EQ(rig.harness.allSent(rig.node.truth_odometry).size(), 300U);
-    EXPECT_EQ(rig.harness.allSent(rig.node.truth_objects).size(), 30U);
-    const auto clouds = rig.harness.allSent(rig.node.cloud);
+    EXPECT_EQ(rig.lidar.harness.allSent(rig.lidar.node.truth_objects).size(), 30U);
+    const auto clouds = rig.lidar.harness.allSent(rig.lidar.node.cloud);
     ASSERT_EQ(clouds.size(), 30U);
     for (size_t i = 0; i < clouds.size(); ++i) {
         const int64_t elapsed = clouds[i].step.nanos() - kStart;
@@ -120,15 +102,15 @@ TEST(SoakSimulator, ALateStepLosesItsSamplesAndNoMore)
 {
     Rig rig;
     rig.step(0);
-    ASSERT_EQ(rig.harness.sent(rig.node.cloud).size(), 1U);
+    ASSERT_EQ(rig.lidar.harness.sent(rig.lidar.node.cloud).size(), 1U);
     rig.step(370 * kMilli);  // three clouds were due
-    EXPECT_EQ(rig.harness.sent(rig.node.cloud).size(), 1U);
+    EXPECT_EQ(rig.lidar.harness.sent(rig.lidar.node.cloud).size(), 1U);
     EXPECT_EQ(rig.harness.sent(rig.node.fix).size(), 1U);
     const auto late = rig.harness.sent(rig.node.truth_odometry);
     rig.step(380 * kMilli);
-    EXPECT_EQ(rig.harness.sent(rig.node.cloud).size(), 0U);
+    EXPECT_EQ(rig.lidar.harness.sent(rig.lidar.node.cloud).size(), 0U);
     rig.step(400 * kMilli);
-    EXPECT_EQ(rig.harness.sent(rig.node.cloud).size(), 1U);
+    EXPECT_EQ(rig.lidar.harness.sent(rig.lidar.node.cloud).size(), 1U);
     const auto after = rig.harness.sent(rig.node.truth_odometry);
 
     // the same steps with none late
@@ -149,7 +131,7 @@ TEST(SoakSimulator, AClockThatIsSetBackMovesTheVehicleToWhereItWas)
     rig.step(20 * kSecond);
     rig.step(kSecond);
     EXPECT_EQ(hypha::codec::encode(rig.harness.sent(rig.node.truth_odometry)[0].pose), hypha::codec::encode(there.pose));
-    EXPECT_EQ(rig.harness.sent(rig.node.cloud).size(), 1U);
+    EXPECT_EQ(rig.lidar.harness.sent(rig.lidar.node.cloud).size(), 1U);
     rig.step(-kSecond);  // before the start: at the end of the lap before
     const auto before = rig.harness.sent(rig.node.truth_odometry)[0];
     rig.step(kLap - kSecond);
@@ -170,7 +152,7 @@ TEST(SoakSimulator, TwoRunsWithOneSeedAreTheSameToTheBit)
         Rig rig;
         EXPECT_EQ(bytesOf(rig, elapsed), first);
     }
-    Rig other(changed("seed", "seed = 20261222", "seed = 20261223"));
+    Rig other(kOpenRoad, {"seed = 20261222", "seed = 20261223"});
     EXPECT_NE(bytesOf(other, elapsed), first);
 }
 
@@ -188,11 +170,11 @@ TEST_P(BothScenes, TheTruthOf30DaysLaterIsTheOneOfTheFirstPeriod)
             const auto odometry = rig.harness.sent(rig.node.truth_odometry)[0];
             truth[i].push_back(hypha::codec::encode(odometry.pose));
             truth[i].push_back(hypha::codec::encode(odometry.twist));
-            for (const auto& object : rig.harness.sent(rig.node.truth_objects)[0].objects) {
+            for (const auto& object : rig.lidar.harness.sent(rig.lidar.node.truth_objects)[0].objects) {
                 truth[i].push_back(hypha::codec::encode(object));
             }
-            ASSERT_EQ(rig.harness.sent(rig.node.cloud).size(), 1U);
-            points.push_back(rig.harness.sent(rig.node.cloud)[0].width);
+            ASSERT_EQ(rig.lidar.harness.sent(rig.lidar.node.cloud).size(), 1U);
+            points.push_back(rig.lidar.harness.sent(rig.lidar.node.cloud)[0].width);
         }
         EXPECT_EQ(truth[1], truth[0]) << "at " << t;
         EXPECT_EQ(truth[2], truth[0]) << "at " << t;
@@ -206,21 +188,21 @@ TEST(SoakSimulator, TheMessagesHaveTheirStampsAndTheirFrames)
 {
     Rig rig;
     rig.step(0);
-    const auto check = [&](const auto& port, const std::string& frame, int64_t delay = 0) {
+    const auto check = [](auto& process, const auto& port, const std::string& frame, int64_t delay = 0) {
         const auto  stamp = hypha::toRosTime(hypha::Time::fromNanos(kStart - delay));
-        const auto& sent = rig.harness.sent(port);
+        const auto& sent = process.harness.sent(port);
         ASSERT_EQ(sent.size(), 1U);
         EXPECT_EQ(sent[0].header.frame_id, frame);
         EXPECT_EQ(sent[0].header.stamp.secs, stamp.secs);
         EXPECT_EQ(sent[0].header.stamp.nsecs, stamp.nsecs);
     };
-    check(rig.node.autoware_orientation, "gnss_ins_link");
-    check(rig.node.fix, "gnss_ins_link");
-    check(rig.node.twist, "base_link");
-    check(rig.node.imu, "base_link");
-    check(rig.node.truth_odometry, "map");
-    check(rig.node.cloud, "base_link", kDelay);
-    check(rig.node.truth_objects, "map", kDelay);
+    check(rig, rig.node.autoware_orientation, "gnss_ins_link");
+    check(rig, rig.node.fix, "gnss_ins_link");
+    check(rig, rig.node.twist, "base_link");
+    check(rig, rig.node.imu, "base_link");
+    check(rig, rig.node.truth_odometry, "map");
+    check(rig.lidar, rig.lidar.node.cloud, "base_link", kDelay);
+    check(rig.lidar, rig.lidar.node.truth_objects, "map", kDelay);
     EXPECT_EQ(rig.harness.sent(rig.node.truth_odometry)[0].child_frame_id, "base_link");
     const auto tree = rig.harness.sent(rig.node.tf_static);
     ASSERT_EQ(tree.size(), 1U);
@@ -262,9 +244,9 @@ TEST_P(BothScenes, TheTrueObjectsAreTheThingsThatTheCloudShows)
     size_t       hidden = 0;
     for (int64_t t = 0; t < GetParam().period_ns; t += GetParam().period_ns / 40 + 300 * kMilli) {
         rig.step(t);
-        ASSERT_EQ(rig.harness.sent(rig.node.cloud).size(), 1U);
-        const auto                       points = pointsOf(rig.harness.sent(rig.node.cloud)[0]);
-        const auto                       objects = rig.harness.sent(rig.node.truth_objects)[0].objects;
+        ASSERT_EQ(rig.lidar.harness.sent(rig.lidar.node.cloud).size(), 1U);
+        const auto                       points = pointsOf(rig.lidar.harness.sent(rig.lidar.node.cloud)[0]);
+        const auto                       objects = rig.lidar.harness.sent(rig.lidar.node.truth_objects)[0].objects;
         const auto                       seen_at = t - kDelay;
         const auto                       ego = scene.ego(seen_at);
         const soak_simulator::GroundView ground(scene.terrain(), ego);
@@ -340,7 +322,7 @@ TEST_P(BothScenes, EachOfTheTrafficIsSeenAtSomeTimeUnderOneIdAndItsClass)
     for (int64_t t = 0; t < GetParam().period_ns; t += 700 * kMilli) {
         rig.step(t);
         size_t i = 0;
-        for (const auto& object : rig.harness.sent(rig.node.truth_objects)[0].objects) {
+        for (const auto& object : rig.lidar.harness.sent(rig.lidar.node.truth_objects)[0].objects) {
             // they are in the order of the things
             const auto& position = object.kinematics.pose_with_covariance.pose.position;
             for (; i < scene.things().size(); ++i) {
@@ -421,23 +403,26 @@ TEST_P(BothScenes, NothingJumpsAndWhatComesAndGoesDoesItOutOfRange)
 
 TEST(SoakSimulator, WhatMakesNoDriveIsRefusedAtTheStart)
 {
-    const auto refused = [](const std::string& name, const std::string& from, const std::string& to) {
-        const std::string file = changed(name, from, to);
-        EXPECT_THROW(Rig{file}, hypha::ConfigError) << from << " -> " << to;
+    const auto refused = [](const std::string& from, const std::string& to) {
+        EXPECT_THROW(Process<soak_simulator::SoakSimulator>(fileOf("soak_simulator", kOpenRoad, {from, to})), hypha::ConfigError) << from << " -> " << to;
     };
-    refused("lidar_rate", "lidar_hz = 10.0", "lidar_hz = 200.0");
-    refused("lap", "lap_s = 90.0", "lap_s = 0.0");
-    refused("line", "x_cos = [80.0, 8.0, 0.0, 8.0]", "x_cos = []");
-    refused("lane", "offset = 4.0", "offset = 60.0");
-    refused("size", "length = 4.4", "length = 0.0");
-    refused("lidar", "azimuth_steps = 1440", "azimuth_steps = 0");
-    refused("missing", "position_stddev = 0.02", "");
-    refused("kind", "[[vehicles]] ", "[[vehicles]]\nkind = \"boat\" ");
+    refused("lap_s = 90.0", "lap_s = 0.0");
+    refused("x_cos = [80.0, 8.0, 0.0, 8.0]", "x_cos = []");
+    refused("offset = 4.0", "offset = 60.0");
+    refused("length = 4.4", "length = 0.0");
+    refused("speed_stddev = 0.1", "");
+    refused("[[vehicles]] ", "[[vehicles]]\nkind = \"boat\" ");
+    const auto refused_by_the_lidar = [](const std::string& from, const std::string& to) {
+        EXPECT_THROW(Process<soak_simulator::SoakLidar>(fileOf("soak_lidar", kOpenRoad, {from, to})), hypha::ConfigError) << from << " -> " << to;
+    };
+    refused_by_the_lidar("rate_hz = 10.0", "rate_hz = 200.0");
+    refused_by_the_lidar("azimuth_steps = 2700", "azimuth_steps = 0");
+    refused_by_the_lidar("range = 80.0", "range = 0.1");
 }
 
 TEST(SoakSimulator, WhatMakesNoCityIsRefused)
 {
-    const Rig                        rig(SOAK_SIMULATOR_CITY);
+    const Rig                        rig(kCity);
     const soak_simulator::Route&     route = rig.node.scene().route();
     soak_simulator::City::Parameters good{{1.5, 200.0, 0.14}, 80.0, 4, 0.5, 10, 1, 2, 4};
     EXPECT_NO_THROW(soak_simulator::City(route, good, {}, 1));

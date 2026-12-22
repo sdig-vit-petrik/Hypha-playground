@@ -1,0 +1,65 @@
+# soak_cameras, the three cameras of the vehicle: the parameter file of the process (its one argument).
+#
+#   build/soak/bin/autoware_soak_cameras systems/autoware/soak/simulator/config/soak_cameras.toml
+#
+# The names, the topics and the frames are the ones of the cameras of the recorded drive, which systems/autoware/config/camera_*.toml expect.
+
+include = ["city.toml"]        # the scene of soak_simulator.toml
+
+[node]
+name = "soak_cameras"
+
+[log]
+slow_callback_ms = 500       # warn when a set of pictures takes the time until the next one; the steps of the node are 10 ms and most of them do nothing
+
+# rate_hz is the load of the run: each picture costs a run of YOLOX-tiny, about 130 ms of a core of an M1 Pro. The three detectors have to be done with
+# a picture before the next one comes, or pictures are lost and the run fails.
+[camera]
+rate_hz = 2.0
+delay_ms = 70                  # from the stamp of a picture to when it is sent. With the delay of the lidar (170 ms) and whole tenths of a second between
+                               # the pictures, a picture and a cloud have the same stamp, which the fusion needs (40 ms at most between them)
+width = 1280
+height = 720
+focal = 900.0                  # pixels: the picture is 71 degrees wide
+k1 = -0.1                      # the distortion that image_proc takes out
+k2 = 0.01
+jpeg_quality = 90
+
+[[cameras]]
+name = "top"
+frame = "camera_top/camera_optical_link"
+position = [1.5, 0.0, 2.0]      # in the base frame
+yaw_deg = 0.0
+
+[[cameras]]
+name = "left"
+frame = "camera_left/camera_optical_link"
+position = [1.3, 0.5, 2.0]      # in the base frame
+yaw_deg = 65.0
+
+[[cameras]]
+name = "right"
+frame = "camera_right/camera_optical_link"
+position = [1.3, -0.5, 2.0]      # in the base frame
+yaw_deg = -65.0
+
+[ports.outputs.image_top]
+topic = "/lucid_vision/camera_0/raw_image/compressed"
+
+[ports.outputs.camera_info_top]
+topic = "/lucid_vision/camera_0/camera_info"
+
+[ports.outputs.image_left]
+topic = "/lucid_vision/camera_1/raw_image/compressed"
+
+[ports.outputs.camera_info_left]
+topic = "/lucid_vision/camera_1/camera_info"
+
+[ports.outputs.image_right]
+topic = "/lucid_vision/camera_2/raw_image/compressed"
+
+[ports.outputs.camera_info_right]
+topic = "/lucid_vision/camera_2/camera_info"
+
+[ports.outputs.tf_static]
+topic = "/tf_static"

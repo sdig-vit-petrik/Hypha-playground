@@ -1,6 +1,6 @@
 {
   "calibrated": false,
-  "note": "Starting values, not measured on the target. Calibrate: one hour on the target, `soak.py report <dir> --limits <changed copy>`, then the copy with calibrated true. What each limit means is in ../judge.py (LIMITS and below). null switches a check off. The simulator sends a cloud 170 ms after its stamp, as the recorded drive does, so 170 ms of max_p99_ms of the four outputs made from the cloud are its delay; their drift ratio of 1.0 leaves the drift to the floor, in added ms.",
+  "note": "Starting values, not measured on the target. Calibrate: one hour on the target, `soak.py report <dir> --limits <changed copy>`, then the copy with calibrated true. What each limit means is in ../judge.py (LIMITS and below). null switches a check off. The simulator sends a cloud 170 ms after its stamp, as the recorded drive does, so 170 ms of max_p99_ms of the outputs made from the cloud are its delay; of the ROIs 70 ms are the delay of the pictures. The drift ratio of 1.0 of these outputs leaves the drift to the floor, in added ms. The limits of the ROIs are for pictures at 2 Hz: a detector that needs more than 500 ms falls behind.",
   "warmup_s": 600,
   "window_s": 600,
   "drift_period_s": 86400,
@@ -30,7 +30,11 @@
     "/perception/obstacle_segmentation/pointcloud": {"max_gap_s": 1.0, "min_rate_hz": 9.0, "max_p99_ms": 270.0, "latency_drift_ratio": 1.0, "latency_drift_floor_ms": 10.0},
     "/perception/object_recognition/detection/clustering/objects": {"max_gap_s": 1.0, "min_rate_hz": 9.0, "max_p99_ms": 320.0, "latency_drift_ratio": 1.0, "latency_drift_floor_ms": 10.0},
     "/perception/object_recognition/tracking/objects": {"max_gap_s": 1.0, "min_rate_hz": 9.0, "max_p99_ms": 370.0, "latency_drift_ratio": 1.0, "latency_drift_floor_ms": 10.0},
-    "/perception/occupancy_grid_map/map": {"max_gap_s": 1.0, "min_rate_hz": 9.0, "max_p99_ms": 370.0, "latency_drift_ratio": 1.0, "latency_drift_floor_ms": 10.0}
+    "/perception/occupancy_grid_map/map": {"max_gap_s": 1.0, "min_rate_hz": 9.0, "max_p99_ms": 370.0, "latency_drift_ratio": 1.0, "latency_drift_floor_ms": 10.0},
+    "/perception/object_recognition/detection/rois_top": {"max_gap_s": 1.5, "min_rate_hz": 1.8, "max_p99_ms": 570.0, "latency_drift_ratio": 1.0, "latency_drift_floor_ms": 20.0},
+    "/perception/object_recognition/detection/rois_left": {"max_gap_s": 1.5, "min_rate_hz": 1.8, "max_p99_ms": 570.0, "latency_drift_ratio": 1.0, "latency_drift_floor_ms": 20.0},
+    "/perception/object_recognition/detection/rois_right": {"max_gap_s": 1.5, "min_rate_hz": 1.8, "max_p99_ms": 570.0, "latency_drift_ratio": 1.0, "latency_drift_floor_ms": 20.0},
+    "/perception/object_recognition/detection/clustering/camera_lidar_fusion/clusters": {"max_gap_s": 1.0, "min_rate_hz": 9.0, "max_p99_ms": 670.0, "latency_drift_ratio": 1.0, "latency_drift_floor_ms": 20.0}
   },
   "pose": {"max_xy_m": 0.2, "max_z_m": 0.2, "max_yaw_deg": 1.0, "max_unchecked": 0.01},
   "tracks": {"max_missed_vehicle": 0.12, "max_missed_bicycle": 0.3, "max_missed_pedestrian": 0.22, "max_false_per_frame": 4.0, "max_switched": 0.07, "max_p95_m": 3.5, "max_unchecked": 0.01}
