@@ -64,6 +64,18 @@ add_library(slung_load_plant STATIC src/plant.cpp)
 target_link_libraries(slung_load_plant PUBLIC slung_load_core mujoco)
 target_compile_options(slung_load_plant PRIVATE -Wall -Wextra -Wpedantic)
 
+# What Foxglove draws: the transforms, the model and the paths of the load.
+add_library(slung_load_view_core STATIC src/view.cpp)
+target_link_libraries(slung_load_view_core PUBLIC slung_load_core slung_load_msgs)
+target_compile_options(slung_load_view_core PRIVATE -Wall -Wextra -Wpedantic)
+hypha_add_node(slung_load_view src/view_node.cpp)
+target_link_libraries(slung_load_view PRIVATE slung_load_view_core)
+target_compile_options(slung_load_view PRIVATE -Wall -Wextra -Wpedantic)
+install(TARGETS slung_load_view RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}")
+install(DIRECTORY config/ DESTINATION "${CMAKE_INSTALL_DATADIR}/hypha-ports/slung_load/config")
+install(DIRECTORY model/ DESTINATION "${CMAKE_INSTALL_DATADIR}/hypha-ports/slung_load/model")
+install(DIRECTORY data/ DESTINATION "${CMAKE_INSTALL_DATADIR}/hypha-ports/slung_load/data")
+
 enable_testing()
 
 function(slung_load_test name)
@@ -84,3 +96,11 @@ slung_load_test(test_formation_mpc)
 slung_load_test(test_uav)
 slung_load_test(test_plant)
 slung_load_test(test_flight)
+
+add_executable(test_view test/test_view.cpp)
+target_link_libraries(test_view PRIVATE slung_load_view_core GTest::gtest_main)
+target_compile_options(test_view PRIVATE -Wall -Wextra -Wpedantic)
+target_compile_definitions(test_view PRIVATE
+  VIEW_CONFIG="${CMAKE_CURRENT_SOURCE_DIR}/config/slung_load_view.toml"
+  LOOP_PLAN="${CMAKE_CURRENT_SOURCE_DIR}/data/loop_plan.csv")
+hypha_add_test(test_view)

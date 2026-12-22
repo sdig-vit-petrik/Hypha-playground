@@ -1,0 +1,166 @@
+{
+  "configById": {
+    "3D!formation": {
+      "cameraState": {
+        "perspective": true,
+        "distance": 28,
+        "phi": 90,
+        "thetaOffset": 0,
+        "targetOffset": [
+          0,
+          0,
+          6
+        ],
+        "target": [
+          0,
+          0,
+          0
+        ],
+        "targetOrientation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "fovy": 45,
+        "near": 0.1,
+        "far": 5000
+      },
+      "followTf": "world",
+      "followMode": "follow-none",
+      "scene": {
+        "backgroundColor": "#d9e6f5",
+        "meshUpAxis": "z_up",
+        "transforms": {
+          "showLabel": false,
+          "axisScale": 0,
+          "enablePreloading": false
+        }
+      },
+      "transforms": {},
+      "topics": {
+        "/robot_description": {
+          "visible": true
+        },
+        "/load/plan": {
+          "visible": true,
+          "type": "line",
+          "lineWidth": 0.04,
+          "gradient": [
+            "#6b7280",
+            "#6b7280"
+          ]
+        },
+        "/load/trail": {
+          "visible": true,
+          "type": "line",
+          "lineWidth": 0.07,
+          "gradient": [
+            "#d97706",
+            "#d97706"
+          ]
+        }
+      },
+      "layers": {
+        "ground-grid": {
+          "visible": true,
+          "frameLocked": true,
+          "label": "Ground",
+          "instanceId": "ground-grid",
+          "layerId": "foxglove.Grid",
+          "frameId": "world",
+          "size": 24,
+          "divisions": 24,
+          "lineWidth": 1,
+          "color": "#5a6578",
+          "position": [
+            0,
+            0,
+            0
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "order": 1
+        }
+      },
+      "publish": {
+        "type": "point",
+        "pointTopic": "/clicked_point",
+        "poseTopic": "/move_base_simple/goal",
+        "poseEstimateTopic": "/initialpose",
+        "poseEstimateXDeviation": 0.5,
+        "poseEstimateYDeviation": 0.5,
+        "poseEstimateThetaDeviation": 0.26179939
+      }
+    },
+    "Plot!tension": {
+      "title": "Cable tension (N)",
+      "paths": [
+        {
+          "value": "/truth/formation.tension[0]",
+          "enabled": true,
+          "timestampMethod": "receiveTime",
+          "label": "cable 1",
+          "color": "#2978d6"
+        },
+        {
+          "value": "/truth/formation.tension[1]",
+          "enabled": true,
+          "timestampMethod": "receiveTime",
+          "label": "cable 2",
+          "color": "#eb6933"
+        },
+        {
+          "value": "/truth/formation.tension[2]",
+          "enabled": true,
+          "timestampMethod": "receiveTime",
+          "label": "cable 3",
+          "color": "#1cb07a"
+        },
+        {
+          "value": "/truth/formation.tension[3]",
+          "enabled": true,
+          "timestampMethod": "receiveTime",
+          "label": "cable 4",
+          "color": "#8a5cd1"
+        }
+      ],
+      "showLegend": true,
+      "xAxisVal": "timestamp",
+      "followingViewWidth": 20
+    },
+    "Plot!solve": {
+      "title": "MPC solve time (ms)",
+      "paths": [
+        {
+          "value": "/formation_mpc/solve_ms.data",
+          "enabled": true,
+          "timestampMethod": "receiveTime",
+          "label": "solve",
+          "color": "#d97706"
+        }
+      ],
+      "showLegend": true,
+      "xAxisVal": "timestamp",
+      "followingViewWidth": 20
+    }
+  },
+  "globalVariables": {},
+  "userNodes": {},
+  "playbackConfig": {
+    "speed": 1
+  },
+  "layout": {
+    "first": "3D!formation",
+    "second": {
+      "first": "Plot!tension",
+      "second": "Plot!solve",
+      "direction": "column"
+    },
+    "direction": "row",
+    "splitPercentage": 70
+  }
+}
