@@ -11,9 +11,22 @@
 #include <mujoco/mujoco.h>
 
 #include <memory>
+#include <optional>
 #include <string>
 
 namespace slung_load {
+
+/// Something that lasts from one time to another, counted from the first step of the plant.
+struct Spell
+{
+  double from{0.0}, until{0.0};
+  Vec3   what{Vec3::Zero()};
+};
+
+inline bool lasts(const std::optional<Spell>& spell, double time)
+{
+  return spell && time >= spell->from - 1e-9 && time < spell->until - 1e-9;
+}
 
 struct Effects
 {
@@ -29,6 +42,9 @@ struct Effects
   double stiffness_most{2.0};                       ///< the cables are between 1 and this times as stiff
   double length_off{0.01};                          ///< m, of each cable, at most
   double mass_off{0.05}, thrust_off{0.05};          ///< parts, of the load and of the rotors of each aircraft, at most
+
+  std::optional<Spell> push{};  ///< N on the load, at its middle
+  std::optional<Spell> gust{};  ///< m/s, on top of the wind, on all
 };
 
 class Plant
@@ -89,6 +105,7 @@ private:
   Random                                                random_;
   double                                                stiffness_, load_mass_;
   std::array<double, kUavs>                             lengths_, thrust_factor_;
+  long                                                  steps_{0};
   Vec3                                                  wind_mean_{Vec3::Zero()}, gust_{Vec3::Zero()}, wind_{Vec3::Zero()};
   std::array<Rotors, kUavs>                             speeds_{};
   std::array<Vec3, kUavs + 1>                           specific_force_;

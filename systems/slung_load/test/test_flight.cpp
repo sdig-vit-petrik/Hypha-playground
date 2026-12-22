@@ -162,4 +162,31 @@ TEST_P(RealFlightTest, HalfASecondWithoutALoadCellInTheLoop)
 }
 INSTANTIATE_TEST_SUITE_P(Seeds, RealFlightTest, ::testing::Values(1U, 6U, 25U));  // 6 and 25 are among the hardest of 1 to 40
 
+/// On the sensors, with every effect, and one thing that goes wrong.
+struct FaultFlightTest : FlightTest, ::testing::WithParamInterface<test::Fault>
+{
+};
+
+TEST_P(FaultFlightTest, NothingIsLostAndItEndsInAHover)
+{
+  const Plan back = Plan::load(BACK_PLAN), hover = Plan::hover(vehicle, {0, 0, 5});
+  for (const unsigned seed : {2U, 8U}) {  // whose cables pull least in the loop
+    for (const Plan* plan : GetParam().loop ? std::vector<const Plan*>{&loop} : std::vector<const Plan*>{&back, &hover}) {
+      test::Conditions real{.after = plan == &hover ? 10.0 : 5.0,
+                            .effects = {.rotor_lag = true, .noise = true, .mismatch = true, .wind = true, .seed = seed},
+                            .sensed = true, .hold = 3.0};
+      GetParam().happens(real);
+      const Score score = fly(vehicle, *plan, real);
+      EXPECT_GT(score.tension_min, 0.0) << seed;
+      EXPECT_LE(score.error_max, 0.50) << seed;
+      EXPECT_LE(score.error_end, 0.15) << seed;
+      EXPECT_GE(score.separation_min, 0.8) << seed;
+      EXPECT_LE(score.saturated_max, 0.05) << seed;
+      EXPECT_NEAR(score.turn_deg, plan == &loop ? 360 : 0, 5) << seed;
+    }
+  }
+}
+INSTANTIATE_TEST_SUITE_P(Faults, FaultFlightTest, ::testing::ValuesIn(test::faults()),
+                         [](const auto& info) { return std::string(info.param.name); });
+
 }  // namespace

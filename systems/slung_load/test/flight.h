@@ -74,8 +74,8 @@ private:
   std::array<std::array<double, 4>, 4> saturated_{};
 };
 
-/// What can fall silent on board; the load's have the index 0.
-enum class Part { fix, odometry, cell, load_imu, range };
+/// What can fall silent on board; those of which there is one have the index 0.
+enum class Part { fix, odometry, cell, load_imu, range, mpc };
 
 /// The sensors, the filters of the aircraft and that of the load, fed as in a flight: step() every 1 ms.
 struct Onboard
@@ -138,8 +138,42 @@ struct Conditions
   /// Called every step, before the controllers: for what is only to look at the flight.
   std::function<void(double, const Plant&)> watch{};
   std::set<int> missed{};           ///< steps of the MPC that do not happen
-  std::function<bool(double, Part, int)> silent{};  ///< with `sensed`: what says nothing, and when
+  std::function<bool(double, Part, int)> silent{};  ///< what says nothing, and when; all but the MPC only with `sensed`
+  double                lost{0.0};  ///< of the trajectories, each aircraft's by itself, this share does not arrive
 };
+
+/// Something that goes wrong, by its name; for good, if no other time is in the name.
+struct Fault
+{
+  const char*                     name;
+  bool                            loop;  ///< in the loop, 5 s after its start; else in a hover and on the way back, after 2 s
+  std::function<void(Conditions&)> happens;
+};
+
+inline std::function<void(Conditions&)> silence(Part part, double from, double until = 1e9)
+{
+  return [=](Conditions& c) {
+    c.silent = [=](double now, Part what, int i) { return what == part && i == 0 && now >= from && now < until; };
+  };
+}
+
+inline const std::vector<Fault>& faults()
+{
+  static const std::vector<Fault> all{
+    {"push", false, [](Conditions& c) { c.effects.push = Spell{2.0, 2.5, Vec3(6, 8, 0)}; }},
+    {"gust", false, [](Conditions& c) { c.effects.gust = Spell{2.0, 4.0, Vec3(-3, 4, 0)}; }},
+    {"mpc", false, silence(Part::mpc, 2.0)},
+    {"lost", true, [](Conditions& c) { c.lost = 0.2; }},
+    {"mpc_200ms", true, silence(Part::mpc, 5.0, 5.2)},
+    {"mpc_loop", true, silence(Part::mpc, 5.0)},
+    {"mpc_top", true, silence(Part::mpc, 5.9)},
+    {"mpc_back", true, silence(Part::mpc, 4.5, 6.5)},
+    {"cell", true, silence(Part::cell, 5.0)},
+    {"odometry", true, silence(Part::odometry, 5.0)},
+    {"load_imu", true, silence(Part::load_imu, 5.0)},
+  };
+  return all;
+}
 
 inline Score fly(const Vehicle& vehicle, const Plan& plan, const Conditions& conditions = {})
 {
@@ -158,6 +192,10 @@ inline Score fly(const Vehicle& vehicle, const Plan& plan, const Conditions& con
     log.open(file);
   }
 
+  for (int i = 0; i < 4; ++i) {
+    controllers[i].own(ownPath(vehicle, plan, conditions.start, i));
+  }
+  Random     radio(conditions.effects.seed + 2'000'000);
   Onboard    onboard(plant, vehicle, conditions.effects);
   if (conditions.silent) {
     onboard.silent = conditions.silent;
@@ -211,13 +249,16 @@ inline Score fly(const Vehicle& vehicle, const Plan& plan, const Conditions& con
     if (k == 50 * conditions.replaced) {
       pilot.emplace(vehicle);
     }
-    if (k % 50 == 0 && !conditions.missed.contains(static_cast<int>(k / 50))) {
+    if (k % 50 == 0 && !conditions.missed.contains(static_cast<int>(k / 50)) &&
+        !(conditions.silent && conditions.silent(now, Part::mpc, 0))) {
       sent = plans(now);  // without them the aircraft fly on along what they have
       arrives = now + conditions.arrival;
     }
     if (sent && now >= arrives - 1e-9) {
       for (int i = 0; i < 4; ++i) {
-        controllers[i].follow((*sent)[i]);
+        if (conditions.lost == 0.0 || radio.uniform(0.0, 1.0) >= conditions.lost) {
+          controllers[i].follow((*sent)[i]);
+        }
       }
       sent.reset();
     }

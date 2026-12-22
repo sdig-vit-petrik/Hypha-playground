@@ -264,4 +264,36 @@ TEST_F(PlantTest, TheNoiseIsAsLargeAsTheFileSays)
   EXPECT_NEAR(exact.range(1), vehicle.cable_length + hover[at::tension(1)] / vehicle.cable_stiffness, 1e-6);
 }
 
+// ------------------------------------------------------------------------------------------- pushes and gusts
+
+TEST(PlantSpells, APushIsFeltByTheLoadWhileItLasts)
+{
+  const Vehicle vehicle = Vehicle::load(VEHICLE_FILE);
+  Effects       effects;
+  effects.push = Spell{0.010, 0.020, Vec3(10, 0, 0)};
+  Plant pushed(vehicle, MODEL_FILE, effects), left(vehicle, MODEL_FILE);
+  pushed.reset(Plan::hover(vehicle, {0, 0, 5}).state(0));
+  left.reset(Plan::hover(vehicle, {0, 0, 5}).state(0));
+  for (int k = 0; k < 30; ++k) {
+    const double before = part(pushed.formation(), at::velocity).x() - part(left.formation(), at::velocity).x();
+    pushed.step({});
+    left.step({});
+    const double change = part(pushed.formation(), at::velocity).x() - part(left.formation(), at::velocity).x() - before;
+    EXPECT_NEAR(change, k >= 10 && k < 20 ? 10 / vehicle.load_mass * Plant::kStep : 0.0, 3e-4) << k;
+  }
+}
+
+TEST(PlantSpells, AGustIsOnTopOfTheWindWhileItLasts)
+{
+  const Vehicle vehicle = Vehicle::load(VEHICLE_FILE);
+  Effects       effects;
+  effects.gust = Spell{0.010, 0.020, Vec3(0, 5, 0)};
+  Plant plant(vehicle, MODEL_FILE, effects);
+  plant.reset(Plan::hover(vehicle, {0, 0, 5}).state(0));
+  for (int k = 0; k < 30; ++k) {
+    plant.step({});
+    EXPECT_NEAR(plant.wind().y(), k >= 10 && k < 20 ? 5.0 : 0.0, 1e-9) << k;
+  }
+}
+
 }  // namespace

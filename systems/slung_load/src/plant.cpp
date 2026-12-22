@@ -126,8 +126,9 @@ void Plant::step(const std::array<Rotors, kUavs>& thrusts)
   if (effects_.wind) {
     const double keep = std::exp(-kStep / effects_.wind_time);
     gust_ = keep * gust_ + effects_.wind_turbulence * std::sqrt(1.0 - keep * keep) * random_.normal3();
-    wind_ = wind_mean_ + gust_;
   }
+  const double now = static_cast<double>(steps_++) * kStep;
+  wind_ = wind_mean_ + gust_ + (lasts(effects_.gust, now) ? effects_.gust->what : Vec3(Vec3::Zero()));
   std::array<Vec3, kUavs + 1> force_on;
   const auto apply = [&](int index, const Body& b, const Vec3& force, const Vec3& torque) {  // world, at the centre of mass
     force_on[index] += force;
@@ -140,6 +141,9 @@ void Plant::step(const std::array<Rotors, kUavs>& thrusts)
   const Body load = body(0);
   if (effects_.drag) {
     apply(0, load, vehicle_.drag(vehicle_.load_area, load.velocity, wind_), Vec3::Zero());
+  }
+  if (lasts(effects_.push, now)) {
+    apply(0, load, effects_.push->what, Vec3::Zero());
   }
   for (int i = 0; i < kUavs; ++i) {
     const Body uav = body(i + 1);
