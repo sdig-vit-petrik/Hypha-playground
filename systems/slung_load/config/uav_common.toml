@@ -1,0 +1,16 @@
+# What the controllers of all four aircraft have in common: uav1.toml .. uav4.toml include it.
+
+vehicle_file = "vehicle.toml"
+
+# Position and heading are held softly, and the tilt stiffly: four aircraft on one load must not fight over its place.
+[gains]
+position = 8.0                       # 1/s^2
+velocity = 5.0                       # 1/s
+tilt = 220.0                         # 1/s^2
+tilt_rate = 26.0                     # 1/s
+heading = 4.0                        # 1/s^2
+heading_rate = 4.0                   # 1/s
+
+[log]
+level = "info"
+console = true

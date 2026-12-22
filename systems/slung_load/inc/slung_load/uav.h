@@ -1,0 +1,37 @@
+#pragma once
+
+/// @file
+/// Uav: the controller of one aircraft, one step for each odometry of it. The same program flies all four.
+///
+///   in   odometry      nav_msgs/Odometry: the centre of mass, the linear velocity in the world. The trigger.
+///   in   tension       geometry_msgs/WrenchStamped: the load cell at the hook, force.z. Without it the planned pull counts.
+///   in   trajectory    slung_load_msgs/HookTrajectory: 2 s, of which a new one comes every 50 ms.
+///   out  rotor_speeds  slung_load_msgs/RotorSpeeds; nothing before the first trajectory.
+
+#include "slung_load/messages.h"
+
+#include <geometry_msgs/WrenchStamped.h>
+
+#include "slung_load_msgs/RotorSpeeds.h"
+
+namespace slung_load {
+
+class Uav final : public hypha::CycleNode
+{
+public:
+  /// @throws hypha::ConfigError for a file or a value that is wrong
+  Uav();
+
+  hypha::Arrivals<nav_msgs::Odometry>            odometry{*this, "odometry", hypha::newestOnly};
+  hypha::Latest<geometry_msgs::WrenchStamped>    tension{*this, "tension"};
+  hypha::Latest<slung_load_msgs::HookTrajectory> trajectory{*this, "trajectory", hypha::advisory};
+  hypha::Output<slung_load_msgs::RotorSpeeds>    rotor_speeds{*this, "rotor_speeds"};
+
+  void step(const hypha::CycleTime& time) override;
+
+private:
+  Vehicle       vehicle_;
+  UavController controller_;
+};
+
+}  // namespace slung_load

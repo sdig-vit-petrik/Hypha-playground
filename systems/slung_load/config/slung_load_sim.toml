@@ -1,0 +1,70 @@
+# slung_load_sim: the world of the flight, in MuJoCo, and the clock of the run (the one argument of the node).
+#
+#   slung_load_sim config/slung_load_sim.toml
+
+vehicle_file = "vehicle.toml"
+model_file = "../model/formation.xml"
+load_start = [-10.0, 0.0, 5.0]       # m, where the load hangs at first: the start of the loop
+
+[node]
+name = "slung_load_sim"
+
+# /clock, at 1 kHz: the step of the plant.
+[clock]
+start_s = 0.0
+timeout_s = 5.0
+real_time_factor = 1.0               # to the wall clock; without it as fast as the participants allow
+# Who acknowledges the start. With HYPHA_OPEN_LOOP=1 nobody is waited for, and this is not read.
+participants = ["uav_controller1", "uav_controller2", "uav_controller3", "uav_controller4", "formation_mpc",
+                "slung_load_mission"]
+
+# A controller that is silent for this long has its rotors stopped.
+[ports.inputs.uav1_rotors]
+topic = "/uav1/rotor_speeds"
+silence_ms = 100
+
+[ports.inputs.uav2_rotors]
+topic = "/uav2/rotor_speeds"
+silence_ms = 100
+
+[ports.inputs.uav3_rotors]
+topic = "/uav3/rotor_speeds"
+silence_ms = 100
+
+[ports.inputs.uav4_rotors]
+topic = "/uav4/rotor_speeds"
+silence_ms = 100
+
+[ports.outputs.uav1_odometry]
+topic = "/truth/uav1/odometry"
+
+[ports.outputs.uav1_tension]
+topic = "/truth/uav1/tension"
+
+[ports.outputs.uav2_odometry]
+topic = "/truth/uav2/odometry"
+
+[ports.outputs.uav2_tension]
+topic = "/truth/uav2/tension"
+
+[ports.outputs.uav3_odometry]
+topic = "/truth/uav3/odometry"
+
+[ports.outputs.uav3_tension]
+topic = "/truth/uav3/tension"
+
+[ports.outputs.uav4_odometry]
+topic = "/truth/uav4/odometry"
+
+[ports.outputs.uav4_tension]
+topic = "/truth/uav4/tension"
+
+[ports.outputs.formation]
+topic = "/truth/formation"
+
+[ports.outputs.airborne]
+topic = "/airborne"
+
+[log]
+level = "info"
+console = true

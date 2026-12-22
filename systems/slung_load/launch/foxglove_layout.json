@@ -136,7 +136,7 @@
       "title": "MPC solve time (ms)",
       "paths": [
         {
-          "value": "/formation_mpc/solve_ms.data",
+          "value": "/formation_mpc/step_ms.data",
           "enabled": true,
           "timestampMethod": "receiveTime",
           "label": "solve",

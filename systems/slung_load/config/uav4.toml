@@ -1,0 +1,24 @@
+# uav_controller of aircraft 4: it knows itself, its cable and its own trajectory, and of the other three nothing.
+#
+#   uav_controller config/uav4.toml
+
+include = ["uav_common.toml"]
+
+[node]
+name = "uav_controller4"
+
+[ports.inputs.odometry]
+topic = "/truth/uav4/odometry"
+silence_ms = 50
+
+# Older than this, the pull that is planned counts.
+[ports.inputs.tension]
+topic = "/truth/uav4/tension"
+silence_ms = 20
+
+[ports.inputs.trajectory]
+topic = "/uav4/trajectory"
+silence_ms = 200
+
+[ports.outputs.rotor_speeds]
+topic = "/uav4/rotor_speeds"
