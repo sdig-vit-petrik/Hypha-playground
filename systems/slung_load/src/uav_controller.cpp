@@ -1,0 +1,104 @@
+#include "slung_load/uav_controller.h"
+
+#include <algorithm>
+#include <cmath>
+#include <numbers>
+
+namespace slung_load {
+
+namespace {
+
+// The rotors stand at 45, 135, 225 and 315 degrees from the nose; those of a pair of opposite ones turn alike.
+constexpr std::array<double, 4> kForward{1, -1, -1, 1}, kLeft{1, 1, -1, -1}, kTurn{1, -1, 1, -1};
+
+constexpr double kYawMost = 0.1;  // N m. A rotor pays 16 N for each N m about z, and needs them to hold the tilt
+constexpr double kLevel = 0.94, kSteep = 0.87;  // cosines of 20 and 30 degrees: the nose is turned back below, left alone above
+
+}  // namespace
+
+Eigen::Vector4d wrench(const Vehicle& vehicle, const Rotors& thrusts)
+{
+  const double    place = vehicle.arm / std::numbers::sqrt2;
+  Eigen::Vector4d result = Eigen::Vector4d::Zero();
+  for (size_t r = 0; r < 4; ++r) {
+    result += thrusts[r] * Eigen::Vector4d(1, place * kLeft[r], -place * kForward[r], vehicle.yaw_ratio * kTurn[r]);
+  }
+  return result;
+}
+
+Rotors allocate(const Vehicle& vehicle, double thrust, const Vec3& torque)
+{
+  const double place = vehicle.arm / std::numbers::sqrt2;
+  Rotors       tilt, result;
+  for (size_t r = 0; r < 4; ++r) {
+    tilt[r] = (kLeft[r] * torque.x() - kForward[r] * torque.y()) / (4 * place);
+  }
+  const auto [low, high] = std::ranges::minmax(tilt);
+  const double part = std::min(1.0, vehicle.rotor_max / std::max(high - low, 1e-9));
+  const double base = std::clamp(thrust / 4, -part * low, std::max(-part * low, vehicle.rotor_max - part * high));
+  const double yaw = torque.z() / (4 * vehicle.yaw_ratio);
+  double       yaw_part = 1.0;
+  for (size_t r = 0; r < 4; ++r) {
+    result[r] = std::clamp(base + part * tilt[r], 0.0, vehicle.rotor_max);
+    const double change = yaw * kTurn[r];
+    const double room = change > 0 ? vehicle.rotor_max - result[r] : result[r];
+    yaw_part = std::min(yaw_part, room / std::max(std::abs(change), 1e-9));
+  }
+  for (size_t r = 0; r < 4; ++r) {
+    result[r] += yaw_part * yaw * kTurn[r];
+  }
+  return result;
+}
+
+void UavController::follow(const HookTrajectory& trajectory)
+{
+  if (body_.empty()) {
+    body_.follow(trajectory);
+  } else {
+    next_ = trajectory;
+  }
+}
+
+std::optional<Rotors> UavController::step(double time, const UavState& state, double tension)
+{
+  if (next_ && time >= next_->start - 1e-9) {
+    body_.follow(*next_);
+    next_.reset();
+  }
+  if (body_.empty()) {
+    return std::nullopt;
+  }
+  const Motion             want = body_.at(time);
+  const Eigen::Quaterniond to_body = state.attitude.conjugate();
+  const Vec3               up = state.attitude * Vec3::UnitZ();
+
+  // The force counts on the cable's planned pull, not on the measured one: where a cable pulls more than planned the
+  // aircraft gives way, and four aircraft on one load do not fight each other.
+  const Vec3 acceleration = want.acceleration + gains_.position * (want.centre - state.position) +
+                            gains_.velocity * (want.velocity - state.velocity);
+  const Vec3   force = vehicle_.uav_mass * (acceleration + Vec3(0, 0, vehicle_.gravity)) - want.pull;
+  const double size = force.norm();
+  const Vec3   up_wanted = size > 1e-3 ? Vec3(force / size) : want.up;
+
+  // the shortest turn to the wanted direction, in the frame of the body: it has no part about z
+  const Vec3   axis = up.cross(up_wanted);
+  const double sine = axis.norm();
+  const Vec3   error = sine > 1e-9 ? Vec3(std::atan2(sine, up.dot(up_wanted)) / sine * (to_body * axis))
+                                   : (up.dot(up_wanted) < 0 ? Vec3(std::numbers::pi, 0, 0) : Vec3::Zero());
+  Vec3 spin_up = gains_.tilt * error + gains_.tilt_rate * (to_body * want.rate - state.rate) + to_body * want.spin_up;
+  spin_up.z() = 0;
+
+  // here the measured tension counts: the cable turns the aircraft with what it has
+  const Vec3 pull = want.pull.norm() > 1e-3 ? Vec3(tension * want.pull.normalized()) : Vec3::Zero();
+  const Vec3 momentum = vehicle_.uav_inertia.cwiseProduct(state.rate);
+  Vec3       torque = vehicle_.uav_inertia.cwiseProduct(spin_up) + state.rate.cross(momentum) -
+                vehicle_.uav_hook.cross(to_body * pull);
+
+  const Vec3   nose = state.attitude * Vec3::UnitX();
+  const double level = std::clamp((up.z() - kSteep) / (kLevel - kSteep), 0.0, 1.0);
+  const double heading = -gains_.heading * level * std::atan2(nose.y(), nose.x()) - gains_.heading_rate * state.rate.z();
+  torque.z() = std::clamp(vehicle_.uav_inertia.z() * heading, -kYawMost, kYawMost);
+  return allocate(vehicle_, force.dot(up), torque);
+}
+
+}  // namespace slung_load

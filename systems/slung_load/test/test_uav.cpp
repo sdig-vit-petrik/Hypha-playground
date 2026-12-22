@@ -1,0 +1,275 @@
+// One aircraft: the motion it has to make so that its hook follows a path (against tools/slung_load/rotors.py,
+// golden_motion.csv, with cables that do not stretch), its rotors, and its controller on a rigid body integrated here.
+#include "slung_load/formation_mpc.h"
+#include "slung_load/plan.h"
+#include "slung_load/uav_controller.h"
+#include "support.h"
+
+#include <gtest/gtest.h>
+
+#include <algorithm>
+#include <cmath>
+#include <numbers>
+#include <random>
+
+namespace {
+
+using namespace slung_load;
+
+constexpr double kDegree = std::numbers::pi / 180.0;
+
+double angle(const Vec3& a, const Vec3& b)
+{
+  return std::atan2(a.cross(b).norm(), a.dot(b));
+}
+
+struct UavTest : ::testing::Test
+{
+  Vehicle vehicle = Vehicle::load(VEHICLE_FILE);
+  Plan    loop = Plan::load(LOOP_PLAN);
+
+  HookTrajectory path(int i, double start, double seconds) const
+  {
+    HookTrajectory result{start, 0.05, {}};
+    for (int k = 0; k <= std::lround(seconds / 0.05); ++k) {
+      result.knots.push_back(hookOf(vehicle, loop.state(start + k * 0.05), i));
+    }
+    return result;
+  }
+};
+
+TEST_F(UavTest, ThePathOfAHookGoesOnBetweenItsKnots)
+{
+  const HookTrajectory hooks = path(1, 0.0, 13.0);
+  for (double t = 0.5; t < 12.5; t += 0.0173) {
+    const auto   knot = hooks.at(t);
+    const double h = 1e-4;
+    EXPECT_LT(((hooks.at(t + h).position - hooks.at(t - h).position) / (2 * h) - knot.velocity).norm(), 1e-4) << t;
+    EXPECT_LT(((hooks.at(t + h).velocity - hooks.at(t - h).velocity) / (2 * h) - knot.acceleration).norm(), 0.02) << t;
+    // the polynomial keeps to the dynamics between the knots as well
+    const State x = FormationMpc::advance(loop.state(std::floor(t / 0.05) * 0.05), loop.input(t), std::fmod(t, 0.05));
+    EXPECT_LT((hookOf(vehicle, x, 1).acceleration - knot.acceleration).norm(), 0.4) << t;
+  }
+}
+
+TEST_F(UavTest, TheWholeBodyMovesAsThePlannerChecked)
+{
+  std::vector<WholeBody> bodies(4, WholeBody(vehicle));
+  for (int i = 0; i < 4; ++i) {
+    bodies[i].follow(path(i, 0.0, 13.0));
+  }
+  int compared = 0;
+  for (const auto& row : test::readCsv(GOLDEN_MOTION)) {
+    if (row[0] < 0.5 || row[0] > 12.5) {
+      continue;  // the ends: there the two ask for different things
+    }
+    const Motion motion = bodies[static_cast<int>(row[1])].at(row[0]);
+    EXPECT_LT(angle(motion.up, {row[2], row[3], row[4]}), 0.4 * kDegree) << "t " << row[0] << " aircraft " << row[1];
+    EXPECT_NEAR(motion.thrust, row[5], 0.7) << "t " << row[0] << " aircraft " << row[1];
+    EXPECT_LT((motion.centre + motion.pull / vehicle.cable_stiffness - Vec3(row[6], row[7], row[8])).norm(), 2e-3) << "t " << row[0] << " aircraft " << row[1];
+    ++compared;
+  }
+  EXPECT_GT(compared, 400);
+}
+
+TEST_F(UavTest, APathThatIsReplacedEveryStepGivesTheMotionOfTheWholePath)
+{
+  WholeBody whole(vehicle), pieces(vehicle);
+  whole.follow(path(0, 0.0, 13.0));
+  Vec3 last = Vec3::Zero();
+  for (int k = 0; k < 12 * 500; ++k) {
+    const double t = k * 0.002;
+    if (k % 25 == 0) {
+      const Vec3 before = pieces.empty() ? Vec3::Zero() : pieces.at(t).up;
+      pieces.follow(path(0, t, 2.0));
+      if (k > 0) {
+        EXPECT_LT(angle(before, pieces.at(t).up), 0.01 * kDegree) << "a jump at " << t;
+      }
+    }
+    const Motion motion = pieces.at(t);
+    if (k > 0) {
+      EXPECT_LT(angle(last, motion.up), 1.0 * kDegree) << t;
+    }
+    last = motion.up;
+    if (t > 0.5) {
+      EXPECT_LT(angle(motion.up, whole.at(t).up), 0.7 * kDegree) << t;
+      EXPECT_LT((motion.centre - whole.at(t).centre).norm(), 3e-3) << t;
+    }
+  }
+}
+
+TEST_F(UavTest, RotorsMakeTheWrenchTheirPlacesGive)
+{
+  // more thrust on the left lifts the left side: that turns about +x. More at the front pitches up, about -y.
+  EXPECT_GT(wrench(vehicle, {2, 2, 1, 1})[1], 0.1);
+  EXPECT_LT(wrench(vehicle, {2, 1, 1, 2})[2], -0.1);
+  EXPECT_NEAR(wrench(vehicle, {2, 1, 2, 1})[3], 2 * vehicle.yaw_ratio, 1e-12);
+}
+
+TEST_F(UavTest, AnAllocationWithinReachIsExact)
+{
+  const Eigen::Vector4d got = wrench(vehicle, allocate(vehicle, 45.0, {0.8, -1.1, 0.1}));
+  EXPECT_LT((got - Eigen::Vector4d(45.0, 0.8, -1.1, 0.1)).norm(), 1e-9);
+}
+
+TEST_F(UavTest, AnAllocationOutOfReachGivesUpInOrder)
+{
+  std::mt19937                           random(1);
+  std::uniform_real_distribution<double> thrust(-20, 160), torque(-8, 8), yaw(-3, 3);
+  for (int n = 0; n < 2000; ++n) {
+    const Eigen::Vector4d want(thrust(random), torque(random), torque(random), yaw(random));
+    const Rotors          rotors = allocate(vehicle, want[0], want.tail<3>());
+    for (double r : rotors) {
+      ASSERT_GE(r, -1e-9);
+      ASSERT_LE(r, vehicle.rotor_max + 1e-9);
+    }
+    const Eigen::Vector4d got = wrench(vehicle, rotors);
+    // roll and pitch keep their direction always, and their size while the rotors have the range for it
+    const double part = got.segment<2>(1).norm() / want.segment<2>(1).norm();
+    ASSERT_LT((got.segment<2>(1) - part * want.segment<2>(1)).norm(), 1e-9);
+    const double range = (std::abs(want[1]) + std::abs(want[2])) / (vehicle.arm / std::sqrt(2.0)) / 2;
+    ASSERT_NEAR(part, std::min(1.0, vehicle.rotor_max / range), 1e-9);
+    // the thrust is given up only for roll and pitch, never for yaw
+    if (std::abs(got[0] - want[0]) > 1e-9) {
+      const Rotors without = allocate(vehicle, want[0], {want[1], want[2], 0.0});
+      ASSERT_NEAR(got[0], wrench(vehicle, without)[0], 1e-9);
+    }
+    ASSERT_LE(std::abs(got[3]), std::abs(want[3]) + 1e-9);
+    ASSERT_GE(got[3] * want[3], -1e-9);
+  }
+}
+
+/// A rigid body with a cable that pulls as its trajectory says.
+struct Aircraft
+{
+  const Vehicle& vehicle;
+  UavState       state;
+
+  void step(const Rotors& thrusts, const Vec3& pull, double dt)
+  {
+    const Eigen::Vector4d force = wrench(vehicle, thrusts);
+    const Vec3 up = state.attitude * Vec3::UnitZ();
+    const Vec3 acceleration = (force[0] * up + pull) / vehicle.uav_mass - Vec3(0, 0, vehicle.gravity);
+    const Vec3 momentum = vehicle.uav_inertia.cwiseProduct(state.rate);
+    const Vec3 torque = force.tail<3>() + vehicle.uav_hook.cross(state.attitude.conjugate() * pull) - state.rate.cross(momentum);
+    state.velocity += dt * acceleration;
+    state.position += dt * state.velocity;
+    state.rate += dt * torque.cwiseQuotient(vehicle.uav_inertia);
+    const Vec3 turn = dt * state.rate;
+    state.attitude = (state.attitude * Eigen::Quaterniond(Eigen::AngleAxisd(turn.norm(), turn.normalized()))).normalized();
+  }
+};
+
+double heading(const UavState& state)
+{
+  const Vec3 nose = state.attitude * Vec3::UnitX();
+  return std::atan2(nose.y(), nose.x());
+}
+
+constexpr UavGains kGains{8.0, 5.0, 220.0, 26.0, 4.0, 4.0};
+
+TEST_F(UavTest, NothingIsCommandedBeforeATrajectory)
+{
+  UavController controller(vehicle, kGains);
+  EXPECT_FALSE(controller.step(0.0, {}, 5.0).has_value());
+}
+
+TEST_F(UavTest, ItFliesItsPartOfTheLoop)
+{
+  for (int i = 0; i < 4; ++i) {
+    UavController        controller(vehicle, kGains);
+    const HookTrajectory way = path(i, 0.0, 13.0);
+    controller.follow(way);
+    WholeBody body(vehicle);
+    body.follow(way);
+    const Motion start = body.at(0.0);
+    Aircraft aircraft{vehicle, {start.centre, start.velocity, Eigen::Quaterniond::FromTwoVectors(Vec3::UnitZ(), start.up), Vec3::Zero()}};
+    double worst = 0, worst_tilt = 0;
+    for (int k = 0; k < 13000; ++k) {
+      const double t = k * 0.001;
+      const Motion want = body.at(t);
+      const auto   rotors = controller.step(t, aircraft.state, want.pull.norm());
+      ASSERT_TRUE(rotors.has_value());
+      aircraft.step(*rotors, want.pull, 0.001);
+      worst = std::max(worst, (aircraft.state.position - body.at(t + 0.001).centre).norm());
+      worst_tilt = std::max(worst_tilt, angle(aircraft.state.attitude * Vec3::UnitZ(), want.up));
+    }
+    EXPECT_LT(worst, 0.03) << "aircraft " << i;
+    EXPECT_LT(worst_tilt, 4 * kDegree) << "aircraft " << i;
+  }
+}
+
+TEST_F(UavTest, ItComesBackFromBesideAndTilted)
+{
+  const Plan     hover = Plan::hover(vehicle, {0, 0, 5});
+  HookTrajectory still{0.0, 0.05, {hookOf(vehicle, hover.state(0), 0), hookOf(vehicle, hover.state(0), 0)}};
+  UavController  controller(vehicle, kGains);
+  controller.follow(still);
+  WholeBody body(vehicle);
+  body.follow(still);
+  const Motion want = body.at(0.0);
+  Aircraft aircraft{vehicle, {want.centre + Vec3(0.1, -0.05, 0.05), Vec3::Zero(),
+                              Eigen::Quaterniond(Eigen::AngleAxisd(20 * kDegree, Vec3(1, 1, 0).normalized())), Vec3::Zero()}};
+  for (int k = 0; k < 4000; ++k) {
+    aircraft.step(*controller.step(k * 0.001, aircraft.state, want.pull.norm()), want.pull, 0.001);
+  }
+  EXPECT_LT((aircraft.state.position - want.centre).norm(), 1e-3);
+  EXPECT_LT(angle(aircraft.state.attitude * Vec3::UnitZ(), want.up), 0.1 * kDegree);
+}
+
+TEST_F(UavTest, ItTurnsItsNoseBackInHoverAndLeavesItWhenSteep)
+{
+  const Plan     hover = Plan::hover(vehicle, {0, 0, 5});
+  HookTrajectory still{0.0, 0.05, {hookOf(vehicle, hover.state(0), 2), hookOf(vehicle, hover.state(0), 2)}};
+  UavController  controller(vehicle, kGains);
+  controller.follow(still);
+  WholeBody body(vehicle);
+  body.follow(still);
+  const Motion want = body.at(0.0);
+  const Eigen::Quaterniond turned(Eigen::AngleAxisd(40 * kDegree, Vec3::UnitZ()));
+  Aircraft aircraft{vehicle, {want.centre, Vec3::Zero(), turned, Vec3::Zero()}};
+  for (int k = 0; k < 6000; ++k) {
+    aircraft.step(*controller.step(k * 0.001, aircraft.state, want.pull.norm()), want.pull, 0.001);
+  }
+  EXPECT_LT(std::abs(heading(aircraft.state)), 1 * kDegree);
+
+  const UavState steep{want.centre, Vec3::Zero(), Eigen::Quaterniond(Eigen::AngleAxisd(60 * kDegree, Vec3::UnitX())) * turned, Vec3::Zero()};
+  // no torque about z is asked for: opposite pairs of rotors push alike
+  const Rotors rotors = *controller.step(6.0, steep, 0.0);
+  EXPECT_NEAR(rotors[0] + rotors[2], rotors[1] + rotors[3], 1e-6);
+}
+
+TEST_F(UavTest, ItLeavesATrajectoryForTheNextWhenThatOneStarts)
+{
+  const Plan     here = Plan::hover(vehicle, {0, 0, 5}), there = Plan::hover(vehicle, {0, 0, 6});
+  const auto     knot = [&](const Plan& plan) { return hookOf(vehicle, plan.state(0), 0); };
+  UavController  controller(vehicle, kGains);
+  controller.follow({0.0, 0.05, {knot(here), knot(here)}});
+  WholeBody body(vehicle);
+  body.follow({0.0, 0.05, {knot(here), knot(here)}});
+  const UavState state{body.at(0.0).centre, Vec3::Zero(), Eigen::Quaterniond::Identity(), Vec3::Zero()};
+  const auto     total = [&](double t) {
+    const Rotors r = *controller.step(t, state, 5.6);
+    return r[0] + r[1] + r[2] + r[3];
+  };
+  const double before = total(0.0);
+  controller.follow({0.1, 0.05, {knot(there), knot(there)}});
+  EXPECT_NEAR(total(0.09), before, 0.05);
+  EXPECT_GT(total(0.1), before + 5.0);
+}
+
+TEST_F(UavTest, ASlackCableAndAnUpsideDownAircraftGiveFiniteCommands)
+{
+  UavController  controller(vehicle, kGains);
+  HookTrajectory slack = path(0, 6.0, 2.0);
+  for (auto& knot : slack.knots) {
+    knot.pull.setZero();
+  }
+  controller.follow(slack);
+  const Rotors rotors = *controller.step(6.0, {slack.knots[0].position, Vec3::Zero(), Eigen::Quaterniond(0, 1, 0, 0), Vec3::Zero()}, 0.0);
+  for (double r : rotors) {
+    EXPECT_TRUE(std::isfinite(r));
+  }
+}
+
+}  // namespace

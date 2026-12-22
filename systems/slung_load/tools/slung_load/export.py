@@ -4,6 +4,7 @@
 
 writes ../solver, ../test/golden_solve.csv and ../test/golden_motion.csv.
 """
+import dataclasses
 import shutil
 
 import numpy as np
@@ -38,8 +39,10 @@ def golden_solve(mpc, plan, path):
 
 
 def golden_motion(model, plan, path):
-    """Every 0.1 s, for each aircraft: the time, its number, z axis, thrust, centre of mass and body rate in the world."""
-    path_of = motion(model, plan.t, plan.x)
+    """Every 0.1 s, for each aircraft: the time, its number, z axis, thrust, centre of mass and body rate in the world.
+
+    With cables that do not stretch, as the paths that the MPC sends have them."""
+    path_of = motion(Model(dataclasses.replace(model.params, cable_stiffness=1e9)), plan.t, plan.x)
     rows = []
     for k in range(0, len(path_of.t), 20):
         for i in range(4):
