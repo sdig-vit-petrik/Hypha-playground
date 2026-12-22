@@ -35,8 +35,9 @@ the traffic closes up and all but stops before each corner. The stack has no cla
 
 Not everything true gets a track, and that is no fault of the run. The stack finds nearly every vehicle within 30 m. It loses many beyond 60 m, where few
 points hit them, and people and cyclists within a metre of something else, which the clustering takes for one thing. It also gives a long vehicle a second track now and
-then. In one round of the city, 8.5 % of the sightings of a vehicle have no track, 21 % of those of a cyclist and 15 % of those of a person, and there are
-2.9 tracks a cloud too many. These figures move by less than half a percentage point from round to round, so the limits can sit close above them.
+then. In one round of the city, 3.5 % of the sightings of a vehicle have no track, 14 % of those of a cyclist and 14 % of those of a person, and there are
+4.0 tracks a cloud too many. These figures move by less than half a percentage point, and the last by 0.1, from round to round. The limits are about 1.4
+times the worst round. They belong to this lidar: one with fewer points loses more objects and gives fewer tracks too many.
 
 ## The load
 
@@ -45,18 +46,19 @@ then. In one round of the city, 8.5 % of the sightings of a vehicle have no trac
 | lidar | 128 channels x 2700 steps over 40 degrees at 10 Hz, as many rays as the OT128 has points (3.456 million a second) | `soak_lidar.toml` |
 | cameras | 3 x 1280 x 720 at 2 Hz, JPEG | `soak_cameras.toml` |
 
-On an Apple M1 Pro (Linux in Docker, 8 cores) the run takes 2.3 cores; no embedded target was measured yet. In percent of one core:
+On an Apple M1 Pro (Linux in Docker, 10 cores) the run takes 1.7 cores, over the last 40 minutes of an hour with rendered pictures (below). No
+embedded target was measured yet. In percent of one core:
 
 | part | cost |
 |---|---|
-| 3 x YOLOX-tiny | 148 |
-| lidar perception, 7 nodes | 42 |
-| simulator, 3 nodes | 20 |
-| the other camera nodes and the fusion | 9 |
-| localization, 5 nodes | 6 |
-| probe and `soak.py` | 2 |
+| 3 x YOLOX-tiny | 111 |
+| lidar perception, 7 nodes | 39 |
+| simulator, 3 nodes | 8 |
+| the other camera nodes and the fusion | 11 |
+| localization, 5 nodes | 4 |
+| probe and `soak.py` | 1 |
 
-With rendered pictures (below) the simulator takes 8 and not 20, because `soak_cameras` has nothing to draw.
+With drawn pictures the simulator takes 20 and not 8, because `soak_cameras` draws them. A run of 2 minutes with them took 2.3 cores in all, on 8 cores.
 
 `camera.rate_hz` sets the load. A detector has to be done with a picture before the next one comes, or pictures are lost and the run fails. Raise it while
 the target has cores left: 2.5, 5 or 10, so that whole tenths of a second lie between the pictures and each has a cloud of its own instant. For less, take
