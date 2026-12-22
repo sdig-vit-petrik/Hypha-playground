@@ -1,5 +1,5 @@
 // The whole flight as it is deployed: the simulator, the estimators, four controllers, the MPC and the mission, each its own process, on
-// the bus in the lockstep of /clock, as fast as they go. This process only watches the truth and judges the turn, the tension
+// the bus in the lockstep of /clock, as fast as they go. Once more with a crash, when nobody waits for anyone. This process only watches the truth and judges the turn, the tension
 // and the error of the load.
 
 #include <hypha/hypha.h>
@@ -20,6 +20,7 @@
 #include <sys/wait.h>
 #include <unistd.h>
 
+#include <algorithm>
 #include <chrono>
 #include <cmath>
 #include <cstdlib>
@@ -27,6 +28,7 @@
 #include <fstream>
 #include <map>
 #include <numbers>
+#include <optional>
 #include <sstream>
 #include <string>
 #include <thread>
@@ -98,6 +100,8 @@ private:
 class Processes
 {
 public:
+  bool open_loop{false};
+
   Processes() = default;
   Processes(const Processes&) = delete;
   Processes& operator=(const Processes&) = delete;
@@ -132,6 +136,9 @@ public:
     if (sim_time) {
       variables.emplace_back("HYPHA_USE_SIM_TIME=1");
     }
+    if (open_loop) {
+      variables.emplace_back("HYPHA_OPEN_LOOP=1");
+    }
     std::vector<char*> envp;
     for (std::string& variable : variables) {
       envp.push_back(variable.data());
@@ -151,6 +158,15 @@ public:
       children_.emplace_back(name, pid);
     }
     return spawned == 0;
+  }
+
+  /// Ends one at once, as a crash does.
+  void kill(const std::string& name)
+  {
+    const auto child = std::ranges::find(children_, name, &std::pair<std::string, pid_t>::first);
+    ::kill(child->second, SIGKILL);
+    ::waitpid(child->second, nullptr, 0);
+    children_.erase(child);
   }
 
   /// The name of one that has ended, or nothing.
@@ -180,7 +196,8 @@ struct Truth
   double                                             least_tension{1e9};  ///< of every step from the first on
 };
 
-TEST(FlightOverTheBus, TheLoop)
+/// The loop, and if @p killed is a time, from then on after its start without the MPC.
+void flyTheLoop(std::optional<double> killed)
 {
   // a bus of this run's own
   ASSERT_EQ(::setenv("HYPHA_DOMAIN", ("slung_load_test_" + std::to_string(::getpid())).c_str(), 1), 0);
@@ -188,11 +205,17 @@ TEST(FlightOverTheBus, TheLoop)
   ASSERT_EQ(::unsetenv("HYPHA_USE_SIM_TIME"), 0);
 
   Deployment files;
+  Processes  processes;
   // as fast as the participants allow
   files.replace("slung_load_sim.toml", "real_time_factor", "# Who", "");
   files.replace("slung_load_mission.toml", "repeat", "\n", "repeat = false\n");
   files.replace("slung_load_mission.toml", "[[steps]]", "[ports.",
                 "[[steps]]\nhover_s = 1.0\n\n[[steps]]\nplan = \"loop\"\n\n[[steps]]\nhover_s = 1.0\n\n");
+  if (killed) {
+    // the lockstep would wait for the one that is gone: nobody is waited for, at half the speed, for the slowest machine
+    processes.open_loop = true;
+    files.replace("slung_load_sim.toml", "[clock]", "timeout_s", "[clock]\nreal_time_factor = 0.5\nstart_s = 0.0\n");
+  }
   ASSERT_FALSE(::testing::Test::HasFailure());
 
   Truth       truth;
@@ -216,7 +239,6 @@ TEST(FlightOverTheBus, TheLoop)
   const auto done = node.subscribe<std_msgs::Bool>(
     hypha::Topic{"/slung_load_mission/done"}, [&](const auto& m) { truth.done = truth.done || m->data; });
 
-  Processes processes;
   const auto start = [&](const std::string& name, const char* binary, const std::string& config, bool sim_time) {
     return processes.start(name, binary, files.config(config), files.log(name), sim_time);
   };
@@ -236,6 +258,11 @@ TEST(FlightOverTheBus, TheLoop)
   while (hypha::ok() && !truth.done && ended.empty() && std::chrono::steady_clock::now() - began < std::chrono::seconds(400)) {
     ASSERT_TRUE(node.runFor(10_ms).ok());
     ended = processes.ended();
+    if (killed && !truth.formation.empty() && truth.plan == "loop" &&
+        truth.formation.rbegin()->first > truth.plan_start + static_cast<int64_t>(1e9 * *killed)) {
+      processes.kill("formation_mpc");
+      killed.reset();
+    }
   }
   const double host = std::chrono::duration<double>(std::chrono::steady_clock::now() - began).count();
   const auto   logs = [&] {
@@ -288,6 +315,7 @@ TEST(FlightOverTheBus, TheLoop)
               host, 100 * rms, 100 * worst, truth.least_tension, turn, errors,
               static_cast<unsigned long long>(formation.missingSequences()));
 
+  EXPECT_FALSE(killed) << "the MPC lived to the end";
   // what is judged was seen
   EXPECT_GT(flown, loop.duration());
   EXPECT_GT(static_cast<double>(errors), 0.9 * flown / 0.005);
@@ -299,6 +327,16 @@ TEST(FlightOverTheBus, TheLoop)
   if (::testing::Test::HasFailure()) {
     std::printf("%s", logs().c_str());
   }
+}
+
+TEST(FlightOverTheBus, TheLoop)
+{
+  flyTheLoop(std::nullopt);
+}
+
+TEST(FlightOverTheBus, TheLoopWithoutAnMpcFromTheTopOn)
+{
+  flyTheLoop(5.5);
 }
 
 }  // namespace

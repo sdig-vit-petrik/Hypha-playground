@@ -20,7 +20,8 @@ double positive(const char* key)
 
 Supervisor::Supervisor()
   : orders_(Vehicle::load(hypha::config().path("vehicle_file"))), off_m_(positive("off_m")), uncertain_m_(positive("uncertain_m")),
-    slack_n_(positive("slack_n")), slack_s_(positive("slack_s")), settle_s_(positive("settle_s"))
+    slack_n_(positive("slack_n")), slack_s_(positive("slack_s")),
+    wind_m_s_(positive("wind_m_s")), settle_s_(positive("settle_s"))
 {
   for (int i = 1; i <= kUavs; ++i) {
     odometry.emplace_back(*this, "uav" + std::to_string(i) + "_odometry", hypha::advisory);
@@ -53,6 +54,9 @@ std::string Supervisor::wrong(double now)
   }
   if (!formation.usable()) {
     return "the formation is unknown";
+  }
+  if (!(outsideOf(*formation).wind.norm() < wind_m_s_)) {
+    return "too much wind";
   }
   if (!step_ms.usable()) {
     return "the mpc is silent";

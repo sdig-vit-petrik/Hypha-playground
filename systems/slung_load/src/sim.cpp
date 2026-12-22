@@ -16,15 +16,15 @@ namespace constraints = hypha::constraints;
 
 constexpr uint64_t kFastEvery = 2, kSlowEvery = 20, kFormationEvery = 5;  // steps
 
-Effects readEffects()
+std::optional<Spell> readSpell(const char* name, const char* what)
 {
-  const hypha::ConfigView table = hypha::config("effects");
-  const auto              on = [&](const char* name) { return table.required<bool>(name); };
-  Effects                 effects{.rotor_lag = on("rotor_lag"), .drag = on("drag"), .noise = on("noise"), .mismatch = on("mismatch"),
-                                  .wind = on("wind"), .seed = table.required<uint32_t>("seed")};
-  effects.wind_mean = table.required<double>("wind_mean", constraints::nonNegative());
-  effects.wind_turbulence = table.required<double>("wind_turbulence", constraints::nonNegative());
-  return effects;
+  const hypha::ConfigView table = hypha::config(name);
+  const auto              value = table.optionalArray<double, 3>(what);
+  if (!value) {
+    return std::nullopt;
+  }
+  const double from = table.required<double>("from_s", constraints::nonNegative());
+  return Spell{from, from + table.required<double>("for_s", constraints::positive()), Vec3((*value)[0], (*value)[1], (*value)[2])};
 }
 
 Plant makePlant(const Vehicle& vehicle, const Effects& effects)
@@ -44,6 +44,19 @@ bool openLoop()
 }
 
 }  // namespace
+
+Effects readEffects()
+{
+  const hypha::ConfigView table = hypha::config("effects");
+  const auto              on = [&](const char* name) { return table.required<bool>(name); };
+  Effects                 effects{.rotor_lag = on("rotor_lag"), .drag = on("drag"), .noise = on("noise"), .mismatch = on("mismatch"),
+                                  .wind = on("wind"), .seed = table.required<uint32_t>("seed")};
+  effects.wind_mean = table.required<double>("wind_mean", constraints::nonNegative());
+  effects.wind_turbulence = table.required<double>("wind_turbulence", constraints::nonNegative());
+  effects.push = readSpell("effects.push", "newtons");
+  effects.gust = readSpell("effects.gust", "meters_per_s");
+  return effects;
+}
 
 SlungLoadSim::SlungLoadSim()
   : vehicle_(Vehicle::load(hypha::config().path("vehicle_file"))),

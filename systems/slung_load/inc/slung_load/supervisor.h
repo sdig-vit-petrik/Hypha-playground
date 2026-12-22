@@ -43,7 +43,7 @@ private:
   std::string wrong(double now);
 
   Orders                    orders_;
-  double                    off_m_, uncertain_m_, slack_n_, slack_s_, settle_s_;
+  double                    off_m_, uncertain_m_, slack_n_, slack_s_, wind_m_s_, settle_s_;
   std::array<double, kUavs> taut_{};  ///< when each cable last was
   std::optional<double>     well_;    ///< since when nothing is wrong
   std::string               said_;

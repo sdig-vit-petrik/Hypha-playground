@@ -320,6 +320,27 @@ TEST_F(SimStep, TheLeastTensionIsOfAllStepsAndNotOfThoseThatAreSent)
   EXPECT_GT(between, 10);
 }
 
+TEST(SimConfiguration, APushAndAGustAreThoseOfTheFile)
+{
+  const std::string path = (std::filesystem::temp_directory_path() / ("slung_load_sim_" + std::to_string(::getpid()) + ".toml")).string();
+  std::ofstream(path) << "include = [\"" << configFile("slung_load_sim.toml") << "\"]\n[effects.push]\nnewtons = [6.0, 8.0, 0.0]\nfrom_s = 1.0\n"
+                      << "for_s = 0.5\n[effects.gust]\nmeters_per_s = [0.0, 5.0, 0.0]\nfrom_s = 2.0\nfor_s = 1.0\n";
+  const Effects effects = [&] {
+    hypha::ConfigContext configuration{path};
+    return readEffects();
+  }();
+  std::filesystem::remove(path);
+  ASSERT_TRUE(effects.push && effects.gust);
+  EXPECT_EQ(effects.push->what, Vec3(6, 8, 0));
+  EXPECT_DOUBLE_EQ(effects.push->from, 1.0);
+  EXPECT_DOUBLE_EQ(effects.push->until, 1.5);
+  EXPECT_EQ(effects.gust->what, Vec3(0, 5, 0));
+  EXPECT_DOUBLE_EQ(effects.gust->until, 3.0);
+
+  hypha::ConfigContext shipped{configFile("slung_load_sim.toml")};
+  EXPECT_FALSE(readEffects().push || readEffects().gust);
+}
+
 // --- what may read what
 
 // An aircraft hears of no other. (/load/trail and /tf, which the view makes of the truth, have no reader here either.)
@@ -813,7 +834,7 @@ protected:
   int64_t                now{0};
   std::set<std::string>  silent;
   double                 pull{5.6}, variance{1e-4};
-  Vec3                   beside{Vec3::Zero()};
+  Vec3                   beside{Vec3::Zero()}, wind{Vec3::Zero()};
 
   /// What it says after @p seconds in which all goes on as set.
   slung_load_msgs::Health after_s(double seconds)
@@ -823,7 +844,8 @@ protected:
       State x = hoverState(vehicle);
       x.head<3>() += beside;
       if (!silent.contains("formation")) {
-        auto message = toMessage(x, vehicle.still());
+        const Outside outside{vehicle.load_mass, wind};
+        auto message = toMessage(x, outside);
         message.header.stamp = hypha::toRosTime(after(now));
         harness.deliver(node.formation, message, after(now));
       }
@@ -879,6 +901,7 @@ TEST_F(SupervisorStep, ItNamesWhatFailsAndWaitsForAWhileAfterIt)
   expectNamed("cable 2", [&](bool fails) { pull = fails ? 0.1 : 5.6; });
   expectNamed("cable 2", [&](bool fails) { pull = fails ? kNan : 5.6; });
   expectNamed("uav3", [&](bool fails) { variance = fails ? 0.25 : 1e-4; });
+  expectNamed("wind", [&](bool fails) { wind = Vec3(0, fails ? 6.0 : 3.0, 0); });
   expectNamed("load", [&](bool fails) { beside = Vec3(0, fails ? 0.8 : 0.0, 0); });
 }
 

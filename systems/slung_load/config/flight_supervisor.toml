@@ -10,6 +10,7 @@ off_m = 0.6                          # the load, from where it should be
 uncertain_m = 0.3                    # one deviation of the position of an aircraft
 slack_n = 0.5                        # a cable that pulls less, for
 slack_s = 0.2                        # that long, is slack
+wind_m_s = 5.0                       # more, and the loop has no margin: it fails between 6 and 8
 settle_s = 1.0                       # so long nothing must have been wrong
 
 [node]

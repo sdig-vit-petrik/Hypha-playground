@@ -1,10 +1,13 @@
 // Flights with some of the effects, one line for each seed:   fly_seeds lag,noise,mismatch,wind,sensed 1 10
 // `sensed`: it flies on the filters; `told`: the MPC knows the load's mass and the wind; `airless`: no drag
+// NAME=VALUE among the effects sets one: wind=6 (m/s), gusts=2 (m/s RMS), lost=0.5 (of the trajectories), and in times of
+// what plant.h has: mismatch=3
 // And with something going wrong (flight.h has the names):    fly_seeds lag,noise,mismatch,wind,sensed 1 10 loop cell
 #include "flight.h"
 
 #include <cstdio>
 #include <cstdlib>
+#include <sstream>
 #include <string>
 
 int main(int argc, char** argv)
@@ -26,6 +29,31 @@ int main(int argc, char** argv)
                                 .told = on("told"),
                                 .sensed = on("sensed"),
                                 .hold = 3.0};
+    std::istringstream words(effects);
+    for (std::string word; std::getline(words, word, ',');) {
+      const size_t at = word.find('=');
+      if (at == std::string::npos) {
+        continue;
+      }
+      const std::string name = word.substr(0, at);
+      const double      value = std::atof(word.c_str() + at + 1);
+      Effects&          e = conditions.effects;
+      if (name == "wind") {
+        e.wind_mean = value;
+      } else if (name == "gusts") {
+        e.wind_turbulence = value;
+      } else if (name == "lost") {
+        conditions.lost = value;
+      } else if (name == "mismatch") {
+        e.stiffness_most = 1 + value * (e.stiffness_most - 1);
+        e.length_off *= value;
+        e.mass_off *= value;
+        e.thrust_off *= value;
+      } else {
+        std::fprintf(stderr, "'%s' is nothing to set\n", name.c_str());
+        return 2;
+      }
+    }
     if (argc > 5) {
       const auto& all = test::faults();
       const auto  fault = std::ranges::find_if(all, [&](const test::Fault& f) { return f.name == std::string(argv[5]); });

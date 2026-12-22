@@ -17,9 +17,6 @@ constexpr double kTensionTrust = 0.2;
 
 State FormationPilot::predict(State x, double from, double to, const Outside& outside) const
 {
-  if (!start_) {
-    return FormationMpc::advance(x, Input::Zero(), std::max(0.0, to - from), outside);
-  }
   // counted from the start of the solution: a double of wall-clock size is too coarse to step along
   const double end = to - *start_;
   for (double at = from - *start_; at < end - kInstant;) {
@@ -36,20 +33,28 @@ std::optional<FormationPilot::Trajectories> FormationPilot::step(
   double now, double stamp, State measured, const Plan& plan, double plan_start, const Outside& outside)
 {
   normalize(measured);
-  const double place = start_ ? std::clamp((stamp - *start_) / kStep, 0.0, FormationMpc::kSteps - 1e-9) : 0.0;
+  if (!start_) {
+    // it begins in the middle of a flight that others have flown so far: along the plan
+    start_ = stamp;
+    for (int n = 0; n <= FormationMpc::kSteps; ++n) {
+      flown_.x[n] = plan.state(stamp - plan_start + n * kStep);
+      if (n < FormationMpc::kSteps) {
+        flown_.u[n] = plan.input(stamp - plan_start + n * kStep);
+      }
+    }
+  }
+  const double place = std::clamp((stamp - *start_) / kStep, 0.0, FormationMpc::kSteps - 1e-9);
   const int    k = static_cast<int>(place);
   for (int i = 0; i < kUavs; ++i) {
     const int  a = at::cable_acceleration(i);
     const Vec3 s = part(measured, at::cable(i)), r = part(measured, at::cable_rate(i));
-    const Vec3 last = start_ ? Vec3((k + 1 - place) * part(flown_.x[k], a) + (place - k) * part(flown_.x[k + 1], a)) : Vec3::Zero();
+    const Vec3 last = (k + 1 - place) * part(flown_.x[k], a) + (place - k) * part(flown_.x[k + 1], a);
     // the model keeps both across the cable
     measured.segment<3>(at::cable_rate(i)) = r - r.dot(s) * s;
     measured.segment<3>(a) = last - last.dot(s) * s;
-    if (start_) {
-      const int    t = at::tension(i);
-      const double planned = (k + 1 - place) * flown_.x[k][t] + (place - k) * flown_.x[k + 1][t];
-      measured[t] = planned + kTensionTrust * (measured[t] - planned);
-    }
+    const int    t = at::tension(i);
+    const double planned = (k + 1 - place) * flown_.x[k][t] + (place - k) * flown_.x[k + 1][t];
+    measured[t] = planned + kTensionTrust * (measured[t] - planned);
   }
 
   const double        due = now + kStep;

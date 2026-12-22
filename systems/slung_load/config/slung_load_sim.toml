@@ -31,6 +31,16 @@ wind_mean = 2.0                      # m/s, horizontal, from a direction of the 
 wind_turbulence = 0.5                # m/s RMS, of each axis
 seed = 1                             # of everything that is drawn
 
+# A push on the load and a gust on all, from_s after the start of the flight, for a while. Take the # away to have them.
+# [effects.push]
+# newtons = [6.0, 8.0, 0.0]
+# from_s = 4.0
+# for_s = 0.5
+# [effects.gust]
+# meters_per_s = [0.0, 5.0, 0.0]
+# from_s = 4.0
+# for_s = 2.0
+
 # A controller that is silent for this long has its rotors stopped.
 [ports.inputs.uav1_rotors]
 topic = "/uav1/rotor_speeds"

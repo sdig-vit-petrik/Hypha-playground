@@ -152,7 +152,8 @@ target_compile_definitions(test_flight_over_the_bus PRIVATE
   SUPERVISOR_BINARY="$<TARGET_FILE:flight_supervisor>"
   MISSION_BINARY="$<TARGET_FILE:slung_load_mission>")
 add_dependencies(test_flight_over_the_bus slung_load_sim uav_estimator load_estimator uav_controller formation_mpc flight_supervisor slung_load_mission)
-hypha_add_test(test_flight_over_the_bus)
+hypha_add_test(test_flight_over_the_bus COMMAND test_flight_over_the_bus --gtest_filter=*.TheLoop)
+hypha_add_test(test_crash_over_the_bus COMMAND test_flight_over_the_bus --gtest_filter=*.TheLoopWithoutAnMpcFromTheTopOn)
 
 # scripts/build.sh runs the tests of a system by its label
 get_property(tests DIRECTORY PROPERTY TESTS)

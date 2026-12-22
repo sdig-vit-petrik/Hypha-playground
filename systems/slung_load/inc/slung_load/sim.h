@@ -37,6 +37,9 @@
 
 namespace slung_load {
 
+/// What the parameter file has in [effects]. @throws hypha::ConfigError
+Effects readEffects();
+
 class SlungLoadSim final : public hypha::CycleNode
 {
 public:
