@@ -83,6 +83,24 @@ def test_nan_is_refused(mpc, hover):
     assert np.abs(after.u).max() < 1e-3
 
 
+def test_a_solve_that_did_not_converge_is_refused(mpc, hover):
+    """acados calls a solve that ran out of iterations a success."""
+    x, x_ref, u_ref = hover
+    x = x.copy()
+    x[P] += [0.2, 0, 0]
+    tolerances = ["qp_tol_stat", "qp_tol_eq", "qp_tol_ineq", "qp_tol_comp"]
+    try:
+        for name in tolerances:
+            mpc._solver.options_set(name, 1e-30)  # out of reach
+        refused = mpc.solve(x, x_ref, u_ref)
+    finally:
+        for name in tolerances:
+            mpc._solver.options_set(name, 1e-4)
+    assert not refused.ok
+    assert np.isnan(refused.u).all()
+    assert mpc.solve(x, x_ref, u_ref).ok
+
+
 def test_shift_moves_the_guess_one_step(mpc, model, hover):
     x, x_ref, u_ref = hover
     x = x.copy()

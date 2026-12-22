@@ -29,7 +29,7 @@ _SOFT = ([5.0] * 4 + [5.0] * 4 + [200.0] * 4 + [200.0] * 6 + [100.0] * 4 + [100.
 @dataclass(frozen=True)
 class Solution:
     ok: bool           # when not, x and u are NaN
-    status: int        # of acados; -1: the input was not finite
+    status: int        # of acados; -1: the input was not finite, -2: the quadratic problem did not converge
     x: np.ndarray      # (STEPS + 1, NX)
     u: np.ndarray      # (STEPS, NU)
     solve_time: float  # s
@@ -161,6 +161,8 @@ class Mpc:
         solver.set(0, "lbx", x0)
         solver.set(0, "ubx", x0)
         status = solver.solve()
+        if status == 0 and np.any(solver.get_stats("qp_stat")):
+            status = -2  # acados goes on with what it has when the iterations run out
         time = float(solver.get_stats("time_tot"))
         iterations = int(np.sum(solver.get_stats("qp_iter")))
         x, u = self._guess()

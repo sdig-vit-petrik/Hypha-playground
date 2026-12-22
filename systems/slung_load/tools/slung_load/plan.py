@@ -79,7 +79,9 @@ def turn_deg(model, x):
 
 def check(model, plan) -> Report:
     """Whether four real aircraft can fly this plan, and whether it is a loop."""
-    params, reasons, values = model.params, [], {"duration": plan.t[-1] - plan.t[0]}
+    if not all(np.isfinite(part).all() for part in (plan.t, plan.x, plan.u)):
+        return Report({}, ["it has values that are not finite"])
+    params, reasons, values = model.params, [], {"duration": float(plan.t[-1] - plan.t[0])}
 
     def need(name, value, low=None, high=None, slack=1e-3):
         values[name] = float(value)

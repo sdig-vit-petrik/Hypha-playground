@@ -1,8 +1,10 @@
+import dataclasses
+
 import numpy as np
 import pytest
 from scipy.spatial.transform import Rotation
 
-from slung_load.model import NU, NX, P, Q, S, Model
+from slung_load.model import NU, NX, P, Q, S, V, Model
 from slung_load.params import load_params
 from slung_load.plan import DATA, Plan, check, plan_transport
 
@@ -53,6 +55,44 @@ def test_a_step_that_breaks_the_dynamics_is_reported(model, transport):
     x[40, P] += 0.01
     reasons = check(model, Plan(transport.t, x, transport.u)).reasons
     assert any("dynamics" in reason for reason in reasons)
+
+
+@pytest.mark.parametrize("limit, value, reason", [
+    ("tension_min_plan", 10.0, "tension_min"),
+    ("thrust_min", 50.0, "thrust_min"),
+    ("thrust_max", 50.0, "thrust_max"),
+    ("clearance_deg", 40.0, "clearance_deg"),
+    ("load_clearance_deg", 20.0, "load_clearance_deg"),
+    ("separation_min", 1.5, "separation_min"),
+    ("tilt_max_deg", 40.0, "tilt_max_deg"),
+    ("rotor_max", 15.0, "rotor_max"),    # 95 % of it is less than the loop asks at most
+    ("rotor_max", 100.0, "rotor_min"),   # 5 % of it is more than the loop asks at least
+    ("load_hooks", PARAMS.load_hooks * [-1, -1, 1], "crossing_min"),
+])
+def test_each_limit_can_say_no(limit, value, reason):
+    """The loop, judged for a vehicle that cannot fly it."""
+    weaker = Model(dataclasses.replace(PARAMS, **{limit: value}))
+    reasons = check(weaker, Plan.load(DATA / "loop_plan.csv")).reasons
+    assert any(text.startswith(reason + " ") for text in reasons), reasons
+
+
+def test_a_low_flight_and_a_moving_end_are_reported(model):
+    plan = Plan.load(DATA / "loop_plan.csv")
+    low, moving = plan.x.copy(), plan.x.copy()
+    low[:, P.start + 2] -= 3.0
+    moving[:, V] += [0.01, 0, 0]
+    assert any("load_z_min" in reason for reason in check(model, Plan(plan.t, low, plan.u)).reasons)
+    assert any("at rest" in reason for reason in check(model, Plan(plan.t, moving, plan.u)).reasons)
+
+
+@pytest.mark.parametrize("part", ["t", "x", "u"])
+def test_a_plan_that_is_not_numbers_is_refused(model, part):
+    plan = Plan.load(DATA / "loop_plan.csv")
+    values = getattr(plan, part).copy()
+    values[100] = np.nan
+    report = check(model, dataclasses.replace(plan, **{part: values}))
+    assert not report.ok
+    assert "not finite" in report.reasons[0]
 
 
 def test_plan_file_round_trip(transport, tmp_path):

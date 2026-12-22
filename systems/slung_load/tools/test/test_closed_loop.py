@@ -4,8 +4,8 @@ import numpy as np
 import pytest
 
 from slung_load.closed_loop import fly
-from slung_load.model import P, Model
-from slung_load.mpc import Mpc, Solution
+from slung_load.model import NU, NX, P, Model
+from slung_load.mpc import STEPS, Mpc, Solution
 from slung_load.params import load_params
 from slung_load.plan import DATA, Plan, plan_transport
 
@@ -76,8 +76,41 @@ class Failing:
         self.call += 1
         solution = self.mpc.solve(*args)
         if self.call in self.calls:
+            self.mpc.reset()  # as after a failure of its own
             return dataclasses.replace(solution, ok=False, x=solution.x * np.nan, u=solution.u * np.nan)
         return solution
+
+
+class Numbered:
+    """In place of an MPC and of a plant: solution n gives the tension rate n + j / 100 for its step j, and the plant writes
+    down what it is given."""
+
+    def __init__(self, model, failing=()):
+        self.model, self.failing, self.call, self.applied = self, failing, -1, []
+        self.hooks = model.hooks
+
+    def step(self, x, u, dt):
+        if dt < 0.01:  # the plant, and not the prediction
+            self.applied.append(round(float(u[3]), 6))
+        return x
+
+    def shift(self):
+        pass
+
+    def solve(self, x0, x_ref, u_ref):
+        self.call += 1
+        u = np.zeros((STEPS, NU))
+        u[:, 3] = self.call + np.arange(STEPS) / 100
+        ok = self.call not in self.failing
+        return Solution(ok, 0, np.zeros((STEPS + 1, NX)), u if ok else u * np.nan, 0.0, 1)
+
+
+def test_a_missed_solve_leaves_the_last_solution_running(model, loop):
+    fake = Numbered(model, failing=(5, 6, 7, 8))
+    flight = fly(fake, fake, loop, loop.x[0], delay_steps=1)
+    assert flight.failures == 4
+    # a solution is due one step after its measurement; the fifth one (4) is due at step 5 and runs on until 9 is due
+    assert fake.applied[::50][:12] == [0, 0, 1, 2, 3, 4, 4.01, 4.02, 4.03, 4.04, 9, 10]
 
 
 def test_missed_solves(plant, mpc, loop):

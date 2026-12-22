@@ -2,9 +2,12 @@
 
 `slung_load` is written here. The problem, the values of `config/vehicle.toml` that it says are the thesis's, and the
 manoeuvre come from Vít Petřík, *Autonomous Control of a Suspended Spotlight Using Multi-UAV System*, master's thesis,
-Czech Technical University in Prague, 2026. No file of the thesis is copied. The model, the planner and the MPC are new: the
-split between a central MPC on a taut-cable model and a controller on each aircraft follows S. Sun et al., *Agile and
-Cooperative Aerial Manipulation of a Cable-Suspended Load*, Science Robotics 10 (107), 2025.
+Czech Technical University in Prague, 2026.
+
+`data/loop_guess.csv` is data of the thesis: the load's pose and the directions of the cables in its recorded run of the
+loop (`loop_sqp_sim.npz`), rounded. No code of it is copied. The model, the planner and the MPC are new: the split between a
+central MPC on a taut-cable model and a controller on each aircraft follows S. Sun et al., *Agile and Cooperative Aerial
+Manipulation of a Cable-Suspended Load*, Science Robotics 10 (107), 2025.
 
 ## What the tools use
 

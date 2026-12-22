@@ -1,6 +1,6 @@
 # The aircraft, the load and the cables: every physical value and limit, once. SI units; angles in degrees.
 # The four aircraft are alike. The values are those of the thesis this system comes from (UPSTREAM.md), but for the
-# rotors and the limits, which the thesis did not have.
+# rotors and most of the limits, which are chosen here.
 
 gravity = 9.81
 
