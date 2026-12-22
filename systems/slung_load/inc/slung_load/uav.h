@@ -8,7 +8,7 @@
 ///                      counts.
 ///   in   imu           sensor_msgs/Imu and
 ///   in   counted       slung_load_msgs/RotorSpeeds, as the motors turn: from both, how strong the rotors are and how the wind
-///                      pushes. Without them neither is learnt.
+///                      pushes. Without them, or the tension, neither is learnt.
 ///   in   trajectory    slung_load_msgs/HookTrajectory: 2 s, of which a new one comes every 50 ms.
 ///   out  rotor_speeds  slung_load_msgs/RotorSpeeds; nothing before the first trajectory.
 

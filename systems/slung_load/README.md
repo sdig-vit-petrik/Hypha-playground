@@ -55,12 +55,17 @@ Each has a switch in `[effects]` of `config/slung_load_sim.toml`, and `seed` dra
 |---|---|
 | `rotor_lag` | a rotor follows its command with a time constant of 30 ms |
 | `drag`, `wind` | air drag on the load and the aircraft; a mean wind of 2 m/s with gusts |
-| `noise` | noise and biases of every sensor, as large as `[sensors]` of `config/vehicle.toml` says |
-| `mismatch` | each cable off by up to 1 cm, the load's mass by up to 5 %, the strength of each aircraft's rotors by up to 5 % |
+| `noise` | noise of the sensors and biases of the IMUs, as large as `[sensors]` of `config/vehicle.toml` says; the counted rotor speeds are exact |
+| `mismatch` | each cable off by up to 1 cm, the load's mass by up to 5 %, the strength of each aircraft's rotors by up to 5 %, each cable up to twice as stiff |
 
 ```bash
-build/slung_load/fly_seeds lag,noise,mismatch,wind,told,sensed 1 10        # ten loops in one process, without the bus
+build/slung_load/fly_seeds lag,noise,mismatch,wind,sensed 1 10        # ten loops in one process, without the bus
 ```
+
+A sensor may also fail. A sample that cannot be is refused. While a load cell or an aircraft is silent the load's estimator
+goes on with its IMU alone, for 0.2 s; then it says nothing, and the aircraft fly on along their last paths. A second of
+that in the loop is survived, a failure for good is not: nothing takes over yet. An estimator of an aircraft that starts
+again in the middle of the loop loses it too.
 
 ## The files
 

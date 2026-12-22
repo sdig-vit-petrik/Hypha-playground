@@ -16,10 +16,11 @@ class UavFilter
 public:
   explicit UavFilter(const Vehicle& vehicle) : gravity_(vehicle.gravity), noise_(vehicle.noise) {}
 
-  /// Samples of the past are left out, and those that are not finite. After a gap of more than 0.1 s it starts again, with
+  /// Samples of the past are left out, and those that cannot be. After a gap of more than 0.1 s it starts again, with
   /// the next fix.
   void imu(double time, const Imu& sample);
-  /// It counts for the time of the last sample of the IMU, a little later than its own.
+  /// It counts for the time of the last sample of the IMU, a little later than its own, and once. One that is far from what
+  /// is expected is refused, until ten in a row say the same.
   void fix(double time, const Fix& fix);
 
   /// Of the last sample of the IMU that counted; 0 before there was one.
@@ -27,7 +28,7 @@ public:
   {
     return time_.value_or(0.0);
   }
-  /// At that time. Nothing before there was a fix.
+  /// At that time. Nothing before there was a fix. Without any more of them it gets worse, and estimate().p says how much.
   std::optional<UavState> state() const;
 
   struct Estimate
@@ -54,6 +55,8 @@ private:
   std::optional<double> time_;  ///< of the last sample
   Imu                   last_;
   bool                  fixed_{false};
+  std::optional<double> fix_time_;
+  int                   refused_{0};  ///< fixes in a row
 };
 
 }  // namespace slung_load

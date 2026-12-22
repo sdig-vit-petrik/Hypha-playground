@@ -185,7 +185,7 @@ TEST_F(UavTest, NothingIsCommandedBeforeATrajectory)
 }
 
 /// Hovers aircraft 0 with rotors that are weak or strong, in wind; how far it ends from where it should be.
-double hoverError(const Vehicle& vehicle, double factor, const Vec3& wind, double pulls_more)
+double hoverError(const Vehicle& vehicle, double factor, const Vec3& wind, double pulls_more, bool cell = true)
 {
   const auto     knot = hookOf(vehicle, Plan::hover(vehicle, {0, 0, 5}).state(0), 0, vehicle.still());
   HookTrajectory still{0.0, 0.05, {knot, knot}};
@@ -202,7 +202,7 @@ double hoverError(const Vehicle& vehicle, double factor, const Vec3& wind, doubl
     if (k > 0) {
       felt = aircraft.felt(thrusts);
     }
-    thrusts = controller.step(k * 0.001, aircraft.state, pull.norm(), felt).value();
+    thrusts = controller.step(k * 0.001, aircraft.state, cell ? std::optional(pull.norm()) : std::nullopt, felt).value();
     aircraft.step(thrusts, pull, 0.001);
   }
   return (aircraft.state.position - want.centre).norm();
@@ -219,6 +219,12 @@ TEST_F(UavTest, WeakRotorsAndWindDoNotMoveAHover)
 TEST_F(UavTest, ACableThatPullsMoreThanPlannedIsStillGivenWayTo)
 {
   EXPECT_NEAR(hoverError(vehicle, 1.0, Vec3::Zero(), 2.0), 2.0 / (vehicle.uav_mass * kGains.position), 0.01);
+}
+
+// Else what the cable pulls more would be taken for wind, and held against.
+TEST_F(UavTest, AlsoWithoutALoadCell)
+{
+  EXPECT_NEAR(hoverError(vehicle, 1.0, Vec3::Zero(), 2.0, false), 2.0 / (vehicle.uav_mass * kGains.position), 0.02);
 }
 
 TEST_F(UavTest, ItFliesItsPartOfTheLoop)

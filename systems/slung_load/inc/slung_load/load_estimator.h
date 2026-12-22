@@ -9,7 +9,8 @@
 ///   in   uav1_odometry ..  nav_msgs/Odometry, from the estimator of each aircraft
 ///   in   uav1_tension ..   geometry_msgs/WrenchStamped: the load cells, force.z
 ///   out  formation         slung_load_msgs/FormationState, for every second sample of the IMU. Nothing before all inputs are
-///                          there, or while an aircraft is silent.
+///                          there, or while an
+///                          aircraft or its load cell is silent.
 
 #include "slung_load/load_filter.h"
 #include "slung_load/messages.h"

@@ -8,6 +8,11 @@ namespace slung_load {
 namespace {
 
 constexpr double kGapMost = 0.1;       // s, between two samples of the IMU
+constexpr double kSlow = 0.01;         // s from one sample to the next, from which on it is a gap, in which
+constexpr double kGapForce = 5.0, kGapRate = 2.0;  // m/s^2 and rad/s may have been anything of this size
+constexpr double kOffMost = 5.0;       // deviations, of a fix that is believed at once
+constexpr int    kRefuseMost = 10;     // in a row
+constexpr double kElsewhere = 10.0, kElsewhereVelocity = 5.0;  // m, m/s: how far off the estimate may be if so many say so
 constexpr double kFixAge = 0.1;        // s
 constexpr double kStartTilt = 0.05;    // rad: the first sample is taken for gravity
 constexpr double kLevelNose = 0.3;     // the horizontal part of the nose, below which a heading says nothing
@@ -31,7 +36,7 @@ UavFilter::Estimate::Error UavFilter::Estimate::from(const Estimate& other) cons
 
 void UavFilter::imu(double time, const Imu& sample)
 {
-  if (!std::isfinite(time) || !sample.gyro.allFinite() || !sample.accelerometer.allFinite()) {
+  if (!std::isfinite(time) || !sound(sample)) {
     return;
   }
   const double dt = time_ ? time - *time_ : 0.0;
@@ -46,8 +51,9 @@ void UavFilter::imu(double time, const Imu& sample)
   if (!fixed_) {
     return;
   }
+  const double    force = dt > kSlow ? kGapForce : noise_.accelerometer, rate = dt > kSlow ? kGapRate : noise_.gyro;
   Estimate::Error noise;
-  noise << Vec3::Constant(1e-10), Vec3::Constant(std::pow(noise_.accelerometer * dt, 2)), Vec3::Constant(std::pow(noise_.gyro * dt, 2)),
+  noise << Vec3::Constant(1e-10), Vec3::Constant(std::pow(force * dt, 2)), Vec3::Constant(std::pow(rate * dt, 2)),
     Vec3::Constant(kGyroWalk * kGyroWalk * dt), Vec3::Constant(kAccelerometerWalk * kAccelerometerWalk * dt);
   estimate_.predict(
     [&](Estimate x) {
@@ -63,9 +69,10 @@ void UavFilter::imu(double time, const Imu& sample)
 
 void UavFilter::fix(double time, const Fix& fix)
 {
-  if (!time_ || !(std::abs(time - *time_) < kFixAge) || !fix.position.allFinite() || !fix.velocity.allFinite() || !std::isfinite(fix.heading)) {
+  if (!time_ || !newer(fix_time_, time) || !(std::abs(time - *time_) < kFixAge) || !fix.position.allFinite() || !fix.velocity.allFinite() || !std::isfinite(fix.heading)) {
     return;
   }
+  fix_time_ = time;
   const double later = *time_ - time;
   if (!fixed_) {
     // level by gravity, then turned to the heading
@@ -78,21 +85,28 @@ void UavFilter::fix(double time, const Fix& fix)
       Vec3::Constant(noise_.gyro_bias), Vec3::Constant(noise_.accelerometer_bias);
     estimate_.p = deviation.cwiseAbs2().asDiagonal();
     fixed_ = true;
+    refused_ = 0;
     return;
   }
   Eigen::Matrix<double, 7, 1> deviation;
   const Vec3                  nose = estimate_.x.attitude * Vec3::UnitX();
   const bool                  headed = nose.head<2>().norm() > kLevelNose;
   deviation << Vec3::Constant(noise_.position), Vec3::Constant(noise_.velocity), headed ? noise_.heading : 1e3;
-  estimate_.correct<7>(
-    [&](const Estimate& x) {
-      const Vec3                  ahead = x.attitude * Vec3::UnitX();
-      Eigen::Matrix<double, 7, 1> residual;
-      residual << fix.position + later * x.velocity - x.position, fix.velocity - x.velocity,
-        std::remainder(fix.heading - std::atan2(ahead.y(), ahead.x()), 2 * std::numbers::pi);
-      return residual;
-    },
-    deviation);
+  const auto residual_of = [&](const Estimate& x) {
+    const Vec3                  ahead = x.attitude * Vec3::UnitX();
+    Eigen::Matrix<double, 7, 1> residual;
+    residual << fix.position + later * x.velocity - x.position, fix.velocity - x.velocity,
+      std::remainder(fix.heading - std::atan2(ahead.y(), ahead.x()), 2 * std::numbers::pi);
+    return residual;
+  };
+  if (estimate_.correct<7>(residual_of, deviation, kOffMost)) {
+    refused_ = 0;
+  } else if (++refused_ == kRefuseMost) {
+    refused_ = 0;
+    estimate_.p.diagonal().head<3>().array() += kElsewhere * kElsewhere;
+    estimate_.p.diagonal().segment<3>(3).array() += kElsewhereVelocity * kElsewhereVelocity;
+    estimate_.correct<7>(residual_of, deviation);
+  }
 }
 
 std::optional<UavState> UavFilter::state() const

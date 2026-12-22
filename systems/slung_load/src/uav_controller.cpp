@@ -102,7 +102,7 @@ std::optional<Rotors> UavController::step(
 
   // the cable has the direction that is planned, and the tension it has
   const Vec3 pull = want.pull.norm() > 1e-3 ? Vec3(tension.value_or(want.pull.norm()) * want.pull.normalized()) : Vec3::Zero();
-  if (felt) {
+  if (felt && tension) {  // else the error of the planned pull would be learnt as wind
     learn(time, state, pull, *felt);
   }
 

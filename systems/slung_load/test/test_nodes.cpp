@@ -320,7 +320,7 @@ TEST_F(SimStep, TheLeastTensionIsOfAllStepsAndNotOfThoseThatAreSent)
 
 // --- what may read what
 
-// Outside /truth there is nothing that a sensor could not give, and an aircraft hears of no other.
+// An aircraft hears of no other. (/load/trail and /tf, which the view makes of the truth, have no reader here either.)
 TEST(ParameterFiles, WhoeverFliesReadsNoTruthAndNoOtherAircraft)
 {
   const std::regex topic(R"re(topic\s*=\s*"([^"]+)")re");
@@ -397,6 +397,42 @@ TEST(UavEstimatorStep, EachSampleOfTheImuGivesAnOdometryOnceThereWasAFix)
   }
 }
 
+TEST(UavEstimatorStep, WithoutASoundImuItSaysNothingAndWithoutAFixHowFarOffItMayBe)
+{
+  Hanging              hanging;
+  hypha::ConfigContext configuration{configFile("uav_estimator1.toml")};
+  UavEstimator         node;
+  StepHarness          harness{node};
+  int64_t              k = 0;
+  const auto           step = [&](bool sound, bool fixed) {
+    const int64_t nanos = 2'000'000 * k++;
+    Imu           imu = hanging.sensors.uavImu(0);
+    if (!sound) {
+      imu.gyro.y() = kNan;
+    }
+    harness.set(node.imu, {Hanging::stamped(toMessage(imu), nanos)});
+    harness.set(node.fix, fixed ? std::vector{Hanging::stamped(toMessage(hanging.sensors.fix(0)), nanos)} : std::vector<slung_load_msgs::Fix>{});
+    harness.step(node, stepAt(nanos));
+    return harness.sent(node.odometry);
+  };
+  for (int n = 0; n < 200; ++n) {
+    ASSERT_EQ(step(true, n % 10 == 0).size(), 1U);
+  }
+  const double with = step(true, true).at(0).pose.covariance[0];
+  EXPECT_GT(with, 0.0);
+  EXPECT_LT(with, 0.03 * 0.03);
+  for (int n = 0; n < 20; ++n) {
+    EXPECT_TRUE(step(false, false).empty());
+  }
+  double without = 0;
+  for (int n = 0; n < 1500; ++n) {
+    for (const auto& message : step(true, false)) {
+      without = message.pose.covariance[0];
+    }
+  }
+  EXPECT_GT(without, 25 * with);
+}
+
 struct LoadEstimatorStep : ::testing::Test
 {
   Hanging              hanging;
@@ -413,6 +449,7 @@ struct LoadEstimatorStep : ::testing::Test
       if (i != silent) {
         harness.deliver(node.odometry[i], Hanging::stamped(toMessage(hanging.plant.uav(i)), nanos), after(nanos));
         geometry_msgs::WrenchStamped pull;
+        pull.header.stamp = Hanging::at(nanos);
         pull.wrench.force.z = i == 0 && cell ? *cell : hanging.sensors.tension(i);
         harness.deliver(node.tension[i], pull, after(nanos));
       }
@@ -421,6 +458,7 @@ struct LoadEstimatorStep : ::testing::Test
     std::vector<slung_load_msgs::Ranges> ranges;
     if (k % 10 == 0) {
       ranges.emplace_back();
+      ranges[0].header.stamp = Hanging::at(nanos);
       for (int i = 0; i < 4; ++i) {
         ranges[0].range[i] = hanging.sensors.range(i);
       }
@@ -468,19 +506,27 @@ TEST_F(LoadEstimatorStep, WithoutOneOfTheAircraftItSaysNothing)
   EXPECT_EQ(sent, 0U);  // silent for over 0.2 s
 }
 
-TEST_F(LoadEstimatorStep, ALoadCellThatSaysNothingSensibleDoesNotSpoilIt)
+TEST_F(LoadEstimatorStep, ALoadCellThatSaysNothingSensibleIsAsNone)
 {
   for (int n = 0; n < 500; ++n) {
     step();
   }
-  slung_load_msgs::FormationState last;
-  for (int n = 0; n < 100; ++n) {
+  size_t sent = 0;
+  for (int n = 0; n < 500; ++n) {
     for (const auto& message : step(-1, kNan)) {
-      last = message;
+      EXPECT_LT((fromMessage(message) - hanging.plant.formation()).head<3>().norm(), 0.03);
+      ++sent;
     }
   }
-  ASSERT_TRUE(fromMessage(last).allFinite());
-  EXPECT_LT((fromMessage(last) - hanging.plant.formation()).head<3>().norm(), 0.03);
+  EXPECT_NEAR(static_cast<double>(sent), 60, 20);  // for 0.2 s and a little
+  size_t again = 0;
+  for (int n = 0; n < 100; ++n) {
+    for (const auto& message : step()) {
+      EXPECT_LT((fromMessage(message) - hanging.plant.formation()).head<3>().norm(), 0.03);
+      ++again;
+    }
+  }
+  EXPECT_GT(again, 45U);
 }
 
 // --- the controller of one aircraft

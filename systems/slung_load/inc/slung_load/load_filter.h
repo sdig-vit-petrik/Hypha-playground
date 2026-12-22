@@ -22,13 +22,14 @@ class LoadFilter
 public:
   explicit LoadFilter(const Vehicle& vehicle) : vehicle_(vehicle) {}
 
-  // What is not finite is left out. The newest of each aircraft counts.
+  // What is not finite, cannot be, or is no newer than the last of its kind is left out.
   void uav(int i, double time, const UavState& state);
-  void tension(int i, double newtons);
-  /// It starts with the first sample for which all aircraft and tensions are there, as a load that hangs still. After a gap
-  /// of more than 0.1 s it starts again.
+  void tension(int i, double time, double newtons);
+  /// It starts as a load that hangs still, once all aircraft and tensions are there and nothing moves. While one of them is
+  /// silent the IMU alone carries it on. A gap between two samples is bridged up to 0.3 s; after a longer one, or when it no
+  /// longer knows where the load is, it starts again.
   void imu(double time, const Imu& sample);
-  void range(int i, double metres);
+  void range(int i, double time, double metres);
 
   /// Of the last sample of the IMU that counted; 0 before there was one.
   double time() const
@@ -36,7 +37,7 @@ public:
     return time_.value_or(0.0);
   }
   /// The formation at that time, as the MPC wants it; the angular accelerations of the cables
-  /// are zero. Nothing before the start, or when an aircraft has not been heard of for 0.2 s.
+  /// are zero. Nothing before the start, or when an aircraft or a load cell has been silent for 0.2 s.
   std::optional<State> formation() const;
   Outside              outside() const
   {
@@ -68,7 +69,8 @@ private:
   {
     std::optional<double> time;
     UavState              state;
-    std::optional<double> tension;
+    double                tension{0.0};
+    std::optional<double> tension_time, range_time;
   };
   struct Hook
   {
@@ -78,11 +80,18 @@ private:
   Hook loadHook(const Estimate& x, int i) const;
   Vec3 pull(const Estimate& x, int i) const;  ///< of cable i on the load, world
   bool start(const Imu& sample);
+  bool heard(int i) const;  ///< aircraft i and its load cell, just now
+  /// One step to @p time. @p guessed: the sample lies between two that were measured.
+  void advance(double time, const Imu& sample, bool guessed);
+  void lengths();
 
   Vehicle                      vehicle_;
   ErrorState<Estimate>         estimate_;
   std::array<Aircraft, kUavs> aircraft_;
   std::optional<double>        time_;
+  Imu                          last_{};
+  double                       complete_{0.0};  ///< when all was last heard
+  double                       lengths_{0.0};   ///< when the cables' lengths last counted
   bool                         started_{false};
 };
 

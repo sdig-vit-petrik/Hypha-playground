@@ -8,8 +8,15 @@ namespace slung_load {
 
 namespace {
 
-constexpr double kGapMost = 0.1;  // s, between two samples of the IMU
-constexpr double kAgeMost = 0.2;  // s, of what is known of an aircraft
+constexpr double kGapMost = 0.3;     // s, between two samples of the IMU
+constexpr double kStepMost = 0.005;  // s, in which a gap is bridged
+constexpr double kAgeMost = 0.05;    // s, of an odometry, a tension or a range
+constexpr double kAloneMost = 0.2;   // s, on the IMU alone, for which the formation is still given
+constexpr double kStill = 0.5;       // m/s, and
+constexpr double kStillForce = 1.0;  // m/s^2 from gravity: what counts as hanging still
+constexpr double kLost = 0.5;        // m, and rad: it does not know where the load is
+constexpr double kOffMost = 5.0;     // deviations, of a range that is believed
+constexpr double kLengthsEvery = 0.02;  // s
 constexpr double kTaut = 1.0;     // N
 
 // How far the start may be off: a load that hangs still below its aircraft.
@@ -20,6 +27,8 @@ constexpr double kGyroWalk = 1e-4, kAccelerometerWalk = 1e-3, kMassWalk = 1e-3; 
 constexpr double kWindTime = 10.0;                                               // s, in which a wind is forgotten
 const Vec3       kWind(2.5, 2.5, 0.5);                                           // m/s, how strong one is
 constexpr double kSpinUp = 2.0;  // rad/s^2, that the torques of the cables leave open at each sample
+constexpr double kSpinUpAlone = 20.0;              // rad/s^2, without the torques
+constexpr double kGuessedForce = 1.0, kGuessedRate = 0.3;  // m/s^2, rad/s: a sample between two others
 constexpr double kForce = 0.4;   // m/s^2, by which the forces fail to add up: load cells, and directions of the cables
 constexpr double kLength = 0.05; // m, a cable against the file, and the positions of its ends: neither averages out
 constexpr double kStretch = 0.3; // of the stretch, for a stiffness that is not that of the file
@@ -51,18 +60,26 @@ LoadFilter::Estimate::Error LoadFilter::Estimate::from(const Estimate& other) co
 
 void LoadFilter::uav(int i, double time, const UavState& state)
 {
-  if (std::isfinite(time) && state.position.allFinite() && state.velocity.allFinite() && state.attitude.coeffs().allFinite() &&
+  if (newer(aircraft_[i].time, time) && state.position.allFinite() && state.velocity.allFinite() && state.attitude.coeffs().allFinite() &&
       state.rate.allFinite()) {
     aircraft_[i].time = time;
     aircraft_[i].state = state;
   }
 }
 
-void LoadFilter::tension(int i, double newtons)
+void LoadFilter::tension(int i, double time, double newtons)
 {
-  if (std::isfinite(newtons)) {
+  // no aircraft pulls twice as hard as its rotors
+  if (newer(aircraft_[i].tension_time, time) && std::abs(newtons) < 2 * 4 * vehicle_.rotor_max) {
+    aircraft_[i].tension_time = time;
     aircraft_[i].tension = std::max(0.0, newtons);
   }
+}
+
+bool LoadFilter::heard(int i) const
+{
+  const Aircraft& a = aircraft_[i];
+  return a.time && a.tension_time && std::abs(*time_ - *a.time) < kAgeMost && std::abs(*time_ - *a.tension_time) < kAgeMost;
 }
 
 LoadFilter::Hook LoadFilter::uavHook(int i) const
@@ -82,12 +99,17 @@ LoadFilter::Hook LoadFilter::loadHook(const Estimate& x, int i) const
 Vec3 LoadFilter::pull(const Estimate& x, int i) const
 {
   const Vec3 along = uavHook(i).position - loadHook(x, i).position;
-  return *aircraft_[i].tension / std::max(along.norm(), 0.1) * along;
+  return aircraft_[i].tension / std::max(along.norm(), 0.1) * along;
 }
 
 bool LoadFilter::start(const Imu& sample)
 {
-  if (!std::ranges::all_of(aircraft_, [&](const Aircraft& a) { return a.time && a.tension && std::abs(*time_ - *a.time) < kGapMost; })) {
+  for (int i = 0; i < kUavs; ++i) {
+    if (!heard(i) || uavHook(i).velocity.norm() > kStill) {
+      return false;
+    }
+  }
+  if (std::abs(sample.accelerometer.norm() - vehicle_.gravity) > kStillForce) {
     return false;
   }
   Vec3 middle = Vec3::Zero(), velocity = Vec3::Zero();
@@ -118,33 +140,58 @@ bool LoadFilter::start(const Imu& sample)
     kStartMass * vehicle_.load_mass;
   estimate_.x = x;
   estimate_.p = deviation.cwiseAbs2().asDiagonal();
+  complete_ = *time_;
   return true;
 }
 
 void LoadFilter::imu(double time, const Imu& sample)
 {
-  if (!std::isfinite(time) || !sample.gyro.allFinite() || !sample.accelerometer.allFinite()) {
+  if (!std::isfinite(time) || !sound(sample)) {
     return;
   }
-  const double dt = time_ ? time - *time_ : 0.0;
-  if (time_ && dt <= 0.0 && dt > -kGapMost) {
+  const double from = time_.value_or(time), gap = time - from;
+  if (time_ && gap <= 0.0 && gap > -kGapMost) {
     return;
   }
+  if (!started_ || std::abs(gap) > kGapMost) {
+    time_ = time;
+    started_ = this->start(sample);
+  } else {
+    const int steps = static_cast<int>(std::ceil(gap / kStepMost - 1e-6));
+    for (int k = 1; k < steps; ++k) {
+      const double part = static_cast<double>(k) / steps;
+      this->advance(from + part * gap,
+                    {last_.gyro + part * (sample.gyro - last_.gyro),
+                     last_.accelerometer + part * (sample.accelerometer - last_.accelerometer)},
+                    true);
+    }
+    this->advance(time, sample, false);
+    this->lengths();
+    started_ = estimate_.p.topLeftCorner<3, 3>().trace() < kLost * kLost && estimate_.p.block<3, 3>(6, 6).trace() < kLost * kLost;
+  }
+  last_ = sample;
+}
+
+void LoadFilter::advance(double time, const Imu& sample, bool guessed)
+{
+  const double dt = time - *time_;
   time_ = time;
-  if (!started_ || std::abs(dt) > kGapMost) {
-    started_ = start(sample);
-    return;
+  // without all four pulls nothing is known of the torques and the forces
+  const bool complete = !guessed && this->heard(0) && this->heard(1) && this->heard(2) && this->heard(3);
+  if (complete) {
+    complete_ = time;
   }
 
   const double    keep = std::exp(-dt / kWindTime);
   Estimate::Error noise;
-  noise << Vec3::Constant(1e-10), Vec3::Constant(std::pow(vehicle_.noise.accelerometer * dt, 2)), Vec3::Constant(1e-12),
-    Vec3::Constant(std::pow(kSpinUp * dt, 2)), Vec3::Constant(kGyroWalk * kGyroWalk * dt),
-    Vec3::Constant(kAccelerometerWalk * kAccelerometerWalk * dt), (1 - keep * keep) * kWind.cwiseAbs2(), kMassWalk * kMassWalk * dt;
+  noise << Vec3::Constant(1e-10), Vec3::Constant(std::pow((guessed ? kGuessedForce : vehicle_.noise.accelerometer) * dt, 2)),
+    Vec3::Constant(1e-12), Vec3::Constant(std::pow((complete ? kSpinUp : kSpinUpAlone) * dt, 2)),
+    Vec3::Constant(kGyroWalk * kGyroWalk * dt), Vec3::Constant(kAccelerometerWalk * kAccelerometerWalk * dt),
+    (1 - keep * keep) * kWind.cwiseAbs2(), kMassWalk * kMassWalk * dt;
   estimate_.predict(
     [&](Estimate x) {
       Vec3 torque = -x.rate.cross(vehicle_.load_inertia.cwiseProduct(x.rate));
-      for (int i = 0; i < kUavs; ++i) {
+      for (int i = 0; complete && i < kUavs; ++i) {
         torque += vehicle_.load_hooks[i].cross(x.attitude.conjugate() * pull(x, i));
       }
       const Vec3 half = 0.5 * dt * x.rate;
@@ -158,40 +205,58 @@ void LoadFilter::imu(double time, const Imu& sample)
     },
     noise);
 
-  Eigen::Matrix<double, 6, 1> deviation;
-  deviation << Vec3::Constant(vehicle_.noise.gyro), Vec3::Constant(kForce);
-  estimate_.correct<6>(
-    [&](const Estimate& x) {
-      Vec3 force = vehicle_.drag(vehicle_.load_area, x.velocity, x.wind);
-      for (int i = 0; i < kUavs; ++i) {
-        force += pull(x, i);
-      }
-      Eigen::Matrix<double, 6, 1> residual;
-      residual << sample.gyro - x.gyro_bias - x.rate,
-        sample.accelerometer - x.accelerometer_bias - x.attitude.conjugate() * force / x.mass;
-      return residual;
-    },
-    deviation);
+  estimate_.correct<3>([&](const Estimate& x) { return Vec3(sample.gyro - x.gyro_bias - x.rate); },
+                       Vec3::Constant(guessed ? kGuessedRate : vehicle_.noise.gyro));
+  if (complete) {
+    estimate_.correct<3>(
+      [&](const Estimate& x) {
+        Vec3 force = vehicle_.drag(vehicle_.load_area, x.velocity, x.wind);
+        for (int i = 0; i < kUavs; ++i) {
+          force += pull(x, i);
+        }
+        return Vec3(sample.accelerometer - x.accelerometer_bias - x.attitude.conjugate() * force / x.mass);
+      },
+      Vec3::Constant(kForce));
+  }
 }
 
-void LoadFilter::range(int i, double metres)
+void LoadFilter::lengths()
 {
-  if (!started_ || !std::isfinite(metres)) {
+  if (std::abs(*time_ - lengths_) < kLengthsEvery - 1e-6) {
     return;
   }
-  const double                tension = *aircraft_[i].tension, stretch = tension / vehicle_.cable_stiffness;
-  Eigen::Matrix<double, 2, 1> deviation(vehicle_.noise.range, tension > kTaut ? std::hypot(kLength, kStretch * stretch) : 1e3);
-  estimate_.correct<2>(
+  lengths_ = *time_;
+  for (int i = 0; i < kUavs; ++i) {
+    const double stretch = aircraft_[i].tension / vehicle_.cable_stiffness;
+    if (this->heard(i) && aircraft_[i].tension > kTaut) {
+      estimate_.correct<1>(
+        [&](const Estimate& x) {
+          return Eigen::Matrix<double, 1, 1>(vehicle_.cable_length + stretch - (loadHook(x, i).position - uavHook(i).position).norm());
+        },
+        Eigen::Matrix<double, 1, 1>(std::hypot(kLength, kStretch * stretch)));
+    }
+  }
+}
+
+void LoadFilter::range(int i, double time, double metres)
+{
+  Aircraft& a = aircraft_[i];
+  if (!started_ || !std::isfinite(metres) || !newer(a.range_time, time) || !(std::abs(*time_ - time) < kAgeMost) ||
+      !(std::abs(*time_ - *a.time) < kAgeMost)) {
+    return;
+  }
+  a.range_time = time;
+  // one that is refused is not missed: the length of the taut cable says nearly the same
+  estimate_.correct<1>(
     [&](const Estimate& x) {
-      const double length = (loadHook(x, i).position - uavHook(i).position).norm();
-      return Eigen::Matrix<double, 2, 1>(metres - length, vehicle_.cable_length + stretch - length);
+      return Eigen::Matrix<double, 1, 1>(metres - (loadHook(x, i).position - uavHook(i).position).norm());
     },
-    deviation);
+    Eigen::Matrix<double, 1, 1>(vehicle_.noise.range), kOffMost);
 }
 
 std::optional<State> LoadFilter::formation() const
 {
-  if (!started_ || !std::ranges::all_of(aircraft_, [&](const Aircraft& a) { return std::abs(*time_ - *a.time) < kAgeMost; })) {
+  if (!started_ || *time_ - complete_ > kAloneMost) {
     return std::nullopt;
   }
   const Estimate& x = estimate_.x;
@@ -206,7 +271,7 @@ std::optional<State> LoadFilter::formation() const
     const double length = std::max(along.norm(), 0.1);
     result.segment<3>(at::cable(i)) = along / length;
     result.segment<3>(at::cable_rate(i)) = along.cross(load.velocity - uav.velocity) / (length * length);
-    result[at::tension(i)] = *aircraft_[i].tension;
+    result[at::tension(i)] = aircraft_[i].tension;
   }
   return result;
 }

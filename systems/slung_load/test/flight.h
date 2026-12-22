@@ -74,15 +74,19 @@ private:
   std::array<std::array<double, 4>, 4> saturated_{};
 };
 
+/// What can fall silent on board; the load's have the index 0.
+enum class Part { fix, odometry, cell, load_imu, range };
+
 /// The sensors, the filters of the aircraft and that of the load, fed as in a flight: step() every 1 ms.
 struct Onboard
 {
   Sensors                sensors;
   std::vector<UavFilter> uavs;
   LoadFilter             load;
-  std::array<double, 4>  tensions{};
+  std::array<std::optional<double>, 4> tensions{};
   std::array<Felt, 4>    felt{};
   long                   k{0};
+  std::function<bool(double, Part, int)> silent{[](double, Part, int) { return false; }};
 
   Onboard(const Plant& plant, const Vehicle& vehicle, const Effects& effects)
     : sensors(plant, vehicle, effects), uavs(4, UavFilter(vehicle)), load(vehicle)
@@ -95,18 +99,25 @@ struct Onboard
         const Imu imu = sensors.uavImu(i);
         felt[i] = {imu.accelerometer, sensors.rotorSpeeds(i)};
         uavs[i].imu(now, imu);
-        if (k % 20 == 0) {
-          uavs[i].fix(now, sensors.fix(i));
+        if (const Fix fix = k % 20 == 0 ? sensors.fix(i) : Fix{}; k % 20 == 0 && !silent(now, Part::fix, i)) {
+          uavs[i].fix(now, fix);
         }
-        if (const auto state = uavs[i].state()) {
+        if (const auto state = uavs[i].state(); state && !silent(now, Part::odometry, i)) {
           load.uav(i, now, *state);
         }
-        tensions[i] = sensors.tension(i);
-        load.tension(i, tensions[i]);
+        const double cell = sensors.tension(i);
+        tensions[i] = silent(now, Part::cell, i) ? std::nullopt : std::optional(cell);
+        if (tensions[i]) {
+          load.tension(i, now, cell);
+        }
       }
-      load.imu(now, sensors.loadImu());
+      if (const Imu imu = sensors.loadImu(); !silent(now, Part::load_imu, 0)) {
+        load.imu(now, imu);
+      }
       for (int i = 0; k % 20 == 0 && i < 4; ++i) {
-        load.range(i, sensors.range(i));
+        if (const double range = sensors.range(i); !silent(now, Part::range, i)) {
+          load.range(i, now, range);
+        }
       }
     }
     ++k;
@@ -127,6 +138,7 @@ struct Conditions
   /// Called every step, before the controllers: for what is only to look at the flight.
   std::function<void(double, const Plant&)> watch{};
   std::set<int> missed{};           ///< steps of the MPC that do not happen
+  std::function<bool(double, Part, int)> silent{};  ///< with `sensed`: what says nothing, and when
 };
 
 inline Score fly(const Vehicle& vehicle, const Plan& plan, const Conditions& conditions = {})
@@ -147,16 +159,34 @@ inline Score fly(const Vehicle& vehicle, const Plan& plan, const Conditions& con
   }
 
   Onboard    onboard(plant, vehicle, conditions.effects);
-  const auto know = [&] {
-    return conditions.sensed ? onboard.load.outside() : conditions.told ? Outside{plant.loadMass(), plant.wind()} : vehicle.still();
+  if (conditions.silent) {
+    onboard.silent = conditions.silent;
+  }
+  // as the node of the MPC: the last formation that was given out, until it is 0.1 s old
+  struct
+  {
+    double  time{-1e9};
+    State   formation;
+    Outside outside{};
+  } given;
+  const auto plans = [&](double now) -> std::optional<FormationPilot::Trajectories> {
+    if (!conditions.sensed) {
+      given = {now, plant.formation(), conditions.told ? Outside{plant.loadMass(), plant.wind()} : vehicle.still()};
+    }
+    if (now - given.time > 0.1) {
+      return std::nullopt;
+    }
+    return pilot->step(now, given.time, given.formation, plan, conditions.start, given.outside);
   };
-  const auto formation = [&] { return conditions.sensed ? onboard.load.formation().value() : plant.formation(); };
   const auto aircraft = [&](int i) { return conditions.sensed ? onboard.uavs[i].state().value() : plant.uav(i); };
-  const auto tension = [&](int i) { return conditions.sensed ? onboard.tensions[i] : plant.tension(i); };
+  const auto tension = [&](int i) { return conditions.sensed ? onboard.tensions[i] : std::optional(plant.tension(i)); };
   const auto felt = [&](int i) { return conditions.sensed ? std::optional<Felt>(onboard.felt[i]) : std::nullopt; };
   const auto look = [&](double now) {
     if (conditions.sensed) {
       onboard.step(now);
+      if (const auto formation = onboard.load.formation(); formation && onboard.load.time() > given.time) {
+        given = {onboard.load.time(), *formation, onboard.load.outside()};
+      }
     }
     if (conditions.watch) {
       conditions.watch(now, plant);
@@ -168,7 +198,7 @@ inline Score fly(const Vehicle& vehicle, const Plan& plan, const Conditions& con
   // before the start the formation is held, and the first trajectories are made
   for (int k = 0; k < 2; ++k) {
     const double now = conditions.start - (2 - k) * 0.05;
-    const auto   ways = pilot->step(now, now, formation(), plan, conditions.start, know());
+    const auto   ways = plans(now);
     for (int i = 0; ways && i < 4; ++i) {
       controllers[i].follow((*ways)[i]);
       controllers[i].step(now + 0.05, aircraft(i), tension(i));
@@ -182,7 +212,7 @@ inline Score fly(const Vehicle& vehicle, const Plan& plan, const Conditions& con
       pilot.emplace(vehicle);
     }
     if (k % 50 == 0 && !conditions.missed.contains(static_cast<int>(k / 50))) {
-      sent = pilot->step(now, now, formation(), plan, conditions.start, know());
+      sent = plans(now);  // without them the aircraft fly on along what they have
       arrives = now + conditions.arrival;
     }
     if (sent && now >= arrives - 1e-9) {

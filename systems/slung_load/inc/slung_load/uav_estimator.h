@@ -5,7 +5,9 @@
 ///
 ///   in   imu       sensor_msgs/Imu: angular velocity and linear acceleration, no orientation. The trigger.
 ///   in   fix       slung_load_msgs/Fix
-///   out  odometry  nav_msgs/Odometry: the centre of mass, the linear velocity in the world. Nothing before the first fix.
+///   out  odometry  nav_msgs/Odometry: the centre of mass, the linear velocity in the world, with the variances
+///                       of position, attitude and velocity. Nothing before the first fix, or for a sample of the IMU that is
+///                       refused.
 
 #include "slung_load/messages.h"
 #include "slung_load/uav_filter.h"

@@ -154,6 +154,12 @@ TEST_P(RealFlightTest, TheWayBackWithTheSameValues)
 {
   expectGood(fly(vehicle, Plan::load(BACK_PLAN), real));
 }
+// The MPC hears nothing of the load for most of it, and the aircraft fly on along the last paths.
+TEST_P(RealFlightTest, HalfASecondWithoutALoadCellInTheLoop)
+{
+  real.silent = [](double now, test::Part part, int i) { return part == test::Part::cell && i == 0 && now > 5.5 && now < 6.0; };
+  expectGood(fly(vehicle, loop, real));
+}
 INSTANTIATE_TEST_SUITE_P(Seeds, RealFlightTest, ::testing::Values(1U, 6U, 25U));  // 6 and 25 are among the hardest of 1 to 40
 
 }  // namespace

@@ -18,17 +18,18 @@ void LoadEstimator::step(const hypha::CycleTime&)
       filter_.uav(i, seconds(odometry[i]->header.stamp), fromMessage(*odometry[i]));
     }
     if (tension[i].fresh()) {
-      filter_.tension(i, tension[i]->wrench.force.z);
+      filter_.tension(i, seconds(tension[i]->header.stamp), tension[i]->wrench.force.z);
     }
   }
   const uint64_t before = samples_;
   for (const sensor_msgs::Imu& sample : imu.samples()) {
+    const double last = filter_.time();
     filter_.imu(seconds(sample.header.stamp), fromMessage(sample));
-    ++samples_;
+    samples_ += filter_.time() != last;
   }
   for (const slung_load_msgs::Ranges& sample : ranges.samples()) {
     for (int i = 0; i < kUavs; ++i) {
-      filter_.range(i, sample.range[i]);
+      filter_.range(i, seconds(sample.header.stamp), sample.range[i]);
     }
   }
   if (samples_ / 2 == before / 2) {

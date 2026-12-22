@@ -1,5 +1,6 @@
 // The whole flight as it is deployed: the simulator, the estimators, four controllers, the MPC and the mission, each its own process, on
-// the bus in the lockstep of /clock, as fast as they go. This process only watches the truth and judges it as flight.h does.
+// the bus in the lockstep of /clock, as fast as they go. This process only watches the truth and judges the turn, the tension
+// and the error of the load.
 
 #include <hypha/hypha.h>
 

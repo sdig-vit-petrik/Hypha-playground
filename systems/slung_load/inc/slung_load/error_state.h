@@ -10,6 +10,9 @@
 #include <Eigen/Cholesky>
 #include <Eigen/Geometry>
 
+#include <cmath>
+#include <limits>
+
 namespace slung_load {
 
 /// The turn by the rotation vector @p v.
@@ -55,9 +58,10 @@ struct ErrorState
   }
 
   /// Takes a measurement in. @p residual gives what was measured less what an estimate expects; @p deviation is that of the
-  /// measurement.
+  /// measurement. One that is more than @p most of its expected deviations off is not taken in: false.
   template<int M, class Residual>
-  void correct(const Residual& residual, const Eigen::Matrix<double, M, 1>& deviation)
+  bool correct(const Residual& residual, const Eigen::Matrix<double, M, 1>& deviation,
+               double most = std::numeric_limits<double>::infinity())
   {
     Eigen::Matrix<double, M, kErrors> h;
     for (int j = 0; j < kErrors; ++j) {
@@ -65,10 +69,15 @@ struct ErrorState
     }
     const Eigen::Matrix<double, M, M>       r = deviation.cwiseAbs2().asDiagonal();
     const Eigen::Matrix<double, M, M>       s = h * p * h.transpose() + r;
+    const Eigen::Matrix<double, M, 1>       off = residual(x);
+    if (std::sqrt(off.dot(s.ldlt().solve(off)) / M) > most) {
+      return false;
+    }
     const Eigen::Matrix<double, kErrors, M> gain = s.ldlt().solve(h * p).transpose();
-    x = x.moved(gain * residual(x));
+    x = x.moved(gain * off);
     const Covariance keep = Covariance::Identity() - gain * h;
     p = keep * p * keep.transpose() + gain * r * gain.transpose();
+    return true;
   }
 
 private:
