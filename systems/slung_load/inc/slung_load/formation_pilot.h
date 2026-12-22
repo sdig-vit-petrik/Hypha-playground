@@ -24,7 +24,7 @@ public:
 
   /// @param now       the time of this step
   /// @param measured  the formation at the time @p stamp, not later than now; the angular accelerations of the cables in it
-  ///                  are not read, since nothing measures them
+  ///                  are not read, since nothing measures them, and the tensions count in part
   /// @param plan      what to fly, from the time @p plan_start on
   /// @return nothing when the solver failed: the aircraft go on along the trajectories they have
   std::optional<Trajectories> step(double now, double stamp, State measured, const Plan& plan, double plan_start);

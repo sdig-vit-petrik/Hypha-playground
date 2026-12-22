@@ -8,6 +8,11 @@ namespace slung_load {
 namespace {
 constexpr double kStep = FormationMpc::kStep;
 constexpr double kEdge = 1e-9;
+
+// Of a measured tension, how much a solve starts from; the rest is what the last one planned. A cable is a stiff spring
+// that rings faster than the MPC can follow: with all of it the formation shakes itself apart within a second. Each aircraft
+// holds its tension at its own, much higher rate.
+constexpr double kTensionTrust = 0.2;
 }  // namespace
 
 State FormationPilot::predict(State x, double from, double to) const
@@ -38,6 +43,11 @@ std::optional<FormationPilot::Trajectories> FormationPilot::step(
     // the model keeps both across the cable
     measured.segment<3>(at::cable_rate(i)) = r - r.dot(s) * s;
     measured.segment<3>(a) = last - last.dot(s) * s;
+    if (start_) {
+      const int    t = at::tension(i);
+      const double planned = (k + 1 - place) * flown_.x[k][t] + (place - k) * flown_.x[k + 1][t];
+      measured[t] = planned + kTensionTrust * (measured[t] - planned);
+    }
   }
 
   const double        due = now + kStep;

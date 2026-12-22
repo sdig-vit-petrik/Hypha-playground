@@ -74,6 +74,7 @@ function(slung_load_test name)
     VEHICLE_FILE="${CMAKE_CURRENT_SOURCE_DIR}/config/vehicle.toml"
     MODEL_FILE="${CMAKE_CURRENT_SOURCE_DIR}/model/formation.xml"
     LOOP_PLAN="${CMAKE_CURRENT_SOURCE_DIR}/data/loop_plan.csv"
+    BACK_PLAN="${CMAKE_CURRENT_SOURCE_DIR}/data/back_plan.csv"
     GOLDEN_SOLVE="${CMAKE_CURRENT_SOURCE_DIR}/test/golden_solve.csv"
     GOLDEN_MOTION="${CMAKE_CURRENT_SOURCE_DIR}/test/golden_motion.csv")
   hypha_add_test(${name})

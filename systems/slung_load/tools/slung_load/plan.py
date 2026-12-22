@@ -2,6 +2,7 @@
 
     python -m slung_load.plan loop     find the loop and write data/loop_plan.csv
     python -m slung_load.plan check    check that file
+    python -m slung_load.plan back     write data/back_plan.csv, 20 m from the end of the loop to its start
 """
 import sys
 from dataclasses import dataclass, field
@@ -360,6 +361,9 @@ def plan_loop(model, guess, radius=3.0, log=False) -> Plan:
 
 def main(what):
     model, path = Model(load_params()), DATA / "loop_plan.csv"
+    if what == "back":
+        plan_transport(model, [10.0, 0, 5], [-10.0, 0, 5], 10.0).save(DATA / "back_plan.csv")
+        return 0
     if what == "loop":
         plan_loop(model, DATA / "loop_guess.csv").save(path)
     elif what != "check":

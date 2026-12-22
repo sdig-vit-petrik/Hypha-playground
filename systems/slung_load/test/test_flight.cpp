@@ -44,6 +44,14 @@ TEST_F(FlightTest, TheLoop)
   EXPECT_LT(score.heading_end_deg, 10);
 }
 
+TEST_F(FlightTest, TheWayBack)
+{
+  const Score score = fly(vehicle, Plan::load(BACK_PLAN));
+  EXPECT_LT(score.error_max, 0.05);
+  EXPECT_LT(score.error_end, 0.005);
+  EXPECT_GT(score.tension_min, 4.0);
+}
+
 TEST_F(FlightTest, TheLoopWithAStepOfTheMpcMissedNearTheTop)
 {
   expectALoop(fly(vehicle, loop, {.missed = {128}}));
