@@ -1,30 +1,34 @@
 # The soak run
 
-The localization and the lidar perception of the stack, run without a recording for as long as you want, with one verdict at the end. The cameras are
-left out: YOLOX on the CPU is too slow for real time.
+The localization and the perception of the stack, run without a recording for as long as you want, with one verdict at the end: 29 processes, a lidar the
+size of a Hesai OT128, three cameras with a YOLOX each, and no GPU.
 
 ```
-soak_simulator ── GNSS/INS, IMU, twist ──▶ localization (6 nodes) ── pose ──┐
-      │ └──────── cloud ────────────────▶ perception (6 nodes) ── tracks ───┤
-      └────────── the true pose and objects ────────────────────────────────┴─▶ soak_probe ──▶ soak.py ──▶ report.md
+soak_simulator ── GNSS/INS, IMU, twist ──▶ localization (5 nodes) ──────── pose ───┐
+      │                                                                            │
+soak_lidar ────── cloud ─────────────────▶ perception (7 nodes) ───────── tracks ──┤
+      │                                        └─ clusters ─▶ fusion ── clusters ──┤
+soak_cameras ──── 3 x JPEG ──▶ 3 x (decompress, rectify, YOLOX, resize) ─▶ ROIs ───┤
+      │                                                                            │
+      └────────── the true pose and objects ───────────────────────────────────────┴─▶ soak_probe ──▶ soak.py ──▶ report.md
 ```
 
-- `simulator/`: a node that sends the sensors of a vehicle that drives round a block of a city for ever, and the truth. Every value is a formula of the
-  time, so nothing drifts or grows.
+- `simulator/`: three nodes that send the sensors of a vehicle that drives round a block of a city for ever, and the truth. Where everything is follows
+  from the clock of the host alone. So nothing drifts or grows, and the three show the same world without a message between them.
 - `monitor/`: `soak.py` starts the processes of `nodes.txt`, samples them once a minute and judges the data. `soak_probe` reads the bus.
 - The run is on the clock of the host. It is meant for the vehicle build of Hypha, which has no simulated time and no replay.
 
 ## The two scenes
 
-| | `config/city.toml` | `config/soak_simulator.toml` |
+| | `config/city.toml` | `config/open_road.toml` |
 |---|---|---|
 | road | 650 m round a block, 4 corners, 2 cross streets, slopes of up to 3 %, kerbs | 530 m, flat |
 | beside it | house fronts, trees, posts, 94 parked cars | 13 fixtures |
 | moving | 10 vehicles on the road, 24 out of the cross streets, 6 cyclists, 64 people | 8 vehicles |
-| a cloud | about 92000 points, 71 true objects | about 82000 points |
 | repeats | after 4 laps, 10 minutes | after 1 lap, 90 s |
 
-`nodes.txt` names the city, and the limits are for it. For the lighter open road, name `soak_simulator.toml` in a copy of `nodes.txt`.
+The parameter files of the three processes (`simulator/config/soak_*.toml`) include the city, and the limits are for it. For the lighter open road,
+change the `include` line in copies of all three, and name the copies in a copy of `nodes.txt`.
 
 The city is made to be hard on the clustering and the tracker: things hide each other, people walk in pairs and stand beside posts and parked cars, and
 the traffic closes up and all but stops before each corner. The stack has no classifier, so a person is a small thing to find and follow, and no more.
@@ -33,6 +37,60 @@ Not everything true gets a track, and that is no fault of the run. The stack fin
 points hit them, and people and cyclists within a metre of something else, which the clustering takes for one thing. It also gives a long vehicle a second track now and
 then. In one round of the city, 8.5 % of the sightings of a vehicle have no track, 21 % of those of a cyclist and 15 % of those of a person, and there are
 2.9 tracks a cloud too many. These figures move by less than half a percentage point from round to round, so the limits can sit close above them.
+
+## The load
+
+| sensor | what it sends | parameters |
+|---|---|---|
+| lidar | 128 channels x 2700 steps over 40 degrees at 10 Hz, as many rays as the OT128 has points (3.456 million a second) | `soak_lidar.toml` |
+| cameras | 3 x 1280 x 720 at 2 Hz, JPEG | `soak_cameras.toml` |
+
+On an Apple M1 Pro (Linux in Docker, 8 cores) the run takes 2.3 cores; no embedded target was measured yet. In percent of one core:
+
+| part | cost |
+|---|---|
+| 3 x YOLOX-tiny | 148 |
+| lidar perception, 7 nodes | 42 |
+| simulator, 3 nodes | 20 |
+| the other camera nodes and the fusion | 9 |
+| localization, 5 nodes | 6 |
+| probe and `soak.py` | 2 |
+
+With rendered pictures (below) the simulator takes 8 and not 20, because `soak_cameras` has nothing to draw.
+
+`camera.rate_hz` sets the load. A detector has to be done with a picture before the next one comes, or pictures are lost and the run fails. Raise it while
+the target has cores left: 2.5, 5 or 10, so that whole tenths of a second lie between the pictures and each has a cloud of its own instant. For less, take
+1.25, because the nodes take an input for silent after 1 s. `min_rate_hz` and `max_p99_ms` of the three `rois_*` in the limits belong to the rate.
+
+OpenCV gives each detector a thread for each core of the host. `OPENCV_FOR_THREADS_NUM` in the environment of `soak.py` sets another number.
+
+The fusion runs beside the tracker, which does not take its clusters.
+
+## The pictures
+
+`soak_cameras` draws its pictures itself, as plain shapes, from the boxes that the lidar hits. YOLOX finds some of the vehicles in them and none of the
+people. It is enough to load the stack, and needs nothing else.
+
+`simulator/render/` makes better ones of the same scene from the same places: a textured city with sun and shadows, made with three.js. In 36 of them YOLOX
+found 89 vehicles, 31 people and 5 cyclists, and in the drawn pictures of the same moments 26 vehicles and nobody else. The city repeats, so the pictures of
+one round are enough for a run of any length. In both kinds the ROIs are work for the fusion and no measure of the detector.
+
+Render them once, on a computer with a GPU and Chrome. It takes 4 minutes on an Apple M1 Pro, for 3600 pictures of 0.7 GB in all. The scene comes from a
+tool of the normal build, which macOS has too; `./test.sh autoware` leaves it in `build/`:
+
+```
+python3 systems/autoware/soak/simulator/render/render.py --out <folder> --scene-tool build/autoware/soak/simulator/autoware_soak_scene
+```
+
+Copy the folder to the host of the run, which needs neither the GPU nor Chrome. There, take a node list with the other parameter file of the cameras:
+
+```
+sed s/soak_cameras.toml/soak_cameras_rendered.toml/ systems/autoware/soak/nodes.txt > nodes-rendered.txt
+export SOAK_PICTURES=<folder>                         # an absolute path
+```
+
+The folder says which scene, cameras and rate it is for. After a change of `city.toml`, of the cameras or of `rate_hz`, `soak_cameras` refuses to start until
+the pictures are rendered again.
 
 ## Build it
 
@@ -43,14 +101,15 @@ cmake -S <hypha> -B build/hypha-vehicle -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTA
   -DHYPHA_VEHICLE=ON -DHYPHA_BUILD_TESTS=OFF -DHYPHA_BUILD_EXAMPLES=OFF
 cmake --build build/hypha-vehicle --parallel 4 && cmake --install build/hypha-vehicle
 cmake -S systems/autoware/soak -B build/soak -DCMAKE_PREFIX_PATH=$PWD/build/sdk-vehicle -DCMAKE_BUILD_TYPE=Release
-cmake --build build/soak --parallel 4                 # 14 executables in build/soak/bin
+cmake --build build/soak --parallel 4                 # 22 executables in build/soak/bin
 ```
 
 The tests of the simulator and of the probe are part of `./test.sh autoware`. Those of `soak.py` run with `scripts/test-all.sh compare-autoware`.
 
 ## Run it
 
-From the root of a whole checkout: the configurations include those of `ports/`, and `soak.py` uses `compare/autoware`.
+From the root of a whole checkout: the configurations include those of `ports/`, and `soak.py` uses `compare/autoware`. The weights of YOLOX come with
+`scripts/fetch-vendor.sh`, once, into `.upstream/` of that checkout.
 
 ```
 export PATH=$PWD/build/soak/bin:$PATH HYPHA_DOMAIN=soak
@@ -70,7 +129,7 @@ Before the start:
 - Let the clock of the host synchronise first, and see that it is slewed and not stepped afterwards. The nodes stamp with the wall clock: a step of more
   than 0.1 s fails the run.
 - Fix the CPU frequency governor (`performance`), and run nothing else heavy. A busy host shows in the report as `host` trouble.
-- Have 1 GB free in `/dev/shm`: the run holds about 445 MiB there.
+- Have 2 GB free in `/dev/shm`: the run holds about 1 GB there, and `hypha foxglove` with every topic open took 1.6 GB more.
 
 ## Watch it in Foxglove
 
@@ -80,7 +139,7 @@ HYPHA_DOMAIN=soak hypha foxglove          # ws://<host>:8765; -a 127.0.0.1 for t
 
 Connect Foxglove to it and import `systems/autoware/launch/foxglove_layout.json`. Its tab **Soak** has the vehicle (`base_link`, with a box around it), the
 cloud by height, the tracks in cyan and the true objects as boxes: vehicles green, cyclists yellow, people magenta, the rest grey. Beside it are the
-view from above with the trail of the EKF, and its speed against the true one.
+view from above with the trail of the EKF, and its speed against the true one. The tab **Perception** has the three cameras with the ROIs.
 
 - With the Hypha of `HYPHA_COMMIT` the vehicle stands still in the view, because `hypha foxglove` promises the viewer a time that it sends only when
   there is a `/clock` (https://github.com/sdig-vit-petrik/Hypha/issues/975). The data itself arrives.
@@ -112,6 +171,6 @@ for each process.
 
 ## What it does not check
 
-- The content of the grid map, the clusters and the obstacle cloud: they have no truth, and only their rate, gaps and latency are judged.
+- The content of the grid map, the clusters, the ROIs and the obstacle cloud: they have no truth here, and only their rate, gaps and latency are judged.
 - The temperature and the clock rate of the CPU are recorded, and never fail a run.
-- The drivers: the simulator sends what the Applanix client and the lidar driver would.
+- The drivers: the simulator sends what the Applanix client and the drivers of the lidar and the cameras would.
