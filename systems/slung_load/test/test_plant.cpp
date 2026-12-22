@@ -15,7 +15,7 @@ using namespace slung_load;
 struct PlantTest : ::testing::Test
 {
   Vehicle vehicle = Vehicle::load(VEHICLE_FILE);
-  Plant   plant{vehicle, MODEL_FILE};
+  Plant   plant{vehicle, MODEL_FILE, {.drag = false}};
   State   hover = Plan::hover(vehicle, {0, 0, 5}).state(0);
 
   static constexpr std::array<Rotors, 4> kNothing{};
@@ -121,7 +121,7 @@ TEST_F(PlantTest, TheModelOfTheMpcAndThePhysicsPullTheLoadAlike)
   thrown.segment<4>(at::attitude) = Eigen::Vector4d(0.98, 0.1, -0.15, 0.05).normalized();
   plant.reset(thrown);
   const State now = plant.formation();
-  const State wanted = FormationMpc::derivative(now, Input::Zero());
+  const State wanted = FormationMpc::derivative(now, Input::Zero(), vehicle.still());
   plant.step(holding());
   const State then = plant.formation();
   const Vec3  acceleration = (part(then, at::velocity) - part(now, at::velocity)) / Plant::kStep;
@@ -147,7 +147,7 @@ TEST_F(PlantTest, ARotorTakesItsTime)
 
 TEST_F(PlantTest, TheAirHoldsAMovingLoadBack)
 {
-  Plant airless(vehicle, MODEL_FILE), airy(vehicle, MODEL_FILE, {.drag = true});
+  Plant airless(vehicle, MODEL_FILE, {.drag = false}), airy(vehicle, MODEL_FILE);
   State moving = hover;
   moving.segment<3>(at::velocity) = Vec3(6.8, 0, 0);
   for (Plant* one : {&airless, &airy}) {
@@ -164,7 +164,7 @@ TEST_F(PlantTest, TheWindHasItsMeanAndItsTurbulence)
   double    along = 0, up = 0, squares = 0;
   const int seeds = 4, steps = 100000;  // 400 s in all, two hundred times as long as the turbulence is alike
   for (unsigned seed = 1; seed <= seeds; ++seed) {
-    Plant windy(vehicle, MODEL_FILE, {.drag = true, .wind = true, .seed = seed});
+    Plant windy(vehicle, MODEL_FILE, {.wind = true, .seed = seed});
     Vec3  sum = Vec3::Zero();
     for (int k = 0; k < steps; ++k) {
       if (k % 1000 == 0) {
@@ -185,7 +185,7 @@ TEST_F(PlantTest, TheWindHasItsMeanAndItsTurbulence)
 TEST_F(PlantTest, ASeedIsAFlightAndAnotherSeedAnother)
 {
   const auto end = [&](unsigned seed) {
-    Plant one(vehicle, MODEL_FILE, {.rotor_lag = true, .drag = true, .mismatch = true, .wind = true, .seed = seed});
+    Plant one(vehicle, MODEL_FILE, {.rotor_lag = true, .mismatch = true, .wind = true, .seed = seed});
     one.reset(hover);
     for (int k = 0; k < 200; ++k) {
       one.step(holding());

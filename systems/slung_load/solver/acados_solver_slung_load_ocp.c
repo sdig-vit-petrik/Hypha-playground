@@ -68,7 +68,7 @@
 #define NSGN   SLUNG_LOAD_OCP_NSGN
 #define NSBXN  SLUNG_LOAD_OCP_NSBXN
 // initial value of stagewise parameters
-static const double p_init[] = {1,0,0,0,};
+static const double p_init[] = {1,0,0,0,2,0,0,0,};
 
 
 
@@ -1853,7 +1853,7 @@ int slung_load_ocp_acados_update_params(slung_load_ocp_solver_capsule* capsule, 
 {
     int solver_status = 0;
 
-    int casadi_np = 4;
+    int casadi_np = 8;
     if (casadi_np != np) {
         printf("acados_update_params: trying to set %i parameters for external functions."
             " External function has %i parameters. Exiting.\n", np, casadi_np);

@@ -56,7 +56,7 @@ TEST_F(FlightTest, MissedStepsAtWallClockTimeArePredictedOver)
     FormationPilot pilot(vehicle);
     for (const int n : {first, first + 3}) {
       const double now = start + n * 0.05;
-      EXPECT_TRUE(pilot.step(now, now, hover.state(0), hover, start)) << first;
+      EXPECT_TRUE(pilot.step(now, now, hover.state(0), hover, start, vehicle.still())) << first;
     }
   }
 }
@@ -87,13 +87,13 @@ TEST_F(FlightTest, AFailedSolveSendsNothingAndTheNextOneIsSound)
 {
   FormationPilot pilot(vehicle);
   const Plan     hover = Plan::hover(vehicle, {0, 0, 5});
-  ASSERT_TRUE(pilot.step(0.0, 0.0, hover.state(0), hover, 0.0));
+  ASSERT_TRUE(pilot.step(0.0, 0.0, hover.state(0), hover, 0.0, vehicle.still()));
   State broken = hover.state(0);
   broken[at::velocity] = std::nan("");
-  EXPECT_FALSE(pilot.step(0.05, 0.05, broken, hover, 0.0));
-  const auto ways = pilot.step(0.10, 0.10, hover.state(0), hover, 0.0);
+  EXPECT_FALSE(pilot.step(0.05, 0.05, broken, hover, 0.0, vehicle.still()));
+  const auto ways = pilot.step(0.10, 0.10, hover.state(0), hover, 0.0, vehicle.still());
   ASSERT_TRUE(ways);
-  EXPECT_LT(((*ways)[0].knots[0].position - hookOf(vehicle, hover.state(0), 0).position).norm(), 0.01);
+  EXPECT_LT(((*ways)[0].knots[0].position - hookOf(vehicle, hover.state(0), 0, vehicle.still()).position).norm(), 0.01);
 }
 
 // One iteration of the solver is only as good as its guess: the last solution, moved on by the time that has gone. After two
@@ -103,7 +103,7 @@ TEST_F(FlightTest, TheGuessMovesOnWithTheTime)
   FormationPilot pilot(vehicle);
   const auto     converge = [&](double t, int times) {
     for (int k = 0; k < times; ++k) {
-      ASSERT_TRUE(pilot.step(t, t, loop.state(t), loop, 0.0));
+      ASSERT_TRUE(pilot.step(t, t, loop.state(t), loop, 0.0, vehicle.still()));
     }
   };
   converge(6.0, 20);

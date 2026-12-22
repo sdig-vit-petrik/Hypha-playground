@@ -84,8 +84,12 @@ Plant::Cable Plant::cable(int i) const
   return {direction, direction.cross(speed) / length, stretch > 0 ? std::max(0.0, pull) : 0.0};
 }
 
-void Plant::reset(const State& formation)
+void Plant::reset(const State& nominal)
 {
+  State formation = nominal;
+  for (int i = 0; i < kUavs; ++i) {
+    formation[at::tension(i)] *= load_mass_ / vehicle_.load_mass;
+  }
   mj_resetData(model_.get(), data_.get());
   const auto place = [&](int index, const Vec3& position, const Eigen::Quaterniond& turn, const Vec3& velocity, const Vec3& rate) {
     const Body b = body(index);
@@ -103,7 +107,7 @@ void Plant::reset(const State& formation)
   };
   place(0, part(formation, at::position), attitude(formation), part(formation, at::velocity), part(formation, at::body_rate));
   for (int i = 0; i < kUavs; ++i) {
-    const auto hook = hookOf(vehicle_, formation, i);
+    const auto hook = hookOf(vehicle_, formation, i, {load_mass_});
     const Vec3 thrust = Vec3(0, 0, vehicle_.uav_mass * vehicle_.gravity) - hook.pull, up = thrust.normalized();
     const Vec3 longer = (lengths_[i] - vehicle_.cable_length + hook.pull.norm() / stiffness_) * hook.pull.normalized();
     speeds_[i].fill(vehicle_.speedOf(thrust.norm() / 4 / thrust_factor_[i]));

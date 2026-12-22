@@ -26,8 +26,10 @@ public:
   /// @param measured  the formation at the time @p stamp, not later than now; the angular accelerations of the cables in it
   ///                  are not read, since nothing measures them, and the tensions count in part
   /// @param plan      what to fly, from the time @p plan_start on
+  /// @param outside   as far as it is known
   /// @return nothing when the solver failed: the aircraft go on along the trajectories they have
-  std::optional<Trajectories> step(double now, double stamp, State measured, const Plan& plan, double plan_start);
+  std::optional<Trajectories> step(double now, double stamp, State measured, const Plan& plan, double plan_start,
+                                   const Outside& outside);
 
   const FormationMpc::Solution& solution() const
   {
@@ -35,7 +37,7 @@ public:
   }
 
 private:
-  State predict(State x, double from, double to) const;
+  State predict(State x, double from, double to, const Outside& outside) const;
 
   Vehicle                vehicle_;
   FormationMpc           mpc_;

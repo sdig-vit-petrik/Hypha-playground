@@ -4,6 +4,7 @@
 /// What one aircraft is to fly: the path of its cable's hook, as the MPC sends it, and the motion of the whole aircraft that
 /// takes its hook along that path.
 
+#include "slung_load/formation_mpc.h"
 #include "slung_load/state.h"
 #include "slung_load/vehicle.h"
 
@@ -35,7 +36,7 @@ struct HookTrajectory
 };
 
 /// The knot of aircraft @p i when the formation is in the state @p x.
-HookTrajectory::Knot hookOf(const Vehicle& vehicle, const State& x, int i);
+HookTrajectory::Knot hookOf(const Vehicle& vehicle, const State& x, int i, const Outside& outside);
 
 /// The motion of an aircraft, world frame. Its attitude is only a direction: nothing plans its heading.
 struct Motion

@@ -18,7 +18,7 @@ namespace slung_load {
 struct Effects
 {
   bool     rotor_lag{false};
-  bool     drag{false};
+  bool     drag{true};
   bool     noise{false};      ///< of the sensors (sensors.h)
   bool     mismatch{false};   ///< the plant is not quite the vehicle of the file
   bool     wind{false};       ///< only felt with drag
@@ -39,7 +39,7 @@ public:
   /// @throws std::runtime_error for a model that does not load, or has not the bodies load and uav1 to uav4.
   Plant(const Vehicle& vehicle, const std::string& model_file, const Effects& effects = {});
 
-  /// Places everything as the formation has it, each aircraft tilted as its cable asks at rest, its nose along x.
+  /// Places everything as the formation has it, with the tensions in the measure of the load's true mass, each aircraft tilted as its cable asks at rest, its nose along x.
   void reset(const State& formation);
   /// One step of 1 ms. The thrusts are commands: what they would be at once with the rotors of the file.
   void step(const std::array<Rotors, kUavs>& thrusts);

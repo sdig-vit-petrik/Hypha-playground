@@ -11,6 +11,7 @@
 #include <cmath>
 #include <cstdlib>
 #include <fstream>
+#include <functional>
 #include <numbers>
 #include <optional>
 #include <set>
@@ -78,6 +79,9 @@ struct Conditions
   double        arrival{0.02};      ///< s from a measurement to its trajectories
   int           replaced{-1};       ///< the step of the MPC at which a new one, that knows nothing, takes over
   Effects       effects{};
+  bool          told{false};        ///< the MPC knows the mass of the load and the wind
+  /// Called every step, before the controllers: for what is only to look at the flight.
+  std::function<void(double, const Plant&)> watch{};
   std::set<int> missed{};           ///< steps of the MPC that do not happen
 };
 
@@ -98,10 +102,11 @@ inline Score fly(const Vehicle& vehicle, const Plan& plan, const Conditions& con
     log.open(file);
   }
 
+  const auto know = [&] { return conditions.told ? Outside{plant.loadMass(), plant.wind()} : vehicle.still(); };
   // before the start the formation is held, and the first trajectories are made
   for (int k = 0; k < 2; ++k) {
     const double now = conditions.start - (2 - k) * 0.05;
-    const auto   ways = pilot->step(now, now, plant.formation(), plan, conditions.start);
+    const auto   ways = pilot->step(now, now, plant.formation(), plan, conditions.start, know());
     for (int i = 0; ways && i < 4; ++i) {
       controllers[i].follow((*ways)[i]);
       controllers[i].step(now + 0.05, plant.uav(i), plant.tension(i));
@@ -114,7 +119,7 @@ inline Score fly(const Vehicle& vehicle, const Plan& plan, const Conditions& con
       pilot.emplace(vehicle);
     }
     if (k % 50 == 0 && !conditions.missed.contains(static_cast<int>(k / 50))) {
-      sent = pilot->step(now, now, plant.formation(), plan, conditions.start);
+      sent = pilot->step(now, now, plant.formation(), plan, conditions.start, know());
       arrives = now + conditions.arrival;
     }
     if (sent && now >= arrives - 1e-9) {
@@ -122,6 +127,9 @@ inline Score fly(const Vehicle& vehicle, const Plan& plan, const Conditions& con
         controllers[i].follow((*sent)[i]);
       }
       sent.reset();
+    }
+    if (conditions.watch) {
+      conditions.watch(now, plant);
     }
     std::array<UavState, 4> uavs;
     for (int i = 0; i < 4; ++i) {

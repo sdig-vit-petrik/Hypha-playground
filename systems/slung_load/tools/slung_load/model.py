@@ -4,7 +4,10 @@ The state (53): the load's position, attitude, velocity and body rate, then for 
 aircraft's hook to the load's, its angular velocity and acceleration in the world frame, and its tension. The input (16):
 each cable's angular jerk and tension rate. Where an aircraft is, and the thrust it needs there, follow from the state.
 
-Left out: the stretch of a cable in the velocity and acceleration of its hook, and the 15 cm between an aircraft's hook and
+What a flight has that no file knows is `outside`: the load's mass, and the wind (3). Where nothing says otherwise it is the
+mass of the file and still air.
+
+Left out: the drag of the aircraft, the stretch of a cable in the velocity and acceleration of its hook, and the 15 cm between an aircraft's hook and
 its centre of mass in the thrust. rotors.py puts the second one back.
 """
 import casadi as ca
@@ -12,7 +15,7 @@ import numpy as np
 
 from .params import Params
 
-NX, NU = 53, 16
+NX, NU, NO = 53, 16, 4
 P, Q, V, W = slice(0, 3), slice(3, 7), slice(7, 10), slice(10, 13)
 
 
@@ -56,19 +59,21 @@ def norm(v):
 class Model:
     def __init__(self, params: Params):
         self.params = params
-        x, u = ca.SX.sym("x", NX), ca.SX.sym("u", NU)
-        self.x, self.u = x, u
+        x, u, outside = ca.SX.sym("x", NX), ca.SX.sym("u", NU), ca.SX.sym("outside", NO)
+        self.x, self.u, self.outside, self.still = x, u, outside, ca.DM([params.load_mass, 0, 0, 0])
+        mass, against = outside[0], outside[1:4] - x[V]
         gravity = ca.vertcat(0, 0, -params.gravity)
         inertia = ca.DM(params.load_inertia)
         turn, rate = rotation(x[Q]), x[W]
 
         # the load, pulled by its cables
-        force, torque = params.load_mass * gravity, -ca.cross(rate, inertia * rate)
+        drag = 0.5 * params.air_density * params.load_area * norm(against) * against
+        force, torque = mass * gravity + drag, -ca.cross(rate, inertia * rate)
         for i in range(4):
             pull = -x[T(i)] * x[S(i)]
             force += pull
             torque += ca.cross(ca.DM(params.load_hooks[i]), turn.T @ pull)
-        acceleration, spin_up = force / params.load_mass, torque / inertia
+        acceleration, spin_up = force / mass, torque / inertia
         w, wx, wy, wz = x[3], *ca.vertsplit(rate)
         qx, qy, qz = x[4], x[5], x[6]
         attitude_rate = 0.5 * ca.vertcat(-qx * wx - qy * wy - qz * wz, w * wx + qy * wz - qz * wy,
@@ -107,10 +112,14 @@ class Model:
             *[-ca.dot((turn.T @ x[S(i)])[:2], ca.DM(outwards[i])) for i in range(4)],
             *[-ca.dot(turn[:, 2], x[S(i)]) for i in range(4)])
 
-        self.f = ca.Function("f", [x, u], [self.xdot])
-        self.hooks = ca.Function("hooks", [x], [ca.horzcat(*hook), ca.horzcat(*hook_v), ca.horzcat(*hook_a)])
-        self.thrust = ca.Function("thrust", [x], [ca.horzcat(*thrust)])
-        self.limits = ca.Function("limits", [x], [self.g])
+        def still(*columns):
+            return ca.substitute(ca.horzcat(*columns), outside, self.still)
+
+        self.f_outside = ca.Function("f_outside", [x, u, outside], [self.xdot])
+        self.f = ca.Function("f", [x, u], [still(self.xdot)])
+        self.hooks = ca.Function("hooks", [x], [still(*hook), still(*hook_v), still(*hook_a)])
+        self.thrust = ca.Function("thrust", [x], [still(*thrust)])
+        self.limits = ca.Function("limits", [x], [still(self.g)])
         self.step_sx = self._step()
 
     def _step(self):

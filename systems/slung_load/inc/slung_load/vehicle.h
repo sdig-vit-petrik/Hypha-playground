@@ -16,6 +16,13 @@ struct SensorNoise
   double gyro, gyro_bias, accelerometer, accelerometer_bias, position, velocity, heading, range, tension;
 };
 
+/// What a flight has that no file knows.
+struct Outside
+{
+  double load_mass;
+  Vec3   wind{Vec3::Zero()};
+};
+
 struct Vehicle
 {
   double              gravity;
@@ -44,6 +51,11 @@ struct Vehicle
     return rotor_max * speed * speed / (rotor_speed_max * rotor_speed_max);
   }
   double speedOf(double thrust) const;
+  /// The load of the file, in still air.
+  Outside still() const
+  {
+    return {load_mass};
+  }
   /// The force of the air on a body of the drag area @p area, at @p velocity in the wind @p wind.
   Vec3 drag(double area, const Vec3& velocity, const Vec3& wind) const
   {

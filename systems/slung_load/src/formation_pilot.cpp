@@ -15,10 +15,10 @@ constexpr double kInstant = 1e-6;  // s: closer than this is the same time
 constexpr double kTensionTrust = 0.2;
 }  // namespace
 
-State FormationPilot::predict(State x, double from, double to) const
+State FormationPilot::predict(State x, double from, double to, const Outside& outside) const
 {
   if (!start_) {
-    return FormationMpc::advance(x, Input::Zero(), std::max(0.0, to - from));
+    return FormationMpc::advance(x, Input::Zero(), std::max(0.0, to - from), outside);
   }
   // counted from the start of the solution: a double of wall-clock size is too coarse to step along
   const double end = to - *start_;
@@ -26,14 +26,14 @@ State FormationPilot::predict(State x, double from, double to) const
     const int    k = static_cast<int>(std::floor((at + kInstant) / kStep));
     const double until = std::min(end, (k + 1) * kStep);
     const Input  u = k < FormationMpc::kSteps ? flown_.u[std::max(k, 0)] : Input::Zero();
-    x = FormationMpc::advance(x, u, until - at);
+    x = FormationMpc::advance(x, u, until - at, outside);
     at = until;
   }
   return x;
 }
 
 std::optional<FormationPilot::Trajectories> FormationPilot::step(
-  double now, double stamp, State measured, const Plan& plan, double plan_start)
+  double now, double stamp, State measured, const Plan& plan, double plan_start, const Outside& outside)
 {
   normalize(measured);
   const double place = start_ ? std::clamp((stamp - *start_) / kStep, 0.0, FormationMpc::kSteps - 1e-9) : 0.0;
@@ -62,7 +62,7 @@ std::optional<FormationPilot::Trajectories> FormationPilot::step(
     }
   }
   mpc_.shift(static_cast<int>(std::lround((due - guess_) / kStep)));
-  solution_ = mpc_.solve(predict(measured, stamp, due), wanted);
+  solution_ = mpc_.solve(predict(measured, stamp, due, outside), wanted, outside);
   guess_ = due;
   if (!solution_.ok) {
     return std::nullopt;
@@ -77,7 +77,7 @@ std::optional<FormationPilot::Trajectories> FormationPilot::step(
   for (State x : flown_.x) {
     normalize(x);
     for (int i = 0; i < kUavs; ++i) {
-      result[i].knots.push_back(hookOf(vehicle_, x, i));
+      result[i].knots.push_back(hookOf(vehicle_, x, i, outside));
     }
   }
   return result;

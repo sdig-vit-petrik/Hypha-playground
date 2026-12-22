@@ -273,7 +273,7 @@ protected:
   slung_load_msgs::HookTrajectory hoverPath() const
   {
     HookTrajectory out{after(0).seconds(), 0.05, {}};
-    out.knots.assign(41, hookOf(vehicle, hoverState(vehicle), 0));
+    out.knots.assign(41, hookOf(vehicle, hoverState(vehicle), 0, vehicle.still()));
     return toMessage(out);
   }
 
@@ -300,7 +300,7 @@ protected:
   /// The thrust that holds the aircraft and its share of the load against gravity and the cable.
   double hoverThrust() const
   {
-    return (Vec3(0, 0, vehicle.uav_mass * vehicle.gravity) - hookOf(vehicle, hoverState(vehicle), 0).pull).norm();
+    return (Vec3(0, 0, vehicle.uav_mass * vehicle.gravity) - hookOf(vehicle, hoverState(vehicle), 0, vehicle.still()).pull).norm();
   }
 
   void expectHover(const std::vector<slung_load_msgs::RotorSpeeds>& sent) const
@@ -509,7 +509,7 @@ TEST_F(MpcStep, EachAircraftGetsATrajectoryOf41KnotsThatStartsOneStepLater)
     EXPECT_EQ(way->knots.size(), 41U) << i;
     EXPECT_NEAR(way->start, after(50'000'000).seconds(), 1e-6) << i;
     // its own hook, not another's
-    EXPECT_LT((way->knots[0].position - hookOf(vehicle, hoverState(vehicle), i).position).norm(), 0.05) << i;
+    EXPECT_LT((way->knots[0].position - hookOf(vehicle, hoverState(vehicle), i, vehicle.still()).position).norm(), 0.05) << i;
   }
 }
 

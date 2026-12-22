@@ -17,7 +17,7 @@
 #define SLUNG_LOAD_OCP_NX     53
 #define SLUNG_LOAD_OCP_NZ     0
 #define SLUNG_LOAD_OCP_NU     16
-#define SLUNG_LOAD_OCP_NP     4
+#define SLUNG_LOAD_OCP_NP     8
 #define SLUNG_LOAD_OCP_NP_GLOBAL     0
 #define SLUNG_LOAD_OCP_NBX    0
 #define SLUNG_LOAD_OCP_NBX0   53

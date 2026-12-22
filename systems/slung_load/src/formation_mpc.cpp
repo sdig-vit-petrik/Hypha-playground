@@ -35,6 +35,16 @@ Eigen::Matrix<double, kOutputs, 1> outputs(const State& x)
   return y;
 }
 
+using Parameters = Eigen::Matrix<double, SLUNG_LOAD_OCP_NP, 1>;
+
+Parameters parameters(const State& wanted, const Outside& outside)
+{
+  static_assert(SLUNG_LOAD_OCP_NP == 8);
+  Parameters p;
+  p << wanted.segment<4>(at::attitude), outside.load_mass, outside.wind;
+  return p;
+}
+
 /// Gives @p x the sign of its attitude that is nearest to @p last: q and -q are one attitude.
 void align(State& x, const State& last)
 {
@@ -62,7 +72,7 @@ FormationMpc::~FormationMpc()
   slung_load_ocp_acados_free_capsule(capsule_);
 }
 
-State FormationMpc::derivative(const State& x, const Input& u)
+State FormationMpc::derivative(const State& x, const Input& u, const Outside& outside)
 {
   struct Work
   {
@@ -78,22 +88,22 @@ State FormationMpc::derivative(const State& x, const Input& u)
   };
   static thread_local Work work;
   State         result;
-  const double  none[4] = {1, 0, 0, 0};  // the wanted attitude, which is for the cost
-  const double* arguments[8] = {x.data(), u.data(), none};
+  const Parameters p = parameters(State::Zero(), outside);  // the wanted attitude is for the cost alone
+  const double* arguments[8] = {x.data(), u.data(), p.data()};
   double*       results[8] = {result.data()};
   slung_load_mpc_expl_ode_fun(arguments, results, work.integers.data(), work.reals.data(), nullptr);
   return result;
 }
 
-State FormationMpc::advance(State x, const Input& u, double seconds)
+State FormationMpc::advance(State x, const Input& u, double seconds, const Outside& outside)
 {
   const int    count = std::max(1, static_cast<int>(std::ceil(seconds / kStep - 1e-6)));
   const double dt = seconds / count;
   for (int i = 0; i < count; ++i) {
-    const State k1 = derivative(x, u);
-    const State k2 = derivative(x + dt / 2 * k1, u);
-    const State k3 = derivative(x + dt / 2 * k2, u);
-    const State k4 = derivative(x + dt * k3, u);
+    const State k1 = derivative(x, u, outside);
+    const State k2 = derivative(x + dt / 2 * k1, u, outside);
+    const State k3 = derivative(x + dt / 2 * k2, u, outside);
+    const State k4 = derivative(x + dt * k3, u, outside);
     x += dt / 6 * (k1 + 2 * k2 + 2 * k3 + k4);
     normalize(x);
   }
@@ -139,12 +149,12 @@ void FormationMpc::shift(int steps)
   guess(knots);
 }
 
-const FormationMpc::Solution& FormationMpc::solve(const State& start, const Knots& reference)
+const FormationMpc::Solution& FormationMpc::solve(const State& start, const Knots& reference, const Outside& outside)
 {
   solution_.ok = false;
   solution_.seconds = 0.0;
   const auto finite = [](const auto& all) { return std::ranges::all_of(all, [](const auto& v) { return v.allFinite(); }); };
-  if (!start.allFinite() || !finite(reference.x) || !finite(reference.u)) {
+  if (!start.allFinite() || !std::isfinite(outside.load_mass) || !outside.wind.allFinite() || !finite(reference.x) || !finite(reference.u)) {
     solution_.status = -1;
     return solution_;
   }
@@ -170,7 +180,7 @@ const FormationMpc::Solution& FormationMpc::solve(const State& start, const Knot
     Eigen::Matrix<double, kOutputs + kInputs, 1> y;
     y << outputs(wanted.x[k]), k < kSteps ? wanted.u[k] : Input::Zero();
     ocp_nlp_cost_model_set(config, dims, in, k, "yref", y.data());
-    slung_load_ocp_acados_update_params(capsule_, k, wanted.x[k].data() + at::attitude, 4);
+    slung_load_ocp_acados_update_params(capsule_, k, parameters(wanted.x[k], outside).data(), SLUNG_LOAD_OCP_NP);
   }
   ocp_nlp_constraints_model_set(config, dims, in, out, 0, "lbx", x0.data());
   ocp_nlp_constraints_model_set(config, dims, in, out, 0, "ubx", x0.data());

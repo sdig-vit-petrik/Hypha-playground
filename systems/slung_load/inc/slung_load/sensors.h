@@ -3,22 +3,11 @@
 /// @file
 /// Sensors: what an aircraft and the load can measure of the plant. Without noise they say the truth.
 
+#include "slung_load/measurements.h"
 #include "slung_load/plant.h"
 #include "slung_load/random.h"
 
 namespace slung_load {
-
-struct Imu
-{
-  Vec3 gyro;           ///< rad/s, body
-  Vec3 accelerometer;  ///< m/s^2, body: the acceleration less that of gravity
-};
-
-struct Fix
-{
-  Vec3   position, velocity;  ///< of the centre of mass, world
-  double heading;             ///< of the nose, rad
-};
 
 class Sensors
 {

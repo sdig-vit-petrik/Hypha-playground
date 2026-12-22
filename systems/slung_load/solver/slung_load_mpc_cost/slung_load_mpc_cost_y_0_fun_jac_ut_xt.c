@@ -58,7 +58,7 @@ static const casadi_int casadi_s0[3] = {53, 1, 1};
 static const casadi_int casadi_s1[3] = {16, 1, 1};
 static const casadi_int casadi_s2[3] = {0, 1, 1};
 static const casadi_int casadi_s3[3] = {0, 0, 1};
-static const casadi_int casadi_s4[3] = {4, 1, 1};
+static const casadi_int casadi_s4[3] = {8, 1, 1};
 static const casadi_int casadi_s5[3] = {68, 1, 1};
 static const casadi_int casadi_s6[148] = 
   {69, 68, 0, 1, 2, 3, 7, 11,
@@ -82,7 +82,7 @@ static const casadi_int casadi_s6[148] =
   12, 13, 14, 15};
 static const casadi_int casadi_s7[3] = {68, 0, 1};
 
-/* slung_load_mpc_cost_y_0_fun_jac_ut_xt:(i0[53],i1[16],i2[0],i3[],i4[4])->(o0[68],o1[69x68,77nz],o2[68x0]) */
+/* slung_load_mpc_cost_y_0_fun_jac_ut_xt:(i0[53],i1[16],i2[0],i3[],i4[8])->(o0[68],o1[69x68,77nz],o2[68x0]) */
 static int casadi_f0(const casadi_real** arg, casadi_real** res, casadi_int* iw, casadi_real* w, int mem) {
   casadi_real a00, a01, a02, a03, a04, a05, a06, a07, a08, a09, a10, a11;
   a00=arg[0]? arg[0][0] : 0;

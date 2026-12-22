@@ -43,7 +43,7 @@ void Mpc::step(const hypha::CycleTime& time)
     return;
   }
   const double now = time.now.seconds(), stamp = std::min(now, seconds(formation->header.stamp));
-  const auto   paths = pilot_.step(now, stamp, fromMessage(*formation), *plan_, plan_start_);
+  const auto   paths = pilot_.step(now, stamp, fromMessage(*formation), *plan_, plan_start_, vehicle_.still());
   if (paths) {
     for (int i = 0; i < kUavs; ++i) {
       trajectories[i].send(toMessage((*paths)[i]));

@@ -3,7 +3,7 @@
 /// @file
 /// FormationMpc: the solver of tools/slung_load/mpc.py, generated as C into solver/, and the model it is made of.
 
-#include "slung_load/state.h"
+#include "slung_load/vehicle.h"
 
 #include <array>
 
@@ -36,12 +36,12 @@ public:
   FormationMpc& operator=(const FormationMpc&) = delete;
 
   /// The dynamics the solver was generated from.
-  static State derivative(const State& x, const Input& u);
+  static State derivative(const State& x, const Input& u, const Outside& outside);
   /// The state after @p seconds with a constant input.
-  static State advance(State x, const Input& u, double seconds);
+  static State advance(State x, const Input& u, double seconds, const Outside& outside);
 
   /// One real-time iteration from @p start along @p reference. The attitudes may have either sign.
-  const Solution& solve(const State& start, const Knots& reference);
+  const Solution& solve(const State& start, const Knots& reference, const Outside& outside);
   /// Moves the last solution on by @p steps, as the first guess of the next: call it when they have passed.
   void shift(int steps);
   /// Forgets the last solution: the next starts from its reference.

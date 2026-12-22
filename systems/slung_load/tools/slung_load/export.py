@@ -29,13 +29,18 @@ def solver(directory):
 
 
 def golden_solve(mpc, plan, path):
-    """From 20 cm beside the start of the loop: the state and the input of the knots 0, 13, 26 and 39."""
+    """From 20 cm beside the start of the loop: the state and the input of the knots 0, 13, 26 and 39, first with the load of
+    the file in still air, then with a load of 2.1 kg in wind."""
     x_ref, u_ref = plan.at(plan.t[0] + STEP * np.arange(STEPS + 1))
     x0 = x_ref[0].copy()
     x0[P] += [0.096, 0.12, 0.128]
-    solution = mpc.solve(x0, x_ref, u_ref[:-1])
-    assert solution.ok
-    np.savetxt(path, np.hstack([solution.x[:-1:13], solution.u[::13]]), delimiter=",", fmt="%.12g")
+    rows = []
+    for outside in (None, [2.1, 3.0, -1.0, 0.5]):
+        mpc.reset()
+        solution = mpc.solve(x0, x_ref, u_ref[:-1], outside)
+        assert solution.ok
+        rows.append(np.hstack([solution.x[:-1:13], solution.u[::13]]))
+    np.savetxt(path, np.vstack(rows), delimiter=",", fmt="%.12g")
 
 
 def golden_motion(model, plan, path):

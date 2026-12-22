@@ -317,7 +317,9 @@ def _from_guess(model, path, knots):
     x[:, Q] = q / np.linalg.norm(q, axis=1)[:, None]
     turn = Rotation.from_quat(x[:, Q], scalar_first=True)
     x[:-1, W] = (turn[:-1].inv() * turn[1:]).as_rotvec() / dt
-    acceleration = smooth(rows[:, :3], 2) + [0, 0, model.params.gravity]
+    params, speed = model.params, np.linalg.norm(x[:, V], axis=1)[:, None]
+    needed = params.load_mass * (smooth(rows[:, :3], 2) + [0, 0, params.gravity])  # of the cables, against the air too
+    needed += 0.5 * params.air_density * params.load_area * speed * x[:, V]
     pulls = []
     for i in range(4):
         s = smooth(rows[:, 7 + 3 * i:10 + 3 * i])
@@ -328,7 +330,7 @@ def _from_guess(model, path, knots):
         pulls.append(-s)
     for k in range(len(t)):
         force = np.stack([pull[k] for pull in pulls], axis=1)
-        tension = np.linalg.lstsq(force, model.params.load_mass * acceleration[k], rcond=None)[0]
+        tension = np.linalg.lstsq(force, needed[k], rcond=None)[0]
         for i in range(4):
             x[k, T(i)] = np.clip(tension[i], 4.5, 30)
     x[0] = model.hover([-10.0, 0, 5.0])[0]

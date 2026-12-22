@@ -1,7 +1,5 @@
 #include "slung_load/trajectory.h"
 
-#include "slung_load/formation_mpc.h"
-
 #include <algorithm>
 #include <cmath>
 
@@ -51,9 +49,9 @@ Vec3 HookTrajectory::pullRate(double time) const
   return (knots[k + 1].pull - knots[k].pull) / step;
 }
 
-HookTrajectory::Knot hookOf(const Vehicle& vehicle, const State& x, int i)
+HookTrajectory::Knot hookOf(const Vehicle& vehicle, const State& x, int i, const Outside& outside)
 {
-  const State              dx = FormationMpc::derivative(x, Input::Zero());
+  const State              dx = FormationMpc::derivative(x, Input::Zero(), outside);
   const Eigen::Quaterniond turn = attitude(x);
   const Vec3               lever = vehicle.load_hooks[i], w = part(x, at::body_rate), spin_up = part(dx, at::body_rate);
   const Vec3 s = part(x, at::cable(i)), r = part(x, at::cable_rate(i)), a = part(x, at::cable_acceleration(i));
