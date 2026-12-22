@@ -7,6 +7,7 @@
 
 #include <array>
 #include <optional>
+#include <vector>
 
 namespace slung_load {
 
@@ -38,7 +39,7 @@ class UavController
 public:
   UavController(const Vehicle& vehicle, const UavGains& gains) : vehicle_(vehicle), gains_(gains), body_(vehicle) {}
 
-  /// A new trajectory. The one in force is flown until this one starts.
+  /// A new trajectory. It is flown from its start on; it replaces those that would start at the same time or later.
   void follow(const HookTrajectory& trajectory);
 
   /// The thrusts of the rotors; nothing before there is a trajectory. @p tension is the measured one; without one
@@ -46,10 +47,11 @@ public:
   std::optional<Rotors> step(double time, const UavState& state, std::optional<double> tension);
 
 private:
-  Vehicle                       vehicle_;
-  UavGains                      gains_;
-  WholeBody                     body_;
-  std::optional<HookTrajectory> next_;
+  Vehicle   vehicle_;
+  UavGains  gains_;
+  WholeBody body_;
+  /// Those that have not started, the earliest first. More than one: the next can arrive before the one before it starts.
+  std::vector<HookTrajectory> next_;
 };
 
 }  // namespace slung_load

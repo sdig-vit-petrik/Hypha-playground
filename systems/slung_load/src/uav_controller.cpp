@@ -55,15 +55,17 @@ void UavController::follow(const HookTrajectory& trajectory)
   if (body_.empty()) {
     body_.follow(trajectory);
   } else {
-    next_ = trajectory;
+    std::erase_if(next_, [&](const HookTrajectory& waiting) { return waiting.start >= trajectory.start - 1e-9; });
+    next_.push_back(trajectory);
   }
 }
 
 std::optional<Rotors> UavController::step(double time, const UavState& state, std::optional<double> tension)
 {
-  if (next_ && time >= next_->start - 1e-9) {
-    body_.follow(*next_);
-    next_.reset();
+  const auto later = std::ranges::find_if(next_, [&](const HookTrajectory& waiting) { return time < waiting.start - 1e-9; });
+  if (later != next_.begin()) {
+    body_.follow(*std::prev(later));
+    next_.erase(next_.begin(), later);
   }
   if (body_.empty()) {
     return std::nullopt;
