@@ -111,6 +111,7 @@ class Mpc:
         ocp.solver_options.qp_solver = "PARTIAL_CONDENSING_HPIPM"
         ocp.solver_options.qp_solver_cond_N = STEPS
         ocp.solver_options.qp_solver_iter_max = 50
+        ocp.solver_options.hpipm_mode = "SPEED"  # a fifth faster than BALANCE; both solve starts far off the plan
         ocp.solver_options.qp_tol = 1e-4  # 1e-6 flies the same and takes a third longer at worst
         ocp.solver_options.qp_solver_warm_start = 0
         ocp.solver_options.print_level = 0
