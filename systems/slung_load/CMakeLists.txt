@@ -1,0 +1,70 @@
+# slung_load: four aircraft carry a load on cables through a vertical loop. See README.md.
+#
+#   cmake -S systems/slung_load -B build/slung_load -DCMAKE_PREFIX_PATH=<prefix>
+#   cmake --build build/slung_load && ctest --test-dir build/slung_load
+#
+# MuJoCo and acados are built from their pinned sources (FetchContent). The solver of the MPC is C that acados
+# generated (solver/, made by tools/slung_load/export.py): building needs no Python.
+
+cmake_minimum_required(VERSION 3.21)
+project(slung_load VERSION 0.1.0 LANGUAGES C CXX)
+
+include(GNUInstallDirs)
+include(FetchContent)
+
+find_package(hypha CONFIG REQUIRED)
+find_package(Eigen3 REQUIRED NO_MODULE)
+find_package(GTest REQUIRED)
+
+set(MUJOCO_BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
+set(MUJOCO_BUILD_SIMULATE OFF CACHE BOOL "" FORCE)
+set(MUJOCO_BUILD_TESTS OFF CACHE BOOL "" FORCE)
+set(MUJOCO_TEST_PYTHON_UTIL OFF CACHE BOOL "" FORCE)
+FetchContent_Declare(mujoco
+  GIT_REPOSITORY https://github.com/google-deepmind/mujoco.git GIT_TAG 4.0.1 GIT_SHALLOW TRUE)
+FetchContent_MakeAvailable(mujoco)
+
+# acados with its two linear-algebra libraries only. On an x86 BLASFEO finds the kernels of the machine that builds; on
+# an ARM it has to be told, or it takes the ones in plain C.
+if(CMAKE_SYSTEM_NAME STREQUAL "Darwin" AND CMAKE_SYSTEM_PROCESSOR STREQUAL "arm64")
+  set(BLASFEO_TARGET ARMV8A_APPLE_M1 CACHE STRING "" FORCE)
+elseif(CMAKE_SYSTEM_PROCESSOR STREQUAL "aarch64")
+  set(BLASFEO_TARGET ARMV8A_ARM_CORTEX_A57 CACHE STRING "" FORCE)
+endif()
+set(BLASFEO_EXAMPLES OFF CACHE BOOL "" FORCE)
+set(BUILD_SHARED_LIBS OFF)
+FetchContent_Declare(acados
+  GIT_REPOSITORY https://github.com/acados/acados.git GIT_TAG v0.6.2 GIT_SHALLOW TRUE
+  GIT_SUBMODULES external/blasfeo external/hpipm)
+FetchContent_MakeAvailable(acados)
+# One of BLASFEO's ARM kernels looks for this generated header among the sources.
+file(COPY_FILE "${acados_BINARY_DIR}/external/blasfeo/include/blasfeo_target.h"
+  "${acados_SOURCE_DIR}/external/blasfeo/include/blasfeo_target.h" ONLY_IF_DIFFERENT)
+
+file(GLOB_RECURSE solver_sources CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/solver/*.c")
+add_library(slung_load_solver STATIC ${solver_sources})
+target_include_directories(slung_load_solver SYSTEM PUBLIC solver)
+target_link_libraries(slung_load_solver PUBLIC acados)
+
+# The algorithms, which know nothing of the bus: only their values come from a TOML file, which Hypha reads.
+add_library(slung_load_core STATIC src/vehicle.cpp src/plan.cpp src/formation_mpc.cpp)
+target_include_directories(slung_load_core PUBLIC inc)
+target_link_libraries(slung_load_core PUBLIC hypha::sdk Eigen3::Eigen PRIVATE slung_load_solver)
+target_compile_features(slung_load_core PUBLIC cxx_std_23)
+target_compile_options(slung_load_core PRIVATE -Wall -Wextra -Wpedantic)
+
+enable_testing()
+
+function(slung_load_test name)
+  add_executable(${name} test/${name}.cpp)
+  target_link_libraries(${name} PRIVATE slung_load_core GTest::gtest_main)
+  target_compile_options(${name} PRIVATE -Wall -Wextra -Wpedantic)
+  target_compile_definitions(${name} PRIVATE
+    VEHICLE_FILE="${CMAKE_CURRENT_SOURCE_DIR}/config/vehicle.toml"
+    LOOP_PLAN="${CMAKE_CURRENT_SOURCE_DIR}/data/loop_plan.csv"
+    GOLDEN_SOLVE="${CMAKE_CURRENT_SOURCE_DIR}/test/golden_solve.csv"
+    GOLDEN_MOTION="${CMAKE_CURRENT_SOURCE_DIR}/test/golden_motion.csv")
+  hypha_add_test(${name})
+endfunction()
+
+slung_load_test(test_formation_mpc)

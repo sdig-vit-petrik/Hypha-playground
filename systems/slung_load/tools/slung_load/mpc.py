@@ -58,6 +58,7 @@ class Mpc:
         self.model = model
         params, x, u, q_ref = model.params, model.x, model.u, ca.SX.sym("q_ref", 4)
         ocp = AcadosOcp()
+        ocp.name = "slung_load_ocp"
         ocp.model = AcadosModel()
         ocp.model.name = "slung_load_mpc"
         ocp.model.x, ocp.model.u, ocp.model.p = x, u, q_ref
