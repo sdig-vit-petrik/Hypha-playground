@@ -228,7 +228,7 @@ struct Fault : FiltersTest
 
   struct Seen
   {
-    double position{0}, tilt{0};  ///< the most that a formation which was given was off
+    double position{0}, tilt{0}, wind{0}, mass{0};  ///< the most that a formation which was given was off, m/s and of the mass
     double silence{0};            ///< s, the longest without one
     bool   at_end{false};
   };
@@ -261,10 +261,13 @@ struct Fault : FiltersTest
       if (got) {
         const State truth = plant.formation();
         seen.position = std::max(seen.position, (part(*got, at::position) - part(truth, at::position)).norm());
+        seen.wind = std::max(seen.wind, (onboard->load.outside().wind - plant.wind()).norm());
+        seen.mass = std::max(seen.mass, std::abs(onboard->load.outside().load_mass / plant.loadMass() - 1));
         seen.tilt = std::max(seen.tilt, turn(attitude(*got), attitude(truth)) / kDegree);
       }
     }});
-    std::printf("off by %.1f cm, %.1f deg; silent for %.2f s\n", 100 * seen.position, seen.tilt, seen.silence);
+    std::printf("off by %.1f cm, %.1f deg, %.1f m/s, %.0f %% of the mass; silent for %.2f s\n", 100 * seen.position, seen.tilt, seen.wind,
+                100 * seen.mass, seen.silence);
     return seen;
   }
 };
@@ -307,6 +310,20 @@ TEST_F(Fault, ANewFilterInTheMiddleOfTheLoopDoesNotGuess)
   EXPECT_LT(seen.position, 0.15);
   EXPECT_LT(seen.tilt, 8.0);
   EXPECT_TRUE(seen.at_end);
+}
+
+// It knows no pushes. A storm that is not there would make the MPC lean all aircraft against it.
+TEST_F(Fault, APushOnTheLoadIsNotTakenForAStorm)
+{
+  for (const double newtons : {5.0, 10.0}) {
+    all.push = Spell{2.0, 2.5, newtons * Vec3(0.6, 0.8, 0)};
+    loop = Plan::hover(vehicle, {0, 0, 5});
+    const Seen seen = watchTheLoop(1.0, [](double, test::Part, int) { return false; });
+    EXPECT_LT(seen.position, 0.10) << newtons;
+    EXPECT_LT(seen.tilt, 4.0) << newtons;
+    EXPECT_LT(seen.wind, 3.0) << newtons;
+    EXPECT_LT(seen.mass, 0.10) << newtons;
+  }
 }
 
 /// The filters on a plant that hangs still, with noise.

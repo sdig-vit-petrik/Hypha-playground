@@ -30,6 +30,7 @@ constexpr double kSpinUp = 2.0;  // rad/s^2, that the torques of the cables leav
 constexpr double kSpinUpAlone = 20.0;              // rad/s^2, without the torques
 constexpr double kGuessedForce = 1.0, kGuessedRate = 0.3;  // m/s^2, rad/s: a sample between two others
 constexpr double kForce = 0.4;   // m/s^2, by which the forces fail to add up: load cells, and directions of the cables
+constexpr double kExplained = 1.0;  // m/s^2 that errors of the model leave open at most: beyond it, something pushes
 constexpr double kLength = 0.05; // m, a cable against the file, and the positions of its ends: neither averages out
 constexpr double kStretch = 0.3; // of the stretch, for a stiffness that is not that of the file
 
@@ -208,15 +209,16 @@ void LoadFilter::advance(double time, const Imu& sample, bool guessed)
   estimate_.correct<3>([&](const Estimate& x) { return Vec3(sample.gyro - x.gyro_bias - x.rate); },
                        Vec3::Constant(guessed ? kGuessedRate : vehicle_.noise.gyro));
   if (complete) {
-    estimate_.correct<3>(
-      [&](const Estimate& x) {
-        Vec3 force = vehicle_.drag(vehicle_.load_area, x.velocity, x.wind);
-        for (int i = 0; i < kUavs; ++i) {
-          force += pull(x, i);
-        }
-        return Vec3(sample.accelerometer - x.accelerometer_bias - x.attitude.conjugate() * force / x.mass);
-      },
-      Vec3::Constant(kForce));
+    const auto unexplained = [&](const Estimate& x) {
+      Vec3 force = vehicle_.drag(vehicle_.load_area, x.velocity, x.wind);
+      for (int i = 0; i < kUavs; ++i) {
+        force += pull(x, i);
+      }
+      return Vec3(sample.accelerometer - x.accelerometer_bias - x.attitude.conjugate() * force / x.mass);
+    };
+    // a push is not in the model, and must not become a wind: the further off the forces are, the less they say
+    const double off = unexplained(estimate_.x).norm();
+    estimate_.correct<3>(unexplained, Vec3::Constant(kForce * std::max(1.0, std::pow(off / kExplained, 4))));
   }
 }
 
