@@ -1,0 +1,94 @@
+import numpy as np
+import pytest
+
+from slung_load.model import P, Q, Model, T
+from slung_load.mpc import BUILD, STEPS, Mpc
+from slung_load.params import load_params
+
+
+@pytest.fixture(scope="module")
+def model():
+    return Model(load_params())
+
+
+@pytest.fixture(scope="module")
+def solver(model):
+    return Mpc(model, BUILD)
+
+
+@pytest.fixture
+def mpc(solver):
+    solver.reset()
+    return solver
+
+
+@pytest.fixture
+def hover(model):
+    x, u = model.hover([0, 0, 5.0])
+    return x, np.tile(x, (STEPS + 1, 1)), np.tile(u, (STEPS, 1))
+
+
+def test_hover_stays(mpc, hover):
+    solution = mpc.solve(*hover)
+    assert solution.ok
+    assert solution.x.shape == (41, 53) and solution.u.shape == (40, 16)
+    assert solution.solve_time > 0
+    assert solution.iterations < 20  # of at most 50: a limit that is badly scaled uses them all
+    assert np.abs(solution.u).max() < 1e-3
+
+
+def test_pulls_back(mpc, hover):
+    x, x_ref, u_ref = hover
+    x = x.copy()
+    x[P] += [0.2, 0, 0]
+    for _ in range(10):
+        solution = mpc.solve(x, x_ref, u_ref)
+        assert solution.ok
+    assert np.linalg.norm(solution.x[-1, P] - x_ref[-1, P]) < 0.05
+    assert min(solution.x[:, T(i)].min() for i in range(4)) >= 2.9
+
+
+def test_full_turn_is_no_error(mpc, hover):
+    x, x_ref, u_ref = hover
+    x = x.copy()
+    x[P] += [0.1, 0, 0]
+    turned = x_ref.copy()
+    turned[:, Q] *= -1
+    one = mpc.solve(x, x_ref, u_ref)
+    mpc.reset()
+    other = mpc.solve(x, turned, u_ref)
+    np.testing.assert_allclose(other.u, one.u, atol=1e-9)
+
+
+def test_an_estimate_that_changes_its_sign_is_no_error(mpc, hover):
+    """q and -q are one attitude: an estimator may give either from one measurement to the next."""
+    x, x_ref, u_ref = hover
+    assert mpc.solve(x, x_ref, u_ref).ok
+    turned = x.copy()
+    turned[Q] *= -1
+    solution = mpc.solve(turned, x_ref, u_ref)
+    assert solution.ok
+    assert np.abs(solution.u).max() < 1e-3
+
+
+def test_nan_is_refused(mpc, hover):
+    x, x_ref, u_ref = hover
+    broken = x.copy()
+    broken[P] = np.nan
+    refused = mpc.solve(broken, x_ref, u_ref)
+    assert not refused.ok
+    assert np.isnan(refused.x).all() and np.isnan(refused.u).all()  # nothing there that could be flown
+    after = mpc.solve(x, x_ref, u_ref)
+    assert after.ok
+    assert np.abs(after.u).max() < 1e-3
+
+
+def test_shift_moves_the_guess_one_step(mpc, model, hover):
+    x, x_ref, u_ref = hover
+    x = x.copy()
+    x[P] += [0.2, 0, 0]
+    for _ in range(5):
+        before = mpc.solve(x, x_ref, u_ref)
+    mpc.shift()
+    after = mpc.solve(before.x[1], x_ref, u_ref)
+    np.testing.assert_allclose(after.u[:20], before.u[1:21], atol=0.5)
