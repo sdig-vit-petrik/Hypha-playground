@@ -109,7 +109,8 @@ def read_sample_process(pid, proc="/proc"):
         pass
     status = sample._keyvalue(sample._read(base / "status") or "", ":")
     memory = sample._keyvalue(sample._read(base / "smaps_rollup") or "", ":")
-    anon = memory["Anonymous"] + memory.get("Swap", 0) if "Anonymous" in memory else None
+    # not `Swap` of smaps_rollup: it also counts the shared memory of the bus that was swapped out, in each process that maps it
+    anon = memory["Anonymous"] + status["VmSwap"] if "Anonymous" in memory and "VmSwap" in status else None
     values.update(start=start, fds=fds, hwm_kb=status.get("VmHWM"), anon_kb=anon)
     return [values[field] for field in judge.PROCESS_FIELDS]
 
@@ -293,7 +294,7 @@ class Run:
         own = dict(zip(judge.PROCESS_FIELDS, self.read_process(os.getpid())))
         missing = [f for f in judge.REQUIRED_FIELDS if own.get(f) is None]
         if missing:
-            raise Refused("this host does not give %s of a process (/proc/<pid>/smaps_rollup, stat, fd): memory could not be judged" % ", ".join(missing))
+            raise Refused("this host does not give %s of a process (/proc/<pid>/smaps_rollup, status, stat, fd): memory could not be judged" % ", ".join(missing))
         if self.out.exists() and any(self.out.iterdir()):
             raise Refused("%s is not empty: one directory holds one run" % self.out)
         (self.out / "logs").mkdir(parents=True, exist_ok=True)

@@ -108,6 +108,18 @@ class Parts(Temporary):
         with self.assertRaises(judge.BadLimits):
             prepare(own_limits={})
 
+    def test_shared_memory_in_the_swap_is_not_private_memory(self):
+        """Read from a process with 25 MiB of its own that maps 150 MiB of shared memory, in a container that had to swap: `Swap` counts both"""
+        base = self.tmp / "proc" / "7"
+        (base / "fd").mkdir(parents=True)
+        (base / "task").mkdir()
+        (base / "stat").write_text("7 (node) S " + "1 " * 49 + "\n")
+        (base / "smaps_rollup").write_text("Rss: 3072 kB\nAnonymous: 256 kB\nSwap: 78848 kB\n")
+        for status, expected in (("VmRSS: 3072 kB\nVmSwap: 24576 kB\n", 24832), ("VmRSS: 3072 kB\n", None)):
+            (base / "status").write_text(status)
+            values = dict(zip(judge.PROCESS_FIELDS, soak.read_sample_process(7, self.tmp / "proc")))
+            self.assertEqual(values["anon_kb"], expected)
+
     def test_the_host_from_a_proc_of_the_test(self):
         proc, system = self.tmp / "proc", self.tmp / "sys"
         for path, text in {
