@@ -31,7 +31,8 @@ the traffic closes up and all but stops before each corner. The stack has no cla
 
 Not everything true gets a track, and that is no fault of the run. The stack finds nearly every vehicle within 30 m. It loses many beyond 60 m, where few
 points hit them, and people and cyclists within a metre of something else, which the clustering takes for one thing. It also gives a long vehicle a second track now and
-then. The limits hold what a healthy run shows, for each class, and fail a run that gets worse.
+then. In one round of the city, 8.5 % of the sightings of a vehicle have no track, 21 % of those of a cyclist and 15 % of those of a person, and there are
+2.9 tracks a cloud too many. These figures move by less than half a percentage point from round to round, so the limits can sit close above them.
 
 ## Build it
 
@@ -69,7 +70,7 @@ Before the start:
 - Let the clock of the host synchronise first, and see that it is slewed and not stepped afterwards. The nodes stamp with the wall clock: a step of more
   than 0.1 s fails the run.
 - Fix the CPU frequency governor (`performance`), and run nothing else heavy. A busy host shows in the report as `host` trouble.
-- Have 1 GB free in `/dev/shm`: the run holds about 425 MB there.
+- Have 1 GB free in `/dev/shm`: the run holds about 445 MiB there.
 
 ## Watch it in Foxglove
 
