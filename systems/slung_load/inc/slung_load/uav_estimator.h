@@ -7,7 +7,7 @@
 ///   in   imu       sensor_msgs/Imu: angular velocity and linear acceleration, no orientation. The trigger.
 ///   in   fix       slung_load_msgs/Fix
 ///   in   tension   geometry_msgs/WrenchStamped: the load cell, force.z
-///   in   counted   slung_load_msgs/RotorSpeeds, as the motors turn. Without them the cell cannot be judged, and counts.
+///   in   counted   slung_load_msgs/RotorSpeeds, as the motors turn. Without them the cell is not judged anew.
 ///   out  odometry  nav_msgs/Odometry: the centre of mass, the linear velocity in the world, with the variances
 ///                       of position, attitude and velocity. Nothing before the first fix, or for a sample of the IMU that is
 ///                       refused.

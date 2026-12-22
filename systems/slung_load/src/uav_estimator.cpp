@@ -27,7 +27,7 @@ void UavEstimator::step(const hypha::CycleTime&)
     filter_.fix(seconds(sample.header.stamp), fromMessage(sample));
   }
   if (tension.fresh()) {
-    bool believed = true;
+    bool believed = believed_;
     if (counted.usable() && !imu.samples().empty()) {
       Felt felt{fromMessage(imu.samples().back()).accelerometer, {}};
       std::ranges::copy(counted->speed, felt.rotor_speeds.begin());
@@ -36,7 +36,7 @@ void UavEstimator::step(const hypha::CycleTime&)
     }
     if (believed != believed_) {
       believed_ = believed;
-      HYPHA_LOG_WARN("{}", believed ? "The load cell is believed again" : "The load cell is not believed: the accelerometer and the rotors say otherwise");
+      HYPHA_LOG_WARN("{}", believed ? "The load cell is believed again" : "The load cell is not believed: it does not fit the accelerometer and the thrust of the rotors");
     }
     if (believed) {
       pull.send(*tension);

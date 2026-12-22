@@ -13,7 +13,7 @@ constexpr double kOffMost = 2.5;         // N, by which an honest cell and the r
 constexpr double kWind = 5.0;            // m/s: that much of the air's drag on the aircraft is not known either
 constexpr double kAgreeing = 0.5;        // s, after which a cell that has lied is believed again
 constexpr double kLearning = 1.0;        // s of thrust, before which nothing is judged
-constexpr double kFactorTime = 3.0;      // s, over which the strength of the rotors is learnt,
+constexpr double kFactorTime = 30.0;     // s, over which the strength of the rotors is learnt: a cell that drifts is faster,
 constexpr double kFactorOff = 0.2;       // no further than this,
 constexpr double kThrustToLearn = 10.0;  // and from no less than this, N
 constexpr double kStepMost = 0.01;       // s: a longer one counts as this
@@ -27,8 +27,11 @@ bool CellWatch::believes(double time, double newtons, const Felt& felt, double s
     thrust += vehicle_.thrustOf(rotor);
   }
   const Vec3 all = vehicle_.uav_mass * felt.accelerometer;  // that acts on the aircraft but its weight, body
-  if (!std::isfinite(newtons) || !std::isfinite(thrust) || !all.allFinite() || !std::isfinite(speed)) {
+  if (!std::isfinite(newtons)) {
     return false;
+  }
+  if (!std::isfinite(thrust) || !all.allFinite() || !std::isfinite(speed)) {
+    return !lies_;
   }
   const double dt = time_ ? std::clamp(time - *time_, 0.0, kStepMost) : 0.0;
   time_ = time;

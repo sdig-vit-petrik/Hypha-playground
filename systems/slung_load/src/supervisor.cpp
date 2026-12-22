@@ -44,7 +44,7 @@ std::string Supervisor::wrong(double now)
       return "uav" + number + " does not know where it is";
     }
     if (!tension[i].usable()) {
-      return "cell" + number + " is silent, or lies";
+      return "cell" + number + " is silent, or does not fit the rotors";
     }
     if (tension[i]->wrench.force.z > slack_n_) {
       taut_[i] = now;

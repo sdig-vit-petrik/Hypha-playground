@@ -17,7 +17,8 @@ public:
 
   /// One sample of the cell, with what is felt at the same time, at the speed @p speed. A cell that has lied is believed
   /// again after half a second in which it agrees. In the first second with thrust every cell is believed: how strong the
-  /// rotors are is not known yet. Something that pushes the aircraft itself looks like a lie while it lasts.
+  /// rotors are is not known yet. Something that pushes the aircraft itself looks like a lie while it lasts, and so do
+  /// rotors that grow weaker in flight, for good: which of the two is broken cannot be seen from here.
   bool believes(double time, double newtons, const Felt& felt, double speed);
 
 private:

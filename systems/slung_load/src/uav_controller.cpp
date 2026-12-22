@@ -15,7 +15,7 @@ constexpr double kYawMost = 0.1;  // N m. A rotor pays 16 N for each N m about z
 constexpr double kLevel = 0.94, kSteep = 0.87;  // cosines of 20 and 30 degrees: the nose is turned back below, left alone above
 
 // Far off its path an aircraft may ask for more than a free fall. Turned over it would not come back in time: the force it
-// wants has at least this upward, N, and this tangent of its angle to upright, 80 degrees. The plans need 75.
+// wants has at least this upward, N, and this tangent of its angle to upright, 80 degrees. The plans need 75, and in them the 10 N hardly ever count.
 constexpr double kUpLeast = 10.0, kAsideMost = 5.67;
 
 constexpr double kGoOver = 1.4;    // s: the last trajectory has that much left

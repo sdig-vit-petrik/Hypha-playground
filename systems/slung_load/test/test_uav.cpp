@@ -10,6 +10,7 @@
 
 #include <algorithm>
 #include <functional>
+#include <limits>
 #include <cmath>
 #include <numbers>
 #include <random>
@@ -19,6 +20,7 @@ namespace {
 
 using namespace slung_load;
 
+constexpr double kNan = std::numeric_limits<double>::quiet_NaN();
 constexpr double kDegree = std::numbers::pi / 180.0;
 
 double angle(const Vec3& a, const Vec3& b)
@@ -556,6 +558,22 @@ TEST_F(WatchTest, RotorsThatAreFarFromTheFileAreLearntBeforeTheCellIsJudged)
     EXPECT_NEAR(fly(2, {5, -8, -20}, honest), 2, 0.003) << off;
     EXPECT_LT(fly(2, {5, -8, -20}, [](double) { return 0.0; }), 0.05) << off;
   }
+}
+
+TEST_F(WatchTest, ACellThatDriftsIsNotTakenForRotorsThatChange)
+{
+  fly(5, {1, 2, -5}, honest);
+  const double start = time;
+  EXPECT_LT(fly(60, {1, 2, -5}, [&](double pull) { return pull + 0.3 * (time - start); }), 20);  // at 6 N
+}
+
+TEST_F(WatchTest, AnAccelerometerThatSaysNothingSensibleIsNoFaultOfTheCell)
+{
+  const Felt nothing{Vec3(kNan, 0, 0), {}};
+  fly(5, {1, 2, -5}, honest);
+  EXPECT_TRUE(watch.believes(time, 5.5, nothing, 0.0));
+  fly(1, {1, 2, -5}, [](double) { return 0.0; });
+  EXPECT_FALSE(watch.believes(time, 5.5, nothing, 0.0));
 }
 
 TEST_F(WatchTest, OneSampleThatCannotBeIsNoLie)

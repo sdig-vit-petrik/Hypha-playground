@@ -482,11 +482,16 @@ TEST(UavEstimatorStep, ItPassesTheTensionOnUnlessTheCellLies)
     step(pull + 8);
   }
   EXPECT_TRUE(step(pull + 8).empty());
-  // it cannot judge without the rotors: then the cell counts as it is
+  // without the rotors it cannot judge, and what it found before holds
   for (int n = 0; n < 50; ++n) {
-    step(pull + 8, false);
+    EXPECT_TRUE(step(pull + 8, false).empty());
   }
-  EXPECT_EQ(step(pull + 8, false).size(), 1U);
+  for (int n = 0; n < 400; ++n) {
+    step(pull);
+  }
+  for (int n = 0; n < 50; ++n) {
+    EXPECT_EQ(step(pull, false).size(), 1U);
+  }
 }
 
 TEST(UavEstimatorStep, WithoutASoundImuItSaysNothingAndWithoutAFixHowFarOffItMayBe)

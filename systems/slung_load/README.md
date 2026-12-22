@@ -110,10 +110,13 @@ With slack cables that are taut again, and the MPC flying:
 
 **Not survived:**
 
-- a mean wind of 10 m/s in the loop (the supervisor begins none above 5), or a load 50 % off: each loses 2 loops of 10;
+- a mean wind of 10 m/s in the loop (the supervisor begins none above 5), or a load 50 % off: 2 loops of 10 do not end where
+  they should. In such a wind honest load cells are doubted, and without all four there is no formation for the MPC to fly;
 - 50 N up on the load for 0.4 s, which throws it above the aircraft: 6 of 10 are lost in hover;
-- a load cell that is off by a little. Below 3 N or so it is not noticed: with 2 N the load flies 25 cm too low or high and
-  cables go slack, 3 N lose 1 loop of 10, and 4 N less, noticed late, 4 of 10. One that lies from the start is believed;
+- a load cell that is off by a little. Less than 4 N in the loop is not noticed: with 2 N the load flies 25 cm beside its path
+  and cables go slack, 3 N lose 1 loop of 10. One that drifts is noticed at about 6 N, and one that lies from the start is
+  believed, though its pull then looks like wind and the supervisor begins no plan;
+- rotors that grow 8 % weaker in flight: their aircraft flies on, but its load cell is doubted for good, so no plan begins;
 - an aircraft without position fixes for more than 3 s. Its IMU alone drifts away, and it pulls the load with it;
 - an estimator or a controller of an aircraft that crashes: it flies on neither;
 - what the aircraft say more than 20 ms late: from 30 ms on a cable may go slack, and at 50 ms the loop may be lost.
