@@ -15,8 +15,21 @@ start_s = 0.0
 timeout_s = 5.0
 real_time_factor = 1.0               # to the wall clock; without it as fast as the participants allow
 # Who acknowledges the start. With HYPHA_OPEN_LOOP=1 nobody is waited for, and this is not read.
-participants = ["uav_controller1", "uav_controller2", "uav_controller3", "uav_controller4", "formation_mpc",
+participants = ["uav_estimator1", "uav_estimator2", "uav_estimator3", "uav_estimator4", "load_estimator",
+                "uav_controller1", "uav_controller2", "uav_controller3", "uav_controller4", "formation_mpc",
                 "slung_load_mission"]
+
+# What sets the flight apart from the model that the nodes have of it, each with its switch. How large each is stands in
+# vehicle.toml (rotors.lag, air, sensors) and in plant.h (mismatch).
+[effects]
+rotor_lag = true
+drag = true
+noise = true                         # of the sensors, and their biases
+mismatch = true                      # of the cables, the load's mass and the strength of the rotors
+wind = true
+wind_mean = 2.0                      # m/s, horizontal, from a direction of the seed
+wind_turbulence = 0.5                # m/s RMS, of each axis
+seed = 1                             # of everything that is drawn
 
 # A controller that is silent for this long has its rotors stopped.
 [ports.inputs.uav1_rotors]
@@ -35,32 +48,79 @@ silence_ms = 100
 topic = "/uav4/rotor_speeds"
 silence_ms = 100
 
-[ports.outputs.uav1_odometry]
-topic = "/truth/uav1/odometry"
+# What the sensors say.
+[ports.outputs.uav1_imu]
+topic = "/uav1/imu"
 
 [ports.outputs.uav1_tension]
-topic = "/truth/uav1/tension"
+topic = "/uav1/tension"
+
+[ports.outputs.uav1_counted]
+topic = "/uav1/rotors_counted"
+
+[ports.outputs.uav1_fix]
+topic = "/uav1/fix"
+
+[ports.outputs.uav2_imu]
+topic = "/uav2/imu"
+
+[ports.outputs.uav2_tension]
+topic = "/uav2/tension"
+
+[ports.outputs.uav2_counted]
+topic = "/uav2/rotors_counted"
+
+[ports.outputs.uav2_fix]
+topic = "/uav2/fix"
+
+[ports.outputs.uav3_imu]
+topic = "/uav3/imu"
+
+[ports.outputs.uav3_tension]
+topic = "/uav3/tension"
+
+[ports.outputs.uav3_counted]
+topic = "/uav3/rotors_counted"
+
+[ports.outputs.uav3_fix]
+topic = "/uav3/fix"
+
+[ports.outputs.uav4_imu]
+topic = "/uav4/imu"
+
+[ports.outputs.uav4_tension]
+topic = "/uav4/tension"
+
+[ports.outputs.uav4_counted]
+topic = "/uav4/rotors_counted"
+
+[ports.outputs.uav4_fix]
+topic = "/uav4/fix"
+
+[ports.outputs.load_imu]
+topic = "/load/imu"
+
+[ports.outputs.ranges]
+topic = "/load/ranges"
+
+# The truth: for the view and for whoever judges the flight. No node that flies reads it.
+[ports.outputs.uav1_odometry]
+topic = "/truth/uav1/odometry"
 
 [ports.outputs.uav2_odometry]
 topic = "/truth/uav2/odometry"
 
-[ports.outputs.uav2_tension]
-topic = "/truth/uav2/tension"
-
 [ports.outputs.uav3_odometry]
 topic = "/truth/uav3/odometry"
-
-[ports.outputs.uav3_tension]
-topic = "/truth/uav3/tension"
 
 [ports.outputs.uav4_odometry]
 topic = "/truth/uav4/odometry"
 
-[ports.outputs.uav4_tension]
-topic = "/truth/uav4/tension"
-
 [ports.outputs.formation]
 topic = "/truth/formation"
+
+[ports.outputs.least_tension]
+topic = "/truth/least_tension"
 
 [ports.outputs.airborne]
 topic = "/airborne"

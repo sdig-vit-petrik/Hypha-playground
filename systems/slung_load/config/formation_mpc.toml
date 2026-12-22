@@ -18,7 +18,7 @@ file = "../data/back_plan.csv"
 
 # Older than this, nothing is solved: the aircraft go on along what they have.
 [ports.inputs.formation]
-topic = "/truth/formation"
+topic = "/formation"
 silence_ms = 100
 
 [ports.inputs.maneuver]

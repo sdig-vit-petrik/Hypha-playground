@@ -8,12 +8,21 @@ include = ["uav_common.toml"]
 name = "uav_controller3"
 
 [ports.inputs.odometry]
-topic = "/truth/uav3/odometry"
+topic = "/uav3/odometry"
 silence_ms = 50
 
 # Older than this, the pull that is planned counts.
 [ports.inputs.tension]
-topic = "/truth/uav3/tension"
+topic = "/uav3/tension"
+silence_ms = 20
+
+# Older than this, nothing more is learnt of the rotors and the wind.
+[ports.inputs.imu]
+topic = "/uav3/imu"
+silence_ms = 20
+
+[ports.inputs.counted]
+topic = "/uav3/rotors_counted"
 silence_ms = 20
 
 [ports.inputs.trajectory]

@@ -1,0 +1,24 @@
+# uav_estimator of aircraft 2: where it is, from its own sensors.
+#
+#   uav_estimator config/uav_estimator2.toml
+
+vehicle_file = "vehicle.toml"
+frame = "uav2"
+
+[node]
+name = "uav_estimator2"
+
+[ports.inputs.imu]
+topic = "/uav2/imu"
+silence_ms = 50
+
+[ports.inputs.fix]
+topic = "/uav2/fix"
+silence_ms = 200
+
+[ports.outputs.odometry]
+topic = "/uav2/odometry"
+
+[log]
+level = "info"
+console = true

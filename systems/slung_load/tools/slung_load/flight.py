@@ -1,6 +1,6 @@
 """What a recorded flight was like, from the truth in it.
 
-    hypha record -o flight.mcap --topics /truth/formation /truth/uav{1..4}/odometry /uav{1..4}/rotor_speeds \\
+    hypha record -o flight.mcap --topics /truth/formation /truth/least_tension /truth/uav{1..4}/odometry /uav{1..4}/rotor_speeds \\
         /uav1/trajectory /maneuver /formation_mpc/step_ms
     python -m slung_load.flight flight.mcap [loop]
 
@@ -74,8 +74,14 @@ def score(topics, name="loop", start=None, params=None):
         hole = np.diff(np.concatenate([[start], np.sort(at[span(at)]) if len(at) else [], [end]])).max()
         if hole > HOLE:
             result.reasons.append(f"{topic} has a hole of {hole:.2f} s")
+    # it has no stamp: the time of the recording, which is that of /clock
+    least = [(at, m.data) for at, m in topics["/truth/least_tension"] if start <= at <= end]
+    hole = np.diff([start, *sorted(at for at, _ in least), end]).max()
+    if hole > HOLE:
+        result.reasons.append(f"/truth/least_tension has a hole of {hole:.2f} s")
     if result.reasons:
         return result
+    least = min(value for _, value in least)
 
     formation = [m for _, m in topics["/truth/formation"]]
     t = np.array([seconds(m.header.stamp) for m in formation])
@@ -111,7 +117,7 @@ def score(topics, name="loop", start=None, params=None):
 
     rms = float(np.sqrt(np.mean(error**2)))
     result.add("turn, deg", turn, "360 +- 5" if name == "loop" else "", name != "loop" or abs(turn - 360) < 5)
-    result.add("least tension, N", tension.min(), "over 0", tension.min() > 0)
+    result.add("least tension, N", least, "over 0", least > 0)
     result.add("most tension, N", tension.max())
     result.add("load error, m RMS", rms, "at most 0.2", rms <= 0.2)
     result.add("load error, m at worst", error.max(), "at most 0.5", error.max() <= 0.5)

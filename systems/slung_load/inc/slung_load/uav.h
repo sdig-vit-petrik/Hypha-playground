@@ -6,6 +6,9 @@
 ///   in   odometry      nav_msgs/Odometry: the centre of mass, the linear velocity in the world. The trigger.
 ///   in   tension       geometry_msgs/WrenchStamped: the load cell at the hook, force.z. Without one that is finite the planned pull
 ///                      counts.
+///   in   imu           sensor_msgs/Imu and
+///   in   counted       slung_load_msgs/RotorSpeeds, as the motors turn: from both, how strong the rotors are and how the wind
+///                      pushes. Without them neither is learnt.
 ///   in   trajectory    slung_load_msgs/HookTrajectory: 2 s, of which a new one comes every 50 ms.
 ///   out  rotor_speeds  slung_load_msgs/RotorSpeeds; nothing before the first trajectory.
 
@@ -25,6 +28,8 @@ public:
 
   hypha::Arrivals<nav_msgs::Odometry>            odometry{*this, "odometry", hypha::newestOnly};
   hypha::Latest<geometry_msgs::WrenchStamped>    tension{*this, "tension"};
+  hypha::Latest<sensor_msgs::Imu>                imu{*this, "imu"};
+  hypha::Latest<slung_load_msgs::RotorSpeeds>    counted{*this, "counted"};
   hypha::Latest<slung_load_msgs::HookTrajectory> trajectory{*this, "trajectory", hypha::advisory};
   hypha::Output<slung_load_msgs::RotorSpeeds>    rotor_speeds{*this, "rotor_speeds"};
 

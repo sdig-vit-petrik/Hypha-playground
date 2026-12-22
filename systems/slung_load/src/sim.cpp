@@ -14,12 +14,23 @@ namespace {
 
 namespace constraints = hypha::constraints;
 
-constexpr uint64_t kOdometryEvery = 2, kFormationEvery = 5;  // steps
+constexpr uint64_t kFastEvery = 2, kSlowEvery = 20, kFormationEvery = 5;  // steps
 
-Plant makePlant(const Vehicle& vehicle)
+Effects readEffects()
+{
+  const hypha::ConfigView table = hypha::config("effects");
+  const auto              on = [&](const char* name) { return table.required<bool>(name); };
+  Effects                 effects{.rotor_lag = on("rotor_lag"), .drag = on("drag"), .noise = on("noise"), .mismatch = on("mismatch"),
+                                  .wind = on("wind"), .seed = table.required<uint32_t>("seed")};
+  effects.wind_mean = table.required<double>("wind_mean", constraints::nonNegative());
+  effects.wind_turbulence = table.required<double>("wind_turbulence", constraints::nonNegative());
+  return effects;
+}
+
+Plant makePlant(const Vehicle& vehicle, const Effects& effects)
 {
   try {
-    return Plant(vehicle, hypha::config().path("model_file"));
+    return Plant(vehicle, hypha::config().path("model_file"), effects);
   } catch (const std::runtime_error& error) {
     throw hypha::ConfigError(error.what());
   }
@@ -34,13 +45,20 @@ bool openLoop()
 
 }  // namespace
 
-SlungLoadSim::SlungLoadSim() : vehicle_(Vehicle::load(hypha::config().path("vehicle_file"))), plant_(makePlant(vehicle_))
+SlungLoadSim::SlungLoadSim()
+  : vehicle_(Vehicle::load(hypha::config().path("vehicle_file"))),
+    effects_(readEffects()),
+    plant_(makePlant(vehicle_, effects_)),
+    sensors_(plant_, vehicle_, effects_)
 {
   for (int i = 1; i <= kUavs; ++i) {
     const std::string uav = "uav" + std::to_string(i);
     rotors.emplace_back(*this, uav + "_rotors", hypha::advisory);
-    odometry.emplace_back(*this, uav + "_odometry");
+    imu.emplace_back(*this, uav + "_imu");
     tension.emplace_back(*this, uav + "_tension");
+    counted.emplace_back(*this, uav + "_counted");
+    fix.emplace_back(*this, uav + "_fix");
+    odometry.emplace_back(*this, uav + "_odometry");
   }
   const auto start = hypha::config().requiredArray<double, 3>("load_start");
   plant_.reset(Plan::hover(vehicle_, {start[0], start[1], start[2]}).state(0));
@@ -80,23 +98,60 @@ void SlungLoadSim::step(const hypha::CycleTime& time)
     plant_.step(thrusts);
   }
 
+  for (int i = 0; i < kUavs; ++i) {
+    least_ = std::min(least_, plant_.tension(i));
+  }
   if (steps_ % kFormationEvery == 0) {
-    slung_load_msgs::FormationState message = toMessage(plant_.formation());
+    slung_load_msgs::FormationState message = toMessage(plant_.formation(), {plant_.loadMass(), plant_.wind()});
     message.header.stamp = time.stamp;
     formation.send(message);
+    std_msgs::Float64 least;
+    least.data = least_;
+    least_tension.send(least);
+    least_ = std::numeric_limits<double>::infinity();
   }
-  for (int i = 0; i < kUavs && steps_ % kOdometryEvery == 0; ++i) {
-    geometry_msgs::WrenchStamped pull;
-    pull.header.stamp = time.stamp;
-    pull.header.frame_id = "uav" + std::to_string(i + 1) + "_hook";
-    pull.wrench.force.z = plant_.tension(i);
-    tension[i].send(pull);
+  for (int i = 0; i < kUavs && steps_ % kFastEvery == 0; ++i) {
     nav_msgs::Odometry message = toMessage(plant_.uav(i));
     message.header.stamp = time.stamp;
     message.child_frame_id = "uav" + std::to_string(i + 1);
     odometry[i].send(message);
   }
+  this->measure(time.stamp);
   ++steps_;
+}
+
+void SlungLoadSim::measure(const hypha_msgs::RosTime& stamp)
+{
+  const auto send = [&](auto& port, auto message) {
+    message.header.stamp = stamp;
+    port.send(message);
+  };
+  if (steps_ % kFastEvery != 0) {
+    return;
+  }
+  const bool slow = steps_ % kSlowEvery == 0;
+  // the slow ones first: whoever wakes for the IMU has them
+  if (slow) {
+    slung_load_msgs::Ranges message;
+    for (int i = 0; i < kUavs; ++i) {
+      message.range[i] = sensors_.range(i);
+    }
+    send(ranges, message);
+  }
+  for (int i = 0; i < kUavs; ++i) {
+    if (slow) {
+      send(fix[i], toMessage(sensors_.fix(i)));
+    }
+    geometry_msgs::WrenchStamped pull;
+    pull.header.frame_id = "uav" + std::to_string(i + 1) + "_hook";
+    pull.wrench.force.z = sensors_.tension(i);
+    send(tension[i], pull);
+    slung_load_msgs::RotorSpeeds speeds;
+    std::ranges::copy(sensors_.rotorSpeeds(i), speeds.speed.begin());
+    send(counted[i], speeds);
+    send(imu[i], toMessage(sensors_.uavImu(i)));
+  }
+  send(load_imu, toMessage(sensors_.loadImu()));
 }
 
 }  // namespace slung_load

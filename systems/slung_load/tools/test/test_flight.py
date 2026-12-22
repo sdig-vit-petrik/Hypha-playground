@@ -21,11 +21,11 @@ def vector(v):
     return Message(x=v[0], y=v[1], z=v[2])
 
 
-def recording(until=None, hole=(0, 0), step_ms=12.0, paths=True, load=lambda t, p: p, tension=lambda t, f: f, speed=lambda t: 400.0, uav=lambda t, i, p: p):
+def recording(least=lambda t: 4.0, until=None, hole=(0, 0), step_ms=12.0, paths=True, load=lambda t, p: p, tension=lambda t, f: f, speed=lambda t: 400.0, uav=lambda t, i, p: p):
     p, plan = load_params(), Plan.load(DATA / "loop_plan.csv")
     topics = {"/maneuver": [(0, Message(plan="loop", start=stamp(START)))], "/formation_mpc/step_ms": [],
               "/uav1/trajectory": [],
-              "/truth/formation": []}
+              "/truth/formation": [], "/truth/least_tension": []}
     for i in range(1, 5):
         topics[f"/truth/uav{i}/odometry"], topics[f"/uav{i}/rotor_speeds"] = [], []
     for t in np.arange(0, START + plan.t[-1] + HOVER_AFTER + 0.5, 0.01):
@@ -37,6 +37,7 @@ def recording(until=None, hole=(0, 0), step_ms=12.0, paths=True, load=lambda t, 
         where = np.array([np.interp(t - START, plan.t, plan.x[:, k]) for k in range(3)])
         turned = Rotation.from_quat(x[Q], scalar_first=True)
         header = Message(stamp=stamp(t))
+        topics["/truth/least_tension"].append((t, Message(data=least(t))))
         topics["/truth/formation"].append((t, Message(header=header, pose=Message(position=vector(load(t, where))),
                                                       tension=[tension(t, float(x[T(i)].item())) for i in range(4)])))
         if round(t / 0.01) % 5 == 0:

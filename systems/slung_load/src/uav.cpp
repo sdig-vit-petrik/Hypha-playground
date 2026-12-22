@@ -2,6 +2,7 @@
 
 #include <hypha_log/hypha_log.h>
 
+#include <algorithm>
 #include <cmath>
 
 HYPHA_LOG_MODULE_INIT("uav_controller")
@@ -43,7 +44,12 @@ void Uav::step(const hypha::CycleTime& time)
   }
   const bool cell = tension.usable() && std::isfinite(tension->wrench.force.z);
   const auto pull = cell ? std::optional(tension->wrench.force.z) : std::nullopt;
-  const auto thrusts = controller_.step(seconds(measured.header.stamp), state, pull);
+  std::optional<Felt> felt;
+  if (imu.usable() && counted.usable()) {
+    felt = Felt{fromMessage(*imu).accelerometer, {}};
+    std::ranges::copy(counted->speed, felt->rotor_speeds.begin());
+  }
+  const auto thrusts = controller_.step(seconds(measured.header.stamp), state, pull, felt);
   if (!thrusts) {
     return;
   }

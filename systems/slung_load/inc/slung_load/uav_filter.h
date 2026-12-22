@@ -22,7 +22,12 @@ public:
   /// It counts for the time of the last sample of the IMU, a little later than its own.
   void fix(double time, const Fix& fix);
 
-  /// At the time of the last sample of the IMU. Nothing before there was a fix.
+  /// Of the last sample of the IMU that counted; 0 before there was one.
+  double time() const
+  {
+    return time_.value_or(0.0);
+  }
+  /// At that time. Nothing before there was a fix.
   std::optional<UavState> state() const;
 
   struct Estimate

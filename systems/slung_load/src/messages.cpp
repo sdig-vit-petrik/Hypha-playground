@@ -40,7 +40,7 @@ UavState fromMessage(const nav_msgs::Odometry& message)
           fromQuaternion(message.pose.pose.orientation), fromMessage(message.twist.twist.angular)};
 }
 
-slung_load_msgs::FormationState toMessage(const State& x)
+slung_load_msgs::FormationState toMessage(const State& x, const Outside& outside)
 {
   slung_load_msgs::FormationState message;
   message.header.frame_id = "world";
@@ -48,6 +48,8 @@ slung_load_msgs::FormationState toMessage(const State& x)
   toQuaternion(attitude(x), message.pose.orientation);
   toMessage(part(x, at::velocity), message.twist.linear);
   toMessage(part(x, at::body_rate), message.twist.angular);
+  message.load_mass = outside.load_mass;
+  toMessage(outside.wind, message.wind);
   for (int i = 0; i < kUavs; ++i) {
     toMessage(part(x, at::cable(i)), message.cable_direction[i]);
     toMessage(part(x, at::cable_rate(i)), message.cable_rate[i]);
@@ -70,6 +72,40 @@ State fromMessage(const slung_load_msgs::FormationState& message)
     x[at::tension(i)] = message.tension[i];
   }
   return x;
+}
+
+Outside outsideOf(const slung_load_msgs::FormationState& message)
+{
+  return {message.load_mass, fromMessage(message.wind)};
+}
+
+sensor_msgs::Imu toMessage(const Imu& sample)
+{
+  sensor_msgs::Imu message;
+  toMessage(sample.gyro, message.angular_velocity);
+  toMessage(sample.accelerometer, message.linear_acceleration);
+  message.orientation_covariance[0] = -1;  // as ROS says that there is no orientation
+  return message;
+}
+
+Imu fromMessage(const sensor_msgs::Imu& message)
+{
+  return {fromMessage(message.angular_velocity), fromMessage(message.linear_acceleration)};
+}
+
+slung_load_msgs::Fix toMessage(const Fix& fix)
+{
+  slung_load_msgs::Fix message;
+  message.header.frame_id = "world";
+  toMessage(fix.position, message.position);
+  toMessage(fix.velocity, message.velocity);
+  message.heading = fix.heading;
+  return message;
+}
+
+Fix fromMessage(const slung_load_msgs::Fix& message)
+{
+  return {fromMessage(message.position), fromMessage(message.velocity), message.heading};
 }
 
 slung_load_msgs::HookTrajectory toMessage(const HookTrajectory& path)

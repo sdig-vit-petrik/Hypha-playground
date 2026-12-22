@@ -30,7 +30,12 @@ public:
   void imu(double time, const Imu& sample);
   void range(int i, double metres);
 
-  /// The formation at the time of the last sample of the IMU, as the MPC wants it; the angular accelerations of the cables
+  /// Of the last sample of the IMU that counted; 0 before there was one.
+  double time() const
+  {
+    return time_.value_or(0.0);
+  }
+  /// The formation at that time, as the MPC wants it; the angular accelerations of the cables
   /// are zero. Nothing before the start, or when an aircraft has not been heard of for 0.2 s.
   std::optional<State> formation() const;
   Outside              outside() const

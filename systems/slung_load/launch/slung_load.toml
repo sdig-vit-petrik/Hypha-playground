@@ -1,5 +1,6 @@
-# Four aircraft and one load under hypha launch: the simulator that drives /clock, one controller per aircraft, the MPC of
-# the formation, the mission, and the view. One tmux window each. Start it with launch/launch.sh:
+# Four aircraft and one load under hypha launch: the simulator that drives /clock, an estimator and a controller per
+# aircraft, the estimator of the load, the MPC of the formation, the mission, and the view. One tmux window each. Start it
+# with launch/launch.sh:
 #
 #   systems/slung_load/launch/launch.sh up --attach
 #   systems/slung_load/launch/launch.sh down
@@ -13,6 +14,51 @@ name = "slung_load_sim"
 exec = "/bin/sh"
 restart = "no"
 args = ["-c", 'cd "$SLUNG_LOAD_DIR" && exec slung_load_sim config/slung_load_sim.toml']
+
+[[units]]
+name = "uav_estimator1"
+exec = "/bin/sh"
+restart = "on-failure"
+args = ["-c", 'cd "$SLUNG_LOAD_DIR" && exec uav_estimator config/uav_estimator1.toml']
+after = ["slung_load_sim"]
+[units.env]
+HYPHA_USE_SIM_TIME = "1"
+
+[[units]]
+name = "uav_estimator2"
+exec = "/bin/sh"
+restart = "on-failure"
+args = ["-c", 'cd "$SLUNG_LOAD_DIR" && exec uav_estimator config/uav_estimator2.toml']
+after = ["slung_load_sim"]
+[units.env]
+HYPHA_USE_SIM_TIME = "1"
+
+[[units]]
+name = "uav_estimator3"
+exec = "/bin/sh"
+restart = "on-failure"
+args = ["-c", 'cd "$SLUNG_LOAD_DIR" && exec uav_estimator config/uav_estimator3.toml']
+after = ["slung_load_sim"]
+[units.env]
+HYPHA_USE_SIM_TIME = "1"
+
+[[units]]
+name = "uav_estimator4"
+exec = "/bin/sh"
+restart = "on-failure"
+args = ["-c", 'cd "$SLUNG_LOAD_DIR" && exec uav_estimator config/uav_estimator4.toml']
+after = ["slung_load_sim"]
+[units.env]
+HYPHA_USE_SIM_TIME = "1"
+
+[[units]]
+name = "load_estimator"
+exec = "/bin/sh"
+restart = "on-failure"
+args = ["-c", 'cd "$SLUNG_LOAD_DIR" && exec load_estimator config/load_estimator.toml']
+after = ["slung_load_sim"]
+[units.env]
+HYPHA_USE_SIM_TIME = "1"
 
 [[units]]
 name = "uav_controller1"
