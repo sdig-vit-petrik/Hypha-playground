@@ -31,4 +31,6 @@ thrust_max = 100.0
 tension_min_plan = 4.0       # what the plan keeps
 tension_min_mpc = 3.0        # what the MPC defends
 clearance_deg = 15.0         # of a cable below the plane of the rotors
+tilt_max_deg = 75.0          # of an aircraft from upright
+load_clearance_deg = 5.0     # of a cable above the load's own plane, so that it never crosses the load
 separation_min = 0.9         # between two centres of mass

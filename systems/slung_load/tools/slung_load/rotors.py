@@ -70,6 +70,20 @@ def _directions(needed, lever_mass, dt):
     raise ValueError(f"the attitude of an aircraft does not settle (last change {change:.1e})")
 
 
+def _without_yaw(up):
+    """The attitudes with these z axes that never turn about them: rotors make so little torque about z that a heading
+    which is held through a steep tilt costs more than the tilt."""
+    def shortest(a, b):
+        axis, cosine = np.cross(a, b), (a * b).sum(axis=-1)[..., None, None]
+        skew = np.cross(np.eye(3), axis[..., None, :])
+        return np.eye(3) + skew + skew @ skew / (1 + cosine)
+
+    turns = [shortest(np.array([0.0, 0.0, 1.0]), up[0])]
+    for step in shortest(up[:-1], up[1:]):
+        turns.append(step @ turns[-1])
+    return np.stack(turns)
+
+
 def motion(model, t, x) -> Motion:
     params = model.params
     t, x = np.asarray(t), np.asarray(x)
@@ -85,10 +99,7 @@ def motion(model, t, x) -> Motion:
 
     ups, sizes = zip(*(_directions(needed[:, i], -params.uav_hook[2] * params.uav_mass, dt) for i in range(4)))
     up, size = np.stack(ups, axis=1), np.stack(sizes, axis=1)
-    # nose along world x as far as the tilt lets it; the loop is in the x-z plane, so this never meets y
-    forward = np.cross([0.0, 1.0, 0.0], up)
-    forward /= np.linalg.norm(forward, axis=2)[..., None]
-    turn = np.stack([forward, np.cross(up, forward), up], axis=3)
+    turn = _without_yaw(up)
 
     def derivative(values):
         return np.gradient(values, dt, axis=0, edge_order=2)

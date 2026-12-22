@@ -114,5 +114,6 @@ def test_limits_order(model):
     pairs = [np.linalg.norm(centre[i] - centre[j]) for i in range(4) for j in range(i + 1, 4)]
     outwards = PARAMS.load_hooks[:, :2] / np.linalg.norm(PARAMS.load_hooks[:, :2], axis=1)[:, None]
     crossing = -((cable @ rotation(x))[:, :2] * outwards).sum(axis=1)
-    expected = np.concatenate([tension, size, -(cable * up).sum(axis=1), pairs, crossing])
+    above = -(cable @ rotation(x))[:, 2]
+    expected = np.concatenate([tension, size, -(cable * up).sum(axis=1), pairs, crossing, above])
     np.testing.assert_allclose(np.asarray(model.limits(x)).ravel(), expected, atol=1e-6)

@@ -104,7 +104,8 @@ class Model:
             *size,
             *[-ca.dot(x[S(i)], up[i]) for i in range(4)],
             *[norm(centre[i] - centre[j]) for i in range(4) for j in range(i + 1, 4)],
-            *[-ca.dot((turn.T @ x[S(i)])[:2], ca.DM(outwards[i])) for i in range(4)])
+            *[-ca.dot((turn.T @ x[S(i)])[:2], ca.DM(outwards[i])) for i in range(4)],
+            *[-ca.dot(turn[:, 2], x[S(i)]) for i in range(4)])
 
         self.f = ca.Function("f", [x, u], [self.xdot])
         self.hooks = ca.Function("hooks", [x], [ca.horzcat(*hook), ca.horzcat(*hook_v), ca.horzcat(*hook_a)])

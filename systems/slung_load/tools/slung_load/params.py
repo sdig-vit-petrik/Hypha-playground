@@ -26,6 +26,8 @@ _KEYS = {
     "tension_min_plan": ("limits", "tension_min_plan", ()),
     "tension_min_mpc": ("limits", "tension_min_mpc", ()),
     "clearance_deg": ("limits", "clearance_deg", ()),
+    "tilt_max_deg": ("limits", "tilt_max_deg", ()),
+    "load_clearance_deg": ("limits", "load_clearance_deg", ()),
     "separation_min": ("limits", "separation_min", ()),
 }
 
@@ -49,6 +51,8 @@ class Params:
     tension_min_plan: float
     tension_min_mpc: float
     clearance_deg: float
+    tilt_max_deg: float
+    load_clearance_deg: float
     separation_min: float
 
 

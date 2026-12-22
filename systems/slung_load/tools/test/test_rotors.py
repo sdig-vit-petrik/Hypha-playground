@@ -83,3 +83,31 @@ def test_rigid_body_replay(model):
         worst = max(worst, np.linalg.norm(p + turn.apply(PARAMS.uav_hook) - hooks[start + window, i]))
     assert np.ptp(hooks[:, i, 1]) > 0.99
     assert worst < 1e-3
+
+
+def test_any_tilt_to_the_side(model):
+    """An aircraft that rolls right past lying on its side: nothing about that is special to its rotors."""
+    times = np.arange(0, 2.01, 0.05)
+    x = hover(model, times)
+    for i in range(4):  # every pull in the plane of the roll, so that the tilt goes through world y itself
+        x[:, S(i)] = [0, 0, -1]
+    push = np.sin(np.pi * times / 2)[:, None] ** 4 * [0, 25.0, -13.0]
+    speed = np.cumsum(push, axis=0) * 0.05
+    x[:, P] += np.cumsum(speed, axis=0) * 0.05
+    path = motion(model, times, x)
+    assert path.turn[..., 2, 2].min() < 0
+    assert np.abs(path.rotors).max() < 60
+    np.testing.assert_allclose(path.turn[..., 0, 0], 1, atol=1e-6)  # it rolled, and did not turn its nose
+
+
+def test_an_aircraft_never_spends_its_rotors_on_yaw(model):
+    """While its tilt goes round, as at the top of the loop: the heading floats."""
+    times = np.arange(0, 4.01, 0.05)
+    x = hover(model, times)
+    push = 10 * np.sin(np.pi * times / 4)[:, None] ** 4 * np.stack([np.cos(3 * times), np.sin(3 * times), 0 * times], axis=1)
+    speed = np.cumsum(push, axis=0) * 0.05
+    x[:, P] += np.cumsum(speed, axis=0) * 0.05
+    path = motion(model, times, x)
+    yaw_torque = PARAMS.yaw_ratio * path.rotors @ [1, -1, 1, -1]
+    assert np.degrees(np.arccos(path.turn[..., 2, 2])).max() > 30
+    assert np.abs(yaw_torque).max() < 5e-3
