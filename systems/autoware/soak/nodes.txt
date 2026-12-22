@@ -2,17 +2,18 @@
 # the Applanix client, whose topics the simulator sends, and with the occupancy grid map, the chains of the three cameras and the fusion. <name> is the
 # name of the node: the probe reads /<name>/state. Each starts in systems/autoware (map_projector_info_path and model_path are relative to it), on the
 # clock of the host. The probe is last: it is stopped first, and does not take the end of the others for silence.
+# The three nodes that hold and copy clouds run with a fixed threshold of malloc: see "Memory" in README.md.
 soak_simulator autoware_soak_simulator systems/autoware/soak/simulator/config/soak_simulator.toml
 soak_lidar autoware_soak_lidar systems/autoware/soak/simulator/config/soak_lidar.toml
 soak_cameras autoware_soak_cameras systems/autoware/soak/simulator/config/soak_cameras.toml
 map_projection_loader autoware_map_projection_loader systems/autoware/config/map_projection_loader.toml
 crop_box_filter autoware_crop_box_filter systems/autoware/config/crop_box_filter.toml
-ground_filter autoware_ground_filter systems/autoware/config/ground_filter.toml
+ground_filter autoware_ground_filter systems/autoware/config/ground_filter.toml MALLOC_MMAP_THRESHOLD_=262144
 voxel_grid_based_euclidean_cluster autoware_voxel_grid_based_euclidean_cluster systems/autoware/config/voxel_grid_based_euclidean_cluster.toml
 shape_estimation autoware_shape_estimation compare/autoware/hypha/shape_estimation.toml
 detected_object_feature_remover autoware_detected_object_feature_remover systems/autoware/config/detected_object_feature_remover.toml
 multi_object_tracker autoware_multi_object_tracker systems/autoware/config/multi_object_tracker.toml
-pointcloud_based_occupancy_grid_map autoware_probabilistic_occupancy_grid_map systems/autoware/config/occupancy_grid_map.toml
+pointcloud_based_occupancy_grid_map autoware_probabilistic_occupancy_grid_map systems/autoware/config/occupancy_grid_map.toml MALLOC_MMAP_THRESHOLD_=262144
 image_transport_decompressor_top autoware_image_transport_decompressor systems/autoware/config/camera_top_decompressor.toml
 image_proc_rectify_top image_proc_rectify systems/autoware/config/camera_top_rectify.toml
 yolox_top autoware_yolox systems/autoware/config/camera_top_yolox.toml
@@ -25,7 +26,7 @@ image_transport_decompressor_right autoware_image_transport_decompressor systems
 image_proc_rectify_right image_proc_rectify systems/autoware/config/camera_right_rectify.toml
 yolox_right autoware_yolox systems/autoware/config/camera_right_yolox.toml
 image_proc_resize_right image_proc_resize systems/autoware/config/camera_right_resize.toml
-roi_cluster_fusion autoware_roi_cluster_fusion systems/autoware/soak/config/roi_cluster_fusion.toml
+roi_cluster_fusion autoware_roi_cluster_fusion systems/autoware/soak/config/roi_cluster_fusion.toml MALLOC_MMAP_THRESHOLD_=262144
 isuzu_initializer autoware_isuzu_initializer systems/autoware/config/isuzu_initializer.toml
 gyro_odometer autoware_gyro_odometer systems/autoware/config/gyro_odometer.toml
 gnss_poser autoware_gnss_poser systems/autoware/config/gnss_poser.toml

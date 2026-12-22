@@ -12,7 +12,7 @@ import judge  # noqa: E402
 LIMITS = MONITOR / "config" / "limits.json"
 DAY = 86400.0
 HOUR = 3600.0
-NODES = {"crop_box_filter": (40.0, 9.0), "multi_object_tracker": (62.0, 6.0), "ekf_localizer": (24.0, 4.0), "soak_probe": (18.0, 1.5)}   # PSS MiB, CPU %
+NODES = {"crop_box_filter": (40.0, 9.0), "ground_filter": (155.0, 7.0), "multi_object_tracker": (62.0, 6.0), "ekf_localizer": (24.0, 4.0), "soak_probe": (18.0, 1.5)}   # PSS MiB, CPU %
 C = judge.COLUMN
 
 

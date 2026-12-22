@@ -7,6 +7,7 @@
 Exit code of both: 0 for a complete run with every limit met, 1 for any other verdict, 2 when the run was refused before a process started.
 
 <nodes file>: `<name> <executable> <config path from the repository root>` a line, `#` starts a comment (the format of compare/autoware/hypha/nodes.txt).
+After them a line may have `NAME=value` columns: variables of the environment of that process alone.
 The executables are found on PATH, and run in --cwd (systems/autoware). Each gets SOAK_OUT (the absolute <dir>), SOAK_PERIOD_S (--period) and SOAK_NODES
 (the names whose ~/state the probe watches, comma separated) in its environment: config/soak_probe.toml reads them. There is no supervisor and no
 restart: a process that exits is recorded with its code and time and fails the run, and the others keep running. On Linux the children die with soak.py.
@@ -48,6 +49,7 @@ MAX_LINE = 8 * 1024
 MIN_FREE_BYTES = 200 * 1024 * 1024
 TURN_S = 1.0                                          # the longest wait: an exit and a signal are seen within it
 NAME = re.compile(r"[A-Za-z0-9_.-]+\Z")
+VARIABLE = re.compile(r"[A-Za-z_][A-Za-z0-9_]*=")
 LEVEL = re.compile(rb"\[(?:\x1b\[[0-9;]*m)?(WARN|ERROR|FATAL)\b")      # of a Hypha log line, coloured or not
 UNITS = {"s": 1, "m": 60, "h": 3600, "d": 86400}
 
@@ -73,17 +75,17 @@ def duration(text):
 
 
 def read_nodes(path):
-    """-> [(name, executable, config)]; a line that does not have three columns is refused: a node that is not started is a hole in the soak"""
+    """-> [(name, executable, config, variables)]; a line that does not fit is refused: a node that is not started is a hole in the soak"""
     nodes = []
     for number, line in enumerate(Path(path).read_text().splitlines(), 1):
         fields = line.split("#", 1)[0].split()
         if not fields:
             continue
-        if len(fields) != 3 or not NAME.match(fields[0]):
-            raise Refused("%s:%d: not `<name> <executable> <config>`: %s" % (path, number, line))
+        if len(fields) < 3 or not NAME.match(fields[0]) or not all(VARIABLE.match(f) for f in fields[3:]):
+            raise Refused("%s:%d: not `<name> <executable> <config> [NAME=value ...]`: %s" % (path, number, line))
         if fields[0] == RUNNER or fields[0] in [n[0] for n in nodes]:
             raise Refused("%s:%d: the name %s is taken" % (path, number, fields[0]))
-        nodes.append(tuple(fields))
+        nodes.append((*fields[:3], dict(f.split("=", 1) for f in fields[3:])))
     if not nodes:
         raise Refused("%s lists no process" % path)
     return nodes
@@ -280,13 +282,13 @@ class Run:
     def prepare(self):
         """Refuse what would only show after a week"""
         commands = []
-        for name, executable, config in self.nodes:
+        for name, executable, config, variables in self.nodes:
             path = shutil.which(executable, path=self.env.get("PATH"))
             if path is None:
                 raise Refused("%s: no executable %s on PATH" % (name, executable))
             if not (self.root / config).is_file():
                 raise Refused("%s: no config %s" % (name, self.root / config))
-            commands.append((name, [os.path.abspath(path), str(self.root / config)]))
+            commands.append((name, [os.path.abspath(path), str(self.root / config)], variables))
         judge.check_limits(self.limits, [n[0] for n in self.nodes])
         own = dict(zip(judge.PROCESS_FIELDS, self.read_process(os.getpid())))
         missing = [f for f in judge.REQUIRED_FIELDS if own.get(f) is None]
@@ -300,22 +302,22 @@ class Run:
         return commands
 
     def start(self, commands):
-        watched = [n for n, _, _ in self.nodes if judge.process_limits(self.limits, n)["watch_state"]]
+        watched = [n for n, _, _, _ in self.nodes if judge.process_limits(self.limits, n)["watch_state"]]
         self.env.update(SOAK_OUT=str(self.out), SOAK_NODES=",".join(watched), SOAK_PERIOD_S="%g" % self.period_s)
         self.began = self.clock.mono()
         meta = {
             "format": judge.FORMAT, "began_m": self.began, "began_w": self.clock.wall(), "planned_s": self.planned_s, "period_s": self.period_s,
-            "nodes": [{"name": n, "command": c} for n, c in commands], "watched": watched, "process_fields": judge.PROCESS_FIELDS,
+            "nodes": [{"name": n, "command": c, "env": v} for n, c, v in commands], "watched": watched, "process_fields": judge.PROCESS_FIELDS,
             "host": host_facts(), "env": {k: v for k, v in sorted(self.env.items()) if k.startswith("HYPHA_")},
         }
         (self.out / "limits.json").write_text(json.dumps(self.limits, indent=2) + "\n")
         (self.out / "meta.json").write_text(json.dumps(meta, indent=2) + "\n")
         setup = die_with_parent(os.getpid())
-        for name, command in commands:
+        for name, command, variables in commands:
             if self.stop_signal:
                 break
             try:
-                child = Child(name, command, self.out / "logs", self._on_error(name), cwd=str(self.cwd), env=self.env, preexec_fn=setup)
+                child = Child(name, command, self.out / "logs", self._on_error(name), cwd=str(self.cwd), env=dict(self.env, **variables), preexec_fn=setup)
             except OSError as error:                                 # not an executable for this machine, a missing directory
                 self._event("exit", name=name, code=None, why=str(error))
                 continue

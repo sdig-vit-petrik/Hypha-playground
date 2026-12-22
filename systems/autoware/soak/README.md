@@ -166,10 +166,22 @@ What each limit means is at the top of `monitor/judge.py`. A run fails for:
 - a pose or tracks that are away from the truth
 - a hole in the data, or an early end
 
-The first 10 minutes are the warm-up. Memory rises there: the ground filter keeps the room of the fullest cloud that each cell of its grid has seen.
+The first 10 minutes are the warm-up.
 
 A leak shows only when the run is long enough: about 29 MiB a day in one hour, 1 MiB a day in a day, 0.25 MiB a day in a week. The report has the figure
 for each process.
+
+### Memory
+
+What is judged is the private memory of a process, and that is more than what the node uses. Two things in it are no leak:
+
+- glibc keeps freed blocks, and raises by itself the size up to which it does. In one hour the fusion used 3.5 MiB all the time, while the free memory
+  that glibc held for it grew from 10 to 34 MiB. `MALLOC_MMAP_THRESHOLD_` in `nodes.txt` fixes that size, so a larger block goes back to the system at
+  once. The three nodes that hold or copy clouds have it, at no measurable cost. YOLOX does not: with it, it took 15 to 29 % more CPU in a run of 6 minutes.
+- The ground filter keeps the room of the fullest cloud that each cell of its grid has seen. It grew by 4 MiB from the 10th to the 60th minute, by less
+  and less. Its limits under `processes` allow for that, so a leak in it shows in a week from about 1.2 MiB a day.
+
+When another node grows, run it with that variable first. Growth that is gone then was glibc's, and growth that stays is the node's.
 
 ## What it does not check
 

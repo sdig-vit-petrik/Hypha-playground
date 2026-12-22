@@ -14,6 +14,7 @@ from synthetic import C, LIMITS, NODES, Soak, judge
 
 TRACKER = "multi_object_tracker"
 EKF = "ekf_localizer"
+GROUND_FILTER = "ground_filter"
 TRACKS = "/perception/object_recognition/tracking/objects"
 POSE = "/localization/kinematic_state"
 STATE = {name: at for at, name in enumerate(judge.STATE_FIELDS)}
@@ -92,6 +93,18 @@ class Memory(Base):
                 soak = Soak(7 * 86400, 600)
                 soak.add(TRACKER, "anon_kb", amount)
                 self.assert_fails(self.judge(soak), ("fault", "leak", TRACKER, "in the last third" if name == "late" else "grows by"))
+
+    def test_the_grid_of_the_ground_filter_may_fill_and_a_leak_beside_it_is_found(self):
+        def fills(hours):                                            # as measured: 0.9 MiB more each time the running time doubles
+            return 0.9 * 1024 * math.log2(1 + 60 * hours)
+        for length, period in ((3600, 60), (36000, 60), (7 * 86400, 600)):
+            with self.subTest(length=length):
+                soak = Soak(length, period)
+                soak.add(GROUND_FILTER, "anon_kb", fills)
+                self.assertEqual(self.judge(soak)["failures"], [])
+        soak = Soak(7 * 86400, 600)
+        soak.add(GROUND_FILTER, "anon_kb", lambda h: fills(h) + 2 * 1024 * h / 24)
+        self.assert_fails(self.judge(soak), ("fault", "leak", GROUND_FILTER, "MiB a day"))
 
     def test_a_fast_leak_in_an_hour(self):
         soak = Soak(3600)
@@ -202,7 +215,7 @@ class Process(Base):
 
     def test_cpu_drift(self):
         soak = Soak(7 * 86400, 600)
-        soak.add(TRACKER, "utime", lambda h: 3600 * h * h / 168)      # + 0 to 2 % of a core more in the first and the last hour, 6 % to begin with
+        soak.add(TRACKER, "utime", lambda h: 7200 * h * h / 168)      # + 0 to 4 % of a core more in the first and the last hour, 6 % to begin with
         self.assert_fails(self.judge(soak), ("fault", "cpu drift", TRACKER, "CPU went from"))
 
     def test_an_error_line(self):

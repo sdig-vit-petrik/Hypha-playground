@@ -20,7 +20,7 @@
     "max_not_usable": 0,
     "watch_state": true
   },
-  "processes": {},
+  "processes": {"ground_filter": {"memory_floor_mib": 8.0, "memory_rise_mib": 12.0}},
   "shm": {"memory_mib_per_day": 0.25, "memory_floor_mib": 1.0, "memory_rise_mib": 4.0},
   "output": {"max_p99_ms": 100.0, "latency_drift_ratio": 1.25, "latency_drift_floor_ms": 3.0},
   "outputs": {
