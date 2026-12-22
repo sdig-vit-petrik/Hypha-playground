@@ -59,7 +59,7 @@ void UavController::follow(const HookTrajectory& trajectory)
   }
 }
 
-std::optional<Rotors> UavController::step(double time, const UavState& state, double tension)
+std::optional<Rotors> UavController::step(double time, const UavState& state, std::optional<double> tension)
 {
   if (next_ && time >= next_->start - 1e-9) {
     body_.follow(*next_);
@@ -89,7 +89,7 @@ std::optional<Rotors> UavController::step(double time, const UavState& state, do
   spin_up.z() = 0;
 
   // here the measured tension counts: the cable turns the aircraft with what it has
-  const Vec3 pull = want.pull.norm() > 1e-3 ? Vec3(tension * want.pull.normalized()) : Vec3::Zero();
+  const Vec3 pull = want.pull.norm() > 1e-3 ? Vec3(tension.value_or(want.pull.norm()) * want.pull.normalized()) : Vec3::Zero();
   const Vec3 momentum = vehicle_.uav_inertia.cwiseProduct(state.rate);
   Vec3       torque = vehicle_.uav_inertia.cwiseProduct(spin_up) + state.rate.cross(momentum) -
                 vehicle_.uav_hook.cross(to_body * pull);

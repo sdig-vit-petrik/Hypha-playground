@@ -7,7 +7,7 @@ namespace slung_load {
 
 namespace {
 constexpr double kStep = FormationMpc::kStep;
-constexpr double kEdge = 1e-9;
+constexpr double kInstant = 1e-6;  // s: closer than this is the same time
 
 // Of a measured tension, how much a solve starts from; the rest is what the last one planned. A cable is a stiff spring
 // that rings faster than the MPC can follow: with all of it the formation shakes itself apart within a second. Each aircraft
@@ -20,12 +20,14 @@ State FormationPilot::predict(State x, double from, double to) const
   if (!start_) {
     return FormationMpc::advance(x, Input::Zero(), std::max(0.0, to - from));
   }
-  while (from < to - kEdge) {
-    const int    k = static_cast<int>(std::floor((from - *start_) / kStep + 1e-6));
-    const double until = std::min(to, *start_ + (k + 1) * kStep);
+  // counted from the start of the solution: a double of wall-clock size is too coarse to step along
+  const double end = to - *start_;
+  for (double at = from - *start_; at < end - kInstant;) {
+    const int    k = static_cast<int>(std::floor((at + kInstant) / kStep));
+    const double until = std::min(end, (k + 1) * kStep);
     const Input  u = k < FormationMpc::kSteps ? flown_.u[std::max(k, 0)] : Input::Zero();
-    x = FormationMpc::advance(x, u, until - from);
-    from = until;
+    x = FormationMpc::advance(x, u, until - at);
+    at = until;
   }
   return x;
 }
@@ -34,7 +36,7 @@ std::optional<FormationPilot::Trajectories> FormationPilot::step(
   double now, double stamp, State measured, const Plan& plan, double plan_start)
 {
   normalize(measured);
-  const double place = start_ ? std::clamp((stamp - *start_) / kStep, 0.0, FormationMpc::kSteps - kEdge) : 0.0;
+  const double place = start_ ? std::clamp((stamp - *start_) / kStep, 0.0, FormationMpc::kSteps - 1e-9) : 0.0;
   const int    k = static_cast<int>(place);
   for (int i = 0; i < kUavs; ++i) {
     const int  a = at::cable_acceleration(i);

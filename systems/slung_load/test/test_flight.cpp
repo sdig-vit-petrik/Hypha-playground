@@ -44,6 +44,21 @@ TEST_F(FlightTest, TheLoop)
   EXPECT_LT(score.heading_end_deg, 10);
 }
 
+// At the size of wall-clock time a double resolves 0.2 us. After a missed step the prediction crosses a knot of the last
+// solution, and has to get past it whatever the rounding.
+TEST_F(FlightTest, AMissedStepAtAnyWallClockTimeIsPredictedOver)
+{
+  const Plan hover = Plan::hover(vehicle, {0, 0, 5});
+  for (int k = 0; k < 40; ++k) {
+    const double   start = 1.79e9 + 0.0137 * k;
+    FormationPilot pilot(vehicle);
+    for (const int n : {0, 2, 5}) {
+      const double now = start + 0.05 * n;
+      EXPECT_TRUE(pilot.step(now, now, hover.state(0), hover, start)) << k;
+    }
+  }
+}
+
 TEST_F(FlightTest, TheWayBack)
 {
   const Score score = fly(vehicle, Plan::load(BACK_PLAN));

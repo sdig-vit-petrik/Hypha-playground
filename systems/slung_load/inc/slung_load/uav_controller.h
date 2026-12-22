@@ -41,8 +41,9 @@ public:
   /// A new trajectory. The one in force is flown until this one starts.
   void follow(const HookTrajectory& trajectory);
 
-  /// The thrusts of the rotors; nothing before there is a trajectory. @p tension is the measured one.
-  std::optional<Rotors> step(double time, const UavState& state, double tension);
+  /// The thrusts of the rotors; nothing before there is a trajectory. @p tension is the measured one; without one
+  /// the planned counts.
+  std::optional<Rotors> step(double time, const UavState& state, std::optional<double> tension);
 
 private:
   Vehicle                       vehicle_;
