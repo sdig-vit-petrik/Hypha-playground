@@ -47,20 +47,32 @@ target_include_directories(slung_load_solver SYSTEM PUBLIC solver)
 target_link_libraries(slung_load_solver PUBLIC acados)
 
 # The algorithms, which know nothing of the bus: only their values come from a TOML file, which Hypha reads.
-add_library(slung_load_core STATIC src/vehicle.cpp src/plan.cpp src/formation_mpc.cpp src/trajectory.cpp src/uav_controller.cpp)
+add_library(slung_load_core STATIC src/vehicle.cpp src/plan.cpp src/formation_mpc.cpp src/trajectory.cpp src/uav_controller.cpp
+  src/formation_pilot.cpp)
 target_include_directories(slung_load_core PUBLIC inc)
 target_link_libraries(slung_load_core PUBLIC hypha::sdk Eigen3::Eigen PRIVATE slung_load_solver)
 target_compile_features(slung_load_core PUBLIC cxx_std_23)
 target_compile_options(slung_load_core PRIVATE -Wall -Wextra -Wpedantic)
 
+hypha_generate_messages(
+  PACKAGE slung_load_msgs
+  MSG_DIR "${CMAKE_CURRENT_SOURCE_DIR}/msg"
+  DEPENDS std_msgs geometry_msgs)
+
+# The world the nodes fly in: MuJoCo, and the cables and rotors on it.
+add_library(slung_load_plant STATIC src/plant.cpp)
+target_link_libraries(slung_load_plant PUBLIC slung_load_core mujoco)
+target_compile_options(slung_load_plant PRIVATE -Wall -Wextra -Wpedantic)
+
 enable_testing()
 
 function(slung_load_test name)
   add_executable(${name} test/${name}.cpp)
-  target_link_libraries(${name} PRIVATE slung_load_core GTest::gtest_main)
+  target_link_libraries(${name} PRIVATE slung_load_plant GTest::gtest_main)
   target_compile_options(${name} PRIVATE -Wall -Wextra -Wpedantic)
   target_compile_definitions(${name} PRIVATE
     VEHICLE_FILE="${CMAKE_CURRENT_SOURCE_DIR}/config/vehicle.toml"
+    MODEL_FILE="${CMAKE_CURRENT_SOURCE_DIR}/model/formation.xml"
     LOOP_PLAN="${CMAKE_CURRENT_SOURCE_DIR}/data/loop_plan.csv"
     GOLDEN_SOLVE="${CMAKE_CURRENT_SOURCE_DIR}/test/golden_solve.csv"
     GOLDEN_MOTION="${CMAKE_CURRENT_SOURCE_DIR}/test/golden_motion.csv")
@@ -69,3 +81,5 @@ endfunction()
 
 slung_load_test(test_formation_mpc)
 slung_load_test(test_uav)
+slung_load_test(test_plant)
+slung_load_test(test_flight)

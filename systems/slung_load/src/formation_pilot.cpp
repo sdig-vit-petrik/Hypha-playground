@@ -1,0 +1,74 @@
+#include "slung_load/formation_pilot.h"
+
+#include <algorithm>
+#include <cmath>
+
+namespace slung_load {
+
+namespace {
+constexpr double kStep = FormationMpc::kStep;
+constexpr double kEdge = 1e-9;
+}  // namespace
+
+State FormationPilot::predict(State x, double from, double to) const
+{
+  if (!start_) {
+    return FormationMpc::advance(x, Input::Zero(), std::max(0.0, to - from));
+  }
+  while (from < to - kEdge) {
+    const int    k = static_cast<int>(std::floor((from - *start_) / kStep + 1e-6));
+    const double until = std::min(to, *start_ + (k + 1) * kStep);
+    const Input  u = k < FormationMpc::kSteps ? flown_.u[std::max(k, 0)] : Input::Zero();
+    x = FormationMpc::advance(x, u, until - from);
+    from = until;
+  }
+  return x;
+}
+
+std::optional<FormationPilot::Trajectories> FormationPilot::step(
+  double now, double stamp, State measured, const Plan& plan, double plan_start)
+{
+  normalize(measured);
+  const double place = start_ ? std::clamp((stamp - *start_) / kStep, 0.0, FormationMpc::kSteps - kEdge) : 0.0;
+  const int    k = static_cast<int>(place);
+  for (int i = 0; i < kUavs; ++i) {
+    const int  a = at::cable_acceleration(i);
+    const Vec3 s = part(measured, at::cable(i)), r = part(measured, at::cable_rate(i));
+    const Vec3 last = start_ ? Vec3((k + 1 - place) * part(flown_.x[k], a) + (place - k) * part(flown_.x[k + 1], a)) : Vec3::Zero();
+    // the model keeps both across the cable
+    measured.segment<3>(at::cable_rate(i)) = r - r.dot(s) * s;
+    measured.segment<3>(a) = last - last.dot(s) * s;
+  }
+
+  const double        due = now + kStep;
+  FormationMpc::Knots wanted;
+  for (int n = 0; n <= FormationMpc::kSteps; ++n) {
+    const double time = due - plan_start + n * kStep;
+    wanted.x[n] = plan.state(time);
+    if (n < FormationMpc::kSteps) {
+      wanted.u[n] = plan.input(time);
+    }
+  }
+  mpc_.shift(static_cast<int>(std::lround((due - guess_) / kStep)));
+  solution_ = mpc_.solve(predict(measured, stamp, due), wanted);
+  guess_ = due;
+  if (!solution_.ok) {
+    return std::nullopt;
+  }
+  flown_ = solution_.knots;
+  start_ = due;
+  Trajectories result;
+  for (HookTrajectory& path : result) {
+    path = {due, kStep, {}};
+    path.knots.reserve(flown_.x.size());
+  }
+  for (State x : flown_.x) {
+    normalize(x);
+    for (int i = 0; i < kUavs; ++i) {
+      result[i].knots.push_back(hookOf(vehicle_, x, i));
+    }
+  }
+  return result;
+}
+
+}  // namespace slung_load
