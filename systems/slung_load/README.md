@@ -41,12 +41,12 @@ which the closed-loop test uses.
 - **A measured tension counts for little in the MPC.** A cable is a stiff spring that rings faster than 20 Hz. With the whole
   of it in the solve the formation shakes itself apart; the aircraft pull with the planned force at 500 Hz and
   give way along the cable instead. The load cell tells them how hard the cable turns them.
-- **A slack cable needs no mode of its own.** The MPC goes on as if all were taut, and the cable is taut again when its aircraft
-  is back on its path. What loses a load is an aircraft that turns over on the way there: the force it wants stays within 80
+- **A slack cable needs no mode of its own.** The MPC takes all for taut, and the cable is taut again when its aircraft is back
+  on its path. What loses a load is an aircraft that turns over on the way there: the force it wants stays within 80
   degrees of upright, with 10 N up at least.
 - **A load cell is not taken at its word.** What pulls on an aircraft is also its mass times what its accelerometer says, less
   the thrust of its rotors. Where the two differ for some milliseconds the cell lies, and its aircraft passes nothing on, for a
-  cell that is silent does no harm.
+  cell that is silent does little harm.
 - **The nose is free.** Rotors make so little torque about their own axis that holding a heading through the top of the loop
   would ask more of them than the loop does. It is only damped, and brought back once the aircraft is upright.
 
@@ -101,7 +101,8 @@ they, the wind, the mismatch and the 95 % were flown with `fly_seeds`, seeds 1 t
 | the whole loop | a mean wind of 6 m/s, though with nearly slack cables (0.2 N); rotors up to 15 % off |
 | in hover and in the loop, for good | the load cell of an aircraft that says 0, twice as much or 8 N more |
 
-With slack cables that are taut again, and the MPC flying:
+With cables that go slack and are taut again. The MPC flies on, but for a load cell that is not believed: then there is no
+formation, and each aircraft flies alone. A knock on an aircraft looks like that too, until 0.5 s after it:
 
 | | |
 |---|---|
