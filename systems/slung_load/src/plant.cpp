@@ -127,7 +127,8 @@ void Plant::step(const std::array<Rotors, kUavs>& thrusts)
     const double keep = std::exp(-kStep / effects_.wind_time);
     gust_ = keep * gust_ + effects_.wind_turbulence * std::sqrt(1.0 - keep * keep) * random_.normal3();
   }
-  const double now = static_cast<double>(steps_++) * kStep;
+  const double now = time();
+  ++steps_;
   wind_ = wind_mean_ + gust_ + (lasts(effects_.gust, now) ? effects_.gust->what : Vec3(Vec3::Zero()));
   std::array<Vec3, kUavs + 1> force_on;
   const auto apply = [&](int index, const Body& b, const Vec3& force, const Vec3& torque) {  // world, at the centre of mass
@@ -171,6 +172,11 @@ void Plant::step(const std::array<Rotors, kUavs>& thrusts)
     specific_force_[i] = body(i).attitude.conjugate() * force_on[i] / vehicle_.uav_mass;
   }
   mj_step(model_.get(), data_.get());
+}
+
+double Plant::time() const
+{
+  return static_cast<double>(steps_) * kStep;
 }
 
 State Plant::formation() const

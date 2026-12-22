@@ -21,7 +21,7 @@ Foxglove: connect to `ws://localhost:8767` and import `launch/foxglove_layout.js
 | `slung_load_mission` | 10 Hz | says which plan is flown and since when, or where to hover |
 | `formation_mpc` | 20 Hz | the paths of all four hooks for the next 2 s |
 | `flight_supervisor` | 50 Hz | says whether a plan may begin: it watches the sensors, the estimates, the cables, the MPC and the wind |
-| `uav_estimator`, four times | 500 Hz | where one aircraft is, from its IMU and its position fixes |
+| `uav_estimator`, four times | 500 Hz | where one aircraft is, from its IMU and its position fixes, and what its cable pulls, unless the load cell lies |
 | `load_estimator` | 250 Hz | how the load hangs, how heavy it is and the wind it is in |
 | `uav_controller`, four times | 500 Hz | one aircraft: from the path of its hook to the speeds of its rotors |
 | `slung_load_view` | 30 Hz | transforms, the model and the load's trail, for Foxglove |
@@ -41,6 +41,12 @@ which the closed-loop test uses.
 - **A measured tension counts for little in the MPC.** A cable is a stiff spring that rings faster than 20 Hz. With the whole
   of it in the solve the formation shakes itself apart; the aircraft pull with the planned force at 500 Hz and
   give way along the cable instead. The load cell tells them how hard the cable turns them.
+- **A slack cable needs no mode of its own.** The MPC goes on as if all were taut, and the cable is taut again when its aircraft
+  is back on its path. What loses a load is an aircraft that turns over on the way there: the force it wants stays within 80
+  degrees of upright, with 10 N up at least.
+- **A load cell is not taken at its word.** What pulls on an aircraft is also its mass times what its accelerometer says, less
+  the thrust of its rotors. Where the two differ for some milliseconds the cell lies, and its aircraft passes nothing on, for a
+  cell that is silent does no harm.
 - **The nose is free.** Rotors make so little torque about their own axis that holding a heading through the top of the loop
   would ask more of them than the loop does. It is only damped, and brought back once the aircraft is upright.
 
@@ -63,7 +69,8 @@ Each has a switch in `[effects]` of `config/slung_load_sim.toml`, and `seed` dra
 build/slung_load/fly_seeds lag,noise,mismatch,wind,sensed 1 10        # ten loops in one process, without the bus
 ```
 
-`[effects.push]` and `[effects.gust]` add a push on the load and a gust. With the name of a fault (`test/flight.h` has them)
+`[effects.push]`, `[effects.gust]`, `[effects.knock]` and `[effects.cell]` add a push on the load, a gust, a knock on aircraft 1
+and a lie of its load cell. With the name of a fault (`test/flight.h` has them)
 `fly_seeds` flies with it:
 
 ```bash
@@ -83,23 +90,33 @@ What does need a decision is made before: a plan begins only while the superviso
 taken back, until 0.5 s before its start: all have to hear it in time. A plan that has begun is finished, and an order that
 would make the formation jump is refused; a mission that starts again in the middle of a loop does no harm.
 
-Survived, with every effect on, each alone, with taut cables and a hover at the end. `test_flight` flies the faults, with two
-seeds each; the wind, the mismatch and the 95 % were flown with `fly_seeds`, seeds 1 to 10:
+Survived, with every effect on, each alone, and with a hover at the end. `test_flight` flies the faults, with two seeds each;
+they, the wind, the mismatch and the 95 % were flown with `fly_seeds`, seeds 1 to 10. With taut cables:
 
 | | |
 |---|---|
 | for good, in the loop | the MPC, the load's estimator, a load cell, the load's IMU, or an aircraft that the load no longer hears |
 | in the loop | an MPC, a load cell or an aircraft that is silent for a while and comes back; 95 % of the paths lost; what the aircraft say 20 ms late |
 | in hover and on the way back | 10 N on the load for 0.5 s; a gust of 5 m/s; no MPC any more |
-| the whole loop | a mean wind of 6 m/s, though with nearly slack cables (0.2 N); three times the mismatch above |
+| the whole loop | a mean wind of 6 m/s, though with nearly slack cables (0.2 N); rotors up to 15 % off |
+| in hover and in the loop, for good | the load cell of an aircraft that says 0, twice as much or 8 N more |
+
+With slack cables that are taut again, and the MPC flying:
+
+| | |
+|---|---|
+| in hover and on the way back | a knock of 40 N on one aircraft for 0.3 s: its cable is slack once, for 0.6 s, and the load at most 25 cm off; 35 N up on the load for 0.4 s: all four are slack, for up to 1.1 s, and the load falls 1.4 m |
+| the whole loop | a mean wind of 9 m/s, 1.3 m off at most; a load up to 40 % lighter or heavier than in the file, 0.8 m; three times the mismatch above; a load cell that says half or is stuck at 10 N, 0.6 m |
 
 **Not survived:**
 
-- a mean wind of 8 m/s in the loop (the supervisor begins none above 5), or four times the mismatch, where a cable goes slack;
+- a mean wind of 10 m/s in the loop (the supervisor begins none above 5), or a load 50 % off: each loses 2 loops of 10;
+- 50 N up on the load for 0.4 s, which throws it above the aircraft: 6 of 10 are lost in hover;
+- a load cell that is off by a little. Below 3 N or so it is not noticed: with 2 N the load flies 25 cm too low or high and
+  cables go slack, 3 N lose 1 loop of 10, and 4 N less, noticed late, 4 of 10. One that lies from the start is believed;
 - an aircraft without position fixes for more than 3 s. Its IMU alone drifts away, and it pulls the load with it;
 - an estimator or a controller of an aircraft that crashes: it flies on neither;
-- what the aircraft say more than 20 ms late: from 30 ms on a cable may go slack, and at 50 ms the loop may be lost;
-- a cable that goes slack while the MPC is flying: its model has them all taut (#132).
+- what the aircraft say more than 20 ms late: from 30 ms on a cable may go slack, and at 50 ms the loop may be lost.
 
 ## The files
 

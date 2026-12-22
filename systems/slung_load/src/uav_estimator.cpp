@@ -1,9 +1,17 @@
 #include "slung_load/uav_estimator.h"
 
+#include <hypha_log/hypha_log.h>
+
+#include <algorithm>
+
+HYPHA_LOG_MODULE_INIT("uav_estimator")
+
 namespace slung_load {
 
-UavEstimator::UavEstimator()
-  : filter_(Vehicle::load(hypha::config().path("vehicle_file"))),
+UavEstimator::UavEstimator() : UavEstimator(Vehicle::load(hypha::config().path("vehicle_file"))) {}
+
+UavEstimator::UavEstimator(const Vehicle& vehicle)
+  : filter_(vehicle), watch_(vehicle),
     frame_(hypha::config().required<std::string>("frame", hypha::constraints::nonempty()))
 {
   this->setTrigger(imu);
@@ -17,6 +25,22 @@ void UavEstimator::step(const hypha::CycleTime&)
   }
   for (const slung_load_msgs::Fix& sample : fix.samples()) {
     filter_.fix(seconds(sample.header.stamp), fromMessage(sample));
+  }
+  if (tension.fresh()) {
+    bool believed = true;
+    if (counted.usable() && !imu.samples().empty()) {
+      Felt felt{fromMessage(imu.samples().back()).accelerometer, {}};
+      std::ranges::copy(counted->speed, felt.rotor_speeds.begin());
+      const auto state = filter_.state();
+      believed = watch_.believes(seconds(tension->header.stamp), tension->wrench.force.z, felt, state ? state->velocity.norm() : 0.0);
+    }
+    if (believed != believed_) {
+      believed_ = believed;
+      HYPHA_LOG_WARN("{}", believed ? "The load cell is believed again" : "The load cell is not believed: the accelerometer and the rotors say otherwise");
+    }
+    if (believed) {
+      pull.send(*tension);
+    }
   }
   if (const auto state = filter_.state(); state && filter_.time() != before) {
     nav_msgs::Odometry message = toMessage(*state);

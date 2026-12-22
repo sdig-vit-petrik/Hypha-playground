@@ -14,6 +14,10 @@ constexpr std::array<double, 4> kForward{1, -1, -1, 1}, kLeft{1, 1, -1, -1}, kTu
 constexpr double kYawMost = 0.1;  // N m. A rotor pays 16 N for each N m about z, and needs them to hold the tilt
 constexpr double kLevel = 0.94, kSteep = 0.87;  // cosines of 20 and 30 degrees: the nose is turned back below, left alone above
 
+// Far off its path an aircraft may ask for more than a free fall. Turned over it would not come back in time: the force it
+// wants has at least this upward, N, and this tangent of its angle to upright, 80 degrees. The plans need 75.
+constexpr double kUpLeast = 10.0, kAsideMost = 5.67;
+
 constexpr double kGoOver = 1.4;    // s: the last trajectory has that much left
 
 constexpr double kFactorTime = 1.0, kPushTime = 0.3;  // s, over which what is felt is smoothed
@@ -133,7 +137,9 @@ std::optional<Rotors> UavController::step(
   // aircraft gives way, and four aircraft on one load do not fight each other.
   const Vec3 acceleration = want.acceleration + gains_.position * (want.centre - state.position) +
                             gains_.velocity * (want.velocity - state.velocity);
-  const Vec3   force = vehicle_.uav_mass * (acceleration + Vec3(0, 0, vehicle_.gravity)) - want.pull - push_;
+  Vec3 force = vehicle_.uav_mass * (acceleration + Vec3(0, 0, vehicle_.gravity)) - want.pull - push_;
+  force.z() = std::max(force.z(), kUpLeast);
+  force.head<2>() *= std::min(1.0, kAsideMost * force.z() / std::max(force.head<2>().norm(), 1e-9));
   const double size = force.norm();
   const Vec3   up_wanted = size > 1e-3 ? Vec3(force / size) : want.up;
 

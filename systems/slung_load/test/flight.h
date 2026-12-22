@@ -4,6 +4,7 @@
 /// A flight of everything in one process: the plant at 1 kHz, four controllers at 500 Hz and the MPC at 20 Hz, whose
 /// trajectories arrive some time after their measurement. What it is judged by is the plant's truth.
 
+#include "slung_load/cell_watch.h"
 #include "slung_load/formation_pilot.h"
 #include "slung_load/load_filter.h"
 #include "slung_load/plant.h"
@@ -38,6 +39,7 @@ public:
   double slack_max{0};      ///< s, the longest that a cable was slack
   int    slack_phases{0};   ///< of the cable that had the most: how often it went slack
   double tilt_max_deg{0};   ///< of an aircraft from upright
+  double doubted{0};        ///< s, that a load cell was not believed
 
   void add(const Vehicle& vehicle, const State& x, const std::array<UavState, 4>& uavs, const std::array<Rotors, 4>& thrusts,
            const Vec3& wanted, double dt)
@@ -95,11 +97,13 @@ struct Onboard
 {
   Sensors                sensors;
   std::vector<UavFilter> uavs;
+  std::vector<CellWatch> watches;
   LoadFilter             load;
   std::array<std::optional<double>, 4> tensions{};
   std::array<Felt, 4>    felt{};
   long                   k{0};
-  double                 late{0.0};  ///< s that what the aircraft say needs to the load
+  double                 doubted{0.0};  ///< s, that a load cell was not believed
+  double                 late{0.0};     ///< s that what the aircraft say needs to the load
   struct Said
   {
     double                  time;
@@ -111,7 +115,7 @@ struct Onboard
   std::function<bool(double, Part, int)> silent{[](double, Part, int) { return false; }};
 
   Onboard(const Plant& plant, const Vehicle& vehicle, const Effects& effects)
-    : sensors(plant, vehicle, effects), uavs(4, UavFilter(vehicle)), load(vehicle)
+    : sensors(plant, vehicle, effects), uavs(4, UavFilter(vehicle)), watches(4, CellWatch(vehicle)), load(vehicle)
   {}
 
   void step(double now)
@@ -124,11 +128,14 @@ struct Onboard
         if (const Fix fix = k % 20 == 0 ? sensors.fix(i) : Fix{}; k % 20 == 0 && !silent(now, Part::fix, i)) {
           uavs[i].fix(now, fix);
         }
-        if (const auto state = uavs[i].state(); state && !silent(now, Part::odometry, i)) {
+        const auto state = uavs[i].state();
+        if (state && !silent(now, Part::odometry, i)) {
           underway.push_back({now, i, state, {}});
         }
         const double cell = sensors.tension(i);
-        tensions[i] = silent(now, Part::cell, i) ? std::nullopt : std::optional(cell);
+        const bool   believed = watches[i].believes(now, cell, felt[i], state ? state->velocity.norm() : 0.0);
+        doubted += believed ? 0.0 : 0.002;
+        tensions[i] = silent(now, Part::cell, i) || !believed ? std::nullopt : std::optional(cell);
         if (tensions[i]) {
           underway.push_back({now, i, {}, cell});
         }
@@ -179,6 +186,8 @@ struct Fault
   const char*                     name;
   bool                            loop;  ///< in the loop, 5 s after its start; else in a hover and on the way back, after 2 s
   std::function<void(Conditions&)> happens;
+  double                           far{0.5};      ///< m, that the load may go from its plan
+  bool                             slack{false};  ///< a cable may go slack
 };
 
 inline std::function<void(Conditions&)> silence(Part part, double from, double until = 1e9)
@@ -188,10 +197,15 @@ inline std::function<void(Conditions&)> silence(Part part, double from, double u
   };
 }
 
+inline std::function<void(Conditions&)> lie(double from, double factor, double offset)
+{
+  return [=](Conditions& c) { c.effects.cell = Lie{from, 1e9, factor, offset}; };
+}
+
 inline const std::vector<Fault>& faults()
 {
   static const std::vector<Fault> all{
-    {"push", false, [](Conditions& c) { c.effects.push = Spell{2.0, 2.5, Vec3(6, 8, 0)}; }},
+    {"push", false, [](Conditions& c) { c.effects.push = Spell{2.0, 2.5, Vec3(6, 8, 0)}; }, 0.9},  // 5 N s on 2 kg
     {"gust", false, [](Conditions& c) { c.effects.gust = Spell{2.0, 4.0, Vec3(-3, 4, 0)}; }},
     {"mpc", false, silence(Part::mpc, 2.0)},
     {"lost", true, [](Conditions& c) { c.lost = 0.2; }},
@@ -210,6 +224,19 @@ inline const std::vector<Fault>& faults()
     {"cell", true, silence(Part::cell, 5.0)},
     {"odometry", true, silence(Part::odometry, 5.0)},
     {"load_imu", true, silence(Part::load_imu, 5.0)},
+    // one cable slack for half a second; all four, for one; and some in the loop
+    {"knock", false, [](Conditions& c) { c.effects.knock = Spell{2.0, 2.3, Vec3(-24, -24, -21)}; }, 0.5, true},
+    {"lift", false, [](Conditions& c) { c.effects.push = Spell{2.0, 2.4, Vec3(0, 0, 35)}; }, 1.6, true},
+    {"storm", true, [](Conditions& c) { c.effects.wind_mean = 8.0; }, 1.2, true},
+    {"other_load", true, [](Conditions& c) { c.effects.mass_off = 0.4; }, 0.8, true},
+    {"other_rotors", true, [](Conditions& c) { c.effects.thrust_off = 0.15; }},
+    // the load cell of the first aircraft lies
+    {"cell_hover", false, lie(2.0, 0, 0)},
+    {"cell_zero", true, lie(5.0, 0, 0)},
+    {"cell_stuck", true, lie(5.0, 0, 10), 0.8, true},
+    {"cell_half", true, lie(5.0, 0.5, 0), 0.8, true},
+    {"cell_twice", true, lie(5.0, 2, 0)},
+    {"cell_plus", true, lie(5.0, 1, 8)},
   };
   return all;
 }
@@ -323,11 +350,12 @@ inline Score fly(const Vehicle& vehicle, const Plan& plan, const Conditions& con
     }
     plant.step(thrusts);
   }
+  score.doubted = onboard.doubted;
   std::printf("load %.1f cm RMS, %.1f cm at most, %.1f cm at the end; tension %.2f to %.1f N; apart %.2f m; turn %.0f deg; "
-              "a rotor at its limit for %.0f ms; nose %.1f deg off at the end; slack %d times, %.0f ms at most; tilt %.0f deg\n",
+              "a rotor at its limit for %.0f ms; nose %.1f deg off at the end; slack %d times, %.0f ms at most; tilt %.0f deg; a cell doubted for %.1f s\n",
               100 * score.error_rms, 100 * score.error_max, 100 * score.error_end, score.tension_min, score.tension_max,
               score.separation_min, score.turn_deg, 1000 * score.saturated_max, score.heading_end_deg, score.slack_phases,
-              1000 * score.slack_max, score.tilt_max_deg);
+              1000 * score.slack_max, score.tilt_max_deg, score.doubted);
   return score;
 }
 

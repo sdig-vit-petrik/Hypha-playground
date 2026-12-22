@@ -16,6 +16,18 @@ silence_ms = 50
 topic = "/uav2/fix"
 silence_ms = 200
 
+# The load cell is judged by the accelerometer and the rotors, and passed on as the pull unless it lies.
+[ports.inputs.tension]
+topic = "/uav2/tension"
+silence_ms = 20
+
+[ports.inputs.counted]
+topic = "/uav2/rotors_counted"
+silence_ms = 20
+
+[ports.outputs.pull]
+topic = "/uav2/pull"
+
 [ports.outputs.odometry]
 topic = "/uav2/odometry"
 

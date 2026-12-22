@@ -1,5 +1,6 @@
 // One aircraft: the motion it has to make so that its hook follows a path (against tools/slung_load/rotors.py,
 // golden_motion.csv, with cables that do not stretch), its rotors, and its controller on a rigid body integrated here.
+#include "slung_load/cell_watch.h"
 #include "slung_load/formation_mpc.h"
 #include "slung_load/plan.h"
 #include "slung_load/uav_controller.h"
@@ -8,9 +9,11 @@
 #include <gtest/gtest.h>
 
 #include <algorithm>
+#include <functional>
 #include <cmath>
 #include <numbers>
 #include <random>
+#include <utility>
 
 namespace {
 
@@ -478,6 +481,90 @@ TEST_F(Alone, ItsOwnPathDoesNotStartIt)
   for (int k = 0; k < 1000; ++k) {
     ASSERT_FALSE(controller.step(k * 0.002, {Vec3::Zero(), Vec3::Zero(), Eigen::Quaterniond::Identity(), Vec3::Zero()}, 5.0));
   }
+}
+
+// A path far below asks for more than a free fall. Turned over, an aircraft would not come back.
+TEST_F(UavTest, ItNeverPushesItselfDown)
+{
+  HookTrajectory below{0.0, 0.05, {}};
+  below.knots.assign(41, {Vec3(0, 0, 1), Vec3::Zero(), Vec3::Zero(), Vec3::Zero()});
+  UavController controller(vehicle, kGains);
+  controller.follow(below);
+  const auto torque = [&](const Vec3& place) {
+    const Rotors          rotors = *controller.step(0.0, {place, Vec3::Zero(), Eigen::Quaterniond::Identity(), Vec3::Zero()}, 0.0);
+    const Eigen::Vector4d got = wrench(vehicle, rotors);
+    EXPECT_GT(got[0], 5.0);
+    return got.segment<2>(1).norm();
+  };
+  EXPECT_LT(torque({0, 0, 6}), 0.1);
+  // nor beside and far below does it want to be further than 80 degrees from upright
+  const double most = kGains.tilt * 80 * kDegree * vehicle.uav_inertia.x();
+  EXPECT_LE(torque({0.5, 0, 6}), most + 0.1);
+}
+
+/// Hanging on a cable, or climbing on one, with rotors that are not those of the file.
+struct WatchTest : UavTest
+{
+  CellWatch watch{vehicle};
+  double    time{0.0}, factor{0.95};
+
+  /// @p seconds in which the cable pulls with @p pull and the cell says @p says; how long it was believed.
+  double fly(double seconds, const Vec3& pull, const std::function<double(double)>& says)
+  {
+    double believed = 0;
+    for (double end = time + seconds; time < end; time += 0.002) {
+      const double thrust = 45.0 + 15 * std::sin(3 * time);
+      Felt         felt{(Vec3(0, 0, factor * thrust) + pull) / vehicle.uav_mass, {}};
+      felt.rotor_speeds.fill(vehicle.speedOf(thrust / 4));
+      believed += watch.believes(time, says(pull.norm()), felt, 0.0) ? 0.002 : 0.0;
+    }
+    return believed;
+  }
+  static double honest(double pull)
+  {
+    return pull;
+  }
+};
+
+TEST_F(WatchTest, AnHonestCellIsBelieved)
+{
+  EXPECT_NEAR(fly(5, {1, 2, -5}, honest), 5, 0.003);
+  EXPECT_NEAR(fly(2, {5, -8, -20}, honest), 2, 0.003);
+  EXPECT_NEAR(fly(2, {0, 0, 0}, honest), 2, 0.003);  // the cable is slack
+}
+
+TEST_F(WatchTest, ALieIsNoticedWithinAFewSamplesAndForgottenAfterHalfASecond)
+{
+  const std::vector<std::function<double(double)>> lies{[](double) { return 0.0; }, [](double pull) { return 2 * pull; },
+                                                        [](double pull) { return pull / 2; }, [](double pull) { return pull + 8; }};
+  fly(5, {1, 2, -5}, honest);
+  for (const auto& lie : lies) {
+    EXPECT_LT(fly(10, {3, 2, -14}, lie), 0.05);
+    const double believed = fly(1, {3, 2, -14}, honest);
+    EXPECT_GT(believed, 0.35);
+    EXPECT_LT(believed, 0.55);
+  }
+}
+
+// Nobody knows at first how strong the rotors are. That is no fault of the cell.
+TEST_F(WatchTest, RotorsThatAreFarFromTheFileAreLearntBeforeTheCellIsJudged)
+{
+  for (const double off : {0.85, 1.15}) {
+    watch = CellWatch(vehicle);
+    factor = off;
+    EXPECT_NEAR(fly(2, {1, 2, -5}, honest), 2, 0.003) << off;
+    EXPECT_NEAR(fly(2, {5, -8, -20}, honest), 2, 0.003) << off;
+    EXPECT_LT(fly(2, {5, -8, -20}, [](double) { return 0.0; }), 0.05) << off;
+  }
+}
+
+TEST_F(WatchTest, OneSampleThatCannotBeIsNoLie)
+{
+  fly(5, {1, 2, -5}, honest);
+  bool once = true;  // as when a cable snaps tight: the cell has it a sample before the accelerometer
+  EXPECT_NEAR(fly(1, {1, 2, -5}, [&](double pull) { return std::exchange(once, false) ? pull + 60 : pull; }), 1, 0.003);
+  once = true;
+  EXPECT_NEAR(fly(1, {1, 2, -5}, [&](double pull) { return std::exchange(once, false) ? std::nan("") : pull; }), 0.998, 0.003);
 }
 
 TEST_F(UavTest, ASlackCableAndAnUpsideDownAircraftGiveFiniteCommands)

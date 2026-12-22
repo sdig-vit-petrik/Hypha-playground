@@ -5,7 +5,7 @@
 namespace slung_load {
 
 Sensors::Sensors(const Plant& plant, const Vehicle& vehicle, const Effects& effects)
-  : plant_(plant), noise_(effects.noise ? vehicle.noise : SensorNoise{}), random_(effects.seed + 1000000)
+  : plant_(plant), noise_(effects.noise ? vehicle.noise : SensorNoise{}), cell_(effects.cell), random_(effects.seed + 1000000)
 {
   for (int body = 0; body <= kUavs; ++body) {
     gyro_bias_[body] = noise_.gyro_bias * random_.normal3();
@@ -45,7 +45,9 @@ double Sensors::range(int i)
 
 double Sensors::tension(int i)
 {
-  return plant_.tension(i) + noise_.tension * random_.normal();
+  const double says = plant_.tension(i) + noise_.tension * random_.normal();
+  const double now = plant_.time() + 1e-9;
+  return i == 0 && cell_ && now >= cell_->from && now < cell_->until ? cell_->factor * says + cell_->offset : says;
 }
 
 Rotors Sensors::rotorSpeeds(int i) const

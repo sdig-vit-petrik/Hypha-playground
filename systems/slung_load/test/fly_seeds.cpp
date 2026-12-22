@@ -1,12 +1,15 @@
 // Flights with some of the effects, one line for each seed:   fly_seeds lag,noise,mismatch,wind,sensed 1 10
 // `sensed`: it flies on the filters; `told`: the MPC knows the load's mass and the wind; `airless`: no drag
 // NAME=VALUE among the effects sets one: wind=6 (m/s), gusts=2 (m/s RMS), lost=0.5 (of the trajectories),
-// late=0.02 (s, of what the aircraft say to the load), and in times of what plant.h has: mismatch=3
+// late=0.02 (s, of what the aircraft say to the load), mass=0.4 (the most that the load's mass is off), lift=35 (N up on the
+// load), knock=40 (N on the first aircraft, towards the load), cell=0.5/-1 (its load cell: factor/offset in N), and in times of
+// what plant.h has: mismatch=3
 // And with something going wrong (flight.h has the names):    fly_seeds lag,noise,mismatch,wind,sensed 1 10 loop cell
 #include "flight.h"
 
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
 #include <sstream>
 #include <string>
 
@@ -50,6 +53,9 @@ int main(int argc, char** argv)
         e.push = Spell{2.0, 2.4, Vec3(0, 0, value)};
       } else if (name == "knock") {
         e.knock = Spell{2.0, 2.3, value * Vec3(-0.6, -0.6, -0.53)};
+      } else if (name == "cell") {
+        const char* offset = std::strchr(word.c_str(), '/');
+        e.cell = Lie{flight == "loop" ? 5.0 : 2.0, 1e9, value, offset != nullptr ? std::atof(offset + 1) : 0.0};
       } else if (name == "mass") {
         e.mass_off = value;
       } else if (name == "mismatch") {

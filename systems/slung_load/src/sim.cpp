@@ -27,6 +27,18 @@ std::optional<Spell> readSpell(const char* name, const char* what)
   return Spell{from, from + table.required<double>("for_s", constraints::positive()), Vec3((*value)[0], (*value)[1], (*value)[2])};
 }
 
+std::optional<Lie> readLie()
+{
+  const hypha::ConfigView table = hypha::config("effects.cell");
+  const auto              factor = table.optional<double>("factor", constraints::finite());
+  if (!factor) {
+    return std::nullopt;
+  }
+  const double from = table.required<double>("from_s", constraints::nonNegative());
+  return Lie{from, from + table.required<double>("for_s", constraints::positive()), *factor,
+             table.required<double>("offset_newtons", constraints::finite())};
+}
+
 Plant makePlant(const Vehicle& vehicle, const Effects& effects)
 {
   try {
@@ -55,6 +67,8 @@ Effects readEffects()
   effects.wind_turbulence = table.required<double>("wind_turbulence", constraints::nonNegative());
   effects.push = readSpell("effects.push", "newtons");
   effects.gust = readSpell("effects.gust", "meters_per_s");
+  effects.knock = readSpell("effects.knock", "newtons");
+  effects.cell = readLie();
   return effects;
 }
 

@@ -28,6 +28,7 @@ private:
 
   const Plant&                 plant_;
   SensorNoise                  noise_;
+  std::optional<Lie>           cell_;
   Random                       random_;
   std::array<Vec3, kUavs + 1> gyro_bias_, accelerometer_bias_;
 };

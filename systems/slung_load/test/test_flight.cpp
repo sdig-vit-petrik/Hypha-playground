@@ -139,6 +139,7 @@ struct RealFlightTest : FlightTest, ::testing::WithParamInterface<unsigned>
     EXPECT_LE(score.error_max, 0.50);
     EXPECT_GE(score.separation_min, 0.8);
     EXPECT_LE(score.saturated_max, 0.05);
+    EXPECT_EQ(score.doubted, 0.0);
   }
 };
 
@@ -177,12 +178,24 @@ TEST_P(FaultFlightTest, NothingIsLostAndItEndsInAHover)
                             .sensed = true, .hold = 3.0};
       GetParam().happens(real);
       const Score score = fly(vehicle, *plan, real);
-      EXPECT_GT(score.tension_min, 0.0) << seed;
-      EXPECT_LE(score.error_max, real.effects.push ? 0.90 : 0.50) << seed;  // 5 N s on 2 kg
+      if (GetParam().slack) {
+        EXPECT_LT(score.tilt_max_deg, 110) << seed;
+      } else {
+        EXPECT_GT(score.tension_min, 0.0) << seed;
+      }
+      if (real.effects.knock) {
+        EXPECT_EQ(score.slack_phases, 1) << seed;
+      }
+      if (real.effects.cell) {
+        EXPECT_GT(score.doubted, 2.0) << seed;
+      } else if (!GetParam().slack) {
+        EXPECT_EQ(score.doubted, 0.0) << seed;  // a push on the load is no lie of a cell
+      }
+      EXPECT_LE(score.error_max, GetParam().far) << seed;
       EXPECT_LE(score.error_end, 0.15) << seed;
       EXPECT_GE(score.separation_min, 0.8) << seed;
-      EXPECT_LE(score.saturated_max, real.late > 0 ? 0.10 : 0.05) << seed;
-      EXPECT_NEAR(score.turn_deg, plan == &loop ? 360 : 0, 5) << seed;
+      EXPECT_LE(score.saturated_max, GetParam().slack ? 0.30 : real.late > 0 ? 0.10 : 0.05) << seed;
+      EXPECT_NEAR(score.turn_deg, plan == &loop ? 360 : 0, GetParam().slack ? 10 : 5) << seed;  // it leans in a wind
     }
   }
 }

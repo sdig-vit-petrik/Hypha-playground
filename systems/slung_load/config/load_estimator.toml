@@ -20,7 +20,7 @@ topic = "/uav1/odometry"
 silence_ms = 50
 
 [ports.inputs.uav1_tension]
-topic = "/uav1/tension"
+topic = "/uav1/pull"
 silence_ms = 50
 
 [ports.inputs.uav2_odometry]
@@ -28,7 +28,7 @@ topic = "/uav2/odometry"
 silence_ms = 50
 
 [ports.inputs.uav2_tension]
-topic = "/uav2/tension"
+topic = "/uav2/pull"
 silence_ms = 50
 
 [ports.inputs.uav3_odometry]
@@ -36,7 +36,7 @@ topic = "/uav3/odometry"
 silence_ms = 50
 
 [ports.inputs.uav3_tension]
-topic = "/uav3/tension"
+topic = "/uav3/pull"
 silence_ms = 50
 
 [ports.inputs.uav4_odometry]
@@ -44,7 +44,7 @@ topic = "/uav4/odometry"
 silence_ms = 50
 
 [ports.inputs.uav4_tension]
-topic = "/uav4/tension"
+topic = "/uav4/pull"
 silence_ms = 50
 
 [ports.outputs.formation]

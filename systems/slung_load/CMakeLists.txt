@@ -48,7 +48,7 @@ target_link_libraries(slung_load_solver PUBLIC acados)
 
 # The algorithms, which know nothing of the bus: only their values come from a TOML file, which Hypha reads.
 add_library(slung_load_core STATIC src/vehicle.cpp src/plan.cpp src/formation_mpc.cpp src/trajectory.cpp src/uav_controller.cpp
-  src/formation_pilot.cpp src/uav_filter.cpp src/load_filter.cpp)
+  src/formation_pilot.cpp src/cell_watch.cpp src/uav_filter.cpp src/load_filter.cpp)
 target_include_directories(slung_load_core PUBLIC inc)
 target_link_libraries(slung_load_core PUBLIC hypha::sdk Eigen3::Eigen PRIVATE slung_load_solver)
 target_compile_features(slung_load_core PUBLIC cxx_std_23)

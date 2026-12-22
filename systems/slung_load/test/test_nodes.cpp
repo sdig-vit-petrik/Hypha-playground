@@ -320,11 +320,13 @@ TEST_F(SimStep, TheLeastTensionIsOfAllStepsAndNotOfThoseThatAreSent)
   EXPECT_GT(between, 10);
 }
 
-TEST(SimConfiguration, APushAndAGustAreThoseOfTheFile)
+TEST(SimConfiguration, WhatGoesWrongIsWhatTheFileSays)
 {
   const std::string path = (std::filesystem::temp_directory_path() / ("slung_load_sim_" + std::to_string(::getpid()) + ".toml")).string();
   std::ofstream(path) << "include = [\"" << configFile("slung_load_sim.toml") << "\"]\n[effects.push]\nnewtons = [6.0, 8.0, 0.0]\nfrom_s = 1.0\n"
-                      << "for_s = 0.5\n[effects.gust]\nmeters_per_s = [0.0, 5.0, 0.0]\nfrom_s = 2.0\nfor_s = 1.0\n";
+                      << "for_s = 0.5\n[effects.gust]\nmeters_per_s = [0.0, 5.0, 0.0]\nfrom_s = 2.0\nfor_s = 1.0\n"
+                      << "[effects.knock]\nnewtons = [0.0, 0.0, -9.0]\nfrom_s = 3.0\nfor_s = 1.0\n"
+                      << "[effects.cell]\nfactor = 0.5\noffset_newtons = -1.0\nfrom_s = 4.0\nfor_s = 2.0\n";
   const Effects effects = [&] {
     hypha::ConfigContext configuration{path};
     return readEffects();
@@ -336,9 +338,15 @@ TEST(SimConfiguration, APushAndAGustAreThoseOfTheFile)
   EXPECT_DOUBLE_EQ(effects.push->until, 1.5);
   EXPECT_EQ(effects.gust->what, Vec3(0, 5, 0));
   EXPECT_DOUBLE_EQ(effects.gust->until, 3.0);
+  ASSERT_TRUE(effects.knock && effects.cell);
+  EXPECT_EQ(effects.knock->what, Vec3(0, 0, -9));
+  EXPECT_DOUBLE_EQ(effects.cell->factor, 0.5);
+  EXPECT_DOUBLE_EQ(effects.cell->offset, -1.0);
+  EXPECT_DOUBLE_EQ(effects.cell->from, 4.0);
+  EXPECT_DOUBLE_EQ(effects.cell->until, 6.0);
 
   hypha::ConfigContext shipped{configFile("slung_load_sim.toml")};
-  EXPECT_FALSE(readEffects().push || readEffects().gust);
+  EXPECT_FALSE(readEffects().push || readEffects().gust || readEffects().knock || readEffects().cell);
 }
 
 // --- what may read what
@@ -367,6 +375,23 @@ TEST(ParameterFiles, WhoeverFliesReadsNoTruthAndNoOtherAircraft)
     }
   }
   EXPECT_EQ(files, 15);  // eight of the aircraft and what they share, the vehicle, the plans, the load, the MPC, the supervisor, the mission
+}
+
+// Who takes a cell at its word flies into the ground when it lies.
+TEST(ParameterFiles, OnlyTheEstimatorOfAnAircraftReadsItsLoadCell)
+{
+  int readers = 0;
+  for (const auto& entry : std::filesystem::directory_iterator(CONFIG_DIR)) {
+    const std::string name = entry.path().stem().string();
+    std::ifstream     in(entry.path());
+    std::stringstream text;
+    text << in.rdbuf();
+    if (name != "slung_load_sim" && std::regex_search(text.str(), std::regex(R"re("/uav\d/tension")re"))) {
+      ++readers;
+      EXPECT_TRUE(name.starts_with("uav_estimator")) << name;
+    }
+  }
+  EXPECT_EQ(readers, 4);
 }
 
 // --- the estimators
@@ -418,6 +443,50 @@ TEST(UavEstimatorStep, EachSampleOfTheImuGivesAnOdometryOnceThereWasAFix)
       EXPECT_LT((fromMessage(sent[0]).position - hanging.plant.uav(2).position).norm(), 0.03) << k;
     }
   }
+}
+
+TEST(UavEstimatorStep, ItPassesTheTensionOnUnlessTheCellLies)
+{
+  Hanging              hanging;
+  hypha::ConfigContext configuration{configFile("uav_estimator2.toml")};
+  UavEstimator         node;
+  StepHarness          harness{node};
+  // hanging still, the rotors carry the aircraft and what its cable pulls
+  const State  hover = hanging.plant.formation();
+  const double thrust =
+    (hanging.vehicle.uav_mass * Vec3(0, 0, hanging.vehicle.gravity) - part(hover, at::cable(1)) * hover[at::tension(1)]).norm();
+  int64_t      k = 0;
+  const auto   step = [&](double says, bool counts = true) {
+    const int64_t nanos = 2'000'000 * k++;
+    harness.set(node.imu, {Hanging::stamped(toMessage(hanging.sensors.uavImu(1)), nanos)});
+    harness.set(node.fix, std::vector{Hanging::stamped(toMessage(hanging.sensors.fix(1)), nanos)});
+    geometry_msgs::WrenchStamped cell;
+    cell.wrench.force.z = says;
+    harness.deliver(node.tension, Hanging::stamped(cell, nanos), after(nanos));
+    if (counts) {
+      slung_load_msgs::RotorSpeeds speeds;
+      speeds.speed.fill(hanging.vehicle.speedOf(thrust / 4));
+      harness.deliver(node.counted, Hanging::stamped(speeds, nanos), after(nanos));
+    }
+    harness.step(node, stepAt(nanos));
+    return harness.sent(node.pull);
+  };
+  const double pull = hanging.plant.tension(1);
+  for (int n = 0; n < 500; ++n) {
+    const auto sent = step(pull);
+    ASSERT_EQ(sent.size(), 1U) << n;
+    EXPECT_EQ(sent[0].wrench.force.z, pull);
+    EXPECT_NEAR(seconds(sent[0].header.stamp), after(2'000'000 * n).seconds(), 1e-6);
+  }
+  for (int n = 0; n < 50; ++n) {
+    step(pull + 8);
+  }
+  EXPECT_TRUE(step(pull + 8).empty());
+  // it cannot judge without the rotors: then the cell counts as it is
+  for (int n = 0; n < 50; ++n) {
+    step(pull + 8, false);
+  }
+  EXPECT_EQ(step(pull + 8, false).size(), 1U);
 }
 
 TEST(UavEstimatorStep, WithoutASoundImuItSaysNothingAndWithoutAFixHowFarOffItMayBe)

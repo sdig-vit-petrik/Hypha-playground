@@ -283,6 +283,25 @@ TEST(PlantSpells, APushIsFeltByTheLoadWhileItLasts)
   }
 }
 
+TEST(PlantSpells, AKnockIsFeltByTheFirstAircraftAndALieIsOfItsCell)
+{
+  const Vehicle vehicle = Vehicle::load(VEHICLE_FILE);
+  Effects       effects;
+  effects.knock = Spell{0.010, 0.020, Vec3(0, 12, 0)};
+  effects.cell = Lie{0.010, 0.020, 0.5, 3.0};
+  Plant plant(vehicle, MODEL_FILE, effects);
+  plant.reset(Plan::hover(vehicle, {0, 0, 5}).state(0));
+  Sensors sensors(plant, vehicle, effects);
+  for (int k = 0; k < 30; ++k) {
+    const bool lasts = k >= 10 && k < 20;
+    EXPECT_NEAR(sensors.tension(0), lasts ? 0.5 * plant.tension(0) + 3 : plant.tension(0), 1e-9) << k;
+    EXPECT_NEAR(sensors.tension(1), plant.tension(1), 1e-9) << k;
+    const double before = plant.uav(0).velocity.y() + plant.uav(1).velocity.y();  // they hang alike, on either side
+    plant.step({});
+    EXPECT_NEAR(plant.uav(0).velocity.y() + plant.uav(1).velocity.y() - before, lasts ? 12 / vehicle.uav_mass * Plant::kStep : 0.0, 3e-4) << k;
+  }
+}
+
 TEST(PlantSpells, AGustIsOnTopOfTheWindWhileItLasts)
 {
   const Vehicle vehicle = Vehicle::load(VEHICLE_FILE);

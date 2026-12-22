@@ -28,6 +28,13 @@ inline bool lasts(const std::optional<Spell>& spell, double time)
   return spell && time >= spell->from - 1e-9 && time < spell->until - 1e-9;
 }
 
+/// A load cell that says factor * tension + offset from one time to another.
+struct Lie
+{
+  double from{0.0}, until{0.0};
+  double factor{1.0}, offset{0.0};  ///< offset in N
+};
+
 struct Effects
 {
   bool     rotor_lag{false};
@@ -46,6 +53,7 @@ struct Effects
   std::optional<Spell> push{};  ///< N on the load, at its middle
   std::optional<Spell> gust{};  ///< m/s, on top of the wind, on all
   std::optional<Spell> knock{};  ///< N on the first aircraft, at its middle
+  std::optional<Lie>   cell{};   ///< of the first aircraft
 };
 
 class Plant
@@ -65,6 +73,7 @@ public:
   State    formation() const;
   UavState uav(int i) const;
   double   tension(int i) const;
+  double   time() const;         ///< s, since the first step
   double   length(int i) const;  ///< from hook to hook
   Rotors   rotorSpeeds(int i) const;
   /// Of the load (0) or an aircraft (1 to 4) in the last step: all forces but gravity over the mass, in its own frame.

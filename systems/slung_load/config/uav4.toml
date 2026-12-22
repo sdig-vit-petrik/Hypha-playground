@@ -15,7 +15,7 @@ silence_ms = 50
 
 # Older than this, the pull that is planned counts.
 [ports.inputs.tension]
-topic = "/uav4/tension"
+topic = "/uav4/pull"
 silence_ms = 20
 
 # Older than this, nothing more is learnt of the rotors and the wind.

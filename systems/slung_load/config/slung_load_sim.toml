@@ -31,7 +31,8 @@ wind_mean = 2.0                      # m/s, horizontal, from a direction of the 
 wind_turbulence = 0.5                # m/s RMS, of each axis
 seed = 1                             # of everything that is drawn
 
-# A push on the load and a gust on all, from_s after the start of the flight, for a while. Take the # away to have them.
+# A push on the load, a gust on all, a knock on aircraft 1 and a lie of its load cell, from_s after the start of the flight, for
+# a while. Take the # away to have them.
 # [effects.push]
 # newtons = [6.0, 8.0, 0.0]
 # from_s = 4.0
@@ -40,6 +41,15 @@ seed = 1                             # of everything that is drawn
 # meters_per_s = [0.0, 5.0, 0.0]
 # from_s = 4.0
 # for_s = 2.0
+# [effects.knock]
+# newtons = [-24.0, -24.0, -21.0]    # towards the load: its cable goes slack
+# from_s = 4.0
+# for_s = 0.3
+# [effects.cell]
+# factor = 0.0                       # it says factor * tension + offset_newtons
+# offset_newtons = 0.0
+# from_s = 4.0
+# for_s = 5.0
 
 # A controller that is silent for this long has its rotors stopped.
 [ports.inputs.uav1_rotors]
