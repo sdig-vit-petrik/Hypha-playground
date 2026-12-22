@@ -19,7 +19,8 @@ UavGains readGains()
 
 }  // namespace
 
-Uav::Uav() : vehicle_(Vehicle::load(hypha::config().path("vehicle_file"))), controller_(vehicle_, readGains())
+Uav::Uav() : vehicle_(Vehicle::load(hypha::config().path("vehicle_file"))), controller_(vehicle_, readGains()), orders_(vehicle_),
+             number_(static_cast<int>(hypha::config().required<int64_t>("aircraft", hypha::constraints::range(1, kUavs))) - 1)
 {
   this->setTrigger(odometry);
 }
@@ -32,6 +33,9 @@ void Uav::step(const hypha::CycleTime& time)
     } else {
       HYPHA_LOG_WARN("Refused a trajectory that is none");
     }
+  }
+  if (maneuver.fresh() && orders_.hear(*maneuver, time.now.seconds())) {
+    controller_.own(ownPath(vehicle_, *orders_.plan(), orders_.start(), number_));
   }
   if (odometry.samples().empty()) {
     return;
@@ -50,6 +54,10 @@ void Uav::step(const hypha::CycleTime& time)
     std::ranges::copy(counted->speed, felt->rotor_speeds.begin());
   }
   const auto thrusts = controller_.step(seconds(measured.header.stamp), state, pull, felt);
+  if (controller_.alone() != alone_) {
+    alone_ = controller_.alone();
+    HYPHA_LOG_WARN("{}", alone_ ? "No trajectories: flying the plan alone" : "Trajectories again");
+  }
   if (!thrusts) {
     return;
   }

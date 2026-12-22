@@ -2,19 +2,12 @@
 #
 #   formation_mpc config/formation_mpc.toml
 
+include = ["plans.toml"]
+
 vehicle_file = "vehicle.toml"
 
 [node]
 name = "formation_mpc"
-
-# The flights it knows, by name (tools/slung_load/plan.py made the files).
-[[plans]]
-name = "loop"
-file = "../data/loop_plan.csv"
-
-[[plans]]
-name = "back"
-file = "../data/back_plan.csv"
 
 # Older than this, nothing is solved: the aircraft go on along what they have.
 [ports.inputs.formation]

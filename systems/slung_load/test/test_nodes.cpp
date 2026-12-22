@@ -7,7 +7,9 @@
 #include "slung_load/load_estimator.h"
 #include "slung_load/mission.h"
 #include "slung_load/mpc.h"
+#include "slung_load/orders.h"
 #include "slung_load/sim.h"
+#include "slung_load/supervisor.h"
 #include "slung_load/uav.h"
 #include "slung_load/uav_estimator.h"
 
@@ -343,7 +345,7 @@ TEST(ParameterFiles, WhoeverFliesReadsNoTruthAndNoOtherAircraft)
       }
     }
   }
-  EXPECT_EQ(files, 13);  // eight of the aircraft and what they share, the vehicle, the load, the MPC and the mission
+  EXPECT_EQ(files, 15);  // eight of the aircraft and what they share, the vehicle, the plans, the load, the MPC, the supervisor, the mission
 }
 
 // --- the estimators
@@ -710,6 +712,185 @@ TEST_F(UavStep, AMalformedTrajectoryIsRefusedAndTheLastOneStays)
   expectAsBefore("NaN", message);
 }
 
+/// The paths of the MPC stop; its own part of the plan stands half a metre to the side.
+TEST_F(UavStep, WithoutTheMpcItFliesWhatIsOrdered)
+{
+  slung_load_msgs::Maneuver order;
+  toMessage(Vec3(-10, 0.5, 5), order.hover);
+  pull(plant.tension(0));
+  harness.set(node.trajectory, hoverPath());
+  harness.set(node.maneuver, order);
+  const auto differs = [&](const std::vector<slung_load_msgs::RotorSpeeds>& sent, const std::vector<slung_load_msgs::RotorSpeeds>& other) {
+    double difference = 0;
+    for (size_t r = 0; r < 4; ++r) {
+      difference = std::max(difference, std::abs(sent.at(0).speed[r] - other.at(0).speed[r]));
+    }
+    return difference;
+  };
+  const auto hover = step();
+  EXPECT_LT(differs(step(400'000'000), hover), 1.0) << "rad/s";
+  step(600'000'000);
+  EXPECT_GT(differs(step(1'200'000'000), hover), 5.0) << "rad/s: on its way there";
+}
+
+// --- what is flown, out of what is ordered
+
+class OrdersTest : public ::testing::Test
+{
+protected:
+  static slung_load_msgs::Maneuver order(const std::string& plan, double start, const Vec3& hover = Vec3::Zero())
+  {
+    slung_load_msgs::Maneuver message;
+    message.plan = plan;
+    message.start = hypha::toRosTime(hypha::Time::fromSeconds(start));
+    toMessage(hover, message.hover);
+    return message;
+  }
+  Vec3 loadAt(double time) const
+  {
+    return part(orders.plan()->state(time - orders.start()), at::position);
+  }
+
+  hypha::ConfigContext configuration{configFile("formation_mpc.toml")};
+  Vehicle              vehicle = Vehicle::load(configFile("vehicle.toml"));
+  Orders               orders{vehicle};
+  Plan                 loop = Plan::load(std::string(DATA_DIR) + "/loop_plan.csv");
+  Vec3                 begin = part(loop.state(0), at::position), end = part(loop.state(loop.duration()), at::position);
+};
+
+TEST_F(OrdersTest, TheFirstOrderCountsAlsoInTheMiddleOfAPlan)
+{
+  EXPECT_FALSE(orders.plan());
+  EXPECT_TRUE(orders.hear(order("loop", 96), 100));
+  EXPECT_LT((loadAt(100) - part(loop.state(4), at::position)).norm(), 1e-6);
+  EXPECT_FALSE(orders.hear(order("loop", 96), 100.1)) << "the same again";
+}
+
+TEST_F(OrdersTest, APlanThatHasBegunIsFlownToItsEnd)
+{
+  ASSERT_TRUE(orders.hear(order("", 0, begin), 100));
+  ASSERT_TRUE(orders.hear(order("loop", 102.5), 100));
+  // as from a mission that starts again
+  EXPECT_FALSE(orders.hear(order("", 0, begin), 107));
+  EXPECT_FALSE(orders.hear(order("loop", 109.5), 107));
+  EXPECT_LT((loadAt(107) - part(loop.state(4.5), at::position)).norm(), 1e-6);
+  // and after it nothing that is somewhere else
+  const double after = 102.5 + loop.duration() + 0.1;
+  EXPECT_FALSE(orders.hear(order("", 0, begin), after));
+  EXPECT_FALSE(orders.hear(order("loop", after + 2.5), after));
+  EXPECT_LT((loadAt(after) - end).norm(), 1e-6);
+  EXPECT_TRUE(orders.hear(order("", 0, end), after));
+  EXPECT_LT((loadAt(after) - end).norm(), 1e-6);
+}
+
+TEST_F(OrdersTest, APlanThatHasNotBegunCanBeTakenBack)
+{
+  ASSERT_TRUE(orders.hear(order("loop", 102.5), 100));
+  EXPECT_TRUE(orders.hear(order("", 0, begin), 101));
+  EXPECT_LT((loadAt(105) - begin).norm(), 1e-6);
+  EXPECT_TRUE(orders.hear(order("loop", 107), 104.5));
+}
+
+TEST_F(OrdersTest, WhatIsNoOrderChangesNothing)
+{
+  EXPECT_FALSE(orders.hear(order("no such plan", 102), 100));
+  EXPECT_FALSE(orders.hear(order("", 0, {kNan, 0, 5}), 100));
+  EXPECT_FALSE(orders.plan());
+  ASSERT_TRUE(orders.hear(order("", 0, begin), 100));
+  EXPECT_FALSE(orders.hear(order("no such plan", 102), 100));
+  EXPECT_LT((loadAt(105) - begin).norm(), 1e-6);
+}
+
+// --- the supervisor
+
+class SupervisorStep : public ::testing::Test
+{
+protected:
+  hypha::ConfigContext   configuration{configFile("flight_supervisor.toml")};
+  Vehicle                vehicle = Vehicle::load(configFile("vehicle.toml"));
+  Supervisor             node;
+  StepHarness            harness{node};
+  int64_t                now{0};
+  std::set<std::string>  silent;
+  double                 pull{5.6}, variance{1e-4};
+  Vec3                   beside{Vec3::Zero()};
+
+  /// What it says after @p seconds in which all goes on as set.
+  slung_load_msgs::Health after_s(double seconds)
+  {
+    slung_load_msgs::Health last;
+    for (const int64_t end = now + std::llround(seconds * 1e9); now < end; now += 20'000'000) {
+      State x = hoverState(vehicle);
+      x.head<3>() += beside;
+      if (!silent.contains("formation")) {
+        auto message = toMessage(x, vehicle.still());
+        message.header.stamp = hypha::toRosTime(after(now));
+        harness.deliver(node.formation, message, after(now));
+      }
+      if (!silent.contains("mpc")) {
+        harness.deliver(node.step_ms, std_msgs::Float64{}, after(now));
+      }
+      for (int i = 0; i < kUavs; ++i) {
+        const std::string uav = "uav" + std::to_string(i + 1);
+        if (!silent.contains(uav)) {
+          nav_msgs::Odometry message;
+          message.pose.covariance[0] = message.pose.covariance[7] = message.pose.covariance[14] = i == 2 ? variance : 1e-4;
+          harness.deliver(node.odometry[i], message, after(now));
+        }
+        if (!silent.contains("cell" + std::to_string(i + 1))) {
+          geometry_msgs::WrenchStamped message;
+          message.wrench.force.z = i == 1 ? pull : 5.6;
+          harness.deliver(node.tension[i], message, after(now));
+        }
+      }
+      slung_load_msgs::Maneuver order;
+      toMessage(Vec3(-10, 0, 5), order.hover);
+      harness.deliver(node.maneuver, order, after(now));
+      harness.step(node, stepAt(now));
+      EXPECT_EQ(harness.sent(node.health).size(), 1U);
+      last = harness.sent(node.health).at(0);
+      EXPECT_EQ(last.ready, last.reason.empty());
+    }
+    return last;
+  }
+};
+
+TEST_F(SupervisorStep, WhenAllIsWellForAWhileItIsReady)
+{
+  EXPECT_FALSE(after_s(0.5).ready);
+  EXPECT_TRUE(after_s(1.0).ready);
+}
+
+TEST_F(SupervisorStep, ItNamesWhatFailsAndWaitsForAWhileAfterIt)
+{
+  ASSERT_TRUE(after_s(2.0).ready);
+  const auto expectNamed = [&](const std::string& name, const std::function<void(bool)>& fail) {
+    fail(true);
+    const auto failed = after_s(0.7);
+    EXPECT_FALSE(failed.ready) << name;
+    EXPECT_NE(failed.reason.find(name), std::string::npos) << name << ": " << failed.reason;
+    fail(false);
+    EXPECT_FALSE(after_s(0.5).ready) << name;
+    EXPECT_TRUE(after_s(1.0).ready) << name;
+  };
+  for (const std::string part : {"formation", "mpc", "uav1", "cell4"}) {
+    expectNamed(part, [&](bool fails) { fails ? (void)silent.insert(part) : (void)silent.erase(part); });
+  }
+  expectNamed("cable 2", [&](bool fails) { pull = fails ? 0.1 : 5.6; });
+  expectNamed("cable 2", [&](bool fails) { pull = fails ? kNan : 5.6; });
+  expectNamed("uav3", [&](bool fails) { variance = fails ? 0.25 : 1e-4; });
+  expectNamed("load", [&](bool fails) { beside = Vec3(0, fails ? 0.8 : 0.0, 0); });
+}
+
+TEST_F(SupervisorStep, ACableThatIsSlackForAMomentIsNone)
+{
+  ASSERT_TRUE(after_s(2.0).ready);
+  pull = 0.1;
+  EXPECT_TRUE(after_s(0.1).ready);
+  pull = 5.6;
+  EXPECT_TRUE(after_s(0.3).ready);
+}
+
 // --- the MPC
 
 class MpcStep : public ::testing::Test
@@ -905,7 +1086,7 @@ struct Flown
 };
 
 /// Flies @p ticks steps of the mission in the air from tick 0.
-Flown flyMission(const std::string& file, int ticks)
+Flown flyMission(const std::string& file, int ticks, const std::function<bool(double)>& ready = [](double) { return true; })
 {
   hypha::ConfigContext configuration{file};
   Mission              node;
@@ -915,6 +1096,9 @@ Flown flyMission(const std::string& file, int ticks)
   Flown out;
   for (int k = 0; k < ticks; ++k) {
     harness.set(node.airborne, airborne);
+    slung_load_msgs::Health health;
+    health.ready = ready(k * 0.1);
+    harness.deliver(node.health, health, after(k * kTick));
     harness.step(node, stepAt(k * kTick));
     for (const auto& message : harness.sent(node.done)) {
       EXPECT_TRUE(message.data);
@@ -1001,6 +1185,45 @@ TEST_F(MissionStep, WithRepeatTheFirstStepFollowsTheLast)
   ASSERT_GE(flown.orders.size(), 6U);
   EXPECT_EQ(flown.orders[4].plan, "");
   EXPECT_EQ(flown.orders[5].plan, "loop");
+}
+
+TEST_F(MissionStep, NoPlanIsBegunWhileTheSupervisorIsNotReady)
+{
+  const Flown flown = flyMission(configFile("slung_load_mission.toml"), 120, [](double now) { return now > 8; });
+  ASSERT_EQ(flown.orders.size(), 2U);
+  EXPECT_EQ(flown.orders[1].plan, "loop");
+  EXPECT_NEAR(flown.orders[1].at * 1e-9, 8.1, 0.15);
+}
+
+TEST_F(MissionStep, APlanThatIsAnnouncedIsTakenBackAndOneThatHasBegunIsNot)
+{
+  // announced at 3, to start at 5.5
+  const Flown before = flyMission(configFile("slung_load_mission.toml"), 90, [](double now) { return now < 4 || now > 6; });
+  ASSERT_EQ(before.orders.size(), 4U);
+  EXPECT_EQ(before.orders[2].plan, "");
+  EXPECT_NEAR(before.orders[2].at * 1e-9, 4.0, 0.15);
+  EXPECT_EQ(before.orders[2].hover, loadAt(loop, 0));
+  EXPECT_EQ(before.orders[3].plan, "loop");
+  EXPECT_NEAR(before.orders[3].at * 1e-9, 6.1, 0.15);
+
+  const Flown after = flyMission(configFile("slung_load_mission.toml"), 300, [](double now) { return now < 7; });
+  ASSERT_EQ(after.orders.size(), 3U);  // it is finished, and it hovers where it ends for good
+  EXPECT_NEAR((after.orders[2].at - after.orders[1].at) * 1e-9, 2.5 + loop.duration(), 0.15);
+  EXPECT_EQ(after.orders[2].hover, loadAt(loop, loop.duration()));
+}
+
+TEST_F(MissionStep, WithoutASupervisorItOnlyHovers)
+{
+  hypha::ConfigContext configuration{configFile("slung_load_mission.toml")};
+  Mission              node;
+  StepHarness          harness{node};
+  std_msgs::Bool       airborne;
+  airborne.data = true;
+  harness.set(node.airborne, airborne);
+  for (int k = 0; k < 100; ++k) {
+    harness.step(node, stepAt(k * kTick));
+    ASSERT_TRUE(harness.sent(node.maneuver).at(0).plan.empty()) << k;
+  }
 }
 
 TEST_F(MissionStep, AMissionThatIsNoneIsRefused)

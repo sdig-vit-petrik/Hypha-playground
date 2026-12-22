@@ -17,7 +17,7 @@ real_time_factor = 1.0               # to the wall clock; without it as fast as 
 # Who acknowledges the start. With HYPHA_OPEN_LOOP=1 nobody is waited for, and this is not read.
 participants = ["uav_estimator1", "uav_estimator2", "uav_estimator3", "uav_estimator4", "load_estimator",
                 "uav_controller1", "uav_controller2", "uav_controller3", "uav_controller4", "formation_mpc",
-                "slung_load_mission"]
+                "flight_supervisor", "slung_load_mission"]
 
 # What sets the flight apart from the model that the nodes have of it, each with its switch. How large each is stands in
 # vehicle.toml (rotors.lag, air, sensors) and in plant.h (mismatch).

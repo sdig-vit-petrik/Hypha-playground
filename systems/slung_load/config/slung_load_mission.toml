@@ -2,20 +2,13 @@
 #
 #   slung_load_mission config/slung_load_mission.toml
 
+include = ["plans.toml"]
+
 lead_s = 2.5                         # a plan is announced this long before it starts; the MPC looks 2 s ahead
 repeat = true                        # after the last step the first again
 
 [node]
 name = "slung_load_mission"
-
-# The flights it knows, by name (tools/slung_load/plan.py made the files).
-[[plans]]
-name = "loop"
-file = "../data/loop_plan.csv"
-
-[[plans]]
-name = "back"
-file = "../data/back_plan.csv"
 
 # In order: a plan, or a hover where the last one ended.
 [[steps]]
@@ -32,6 +25,11 @@ plan = "back"
 
 [ports.inputs.airborne]
 topic = "/airborne"
+
+# Without it, or when it is not ready, no plan begins.
+[ports.inputs.health]
+topic = "/health"
+silence_ms = 500
 
 [ports.outputs.maneuver]
 topic = "/maneuver"

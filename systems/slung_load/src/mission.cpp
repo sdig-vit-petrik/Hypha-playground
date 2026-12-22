@@ -57,13 +57,25 @@ Mission::Mission()
   toMessage(part(plans_.at(first->plan).state(0), at::position), order_.hover);
 }
 
+bool Mission::ready() const
+{
+  return health.usable() && health->ready;
+}
+
 void Mission::begin(double now)
 {
   const Step& step = steps_[*current_];
+  begun_ = true;
   order_.plan = step.plan;
   if (step.plan.empty()) {
     until_ = now + step.hover_s;
     HYPHA_LOG_INFO("Hover for {} s", step.hover_s);
+    return;
+  }
+  if (!this->ready()) {
+    order_.plan.clear();  // on hovering, and at the next step again
+    until_ = now;
+    begun_ = false;
     return;
   }
   // the MPC looks 2 s ahead: it has to know of the plan before that starts
@@ -83,7 +95,15 @@ void Mission::step(const hypha::CycleTime& time)
       current_ = 0;
       this->begin(now);
     }
-  } else if (*current_ < steps_.size() && now >= until_) {
+  } else if (*current_ == steps_.size()) {
+    // all is flown
+  } else if (!order_.plan.empty() && now < seconds(order_.start) && !this->ready()) {
+    HYPHA_LOG_WARN("The plan '{}' is taken back", order_.plan);
+    toMessage(part(plans_.at(order_.plan).state(0), at::position), order_.hover);
+    this->begin(now);
+  } else if (!begun_) {
+    this->begin(now);
+  } else if (now >= until_) {
     ++*current_;
     if (*current_ == steps_.size() && repeat_) {
       current_ = 0;

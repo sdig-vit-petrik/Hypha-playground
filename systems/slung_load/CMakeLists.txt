@@ -74,10 +74,10 @@ target_compile_options(slung_load_view PRIVATE -Wall -Wextra -Wpedantic)
 
 # The nodes: the world, the estimators of an aircraft and of the load, the controller of one aircraft, the MPC of all, and what they are to fly.
 add_library(slung_load_nodes STATIC src/messages.cpp src/sim.cpp src/uav_estimator.cpp src/load_estimator.cpp
-  src/uav.cpp src/mpc.cpp src/mission.cpp)
+  src/uav.cpp src/mpc.cpp src/mission.cpp src/orders.cpp src/supervisor.cpp)
 target_link_libraries(slung_load_nodes PUBLIC slung_load_plant slung_load_msgs)
 target_compile_options(slung_load_nodes PRIVATE -Wall -Wextra -Wpedantic)
-foreach(node IN ITEMS "slung_load_sim sim" "uav_estimator uav_estimator" "load_estimator load_estimator" "uav_controller uav" "formation_mpc mpc" "slung_load_mission mission")
+foreach(node IN ITEMS "slung_load_sim sim" "uav_estimator uav_estimator" "load_estimator load_estimator" "uav_controller uav" "formation_mpc mpc" "flight_supervisor supervisor" "slung_load_mission mission")
   separate_arguments(node)
   list(GET node 0 program)
   list(GET node 1 source)
@@ -86,7 +86,7 @@ foreach(node IN ITEMS "slung_load_sim sim" "uav_estimator uav_estimator" "load_e
   target_compile_options(${program} PRIVATE -Wall -Wextra -Wpedantic)
 endforeach()
 
-install(TARGETS slung_load_view slung_load_sim uav_estimator load_estimator uav_controller formation_mpc slung_load_mission
+install(TARGETS slung_load_view slung_load_sim uav_estimator load_estimator uav_controller formation_mpc flight_supervisor slung_load_mission
   RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}")
 install(DIRECTORY config/ DESTINATION "${CMAKE_INSTALL_DATADIR}/hypha-ports/slung_load/config")
 install(DIRECTORY model/ DESTINATION "${CMAKE_INSTALL_DATADIR}/hypha-ports/slung_load/model")
@@ -149,8 +149,9 @@ target_compile_definitions(test_flight_over_the_bus PRIVATE
   LOAD_ESTIMATOR_BINARY="$<TARGET_FILE:load_estimator>"
   UAV_BINARY="$<TARGET_FILE:uav_controller>"
   MPC_BINARY="$<TARGET_FILE:formation_mpc>"
+  SUPERVISOR_BINARY="$<TARGET_FILE:flight_supervisor>"
   MISSION_BINARY="$<TARGET_FILE:slung_load_mission>")
-add_dependencies(test_flight_over_the_bus slung_load_sim uav_estimator load_estimator uav_controller formation_mpc slung_load_mission)
+add_dependencies(test_flight_over_the_bus slung_load_sim uav_estimator load_estimator uav_controller formation_mpc flight_supervisor slung_load_mission)
 hypha_add_test(test_flight_over_the_bus)
 
 # scripts/build.sh runs the tests of a system by its label

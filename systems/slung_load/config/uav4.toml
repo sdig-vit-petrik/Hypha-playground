@@ -4,6 +4,8 @@
 
 include = ["uav_common.toml"]
 
+aircraft = 4                         # which hook of the load is its own
+
 [node]
 name = "uav_controller4"
 

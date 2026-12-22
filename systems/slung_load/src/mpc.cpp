@@ -9,7 +9,7 @@ HYPHA_LOG_MODULE_INIT("formation_mpc")
 
 namespace slung_load {
 
-Mpc::Mpc() : vehicle_(Vehicle::load(hypha::config().path("vehicle_file"))), pilot_(vehicle_), plans_(loadPlans())
+Mpc::Mpc() : vehicle_(Vehicle::load(hypha::config().path("vehicle_file"))), pilot_(vehicle_), orders_(vehicle_)
 {
   for (int i = 1; i <= kUavs; ++i) {
     // 41 knots of four vectors, and the header
@@ -18,32 +18,17 @@ Mpc::Mpc() : vehicle_(Vehicle::load(hypha::config().path("vehicle_file"))), pilo
   this->setRate(hypha::Hz(1.0 / FormationMpc::kStep));
 }
 
-void Mpc::choose(const slung_load_msgs::Maneuver& wanted)
-{
-  if (wanted.plan.empty()) {
-    const Vec3 hover = fromMessage(wanted.hover);
-    if (hover.allFinite()) {
-      plan_ = Plan::hover(vehicle_, hover);
-    }
-  } else if (const auto known = plans_.find(wanted.plan); known != plans_.end()) {
-    plan_ = known->second;
-    plan_start_ = seconds(wanted.start);
-  } else {
-    HYPHA_LOG_ERROR("No plan has the name '{}': going on with the last", wanted.plan);
-  }
-}
-
 void Mpc::step(const hypha::CycleTime& time)
 {
   const auto begin = std::chrono::steady_clock::now();
   if (maneuver.fresh()) {
-    this->choose(*maneuver);
+    orders_.hear(*maneuver, time.now.seconds());
   }
-  if (!plan_ || !formation.usable()) {
+  if (!orders_.plan() || !formation.usable()) {
     return;
   }
   const double now = time.now.seconds(), stamp = std::min(now, seconds(formation->header.stamp));
-  const auto   paths = pilot_.step(now, stamp, fromMessage(*formation), *plan_, plan_start_, outsideOf(*formation));
+  const auto   paths = pilot_.step(now, stamp, fromMessage(*formation), *orders_.plan(), orders_.start(), outsideOf(*formation));
   if (paths) {
     for (int i = 0; i < kUavs; ++i) {
       trajectories[i].send(toMessage((*paths)[i]));

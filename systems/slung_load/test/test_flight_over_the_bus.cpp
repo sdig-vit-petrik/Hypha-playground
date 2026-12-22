@@ -229,6 +229,7 @@ TEST(FlightOverTheBus, TheLoop)
     ASSERT_TRUE(start(name, UAV_BINARY, name + ".toml", true));
   }
   ASSERT_TRUE(start("formation_mpc", MPC_BINARY, "formation_mpc.toml", true));
+  ASSERT_TRUE(start("flight_supervisor", SUPERVISOR_BINARY, "flight_supervisor.toml", true));
   ASSERT_TRUE(start("slung_load_mission", MISSION_BINARY, "slung_load_mission.toml", true));
 
   std::string ended;
@@ -239,7 +240,7 @@ TEST(FlightOverTheBus, TheLoop)
   const double host = std::chrono::duration<double>(std::chrono::steady_clock::now() - began).count();
   const auto   logs = [&] {
     std::string out;
-    for (const char* name : {"slung_load_sim", "uav_estimator1", "load_estimator", "uav1", "formation_mpc", "slung_load_mission"}) {
+    for (const char* name : {"slung_load_sim", "uav_estimator1", "load_estimator", "uav1", "formation_mpc", "flight_supervisor", "slung_load_mission"}) {
       const std::string text = Deployment::read(files.log(name));
       out += std::string("--- ") + name + " ---\n" + text.substr(text.size() > 3000 ? text.size() - 3000 : 0);
     }

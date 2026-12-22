@@ -1,5 +1,5 @@
 # Four aircraft and one load under hypha launch: the simulator that drives /clock, an estimator and a controller per
-# aircraft, the estimator of the load, the MPC of the formation, the mission, and the view. One tmux window each. Start it
+# aircraft, the estimator of the load, the MPC of the formation, the supervisor, the mission, and the view. One tmux window each. Start it
 # with launch/launch.sh:
 #
 #   systems/slung_load/launch/launch.sh up --attach
@@ -106,6 +106,15 @@ after = ["slung_load_sim"]
 HYPHA_USE_SIM_TIME = "1"
 
 [[units]]
+name = "flight_supervisor"
+exec = "/bin/sh"
+restart = "on-failure"
+args = ["-c", 'cd "$SLUNG_LOAD_DIR" && exec flight_supervisor config/flight_supervisor.toml']
+after = ["slung_load_sim"]
+[units.env]
+HYPHA_USE_SIM_TIME = "1"
+
+[[units]]
 name = "slung_load_view"
 exec = "/bin/sh"
 restart = "on-failure"
@@ -128,6 +137,6 @@ name = "slung_load_mission"
 exec = "/bin/sh"
 restart = "no"
 args = ["-c", 'cd "$SLUNG_LOAD_DIR" && exec slung_load_mission config/slung_load_mission.toml']
-after = ["uav_controller1", "uav_controller2", "uav_controller3", "uav_controller4", "formation_mpc"]
+after = ["uav_controller1", "uav_controller2", "uav_controller3", "uav_controller4", "formation_mpc", "flight_supervisor"]
 [units.env]
 HYPHA_USE_SIM_TIME = "1"

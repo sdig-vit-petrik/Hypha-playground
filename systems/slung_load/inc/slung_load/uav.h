@@ -10,9 +10,10 @@
 ///   in   counted       slung_load_msgs/RotorSpeeds, as the motors turn: from both, how strong the rotors are and how the wind
 ///                      pushes. Without them, or the tension, neither is learnt.
 ///   in   trajectory    slung_load_msgs/HookTrajectory: 2 s, of which a new one comes every 50 ms.
+///   in   maneuver      slung_load_msgs/Maneuver: from it, and the plans of its own, what it flies when no trajectory comes for 0.5 s
 ///   out  rotor_speeds  slung_load_msgs/RotorSpeeds; nothing before the first trajectory.
 
-#include "slung_load/messages.h"
+#include "slung_load/orders.h"
 
 #include <geometry_msgs/WrenchStamped.h>
 
@@ -31,6 +32,7 @@ public:
   hypha::Latest<sensor_msgs::Imu>                imu{*this, "imu"};
   hypha::Latest<slung_load_msgs::RotorSpeeds>    counted{*this, "counted"};
   hypha::Latest<slung_load_msgs::HookTrajectory> trajectory{*this, "trajectory", hypha::advisory};
+  hypha::Latest<slung_load_msgs::Maneuver>       maneuver{*this, "maneuver", hypha::advisory};
   hypha::Output<slung_load_msgs::RotorSpeeds>    rotor_speeds{*this, "rotor_speeds"};
 
   void step(const hypha::CycleTime& time) override;
@@ -38,6 +40,9 @@ public:
 private:
   Vehicle       vehicle_;
   UavController controller_;
+  Orders        orders_;
+  int           number_;  ///< of the aircraft, from 0
+  bool          alone_{false};
 };
 
 }  // namespace slung_load

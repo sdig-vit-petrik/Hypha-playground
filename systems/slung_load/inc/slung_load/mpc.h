@@ -9,11 +9,9 @@
 ///   out  step_ms           std_msgs/Float64: how long this step took, solver and all else
 
 #include "slung_load/formation_pilot.h"
-#include "slung_load/messages.h"
+#include "slung_load/orders.h"
 
 #include <std_msgs/Float64.h>
-
-#include "slung_load_msgs/Maneuver.h"
 
 #include <deque>
 
@@ -33,13 +31,9 @@ public:
   void step(const hypha::CycleTime& time) override;
 
 private:
-  void choose(const slung_load_msgs::Maneuver& wanted);
-
-  Vehicle                     vehicle_;
-  FormationPilot              pilot_;
-  std::map<std::string, Plan> plans_;
-  std::optional<Plan>         plan_;  ///< the one that is flown
-  double                      plan_start_{0.0};
+  Vehicle        vehicle_;
+  FormationPilot pilot_;
+  Orders         orders_;
 };
 
 }  // namespace slung_load

@@ -1,5 +1,7 @@
 # What the controllers of all four aircraft have in common: uav1.toml .. uav4.toml include it.
 
+include = ["plans.toml"]             # its own copy, for when the MPC falls silent
+
 vehicle_file = "vehicle.toml"
 
 # Position and heading are held softly, and the tilt stiffly: four aircraft on one load must not fight over its place.
@@ -10,6 +12,11 @@ tilt = 220.0                         # 1/s^2
 tilt_rate = 26.0                     # 1/s
 heading = 4.0                        # 1/s^2
 heading_rate = 4.0                   # 1/s
+
+# What it flies when there are no trajectories: it is the same for all.
+[ports.inputs.maneuver]
+topic = "/maneuver"
+silence_ms = 1000
 
 [log]
 level = "info"
