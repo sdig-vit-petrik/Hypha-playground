@@ -10,8 +10,8 @@ constexpr double kStep = FormationMpc::kStep;
 constexpr double kInstant = 1e-6;  // s: closer than this is the same time
 
 // Of a measured tension, how much a solve starts from; the rest is what the last one planned. A cable is a stiff spring
-// that rings faster than the MPC can follow: with all of it the formation shakes itself apart within a second. Each aircraft
-// holds its tension at its own, much higher rate.
+// that rings faster than the MPC can follow: with all of it the formation shakes itself apart within a second. The
+// aircraft pull with the force that is planned, at their own, much higher rate, and give way along the cable.
 constexpr double kTensionTrust = 0.2;
 }  // namespace
 

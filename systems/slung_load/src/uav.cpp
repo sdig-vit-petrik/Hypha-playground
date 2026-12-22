@@ -2,6 +2,8 @@
 
 #include <hypha_log/hypha_log.h>
 
+#include <cmath>
+
 HYPHA_LOG_MODULE_INIT("uav_controller")
 
 namespace slung_load {
@@ -34,8 +36,14 @@ void Uav::step(const hypha::CycleTime& time)
     return;
   }
   const nav_msgs::Odometry& measured = odometry.samples().back();
-  const auto   pull = tension.usable() ? std::optional(tension->wrench.force.z) : std::nullopt;
-  const auto   thrusts = controller_.step(seconds(measured.header.stamp), fromMessage(measured), pull);
+  const UavState            state = fromMessage(measured);
+  if (!state.position.allFinite() || !state.velocity.allFinite() || !state.attitude.coeffs().allFinite() || !state.rate.allFinite()) {
+    HYPHA_LOG_WARN("Refused an odometry that is not finite");
+    return;
+  }
+  const bool cell = tension.usable() && std::isfinite(tension->wrench.force.z);
+  const auto pull = cell ? std::optional(tension->wrench.force.z) : std::nullopt;
+  const auto thrusts = controller_.step(seconds(measured.header.stamp), state, pull);
   if (!thrusts) {
     return;
   }

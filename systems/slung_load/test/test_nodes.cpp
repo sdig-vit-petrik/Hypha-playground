@@ -128,6 +128,7 @@ TEST(Messages, WhatIsNoTrajectoryGivesNothing)
   refused("step 0", [](auto& m) { m.step = 0; });
   refused("step below 0", [](auto& m) { m.step = -0.05; });
   refused("step NaN", [](auto& m) { m.step = kNan; });
+  refused("one that lasts for years", [](auto& m) { m.step = 1e9; });
   refused("a NaN position", [](auto& m) { m.position[1].x = kNan; });
   refused("an infinite velocity", [](auto& m) { m.velocity[1].y = kInf; });
   refused("a NaN acceleration", [](auto& m) { m.acceleration[2].z = kNan; });
@@ -281,6 +282,9 @@ protected:
   {
     nav_msgs::Odometry message = toMessage(plant.uav(0));
     message.header.stamp = hypha::toRosTime(after(nanos));
+    if (spoil) {
+      message.twist.twist.angular.y = kNan;
+    }
     harness.set(node.odometry, {message});
     harness.step(node, stepAt(nanos));
     return harness.sent(node.rotor_speeds);
@@ -315,6 +319,7 @@ protected:
   Plant                plant{vehicle, MODEL_FILE};
   Uav                  node;
   StepHarness          harness{node};
+  bool                 spoil{false};  ///< the odometry is not finite
 };
 
 TEST_F(UavStep, NothingIsSentBeforeATrajectory)
@@ -336,6 +341,42 @@ TEST_F(UavStep, WithoutATensionItStillSends)
 {
   harness.setNeverArrived(node.tension);
   harness.set(node.trajectory, hoverPath());
+  expectHover(step());
+}
+
+TEST_F(UavStep, TheLoadCellCounts)
+{
+  harness.set(node.trajectory, hoverPath());
+  pull(plant.tension(0));
+  const auto as_planned = step();
+  pull(plant.tension(0) + 10);
+  const auto harder = step();
+  ASSERT_EQ(as_planned.size(), 1U);
+  ASSERT_EQ(harder.size(), 1U);
+  double difference = 0;
+  for (size_t r = 0; r < 4; ++r) {
+    difference = std::max(difference, std::abs(harder[0].speed[r] - as_planned[0].speed[r]));
+  }
+  EXPECT_GT(difference, 5.0);
+}
+
+TEST_F(UavStep, ALoadCellThatSaysNothingSensibleIsAsNone)
+{
+  harness.set(node.trajectory, hoverPath());
+  for (const double newtons : {kNan, kInf}) {
+    pull(newtons);
+    expectHover(step());
+  }
+}
+
+TEST_F(UavStep, OnAnOdometryThatIsNotFiniteNothingIsSent)
+{
+  pull(plant.tension(0));
+  harness.set(node.trajectory, hoverPath());
+  expectHover(step());
+  spoil = true;
+  EXPECT_TRUE(step().empty());
+  spoil = false;
   expectHover(step());
 }
 
@@ -498,6 +539,26 @@ TEST_F(MpcStep, AnUnknownPlanNameKeepsTheLast)
   }
 }
 
+// The load moves at 2 m/s: 40 ms of age are 8 cm of way.
+TEST_F(MpcStep, TheAgeOfTheMeasurementCounts)
+{
+  State moving = hoverState(vehicle);
+  moving.segment<3>(at::velocity) = Vec3(2, 0, 0);
+  Node fresh, aged;
+  for (Node* node : {&fresh, &aged}) {
+    node->order("", 0);
+  }
+  fresh.formationAt(moving, 0);
+  aged.formationAt(moving, -40'000'000);
+  fresh.step(0);
+  aged.step(0);
+  ASSERT_EQ(fresh.sent(), 4U);
+  ASSERT_EQ(aged.sent(), 4U);
+  const auto a = fromMessage(fresh.harness.sent(fresh.mpc.trajectories[0]).at(0));
+  const auto b = fromMessage(aged.harness.sent(aged.mpc.trajectories[0]).at(0));
+  EXPECT_NEAR(b->knots[0].position.x() - a->knots[0].position.x(), 0.08, 0.02);
+}
+
 TEST_F(MpcStep, AStaleFormationSendsNothing)
 {
   Node node;
@@ -656,6 +717,8 @@ TEST_F(MissionStep, AMissionThatIsNoneIsRefused)
            "steps = [ { plan = \"loop\" }, { } ]",
            "steps = [ { plan = \"loop\" }, { plan = \"no such plan\" } ]",
            "steps = [ { hover_s = 1.0 } ]",
+           "steps = [ { plan = \"loop\" }, { hover_s = 1.0 }, { plan = \"loop\" } ]",  // 20 m from where it ended
+           "repeat = true\nsteps = [ { hover_s = 1.0 }, { plan = \"loop\" } ]",
            "steps = []",
        }) {
     const MissionFile    file(steps);

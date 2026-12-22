@@ -10,6 +10,10 @@ namespace slung_load {
 
 namespace constraints = hypha::constraints;
 
+namespace {
+constexpr double kJoined = 0.05;  // m
+}
+
 Mission::Mission()
   : plans_(loadPlans()),
     lead_s_(hypha::config().required<double>("lead_s", constraints::positive())),
@@ -28,6 +32,26 @@ Mission::Mission()
   const auto first = std::ranges::find_if(steps_, [](const Step& step) { return !step.plan.empty(); });
   if (first == steps_.end()) {
     throw hypha::ConfigError("slung_load_mission: no step has a plan");
+  }
+  // the reference must not jump: each plan starts where the one before it ended
+  const Plan* before = nullptr;
+  const auto  join = [&](const Step& step) {
+    if (step.plan.empty()) {
+      return;
+    }
+    const Plan& plan = plans_.at(step.plan);
+    if (before != nullptr) {
+      const double jump = (part(plan.state(0), at::position) - part(before->state(before->duration()), at::position)).norm();
+      if (jump > kJoined) {
+        throw hypha::ConfigError("slung_load_mission: the plan '" + step.plan + "' starts " + std::to_string(jump) +
+                                 " m from where the one before it ends");
+      }
+    }
+    before = &plan;
+  };
+  std::ranges::for_each(steps_, join);
+  if (repeat_) {
+    join(*first);
   }
   this->setRate(hypha::Hz(10.0));
   toMessage(part(plans_.at(first->plan).state(0), at::position), order_.hover);

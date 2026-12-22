@@ -3,6 +3,8 @@
 
 #include <gtest/gtest.h>
 
+#include <cmath>
+
 namespace {
 
 using namespace slung_load;
@@ -70,6 +72,49 @@ TEST_F(FlightTest, TheWayBack)
 TEST_F(FlightTest, TheLoopWithAStepOfTheMpcMissedNearTheTop)
 {
   expectALoop(fly(vehicle, loop, {.missed = {128}}));
+}
+
+TEST_F(FlightTest, TheLoopWithAnMpcThatStartsAgainNearTheTop)
+{
+  const Score score = fly(vehicle, loop, {.replaced = 128, .missed = {118, 119, 120, 121, 122, 123, 124, 125, 126, 127}});
+  EXPECT_NEAR(score.turn_deg, 360, 5);
+  EXPECT_GT(score.tension_min, 0.0);
+  EXPECT_LT(score.error_max, 0.50);
+  EXPECT_LT(score.error_end, 0.05);
+}
+
+TEST_F(FlightTest, AFailedSolveSendsNothingAndTheNextOneIsSound)
+{
+  FormationPilot pilot(vehicle);
+  const Plan     hover = Plan::hover(vehicle, {0, 0, 5});
+  ASSERT_TRUE(pilot.step(0.0, 0.0, hover.state(0), hover, 0.0));
+  State broken = hover.state(0);
+  broken[at::velocity] = std::nan("");
+  EXPECT_FALSE(pilot.step(0.05, 0.05, broken, hover, 0.0));
+  const auto ways = pilot.step(0.10, 0.10, hover.state(0), hover, 0.0);
+  ASSERT_TRUE(ways);
+  EXPECT_LT(((*ways)[0].knots[0].position - hookOf(vehicle, hover.state(0), 0).position).norm(), 0.01);
+}
+
+// One iteration of the solver is only as good as its guess: the last solution, moved on by the time that has gone. After two
+// missed steps that guess ends 3 cm from the converged solution, one moved by a single step 7 cm, and one not moved 16 cm.
+TEST_F(FlightTest, TheGuessMovesOnWithTheTime)
+{
+  FormationPilot pilot(vehicle);
+  const auto     converge = [&](double t, int times) {
+    for (int k = 0; k < times; ++k) {
+      ASSERT_TRUE(pilot.step(t, t, loop.state(t), loop, 0.0));
+    }
+  };
+  converge(6.0, 20);
+  converge(6.15, 1);
+  const auto once = pilot.solution().knots;
+  converge(6.15, 20);
+  double off = 0;
+  for (int n = 0; n <= FormationMpc::kSteps; ++n) {
+    off = std::max(off, part(State(once.x[n] - pilot.solution().knots.x[n]), at::position).norm());
+  }
+  EXPECT_LT(off, 0.05);
 }
 
 TEST_F(FlightTest, TheLoopWithTrajectoriesThatArriveJustInTime)

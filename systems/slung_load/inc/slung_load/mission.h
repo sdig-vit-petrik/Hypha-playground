@@ -21,7 +21,8 @@ namespace slung_load {
 class Mission final : public hypha::CycleNode
 {
 public:
-  /// @throws hypha::ConfigError for a step that is neither a plan of the file nor a hover, or no plan at all
+  /// @throws hypha::ConfigError for a step that is neither a plan of the file nor a hover, no plan at all, or a plan
+  ///         that does not start where the one before it ends
   Mission();
 
   hypha::Latest<std_msgs::Bool>            airborne{*this, "airborne", hypha::advisory, hypha::unsupervised};

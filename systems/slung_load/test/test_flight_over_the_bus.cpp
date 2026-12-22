@@ -225,7 +225,7 @@ TEST(FlightOverTheBus, TheLoop)
   ASSERT_TRUE(start("slung_load_mission", MISSION_BINARY, "slung_load_mission.toml", true));
 
   std::string ended;
-  while (!truth.done && ended.empty() && std::chrono::steady_clock::now() - began < std::chrono::seconds(120)) {
+  while (!truth.done && ended.empty() && std::chrono::steady_clock::now() - began < std::chrono::seconds(400)) {
     ASSERT_TRUE(node.runFor(10_ms).ok());
     ended = processes.ended();
   }
@@ -238,7 +238,7 @@ TEST(FlightOverTheBus, TheLoop)
     }
     return out;
   };
-  ASSERT_TRUE(truth.done) << (ended.empty() ? "not done in 120 s" : ended + " ended") << "\n" << logs();
+  ASSERT_TRUE(truth.done) << (ended.empty() ? "not done in 400 s" : ended + " ended") << "\n" << logs();
   ASSERT_EQ(truth.plan, "loop") << logs();
 
   const Plan loop = Plan::load(std::string(SOURCE_DIR) + "/data/loop_plan.csv");

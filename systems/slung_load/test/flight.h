@@ -12,6 +12,7 @@
 #include <cstdlib>
 #include <fstream>
 #include <numbers>
+#include <optional>
 #include <set>
 #include <vector>
 
@@ -75,6 +76,7 @@ struct Conditions
   double        after{3.0};         ///< s of hover past its end
   Vec3          beside{Vec3::Zero()};  ///< of the whole formation, at the start
   double        arrival{0.02};      ///< s from a measurement to its trajectories
+  int           replaced{-1};       ///< the step of the MPC at which a new one, that knows nothing, takes over
   std::set<int> missed{};           ///< steps of the MPC that do not happen
 };
 
@@ -84,7 +86,7 @@ inline Score fly(const Vehicle& vehicle, const Plan& plan, const Conditions& con
   State start = plan.state(0);
   start.head<3>() += conditions.beside;
   plant.reset(start);
-  FormationPilot                              pilot(vehicle);
+  std::optional<FormationPilot>               pilot(std::in_place, vehicle);
   std::vector<UavController>                  controllers(4, UavController(vehicle, kGains));
   std::optional<FormationPilot::Trajectories> sent;
   double                                      arrives = 0;
@@ -98,7 +100,7 @@ inline Score fly(const Vehicle& vehicle, const Plan& plan, const Conditions& con
   // before the start the formation is held, and the first trajectories are made
   for (int k = 0; k < 2; ++k) {
     const double now = conditions.start - (2 - k) * 0.05;
-    const auto   ways = pilot.step(now, now, plant.formation(), plan, conditions.start);
+    const auto   ways = pilot->step(now, now, plant.formation(), plan, conditions.start);
     for (int i = 0; ways && i < 4; ++i) {
       controllers[i].follow((*ways)[i]);
       controllers[i].step(now + 0.05, plant.uav(i), plant.tension(i));
@@ -107,8 +109,11 @@ inline Score fly(const Vehicle& vehicle, const Plan& plan, const Conditions& con
   const long steps = std::lround((plan.duration() + conditions.after) / Plant::kStep);
   for (long k = 0; k < steps; ++k) {
     const double now = conditions.start + static_cast<double>(k) * Plant::kStep;
+    if (k == 50 * conditions.replaced) {
+      pilot.emplace(vehicle);
+    }
     if (k % 50 == 0 && !conditions.missed.contains(static_cast<int>(k / 50))) {
-      sent = pilot.step(now, now, plant.formation(), plan, conditions.start);
+      sent = pilot->step(now, now, plant.formation(), plan, conditions.start);
       arrives = now + conditions.arrival;
     }
     if (sent && now >= arrives - 1e-9) {
@@ -134,7 +139,7 @@ inline Score fly(const Vehicle& vehicle, const Plan& plan, const Conditions& con
         log << ',' << x[at::tension(i)] << ',' << plan.state(now - conditions.start)[at::tension(i)] << ','
             << thrusts[i][0] + thrusts[i][1] + thrusts[i][2] + thrusts[i][3];
       }
-      log << ',' << pilot.solution().seconds << '\n';
+      log << ',' << pilot->solution().seconds << '\n';
     }
     plant.step(thrusts);
   }

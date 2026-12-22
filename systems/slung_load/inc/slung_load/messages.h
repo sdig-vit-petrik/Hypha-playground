@@ -44,7 +44,8 @@ UavState                  fromMessage(const nav_msgs::Odometry& message);
 slung_load_msgs::FormationState toMessage(const State& state);
 State                     fromMessage(const slung_load_msgs::FormationState& message);
 slung_load_msgs::HookTrajectory toMessage(const HookTrajectory& path);
-/// Nothing for a message that is no trajectory: too short, of unequal lists, or with a value that is not finite.
+/// Nothing for a message that is no trajectory: too short, over a minute long, of unequal lists, or with a value
+/// that is not finite.
 std::optional<HookTrajectory> fromMessage(const slung_load_msgs::HookTrajectory& message);
 
 /// The plans of the parameter file: `[[plans]]`, each with a name and a file. @throws hypha::ConfigError

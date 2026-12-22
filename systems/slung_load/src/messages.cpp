@@ -6,6 +6,8 @@ namespace slung_load {
 
 namespace {
 
+constexpr double kLongest = 60.0;  // s, of a trajectory
+
 void toQuaternion(const Eigen::Quaterniond& q, geometry_msgs::Quaternion& message)
 {
   message.w = q.w();
@@ -90,7 +92,7 @@ std::optional<HookTrajectory> fromMessage(const slung_load_msgs::HookTrajectory&
 {
   const size_t count = message.position.size();
   if (count < 2 || message.velocity.size() != count || message.acceleration.size() != count || message.pull.size() != count ||
-      !std::isfinite(message.step) || message.step <= 0) {
+      !(message.step > 0) || !(message.step * static_cast<double>(count) < kLongest)) {
     return std::nullopt;
   }
   HookTrajectory path{seconds(message.header.stamp), message.step, {}};

@@ -33,7 +33,8 @@ which the closed-loop test uses.
 - **A solve is late.** It is made for 50 ms after its measurement, with the state predicted to there, and the last path is
   flown until then.
 - **A measured tension counts for little in the MPC.** A cable is a stiff spring that rings faster than 20 Hz. With the whole
-  of it in the solve the formation shakes itself apart; the aircraft hold their tension at 500 Hz instead.
+  of it in the solve the formation shakes itself apart; the aircraft pull with the planned force at 500 Hz and
+  give way along the cable instead. The load cell tells them how hard the cable turns them.
 - **The nose is free.** Rotors make so little torque about their own axis that holding a heading through the top of the loop
   would ask more of them than the loop does. It is only damped, and brought back once the aircraft is upright.
 

@@ -31,15 +31,6 @@ public:
   UavState uav(int i) const;
   double   tension(int i) const;
 
-  const mjModel* model() const
-  {
-    return model_.get();
-  }
-  const mjData* data() const
-  {
-    return data_.get();
-  }
-
 private:
   struct Body
   {

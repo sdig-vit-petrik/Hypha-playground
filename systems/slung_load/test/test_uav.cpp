@@ -199,6 +199,43 @@ TEST_F(UavTest, ItFliesItsPartOfTheLoop)
   }
 }
 
+// What the controller asks of the rotors is linear in the rate of turning, but for the gyroscopic torque w x J w: what is left
+// of two rates together, less each alone, is that torque.
+TEST_F(UavTest, ItCountsOnTheGyroscopicTorque)
+{
+  UavController controller(vehicle, kGains);
+  const auto    knot = hookOf(vehicle, Plan::hover(vehicle, {0, 0, 5}).state(0), 0);
+  controller.follow({0.0, 0.05, {knot, knot}});
+  WholeBody body(vehicle);
+  body.follow({0.0, 0.05, {knot, knot}});
+  const Motion want = body.at(0.0);
+  const auto   torque = [&](const Vec3& rate) {
+    const UavState state{want.centre, Vec3::Zero(), Eigen::Quaterniond::FromTwoVectors(Vec3::UnitZ(), want.up), rate};
+    return Vec3(wrench(vehicle, *controller.step(0.0, state, want.pull.norm())).tail<3>());
+  };
+  const Vec3 y(0, 0.4, 0), z(0, 0, 0.4), both = y + z;
+  const Vec3 left = torque(both) - torque(y) - torque(z) + torque(Vec3::Zero());
+  const Vec3 gyroscopic = both.cross(vehicle.uav_inertia.cwiseProduct(both));
+  ASSERT_GT(gyroscopic.norm(), 1e-4);
+  EXPECT_LT((left - gyroscopic).norm(), 0.01 * gyroscopic.norm());
+}
+
+TEST_F(UavTest, ItCountersTheTorqueOfTheCableAsMeasured)
+{
+  UavController controller(vehicle, kGains);
+  const auto    knot = hookOf(vehicle, Plan::hover(vehicle, {0, 0, 5}).state(0), 0);
+  controller.follow({0.0, 0.05, {knot, knot}});
+  WholeBody body(vehicle);
+  body.follow({0.0, 0.05, {knot, knot}});
+  const Motion   want = body.at(0.0);
+  const UavState state{want.centre, Vec3::Zero(), Eigen::Quaterniond::FromTwoVectors(Vec3::UnitZ(), want.up), Vec3::Zero()};
+  const Vec3     more = 5.0 * (state.attitude.conjugate() * want.pull.normalized());
+  const Vec3     change = (wrench(vehicle, *controller.step(0.0, state, want.pull.norm() + 5.0)) -
+                       wrench(vehicle, *controller.step(0.0, state, want.pull.norm()))).tail<3>();
+  ASSERT_GT(vehicle.uav_hook.cross(more).norm(), 0.05);
+  EXPECT_LT((change + vehicle.uav_hook.cross(more)).norm(), 1e-3);
+}
+
 TEST_F(UavTest, ItComesBackFromBesideAndTilted)
 {
   const Plan     hover = Plan::hover(vehicle, {0, 0, 5});
