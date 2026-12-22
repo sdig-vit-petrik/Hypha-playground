@@ -2,6 +2,7 @@
 #include "slung_load/formation_mpc.h"
 #include "slung_load/plan.h"
 #include "slung_load/plant.h"
+#include "slung_load/sensors.h"
 
 #include <gtest/gtest.h>
 
@@ -127,6 +128,137 @@ TEST_F(PlantTest, TheModelOfTheMpcAndThePhysicsPullTheLoadAlike)
   const Vec3  spin_up = (part(then, at::body_rate) - part(now, at::body_rate)) / Plant::kStep;
   EXPECT_LT((acceleration - part(wanted, at::velocity)).norm(), 0.02);
   EXPECT_LT((spin_up - part(wanted, at::body_rate)).norm(), 0.1);
+}
+
+// --- the effects, one at a time
+
+TEST_F(PlantTest, ARotorTakesItsTime)
+{
+  Plant lagging(vehicle, MODEL_FILE, {.rotor_lag = true});
+  lagging.reset(hover);
+  const double before = lagging.rotorSpeeds(0)[0], wanted = vehicle.speedOf(20.0);
+  std::array<Rotors, 4> thrusts{};
+  thrusts[0].fill(20.0);
+  for (int k = 0; k < 30; ++k) {
+    lagging.step(thrusts);
+  }
+  EXPECT_NEAR((lagging.rotorSpeeds(0)[0] - before) / (wanted - before), 1 - std::exp(-1.0), 1e-3);
+}
+
+TEST_F(PlantTest, TheAirHoldsAMovingLoadBack)
+{
+  Plant airless(vehicle, MODEL_FILE), airy(vehicle, MODEL_FILE, {.drag = true});
+  State moving = hover;
+  moving.segment<3>(at::velocity) = Vec3(6.8, 0, 0);
+  for (Plant* one : {&airless, &airy}) {
+    one->reset(moving);
+    one->step(kNothing);
+  }
+  const Vec3 change = (airy.specificForce(0) - airless.specificForce(0)) * vehicle.load_mass;
+  EXPECT_NEAR(change.x(), -0.5 * 1.225 * 0.10 * 6.8 * 6.8, 1e-3);
+  EXPECT_NEAR(change.tail<2>().norm(), 0.0, 1e-3);
+}
+
+TEST_F(PlantTest, TheWindHasItsMeanAndItsTurbulence)
+{
+  double    along = 0, up = 0, squares = 0;
+  const int seeds = 4, steps = 100000;  // 400 s in all, two hundred times as long as the turbulence is alike
+  for (unsigned seed = 1; seed <= seeds; ++seed) {
+    Plant windy(vehicle, MODEL_FILE, {.drag = true, .wind = true, .seed = seed});
+    Vec3  sum = Vec3::Zero();
+    for (int k = 0; k < steps; ++k) {
+      if (k % 1000 == 0) {
+        windy.reset(hover);
+      }
+      windy.step(kNothing);
+      sum += windy.wind();
+      up += windy.wind().z() / (seeds * steps);
+      squares += windy.wind().z() * windy.wind().z() / (seeds * steps);
+    }
+    along += (sum / steps).head<2>().norm() / seeds;
+  }
+  EXPECT_NEAR(along, 2.0, 0.2);  // four standard errors
+  EXPECT_NEAR(up, 0.0, 0.2);
+  EXPECT_NEAR(std::sqrt(squares), 0.5, 0.05);
+}
+
+TEST_F(PlantTest, ASeedIsAFlightAndAnotherSeedAnother)
+{
+  const auto end = [&](unsigned seed) {
+    Plant one(vehicle, MODEL_FILE, {.rotor_lag = true, .drag = true, .mismatch = true, .wind = true, .seed = seed});
+    one.reset(hover);
+    for (int k = 0; k < 200; ++k) {
+      one.step(holding());
+    }
+    return one.formation();
+  };
+  plant.reset(hover);
+  EXPECT_EQ(end(4), end(4));
+  EXPECT_GT((end(4) - end(5)).norm(), 1e-3);
+}
+
+TEST_F(PlantTest, AMismatchStaysWithinItsBounds)
+{
+  double heaviest = 0, lightest = 10;
+  for (unsigned seed = 1; seed <= 50; ++seed) {
+    const Plant one(vehicle, MODEL_FILE, {.mismatch = true, .seed = seed});
+    heaviest = std::max(heaviest, one.loadMass());
+    lightest = std::min(lightest, one.loadMass());
+    for (int i = 0; i < kUavs; ++i) {
+      EXPECT_NEAR(one.thrustFactor(i), 1.0, 0.05);
+    }
+  }
+  EXPECT_LE(heaviest, 1.05 * vehicle.load_mass);
+  EXPECT_GE(lightest, 0.95 * vehicle.load_mass);
+  EXPECT_GT(heaviest - lightest, 0.08 * vehicle.load_mass);
+}
+
+// --- the sensors
+
+TEST_F(PlantTest, AnAccelerometerReadsGravityAtRestAndNothingInFreeFall)
+{
+  Sensors sensors(plant, vehicle, {});
+  plant.reset(hover);
+  plant.step(holding());
+  for (int i = 0; i < kUavs; ++i) {
+    EXPECT_LT((plant.uav(i).attitude * sensors.uavImu(i).accelerometer - Vec3(0, 0, 9.81)).norm(), 0.02);
+  }
+  EXPECT_LT((sensors.loadImu().accelerometer - Vec3(0, 0, 9.81)).norm(), 0.02);
+
+  State slack = hover;
+  for (int i = 0; i < kUavs; ++i) {
+    slack[at::tension(i)] = 0;
+  }
+  slack.segment<3>(at::position).z() += 0.1;  // each on its own: the cables hang
+  plant.reset(slack);
+  plant.step(kNothing);
+  EXPECT_LT(sensors.loadImu().accelerometer.norm(), 0.02);
+}
+
+TEST_F(PlantTest, TheNoiseIsAsLargeAsTheFileSays)
+{
+  plant.reset(hover);
+  Sensors exact(plant, vehicle, {}), noisy(plant, vehicle, {.noise = true, .seed = 2});
+  const int count = 20000;
+  Vec3      gyro = Vec3::Zero(), gyro_squares = Vec3::Zero(), place_squares = Vec3::Zero();
+  double    range_squares = 0, tension_squares = 0;
+  for (int k = 0; k < count; ++k) {
+    const Vec3 rate = noisy.uavImu(1).gyro - exact.uavImu(1).gyro;
+    gyro += rate / count;
+    gyro_squares += rate.cwiseAbs2() / count;
+    place_squares += (noisy.fix(1).position - exact.fix(1).position).cwiseAbs2() / count;
+    range_squares += std::pow(noisy.range(1) - exact.range(1), 2) / count;
+    tension_squares += std::pow(noisy.tension(1) - exact.tension(1), 2) / count;
+  }
+  EXPECT_GT(gyro.norm(), 1e-3);  // the bias
+  EXPECT_LT(gyro.norm(), 0.03);
+  for (int axis = 0; axis < 3; ++axis) {
+    EXPECT_NEAR(std::sqrt(gyro_squares[axis] - gyro[axis] * gyro[axis]), vehicle.noise.gyro, 0.001);
+    EXPECT_NEAR(std::sqrt(place_squares[axis]), vehicle.noise.position, 0.002);
+  }
+  EXPECT_NEAR(std::sqrt(range_squares), vehicle.noise.range, 0.003);
+  EXPECT_NEAR(std::sqrt(tension_squares), vehicle.noise.tension, 0.01);
+  EXPECT_NEAR(exact.range(1), vehicle.cable_length + hover[at::tension(1)] / vehicle.cable_stiffness, 1e-6);
 }
 
 }  // namespace

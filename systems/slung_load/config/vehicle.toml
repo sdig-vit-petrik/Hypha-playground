@@ -31,6 +31,25 @@ arm = 0.25
 thrust_max = 27.5            # of one rotor
 yaw_ratio = 0.016            # yaw torque of a rotor per newton of its thrust, m
 speed_max = 800.0            # rad/s, at which a rotor gives thrust_max; the thrust goes with the square
+lag = 0.03                   # s, the time constant with which the speed follows its command
+
+# What the air does: half the density times the area times the square of the speed against it.
+[air]
+density = 1.225
+load_area = 0.10             # drag coefficient times area, m^2
+uav_area = 0.05
+
+# What the sensors add to the truth: the RMS of each axis and sample, and of the biases that stay for a flight.
+[sensors]
+gyro = 0.02                  # rad/s
+gyro_bias = 0.005
+accelerometer = 0.1          # m/s^2
+accelerometer_bias = 0.05
+position = 0.03              # m, of an aircraft's fix
+velocity = 0.05              # m/s
+heading_deg = 1.0
+range = 0.05                 # m, from an aircraft's hook to the load's
+tension = 0.2                # N, of a load cell
 
 [limits]
 thrust_min = 12.0            # of one aircraft: below it the rotors have no torque left

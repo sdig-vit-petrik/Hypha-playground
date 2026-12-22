@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <numbers>
 
 namespace slung_load {
 
@@ -63,6 +64,14 @@ Vehicle Vehicle::load(const std::string& path)
   v.rotor_max = positive("rotors", "thrust_max");
   v.yaw_ratio = positive("rotors", "yaw_ratio");
   v.rotor_speed_max = positive("rotors", "speed_max");
+  v.rotor_lag = positive("rotors", "lag");
+  v.air_density = positive("air", "density");
+  v.load_area = positive("air", "load_area");
+  v.uav_area = positive("air", "uav_area");
+  v.noise = {positive("sensors", "gyro"), positive("sensors", "gyro_bias"), positive("sensors", "accelerometer"),
+             positive("sensors", "accelerometer_bias"), positive("sensors", "position"), positive("sensors", "velocity"),
+             positive("sensors", "heading_deg") * std::numbers::pi / 180, positive("sensors", "range"),
+             positive("sensors", "tension")};
   return v;
 }
 

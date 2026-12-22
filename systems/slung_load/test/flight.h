@@ -77,12 +77,13 @@ struct Conditions
   Vec3          beside{Vec3::Zero()};  ///< of the whole formation, at the start
   double        arrival{0.02};      ///< s from a measurement to its trajectories
   int           replaced{-1};       ///< the step of the MPC at which a new one, that knows nothing, takes over
+  Effects       effects{};
   std::set<int> missed{};           ///< steps of the MPC that do not happen
 };
 
 inline Score fly(const Vehicle& vehicle, const Plan& plan, const Conditions& conditions = {})
 {
-  Plant plant(vehicle, MODEL_FILE);
+  Plant plant(vehicle, MODEL_FILE, conditions.effects);
   State start = plan.state(0);
   start.head<3>() += conditions.beside;
   plant.reset(start);

@@ -23,6 +23,10 @@ _KEYS = {
     "rotor_max": ("rotors", "thrust_max", ()),
     "yaw_ratio": ("rotors", "yaw_ratio", ()),
     "rotor_speed_max": ("rotors", "speed_max", ()),
+    "rotor_lag": ("rotors", "lag", ()),
+    "air_density": ("air", "density", ()),
+    "load_area": ("air", "load_area", ()),
+    "uav_area": ("air", "uav_area", ()),
     "thrust_min": ("limits", "thrust_min", ()),
     "thrust_max": ("limits", "thrust_max", ()),
     "tension_min_plan": ("limits", "tension_min_plan", ()),
@@ -50,6 +54,10 @@ class Params:
     rotor_max: float
     yaw_ratio: float
     rotor_speed_max: float
+    rotor_lag: float
+    air_density: float
+    load_area: float
+    uav_area: float
     thrust_min: float
     thrust_max: float
     tension_min_plan: float
@@ -65,6 +73,8 @@ def load_params(path: Path = DEFAULT) -> Params:
         flat = {}
         for key, value in tomllib.load(file).items():
             if isinstance(value, dict):
+                if key == "sensors":  # the tools have no use for them
+                    continue
                 flat.update({f"{key}.{name}": inner for name, inner in value.items()})
             else:
                 flat[key] = value

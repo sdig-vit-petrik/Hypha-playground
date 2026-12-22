@@ -10,6 +10,12 @@
 
 namespace slung_load {
 
+/// RMS per axis and sample, and of the biases that stay for a flight.
+struct SensorNoise
+{
+  double gyro, gyro_bias, accelerometer, accelerometer_bias, position, velocity, heading, range, tension;
+};
+
 struct Vehicle
 {
   double              gravity;
@@ -21,6 +27,9 @@ struct Vehicle
   Vec3                uav_hook;    ///< from the centre of mass, below it
   double              cable_length, cable_stiffness, cable_damping;
   double              arm, rotor_max, yaw_ratio, rotor_speed_max;
+  double              rotor_lag;                             ///< s
+  double              air_density, load_area, uav_area;
+  SensorNoise         noise;
 
   /// @throws hypha::ConfigError for a file or a value that is missing or wrong.
   static Vehicle load(const std::string& path);
@@ -35,6 +44,12 @@ struct Vehicle
     return rotor_max * speed * speed / (rotor_speed_max * rotor_speed_max);
   }
   double speedOf(double thrust) const;
+  /// The force of the air on a body of the drag area @p area, at @p velocity in the wind @p wind.
+  Vec3 drag(double area, const Vec3& velocity, const Vec3& wind) const
+  {
+    const Vec3 against = wind - velocity;
+    return 0.5 * air_density * area * against.norm() * against;
+  }
 };
 
 }  // namespace slung_load
