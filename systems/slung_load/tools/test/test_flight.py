@@ -21,7 +21,7 @@ def vector(v):
     return Message(x=v[0], y=v[1], z=v[2])
 
 
-def recording(least=lambda t: 4.0, until=None, hole=(0, 0), step_ms=12.0, paths=True, load=lambda t, p: p, tension=lambda t, f: f, speed=lambda t: 400.0, uav=lambda t, i, p: p):
+def recording(until=None, hole=(0, 0), between=(0, 0), step_ms=12.0, paths=True, load=lambda t, p: p, tension=lambda t, f: f, speed=lambda t: 400.0, uav=lambda t, i, p: p):
     p, plan = load_params(), Plan.load(DATA / "loop_plan.csv")
     topics = {"/maneuver": [(0, Message(plan="loop", start=stamp(START)))], "/formation_mpc/step_ms": [],
               "/uav1/trajectory": [],
@@ -37,7 +37,9 @@ def recording(least=lambda t: 4.0, until=None, hole=(0, 0), step_ms=12.0, paths=
         where = np.array([np.interp(t - START, plan.t, plan.x[:, k]) for k in range(3)])
         turned = Rotation.from_quat(x[Q], scalar_first=True)
         header = Message(stamp=stamp(t))
-        topics["/truth/least_tension"].append((t, Message(data=least(t))))
+        # a cable can be slack between two samples of the formation
+        least = 0.0 if between[0] < t < between[1] else min(tension(t, float(x[T(i)].item())) for i in range(4))
+        topics["/truth/least_tension"].append((t, Message(data=least)))
         topics["/truth/formation"].append((t, Message(header=header, pose=Message(position=vector(load(t, where))),
                                                       tension=[tension(t, float(x[T(i)].item())) for i in range(4)])))
         if round(t / 0.01) % 5 == 0:
@@ -60,6 +62,7 @@ def test_the_plan_itself_is_a_good_flight():
 
 @pytest.mark.parametrize("reason, spoilt", [
     ("tension", dict(tension=lambda t, f: 0.0 if 11.0 < t < 11.05 else f)),
+    ("least tension", dict(between=(11.0, 11.05))),
     ("at worst", dict(load=lambda t, p: p + [0, 0.6, 0] if 9.0 < t < 9.1 else p)),
     ("RMS", dict(load=lambda t, p: p + [0, 0.25, 0])),
     ("distance", dict(uav=lambda t, i, p: np.array([0.0, 0.1 * i, 30.0]) if 10.0 < t < 10.1 else p)),

@@ -1,4 +1,4 @@
-// The whole flight as it is deployed: the simulator, four controllers, the MPC and the mission, each its own process, on
+// The whole flight as it is deployed: the simulator, the estimators, four controllers, the MPC and the mission, each its own process, on
 // the bus in the lockstep of /clock, as fast as they go. This process only watches the truth and judges it as flight.h does.
 
 #include <hypha/hypha.h>
@@ -7,6 +7,7 @@
 #include "slung_load/plan.h"
 
 #include <std_msgs/Bool.h>
+#include <std_msgs/Float64.h>
 
 #include "slung_load_msgs/Maneuver.h"
 
@@ -175,6 +176,7 @@ struct Truth
   std::string                                        plan;
   int64_t                                            plan_start{0};
   bool                                               done{false};
+  double                                             least_tension{1e9};  ///< of every step from the first on
 };
 
 TEST(FlightOverTheBus, TheLoop)
@@ -196,6 +198,8 @@ TEST(FlightOverTheBus, TheLoop)
   hypha::Node node("slung_load_observer");
   const auto  formation = node.subscribe<slung_load_msgs::FormationState>(
     hypha::Topic{"/truth/formation"}, [&](const auto& m) { truth.formation[nanosOf(m->header.stamp)] = *m; });
+  const auto  least = node.subscribe<std_msgs::Float64>(
+    hypha::Topic{"/truth/least_tension"}, [&](const auto& m) { truth.least_tension = std::min(truth.least_tension, m->data); });
   std::vector<hypha::Subscriber<nav_msgs::Odometry>> odometry;
   for (int i = 0; i < kUavs; ++i) {
     odometry.push_back(node.subscribe<nav_msgs::Odometry>(
@@ -217,8 +221,10 @@ TEST(FlightOverTheBus, TheLoop)
   };
   const auto began = std::chrono::steady_clock::now();
   ASSERT_TRUE(start("slung_load_sim", SIM_BINARY, "slung_load_sim.toml", false));
+  ASSERT_TRUE(start("load_estimator", LOAD_ESTIMATOR_BINARY, "load_estimator.toml", true));
   for (int i = 1; i <= kUavs; ++i) {
-    const std::string name = "uav" + std::to_string(i);
+    const std::string name = "uav" + std::to_string(i), estimator = "uav_estimator" + std::to_string(i);
+    ASSERT_TRUE(start(estimator, UAV_ESTIMATOR_BINARY, estimator + ".toml", true));
     ASSERT_TRUE(start(name, UAV_BINARY, name + ".toml", true));
   }
   ASSERT_TRUE(start("formation_mpc", MPC_BINARY, "formation_mpc.toml", true));
@@ -232,7 +238,7 @@ TEST(FlightOverTheBus, TheLoop)
   const double host = std::chrono::duration<double>(std::chrono::steady_clock::now() - began).count();
   const auto   logs = [&] {
     std::string out;
-    for (const char* name : {"slung_load_sim", "uav1", "formation_mpc", "slung_load_mission"}) {
+    for (const char* name : {"slung_load_sim", "uav_estimator1", "load_estimator", "uav1", "formation_mpc", "slung_load_mission"}) {
       const std::string text = Deployment::read(files.log(name));
       out += std::string("--- ") + name + " ---\n" + text.substr(text.size() > 3000 ? text.size() - 3000 : 0);
     }
@@ -242,12 +248,9 @@ TEST(FlightOverTheBus, TheLoop)
   ASSERT_EQ(truth.plan, "loop") << logs();
 
   const Plan loop = Plan::load(std::string(SOURCE_DIR) + "/data/loop_plan.csv");
-  double     squares = 0, worst = 0, tension = 1e9, turn = 0, angle = 0;
+  double     squares = 0, worst = 0, turn = 0, angle = 0;
   long       errors = 0, angles = 0;
   for (const auto& [stamp, state] : truth.formation) {
-    for (const double t : state.tension) {
-      tension = std::min(tension, t);
-    }
     if (stamp < truth.plan_start) {
       continue;
     }
@@ -280,7 +283,7 @@ TEST(FlightOverTheBus, TheLoop)
   const double flown = 1e-9 * static_cast<double>(truth.formation.rbegin()->first - truth.plan_start);
   std::printf("flight over the bus: %.1f s of host time; load %.1f cm RMS, %.1f cm at most; tension at least %.2f N; turn "
               "%.1f deg; %ld samples of the formation from the start of the loop, %llu lost in all\n",
-              host, 100 * rms, 100 * worst, tension, turn, errors,
+              host, 100 * rms, 100 * worst, truth.least_tension, turn, errors,
               static_cast<unsigned long long>(formation.missingSequences()));
 
   // what is judged was seen
@@ -288,7 +291,7 @@ TEST(FlightOverTheBus, TheLoop)
   EXPECT_GT(static_cast<double>(errors), 0.9 * flown / 0.005);
   EXPECT_GT(static_cast<double>(angles), 0.9 * flown / 0.01);
   EXPECT_NEAR(turn, 360, 5);
-  EXPECT_GT(tension, 0.0);
+  EXPECT_GT(truth.least_tension, 0.0);
   EXPECT_LE(rms, 0.20);
   EXPECT_LE(worst, 0.50);
   if (::testing::Test::HasFailure()) {

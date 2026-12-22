@@ -138,17 +138,19 @@ target_compile_definitions(test_nodes PRIVATE
   DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data")
 hypha_add_test(test_nodes)
 
-# the flight as deployed: it starts the four programs itself
+# the flight as deployed: it starts the programs itself
 add_executable(test_flight_over_the_bus test/test_flight_over_the_bus.cpp)
 target_link_libraries(test_flight_over_the_bus PRIVATE slung_load_nodes GTest::gtest_main)
 target_compile_options(test_flight_over_the_bus PRIVATE -Wall -Wextra -Wpedantic)
 target_compile_definitions(test_flight_over_the_bus PRIVATE
   SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}"
   SIM_BINARY="$<TARGET_FILE:slung_load_sim>"
+  UAV_ESTIMATOR_BINARY="$<TARGET_FILE:uav_estimator>"
+  LOAD_ESTIMATOR_BINARY="$<TARGET_FILE:load_estimator>"
   UAV_BINARY="$<TARGET_FILE:uav_controller>"
   MPC_BINARY="$<TARGET_FILE:formation_mpc>"
   MISSION_BINARY="$<TARGET_FILE:slung_load_mission>")
-add_dependencies(test_flight_over_the_bus slung_load_sim uav_controller formation_mpc slung_load_mission)
+add_dependencies(test_flight_over_the_bus slung_load_sim uav_estimator load_estimator uav_controller formation_mpc slung_load_mission)
 hypha_add_test(test_flight_over_the_bus)
 
 # scripts/build.sh runs the tests of a system by its label

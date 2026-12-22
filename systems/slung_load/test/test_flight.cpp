@@ -127,4 +127,33 @@ TEST_F(FlightTest, TheLoopLongAfterTheClockStarted)
   expectALoop(fly(vehicle, loop, {.start = 1.79e9}));
 }
 
+/// On the sensors, with every effect. fly_seeds flies more of them.
+struct RealFlightTest : FlightTest, ::testing::WithParamInterface<unsigned>
+{
+  test::Conditions real{.effects = {.rotor_lag = true, .noise = true, .mismatch = true, .wind = true, .seed = GetParam()},
+                        .sensed = true, .hold = 3.0};
+  static void expectGood(const Score& score)
+  {
+    EXPECT_GT(score.tension_min, 0.0);
+    EXPECT_LE(score.error_rms, 0.20);
+    EXPECT_LE(score.error_max, 0.50);
+    EXPECT_GE(score.separation_min, 0.8);
+    EXPECT_LE(score.saturated_max, 0.05);
+  }
+};
+
+TEST_P(RealFlightTest, TheLoop)
+{
+  const Score score = fly(vehicle, loop, real);
+  expectGood(score);
+  EXPECT_NEAR(score.turn_deg, 360, 5);
+  EXPECT_LE(score.error_end, 0.10);
+}
+
+TEST_P(RealFlightTest, TheWayBackWithTheSameValues)
+{
+  expectGood(fly(vehicle, Plan::load(BACK_PLAN), real));
+}
+INSTANTIATE_TEST_SUITE_P(Seeds, RealFlightTest, ::testing::Values(1U, 6U, 25U));  // 6 and 25 are among the hardest of 1 to 40
+
 }  // namespace

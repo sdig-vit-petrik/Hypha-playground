@@ -4,10 +4,12 @@
 #include <hypha/hypha.h>
 #include <hypha/testing.h>
 
+#include "slung_load/load_estimator.h"
 #include "slung_load/mission.h"
 #include "slung_load/mpc.h"
 #include "slung_load/sim.h"
 #include "slung_load/uav.h"
+#include "slung_load/uav_estimator.h"
 
 #include <gtest/gtest.h>
 
@@ -21,6 +23,7 @@
 #include <set>
 #include <sstream>
 #include <string>
+#include <utility>
 
 namespace {
 
@@ -76,10 +79,24 @@ TEST(Messages, TheFormationSurvivesTheRoundTrip)
   for (int i = 0; i < kUavs; ++i) {
     x.segment<3>(at::cable_acceleration(i)).setZero();  // the message has none: nothing measures them
   }
-  const State back = fromMessage(toMessage(x));
+  const auto  message = toMessage(x, {2.1, Vec3(1, -2, 0.5)});
+  const State back = fromMessage(message);
+  EXPECT_EQ(outsideOf(message).load_mass, 2.1);
+  EXPECT_EQ(outsideOf(message).wind, Vec3(1, -2, 0.5));
   for (int k = 0; k < kStates; ++k) {
     EXPECT_NEAR(back[k], x[k], 1e-12) << "entry " << k;
   }
+}
+
+TEST(Messages, TheMeasurementsSurviveTheRoundTrip)
+{
+  const Imu imu = fromMessage(toMessage(Imu{{1, 2, 3}, {4, 5, 6}}));
+  EXPECT_EQ(imu.gyro, Vec3(1, 2, 3));
+  EXPECT_EQ(imu.accelerometer, Vec3(4, 5, 6));
+  const Fix fix = fromMessage(toMessage(Fix{{1, 2, 3}, {4, 5, 6}, 0.7}));
+  EXPECT_EQ(fix.position, Vec3(1, 2, 3));
+  EXPECT_EQ(fix.velocity, Vec3(4, 5, 6));
+  EXPECT_EQ(fix.heading, 0.7);
 }
 
 HookTrajectory path()
@@ -217,7 +234,7 @@ TEST_F(SimStep, TheRotorsOfASilentControllerStop)
     }
     sim.step();
     if (k == 90) {  // within silence_ms = 100 the last speeds still count
-      EXPECT_NEAR(height(0), height(2), 0.01);
+      EXPECT_NEAR(height(0), height(2), 0.05);  // the rotors of one are up to 5 % stronger than of another
     }
   }
   for (int i = 1; i < 4; ++i) {
@@ -246,17 +263,224 @@ TEST_F(SimStep, SpeedsThatAreNoneOrHugeAreNothingOrTheMost)
   EXPECT_EQ(wild.node.plant().formation(), tame.node.plant().formation());
 }
 
-TEST_F(SimStep, TheFormationGoesOutEveryFifthStepAndTheOdometryEverySecond)
+TEST_F(SimStep, EverySensorHasItsRate)
 {
   Sim sim;
   for (int k = 0; k < 100; ++k) {
     sim.step();
-    EXPECT_EQ(sim.harness.sent(sim.node.formation).size(), k % 5 == 0 ? 1U : 0U) << k;
+    const auto expect = [&](auto& port, int every) { EXPECT_EQ(sim.harness.sent(port).size(), k % every == 0 ? 1U : 0U) << k; };
+    expect(sim.node.formation, 5);
+    expect(sim.node.least_tension, 5);
+    expect(sim.node.load_imu, 2);
+    expect(sim.node.ranges, 20);
     for (int i = 0; i < 4; ++i) {
-      EXPECT_EQ(sim.harness.sent(sim.node.odometry[i]).size(), k % 2 == 0 ? 1U : 0U) << k;
-      EXPECT_EQ(sim.harness.sent(sim.node.tension[i]).size(), k % 2 == 0 ? 1U : 0U) << k;
+      expect(sim.node.odometry[i], 2);
+      expect(sim.node.imu[i], 2);
+      expect(sim.node.tension[i], 2);
+      expect(sim.node.counted[i], 2);
+      expect(sim.node.fix[i], 20);
     }
   }
+}
+
+TEST_F(SimStep, TheSensorsAreNotTheTruth)
+{
+  Sim sim;
+  sim.step();
+  const Vec3 fix = fromMessage(sim.harness.sent(sim.node.fix[2]).at(0)).position;
+  const Vec3 truth = sim.node.plant().uav(2).position;
+  EXPECT_GT((fix - truth).norm(), 1e-4);
+  EXPECT_LT((fix - truth).norm(), 0.2);
+  EXPECT_NE(sim.harness.sent(sim.node.tension[2]).at(0).wrench.force.z, sim.node.plant().tension(2));
+}
+
+TEST_F(SimStep, TheLeastTensionIsOfAllStepsAndNotOfThoseThatAreSent)
+{
+  Sim    sim;
+  double least = 1e9;
+  int    between = 0;  // how often the least was at a step whose formation is not sent
+  for (int k = 0; k < 1000; ++k) {
+    for (int i = 0; i < 4; ++i) {
+      sim.send(i, hovering);
+    }
+    sim.step();
+    double now = 1e9;
+    for (int i = 0; i < 4; ++i) {
+      now = std::min(now, sim.node.plant().tension(i));
+    }
+    least = std::min(least, now);
+    for (const auto& message : sim.harness.sent(sim.node.least_tension)) {
+      EXPECT_EQ(message.data, least) << k;
+      between += least < now;
+      least = 1e9;
+    }
+  }
+  EXPECT_GT(between, 10);
+}
+
+// --- what may read what
+
+// Outside /truth there is nothing that a sensor could not give, and an aircraft hears of no other.
+TEST(ParameterFiles, WhoeverFliesReadsNoTruthAndNoOtherAircraft)
+{
+  const std::regex topic(R"re(topic\s*=\s*"([^"]+)")re");
+  int              files = 0;
+  for (const auto& entry : std::filesystem::directory_iterator(CONFIG_DIR)) {
+    const std::string name = entry.path().stem().string();
+    if (name == "slung_load_sim" || name == "slung_load_view") {
+      continue;
+    }
+    ++files;
+    std::ifstream     in(entry.path());
+    std::stringstream text;
+    text << in.rdbuf();
+    const std::string all = text.str();
+    for (std::sregex_iterator it(all.begin(), all.end(), topic), end; it != end; ++it) {
+      const std::string where = (*it)[1];
+      EXPECT_FALSE(where.starts_with("/truth")) << name << " " << where;
+      if (name.starts_with("uav") && name != "uav_common") {
+        EXPECT_TRUE(where.starts_with("/uav" + name.substr(name.size() - 1) + "/")) << name << " " << where;
+      }
+    }
+  }
+  EXPECT_EQ(files, 13);  // eight of the aircraft and what they share, the vehicle, the load, the MPC and the mission
+}
+
+// --- the estimators
+
+/// A plant that hangs still and its sensors, with noise.
+struct Hanging
+{
+  Vehicle vehicle = Vehicle::load(configFile("vehicle.toml"));
+  Effects effects{.noise = true, .seed = 4};
+  Plant   plant{vehicle, MODEL_FILE, effects};
+  Sensors sensors{plant, vehicle, effects};
+
+  Hanging()
+  {
+    plant.reset(hoverState(vehicle));
+  }
+  static hypha_msgs::RosTime at(int64_t nanos)
+  {
+    return hypha::toRosTime(after(nanos));
+  }
+  template <typename Message>
+  static Message stamped(Message message, int64_t nanos)
+  {
+    message.header.stamp = at(nanos);
+    return message;
+  }
+};
+
+TEST(UavEstimatorStep, EachSampleOfTheImuGivesAnOdometryOnceThereWasAFix)
+{
+  Hanging              hanging;
+  hypha::ConfigContext configuration{configFile("uav_estimator3.toml")};
+  UavEstimator         node;
+  StepHarness          harness{node};
+  const auto           step = [&](int64_t nanos, bool fix) {
+    harness.set(node.imu, {Hanging::stamped(toMessage(hanging.sensors.uavImu(2)), nanos)});
+    harness.set(node.fix, fix ? std::vector{Hanging::stamped(toMessage(hanging.sensors.fix(2)), nanos)} : std::vector<slung_load_msgs::Fix>{});
+    harness.step(node, stepAt(nanos + 300'000));
+    return harness.sent(node.odometry);
+  };
+  EXPECT_TRUE(step(0, false).empty());
+  for (int k = 1; k < 500; ++k) {
+    const auto sent = step(k * 2'000'000, k % 10 == 1);
+    ASSERT_EQ(sent.size(), 1U) << k;
+    // of the time of the measurement, not of the step
+    EXPECT_NEAR(seconds(sent[0].header.stamp), after(k * 2'000'000).seconds(), 1e-6);
+    EXPECT_EQ(sent[0].child_frame_id, "uav3");
+    if (k > 250) {
+      EXPECT_LT((fromMessage(sent[0]).position - hanging.plant.uav(2).position).norm(), 0.03) << k;
+    }
+  }
+}
+
+struct LoadEstimatorStep : ::testing::Test
+{
+  Hanging              hanging;
+  hypha::ConfigContext configuration{configFile("load_estimator.toml")};
+  LoadEstimator        node;
+  StepHarness          harness{node};
+  int64_t              k{0};
+
+  /// One step at 500 Hz; what it sent. Aircraft @p silent says nothing, and @p cell is the load cell of aircraft 1.
+  std::vector<slung_load_msgs::FormationState> step(int silent = -1, std::optional<double> cell = {})
+  {
+    const int64_t nanos = k * 2'000'000;
+    for (int i = 0; i < 4; ++i) {
+      if (i != silent) {
+        harness.deliver(node.odometry[i], Hanging::stamped(toMessage(hanging.plant.uav(i)), nanos), after(nanos));
+        geometry_msgs::WrenchStamped pull;
+        pull.wrench.force.z = i == 0 && cell ? *cell : hanging.sensors.tension(i);
+        harness.deliver(node.tension[i], pull, after(nanos));
+      }
+    }
+    harness.set(node.imu, {Hanging::stamped(toMessage(hanging.sensors.loadImu()), nanos)});
+    std::vector<slung_load_msgs::Ranges> ranges;
+    if (k % 10 == 0) {
+      ranges.emplace_back();
+      for (int i = 0; i < 4; ++i) {
+        ranges[0].range[i] = hanging.sensors.range(i);
+      }
+    }
+    harness.set(node.ranges, ranges);
+    harness.step(node, stepAt(nanos));
+    ++k;
+    return harness.sent(node.formation);
+  }
+};
+
+TEST_F(LoadEstimatorStep, ItFindsTheLoadAndSaysSoAtHalfTheRateOfTheImu)
+{
+  size_t                          sent = 0;
+  slung_load_msgs::FormationState last;
+  for (int n = 0; n < 1000; ++n) {
+    for (const auto& message : step()) {
+      last = message;
+      ++sent;
+    }
+  }
+  EXPECT_NEAR(static_cast<double>(sent), 500, 2);
+  const State truth = hanging.plant.formation(), got = fromMessage(last);
+  EXPECT_LT((part(got, at::position) - part(truth, at::position)).norm(), 0.02);
+  EXPECT_LT(attitude(got).angularDistance(attitude(truth)), 0.02);
+  EXPECT_NEAR(last.load_mass, hanging.plant.loadMass(), 0.03);
+}
+
+TEST_F(LoadEstimatorStep, WithoutOneOfTheAircraftItSaysNothing)
+{
+  for (int n = 0; n < 100; ++n) {
+    ASSERT_TRUE(step(3).empty());
+  }
+  for (int n = 0; n < 100; ++n) {
+    step();
+  }
+  EXPECT_EQ(step().size() + step().size(), 1U);
+  size_t sent = 0;
+  for (int n = 0; n < 200; ++n) {
+    sent = n < 150 ? 0 : sent + step(2).size();
+    if (n < 150) {
+      step(2);
+    }
+  }
+  EXPECT_EQ(sent, 0U);  // silent for over 0.2 s
+}
+
+TEST_F(LoadEstimatorStep, ALoadCellThatSaysNothingSensibleDoesNotSpoilIt)
+{
+  for (int n = 0; n < 500; ++n) {
+    step();
+  }
+  slung_load_msgs::FormationState last;
+  for (int n = 0; n < 100; ++n) {
+    for (const auto& message : step(-1, kNan)) {
+      last = message;
+    }
+  }
+  ASSERT_TRUE(fromMessage(last).allFinite());
+  EXPECT_LT((fromMessage(last) - hanging.plant.formation()).head<3>().norm(), 0.03);
 }
 
 // --- the controller of one aircraft
@@ -449,10 +673,11 @@ protected:
   {
     Mpc         mpc;
     StepHarness harness{mpc};
+    Outside     outside{2.0};  ///< that the formation says
 
     void formationAt(const State& x, int64_t nanos)
     {
-      slung_load_msgs::FormationState message = toMessage(x);
+      slung_load_msgs::FormationState message = toMessage(x, std::as_const(outside));
       message.header.stamp = hypha::toRosTime(after(nanos));
       harness.deliver(mpc.formation, message, after(nanos));
     }
@@ -557,6 +782,28 @@ TEST_F(MpcStep, TheAgeOfTheMeasurementCounts)
   const auto a = fromMessage(fresh.harness.sent(fresh.mpc.trajectories[0]).at(0));
   const auto b = fromMessage(aged.harness.sent(aged.mpc.trajectories[0]).at(0));
   EXPECT_NEAR(b->knots[0].position.x() - a->knots[0].position.x(), 0.08, 0.02);
+}
+
+// A load that is heavier needs more pull, if it is to stay.
+TEST_F(MpcStep, WhatTheFormationSaysOfTheLoadCounts)
+{
+  Node as_filed, heavier;
+  heavier.outside.load_mass = 2.2;
+  double pulls[2] = {0, 0};
+  int    n = 0;
+  for (Node* node : {&as_filed, &heavier}) {
+    node->order("", 0);
+    for (int k = 0; k < 10; ++k) {
+      node->formationAt(hoverState(vehicle), k * 50'000'000);
+      node->step(k * 50'000'000);
+    }
+    ASSERT_EQ(node->sent(), 4U);
+    for (auto& port : node->mpc.trajectories) {
+      pulls[n] -= fromMessage(node->harness.sent(port).at(0))->knots[20].pull.z();
+    }
+    ++n;
+  }
+  EXPECT_NEAR(pulls[1] - pulls[0], 0.2 * vehicle.gravity, 0.5);
 }
 
 TEST_F(MpcStep, AStaleFormationSendsNothing)
