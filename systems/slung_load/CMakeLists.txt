@@ -119,3 +119,7 @@ target_compile_definitions(test_view PRIVATE
   VIEW_CONFIG="${CMAKE_CURRENT_SOURCE_DIR}/config/slung_load_view.toml"
   LOOP_PLAN="${CMAKE_CURRENT_SOURCE_DIR}/data/loop_plan.csv")
 hypha_add_test(test_view)
+
+# scripts/build.sh runs the tests of a system by its label
+get_property(tests DIRECTORY PROPERTY TESTS)
+set_tests_properties(${tests} PROPERTIES LABELS slung_load)

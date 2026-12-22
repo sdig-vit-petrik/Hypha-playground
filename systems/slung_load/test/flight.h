@@ -75,7 +75,7 @@ struct Conditions
   double        after{3.0};         ///< s of hover past its end
   Vec3          beside{Vec3::Zero()};  ///< of the whole formation, at the start
   double        arrival{0.02};      ///< s from a measurement to its trajectories
-  std::set<int> missed;             ///< steps of the MPC that do not happen
+  std::set<int> missed{};           ///< steps of the MPC that do not happen
 };
 
 inline Score fly(const Vehicle& vehicle, const Plan& plan, const Conditions& conditions = {})
