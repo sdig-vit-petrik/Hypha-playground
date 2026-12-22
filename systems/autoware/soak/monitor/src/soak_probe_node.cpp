@@ -305,8 +305,12 @@ void SoakProbe::writeLine()
     appendErrors(line_, pose_.horizontal());
     line_ += R"(,"yaw":)";
     appendErrors(line_, pose_.heading());
-    append(line_, R"(,"z":{:.3f}}},"tracks":{{"f":{},"un":{},"bad":{},"t":{},"miss":{},"extra":{},"e":)", pose_.height(), tracks_.frames(), tracks_.unchecked(),
-           tracks_.notFinite(), tracks_.objects(), tracks_.missed(), tracks_.extra());
+    append(line_, R"(,"z":{:.3f}}},"tracks":{{"f":{},"un":{},"bad":{},"extra":{},"switch":{})", pose_.height(), tracks_.frames(), tracks_.unchecked(),
+           tracks_.notFinite(), tracks_.extra(), tracks_.switched());
+    for (const auto& [name, group] : {std::pair{"vehicle", TrackCheck::VEHICLE}, {"bicycle", TrackCheck::BICYCLE}, {"pedestrian", TrackCheck::PEDESTRIAN}}) {
+        append(line_, R"(,"{}":[{},{}])", name, tracks_.of(group).objects, tracks_.of(group).missed);
+    }
+    line_ += R"(,"e":)";
     appendErrors(line_, tracks_.error());
     line_ += "}}\n";
     pose_.next();

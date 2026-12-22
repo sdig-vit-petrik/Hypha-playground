@@ -110,6 +110,13 @@ class PoseCheck
 class TrackCheck
 {
   public:
+    /// The classes of the truth that are counted apart. The stack itself gives its tracks no class.
+    enum Group : size_t { VEHICLE, BICYCLE, PEDESTRIAN, GROUPS };
+    struct Count
+    {
+        uint64_t objects{0}, missed{0};
+    };
+
     /// @param margin    [m] round the box of an object
     /// @param tolerance [ns] between the stamps of two frames that are the same
     TrackCheck(double margin, int64_t tolerance);
@@ -121,20 +128,29 @@ class TrackCheck
     uint64_t         frames() const { return frames_; }
     uint64_t         unchecked() const { return unchecked_; }
     uint64_t         notFinite() const { return not_finite_; }
-    uint64_t         objects() const { return objects_; }
-    uint64_t         missed() const { return missed_; }
+    const Count&     of(Group group) const { return counts_[group]; }
     uint64_t         extra() const { return extra_; }
+    /// How often an object had another track than the last one it had, up to a second before.
+    uint64_t         switched() const { return switched_; }
     const Histogram& error() const { return error_; }     ///< [m], in the plane
 
   private:
     struct Object
     {
-        double x, y, cosine, sine, half_length, half_width;
-        bool   required;
+        double   x, y, cosine, sine, half_length, half_width;
+        Group    group;                                   // GROUPS: need not be tracked
+        uint64_t id;
     };
     struct Point
     {
-        double x, y;
+        double   x, y;
+        uint64_t id;
+    };
+    /// The track that an object had at a time.
+    struct Follow
+    {
+        uint64_t object, track;
+        int64_t  stamp;
     };
     template <typename Item>
     struct Frame
@@ -150,9 +166,11 @@ class TrackCheck
     };
     static constexpr size_t FRAMES = 32;                  // 3 s at 10 Hz
     static constexpr size_t MAX_ITEMS = 1024;             // of one frame
+    static constexpr int64_t FOLLOWED = 1'000'000'000;    // [ns] for which the track of an object is remembered
 
     bool   inside(const Object& object, const Point& track) const;
     void   compare(const Frame<Object>& truth, const Frame<Point>& tracks);
+    void   follow(uint64_t object, uint64_t track, int64_t stamp);
     void   settle(int64_t newest);
     Frame<Object>* find(int64_t stamp);
 
@@ -164,7 +182,9 @@ class TrackCheck
     size_t                            next_waiting_{0};
     std::vector<Pair>                 pairs_;             // of one comparison, kept for their memory
     std::vector<bool>                 object_matched_, track_matched_, track_explained_;
-    uint64_t                          frames_{0}, unchecked_{0}, not_finite_{0}, objects_{0}, missed_{0}, extra_{0};
+    std::vector<Follow>               follows_;           // of the last second
+    std::array<Count, GROUPS>         counts_{};
+    uint64_t                          frames_{0}, unchecked_{0}, not_finite_{0}, extra_{0}, switched_{0};
     Histogram                         error_;
 };
 

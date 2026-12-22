@@ -308,22 +308,23 @@ class Bus(Base):
         soak.probe[501]["pose"]["yaw"][2] = 9.0
         soak.probe[502]["pose"]["z"] = 3.0
         for p in soak.probe[700:720]:
-            p["tracks"].update(miss=p["tracks"]["t"] // 2, extra=5 * p["tracks"]["f"], e=[2.0, 3.5, 4.0])
+            p["tracks"].update(vehicle=[1000, 500], pedestrian=[100, 30], switch=300, extra=5 * p["tracks"]["f"], e=[2.0, 3.5, 4.0])
         result = self.judge(soak)
         self.assert_fails(
             result, ("fault", "pose", "pose", "horizontal error of 0.8 m at 8.35 h"), ("fault", "pose", "pose", "heading error of 9 degrees"), ("fault", "pose", "pose", "height error of 3 m"),
-            ("fault", "tracks", "tracks", "objects without a track of 0.5"), ("fault", "tracks", "tracks", "tracks without an object of 5"),
+            ("fault", "tracks", "tracks", "objects of class vehicle without a track of 0.5"),
+            ("fault", "tracks", "tracks", "objects of class pedestrian without a track of 0.3"), ("fault", "tracks", "tracks", "objects that changed their track of"), ("fault", "tracks", "tracks", "tracks without an object of 5"),
             ("fault", "tracks", "tracks", "position error p95 of 3.5 m"))
 
     def test_an_estimate_that_is_not_finite_or_has_no_truth(self):
         soak = Soak(86400)
         for p in soak.probe[600:]:
             p["pose"].update(n=0, bad=0, un=3000, xy=None, yaw=None)
-            p["tracks"].update(t=0, miss=0)
+            p["tracks"].update(vehicle=[0, 0], bicycle=[0, 0], pedestrian=[0, 0])
         soak.probe[599]["pose"]["bad"] = 40
         self.assert_fails(self.judge(soak), ("fault", "pose", "pose", "40 values are not finite"), ("data", "pose", "pose", "nothing was compared with the truth in"))
         for p in soak.probe:
-            p["tracks"].update(t=0, miss=0)
+            p["tracks"].update(vehicle=[0, 0], bicycle=[0, 0], pedestrian=[0, 0])
         self.assertIn("the truth held no object", " ".join(f["reason"] for f in self.judge(soak)["failures"]))
 
 
