@@ -49,11 +49,21 @@ public:
   /// A new trajectory. It is flown from its start on; it replaces those that would start at the same time or later.
   void follow(const HookTrajectory& trajectory);
 
+  /// What it flies when no new trajectory starts for half a second: its own part of the plan, the whole of it. It goes over to
+  /// that smoothly, and to another one that comes while it is alone; back to trajectories as soon as one starts. A flight
+  /// never begins with it.
+  void own(const HookTrajectory& path);
+  bool alone() const
+  {
+    return alone_;
+  }
+
   /// The thrusts of the rotors; nothing before there is a trajectory. @p tension is the measured one; without one
   /// the planned counts. From what is @p felt it learns how strong the rotors are and how the wind pushes.
   std::optional<Rotors> step(double time, const UavState& state, std::optional<double> tension, const std::optional<Felt>& felt = {});
 
 private:
+  void take(const HookTrajectory& path);
   void learn(double time, const UavState& state, const Vec3& pull, const Felt& felt);
 
   Vehicle   vehicle_;
@@ -61,6 +71,9 @@ private:
   WholeBody body_;
   /// Those that have not started, the earliest first. More than one: the next can arrive before the one before it starts.
   std::vector<HookTrajectory> next_;
+  HookTrajectory                now_;    ///< that is flown
+  std::optional<HookTrajectory> own_;
+  bool                          alone_{false}, over_{false};  ///< over_: it is on its way to own_, or there
 
   double                thrust_factor_{1.0};   ///< what the rotors give, against the file
   Vec3                  push_{Vec3::Zero()};   ///< N, world: what neither rotors nor cable explain

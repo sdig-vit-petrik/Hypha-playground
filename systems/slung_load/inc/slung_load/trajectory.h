@@ -5,6 +5,7 @@
 /// takes its hook along that path.
 
 #include "slung_load/formation_mpc.h"
+#include "slung_load/plan.h"
 #include "slung_load/state.h"
 #include "slung_load/vehicle.h"
 
@@ -37,6 +38,12 @@ struct HookTrajectory
 
 /// The knot of aircraft @p i when the formation is in the state @p x.
 HookTrajectory::Knot hookOf(const Vehicle& vehicle, const State& x, int i, const Outside& outside);
+
+/// The path of that hook when the formation is on the plan, all of it, from the time @p start on.
+HookTrajectory ownPath(const Vehicle& vehicle, const Plan& plan, double start, int i);
+
+/// Leaves the path @p last at the time @p from and is on the path @p next after @p over seconds, to its end.
+HookTrajectory goOver(const HookTrajectory& last, const HookTrajectory& next, double from, double over);
 
 /// The motion of an aircraft, world frame. Its attitude is only a direction: nothing plans its heading.
 struct Motion

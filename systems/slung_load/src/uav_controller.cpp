@@ -14,6 +14,9 @@ constexpr std::array<double, 4> kForward{1, -1, -1, 1}, kLeft{1, 1, -1, -1}, kTu
 constexpr double kYawMost = 0.1;  // N m. A rotor pays 16 N for each N m about z, and needs them to hold the tilt
 constexpr double kLevel = 0.94, kSteep = 0.87;  // cosines of 20 and 30 degrees: the nose is turned back below, left alone above
 
+constexpr double kAlone = 0.5;     // s without a new trajectory, of which each reaches 2 s ahead
+constexpr double kGoOver = 1.4;    // s: the last trajectory has that much left
+
 constexpr double kFactorTime = 1.0, kPushTime = 0.3;  // s, over which what is felt is smoothed
 constexpr double kFactorOff = 0.2, kPushMost = 8.0;   // N in each axis: what is learnt goes no further
 constexpr double kThrustToLearn = 10.0;               // N: below it a factor says nothing
@@ -58,11 +61,23 @@ Rotors allocate(const Vehicle& vehicle, double thrust, const Vec3& torque)
 void UavController::follow(const HookTrajectory& trajectory)
 {
   if (body_.empty()) {
-    body_.follow(trajectory);
+    this->take(trajectory);
   } else {
     std::erase_if(next_, [&](const HookTrajectory& waiting) { return waiting.start >= trajectory.start - 1e-9; });
     next_.push_back(trajectory);
   }
+}
+
+void UavController::own(const HookTrajectory& path)
+{
+  own_ = path;
+  over_ = false;
+}
+
+void UavController::take(const HookTrajectory& path)
+{
+  now_ = path;
+  body_.follow(path);
 }
 
 void UavController::learn(double time, const UavState& state, const Vec3& pull, const Felt& felt)
@@ -90,11 +105,17 @@ std::optional<Rotors> UavController::step(
 {
   const auto later = std::ranges::find_if(next_, [&](const HookTrajectory& waiting) { return time < waiting.start - 1e-9; });
   if (later != next_.begin()) {
-    body_.follow(*std::prev(later));
+    this->take(*std::prev(later));
+    alone_ = over_ = false;
     next_.erase(next_.begin(), later);
   }
   if (body_.empty()) {
     return std::nullopt;
+  }
+  alone_ = alone_ || (own_ && time > now_.start + kAlone);
+  if (alone_ && !over_) {
+    this->take(goOver(now_, *own_, time, kGoOver));
+    over_ = true;
   }
   const Motion             want = body_.at(time);
   const Eigen::Quaterniond to_body = state.attitude.conjugate();

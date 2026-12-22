@@ -348,6 +348,122 @@ TEST_F(UavTest, ItLeavesATrajectoryForTheNextWhenThatOneStarts)
   EXPECT_GT(total(0.1), before + 5.0);
 }
 
+// ------------------------------------------------------------------------------------------- without the MPC
+
+/// The path of the hook of aircraft 0 in the hover with the load at @p load, which stands from @p start on.
+HookTrajectory standing(const Vehicle& vehicle, const Vec3& load, double start)
+{
+  return ownPath(vehicle, Plan::hover(vehicle, load), start, 0);
+}
+
+TEST_F(UavTest, GoingOverStartsOnOnePathAndEndsOnTheOther)
+{
+  const HookTrajectory from = path(0, 0.0, 6.0), to = path(0, 0.3, 13.0);
+  const HookTrajectory over = goOver(from, to, 5.013, 1.4);
+  EXPECT_DOUBLE_EQ(over.start, 5.013);
+  EXPECT_GE(over.end(), to.end());
+  const auto expectSame = [&](const HookTrajectory& other, double time) {
+    EXPECT_LT((over.at(time).position - other.at(time).position).norm(), 1e-3) << time;
+    EXPECT_LT((over.at(time).velocity - other.at(time).velocity).norm(), 1e-2) << time;
+    EXPECT_LT((over.at(time).acceleration - other.at(time).acceleration).norm(), 0.2) << time;
+    EXPECT_LT((over.at(time).pull - other.at(time).pull).norm(), 0.2) << time;
+  };
+  expectSame(from, 5.013);
+  expectSame(to, 6.5);
+  expectSame(to, 9.0);
+  // in between it is one motion: its velocity is that of its position, and so on
+  for (double time = 5.02; time < 6.6; time += 0.013) {
+    const double h = 1e-4;
+    EXPECT_LT(((over.at(time + h).position - over.at(time - h).position) / (2 * h) - over.at(time).velocity).norm(), 1e-2) << time;
+    EXPECT_LT(((over.at(time + h).velocity - over.at(time - h).velocity) / (2 * h) - over.at(time).acceleration).norm(), 0.1) << time;
+  }
+}
+
+/// Flies aircraft 0, with its cable pulling as planned, and gives how far its hook is from @p where at the end.
+struct Alone : UavTest
+{
+  UavController controller{vehicle, kGains};
+  Aircraft      aircraft{vehicle, {}};
+  double        now{0};
+
+  void put(const HookTrajectory& at)
+  {
+    WholeBody body(vehicle);
+    body.follow(at);
+    const Motion start = body.at(at.start);
+    aircraft.state = {start.centre, start.velocity, Eigen::Quaterniond::FromTwoVectors(Vec3::UnitZ(), start.up), Vec3::Zero()};
+  }
+  void fly(double seconds, const Vec3& pull)
+  {
+    for (const double end = now + seconds; now < end - 1e-9; now += 0.001) {
+      aircraft.step(controller.step(now, aircraft.state, pull.norm()).value(), pull, 0.001);
+    }
+  }
+  Vec3 hook() const
+  {
+    return aircraft.state.position + aircraft.state.attitude * vehicle.uav_hook;
+  }
+};
+
+TEST_F(Alone, WithoutANewPathForHalfASecondItFliesItsOwn)
+{
+  const HookTrajectory sent = standing(vehicle, {0, 0, 5}, 0.0), own = standing(vehicle, {1, 0, 5}, 0.0);
+  const Vec3           pull = sent.knots[0].pull, was = sent.knots[0].position - pull / vehicle.cable_stiffness;
+  put(sent);
+  controller.follow(sent);
+  controller.own(own);
+  fly(0.45, pull);
+  EXPECT_FALSE(controller.alone());
+  EXPECT_LT((hook() - was).norm(), 0.01);
+  fly(4.0, pull);
+  EXPECT_TRUE(controller.alone());
+  EXPECT_LT((hook() - was - Vec3(1, 0, 0)).norm(), 0.02);
+
+  // another order while it is alone
+  controller.own(standing(vehicle, {1, 1, 5}, 0.0));
+  fly(4.0, pull);
+  EXPECT_TRUE(controller.alone());
+  EXPECT_LT((hook() - was - Vec3(1, 1, 0)).norm(), 0.02);
+
+  // and a path again
+  controller.follow(standing(vehicle, {1, 1, 5}, now + 0.05));
+  fly(0.1, pull);
+  EXPECT_FALSE(controller.alone());
+}
+
+TEST_F(Alone, WithPathsThatKeepComingItsOwnDoesNotCount)
+{
+  const HookTrajectory sent = standing(vehicle, {0, 0, 5}, 0.0);
+  const Vec3           pull = sent.knots[0].pull;
+  put(sent);
+  controller.own(standing(vehicle, {3, 0, 5}, 0.0));
+  for (int k = 0; k < 40; ++k) {
+    controller.follow(standing(vehicle, {0, 0, 5}, now));
+    fly(0.05, pull);
+    ASSERT_FALSE(controller.alone());
+  }
+  EXPECT_LT((hook() - sent.knots[0].position + pull / vehicle.cable_stiffness).norm(), 0.01);
+}
+
+TEST_F(Alone, WithoutItsOwnItStaysOnTheLast)
+{
+  const HookTrajectory sent = standing(vehicle, {0, 0, 5}, 0.0);
+  put(sent);
+  controller.follow(sent);
+  fly(3.0, sent.knots[0].pull);
+  EXPECT_FALSE(controller.alone());
+  EXPECT_LT((hook() - sent.knots[0].position + sent.knots[0].pull / vehicle.cable_stiffness).norm(), 0.01);
+}
+
+// It has to come out of what it is given, not to begin a flight nobody ordered.
+TEST_F(Alone, ItsOwnPathDoesNotStartIt)
+{
+  controller.own(standing(vehicle, {0, 0, 5}, 0.0));
+  for (int k = 0; k < 1000; ++k) {
+    ASSERT_FALSE(controller.step(k * 0.002, {Vec3::Zero(), Vec3::Zero(), Eigen::Quaterniond::Identity(), Vec3::Zero()}, 5.0));
+  }
+}
+
 TEST_F(UavTest, ASlackCableAndAnUpsideDownAircraftGiveFiniteCommands)
 {
   UavController  controller(vehicle, kGains);

@@ -62,6 +62,34 @@ HookTrajectory::Knot hookOf(const Vehicle& vehicle, const State& x, int i, const
           x[at::tension(i)] * s};
 }
 
+HookTrajectory ownPath(const Vehicle& vehicle, const Plan& plan, double start, int i)
+{
+  HookTrajectory path{start, FormationMpc::kStep, {}};
+  const long     steps = std::max(1L, std::lround(plan.duration() / path.step));
+  for (long k = 0; k <= steps; ++k) {
+    path.knots.push_back(hookOf(vehicle, plan.state(static_cast<double>(k) * path.step), i, vehicle.still()));
+  }
+  return path;
+}
+
+HookTrajectory goOver(const HookTrajectory& last, const HookTrajectory& next, double from, double over)
+{
+  HookTrajectory path{from, FormationMpc::kStep, {}};
+  const long     steps = std::lround(std::ceil(std::max(over, next.end() - from) / path.step));
+  for (long k = 0; k <= steps; ++k) {
+    const double               after = static_cast<double>(k) * path.step, s = std::min(1.0, after / over);
+    const HookTrajectory::Knot a = last.at(from + after), b = next.at(from + after);
+    // from 0 to 1, with its first two derivatives zero at both ends
+    const double share = s * s * s * (10 - 15 * s + 6 * s * s), rate = 30 * s * s * (1 - s) * (1 - s) / over,
+                 bend = 60 * s * (1 - s) * (1 - 2 * s) / (over * over);
+    const Vec3 way = b.position - a.position, velocity = b.velocity - a.velocity;
+    path.knots.push_back({a.position + share * way, a.velocity + share * velocity + rate * way,
+                          a.acceleration + share * (b.acceleration - a.acceleration) + 2 * rate * velocity + bend * way,
+                          a.pull + share * (b.pull - a.pull)});
+  }
+  return path;
+}
+
 void WholeBody::follow(const HookTrajectory& path)
 {
   const bool goes_on = !empty();
