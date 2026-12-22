@@ -6,12 +6,13 @@ find_package(yaml-cpp REQUIRED)
 find_package(GTest REQUIRED)
 
 set(SYSTEM "${CMAKE_CURRENT_SOURCE_DIR}/../../..")
-foreach(name route lidar soak_simulator stack)
+foreach(name route terrain lidar soak_simulator stack)
   add_executable(soak_simulator_${name}_test test_${name}.cpp)
   target_link_libraries(soak_simulator_${name}_test PRIVATE soak_simulator_core GTest::gtest_main)
   target_compile_options(soak_simulator_${name}_test PRIVATE -Wall -Wextra -Wpedantic)
   target_compile_definitions(soak_simulator_${name}_test PRIVATE
     SOAK_SIMULATOR_CONFIG="${CMAKE_CURRENT_SOURCE_DIR}/../config/soak_simulator.toml"
+    SOAK_SIMULATOR_CITY="${CMAKE_CURRENT_SOURCE_DIR}/../config/city.toml"
     SOAK_SIMULATOR_TEST_DIR="${CMAKE_CURRENT_BINARY_DIR}"
     AUTOWARE_CONFIG="${SYSTEM}/config")
   hypha_add_test(soak_simulator_${name}_test)

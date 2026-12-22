@@ -5,6 +5,7 @@
 #include <cstring>
 #include <limits>
 #include <numbers>
+#include <numeric>
 #include <stdexcept>
 
 namespace soak_simulator {
@@ -12,6 +13,13 @@ namespace soak_simulator {
 namespace {
 
 constexpr double kTurn = 2.0 * std::numbers::pi;
+
+/// The steps along ground that is not flat: a cell of the terrain near the lidar, and a part of the distance farther away. The rings of the channels
+/// are farther apart than that: 0.3 m at 8 m and 1.4 m at 20 m.
+constexpr double kNearStep = Terrain::CELL;
+constexpr double kFarStep = 0.04;
+/// The walk begins at this part of the distance of the first ring on flat ground: ground that is a fifth of the height of the lidar higher is met.
+constexpr double kFirstStep = 0.8;
 
 /// The part of a line that is between -half and half on one axis, narrowed into [near, far]. False when there is none.
 bool clip(double origin, double direction, double half, double& near, double& far)
@@ -57,8 +65,54 @@ Lidar::Lidar(const Parameters& parameters) : parameters_(parameters)
         const double azimuth = kTurn * static_cast<double>(i) / static_cast<double>(p.azimuth_steps);
         directions_.push_back({std::cos(azimuth), std::sin(azimuth)});
     }
+    radii_.push_back(0.0);
+    const double first = std::min(static_cast<double>(channels_.front().ground), p.range_max);
+    for (double radius = kFirstStep * first; radius < p.range_max; radius += std::max(kNearStep, kFarStep * radius)) {
+        radii_.push_back(radius);
+    }
+    radii_.push_back(p.range_max);
+    front_.resize(p.azimuth_steps);
     distance_.resize(this->maxPoints());
     target_.resize(this->maxPoints());
+}
+
+void Lidar::castGround(const GroundView& ground)
+{
+    for (size_t azimuth = 0; azimuth < directions_.size(); ++azimuth) {
+        float*     distance = &distance_[azimuth * channels_.size()];
+        int32_t*   target = &target_[azimuth * channels_.size()];
+        const auto meet = [&](size_t c, float at) {
+            if (at < distance[c]) {
+                distance[c] = at;
+                target[c] = GROUND;
+            }
+        };
+        if (ground.flat()) {
+            for (size_t c = 0; c < channels_.size(); ++c) {
+                meet(c, channels_[c].ground);
+            }
+            continue;
+        }
+        // Outwards, with the lowest ray that has not met the ground yet: the rays above it have not either. Between two places the ground is straight.
+        const Direction direction = directions_[azimuth];
+        size_t          c = 0;
+        double          before_radius = 0.0;
+        double          before = ground.height(parameters_.x, parameters_.y);
+        for (size_t i = 1; i < radii_.size() && c < channels_.size() && before_radius < front_[azimuth]; ++i) {
+            const double radius = radii_[i];
+            const double height = ground.height(parameters_.x + radius * direction.cosine, parameters_.y + radius * direction.sine);
+            for (; c < channels_.size(); ++c) {
+                const double above = parameters_.z + radius * channels_[c].tangent - height;
+                if (above > 0.0) {
+                    break;
+                }
+                const double above_before = parameters_.z + before_radius * channels_[c].tangent - before;
+                meet(c, static_cast<float>(before_radius + (radius - before_radius) * above_before / (above_before - above)));
+            }
+            before_radius = radius;
+            before = height;
+        }
+    }
 }
 
 void Lidar::castBox(const Box& box, int32_t index)
@@ -103,19 +157,27 @@ void Lidar::castBox(const Box& box, int32_t index)
         double          near = 0.0;
         double          far = std::numeric_limits<double>::infinity();
         if (!clip(origin_x, cosine * direction.cosine + sine * direction.sine, half_length, near, far) ||
-            !clip(origin_y, cosine * direction.sine - sine * direction.cosine, half_width, near, far)) {
+            !clip(origin_y, cosine * direction.sine - sine * direction.cosine, half_width, near, far) || near > front_[azimuth]) {
             continue;
+        }
+        if (parameters_.z + near * channels_.front().tangent >= box.bottom && parameters_.z + near * channels_.back().tangent <= box.top) {
+            front_[azimuth] = near;
         }
         float*   distance = &distance_[azimuth * channels_.size()];
         int32_t* target = &target_[azimuth * channels_.size()];
         for (size_t c = 0; c < channels_.size(); ++c) {
-            // the ray meets the side, or passes over it and comes down on the top; below the ground it has met the ground before
-            double at = near;
-            if (parameters_.z + near * channels_[c].tangent > box.height) {
-                at = channels_[c].tangent < 0.0 ? (box.height - parameters_.z) / channels_[c].tangent : std::numeric_limits<double>::infinity();
-                if (at > far) {
-                    continue;
-                }
+            // the ray meets the side, or passes over it and comes down on the top, or under it and goes up into the bottom; below the ground it has
+            // met the ground before
+            const double tangent = channels_[c].tangent;
+            const double height = parameters_.z + near * tangent;
+            double       at = near;
+            if (height > box.top) {
+                at = tangent < 0.0 ? (box.top - parameters_.z) / tangent : std::numeric_limits<double>::infinity();
+            } else if (height < box.bottom) {
+                at = tangent > 0.0 ? (box.bottom - parameters_.z) / tangent : std::numeric_limits<double>::infinity();
+            }
+            if (at > far) {
+                continue;
             }
             if (static_cast<float>(at) < distance[c]) {
                 distance[c] = static_cast<float>(at);
@@ -125,20 +187,21 @@ void Lidar::castBox(const Box& box, int32_t index)
     }
 }
 
-size_t Lidar::cast(std::span<const Box> boxes, const Noise& noise, std::span<std::byte> points, std::span<uint32_t> hits)
+size_t Lidar::cast(const GroundView& ground, std::span<const Box> boxes, const Noise& noise, std::span<std::byte> points, std::span<uint32_t> hits)
 {
     if (points.size() < this->maxPoints() * sizeof(LidarPoint) || hits.size() != boxes.size()) {
         throw std::length_error("lidar: no room for the points or for the hits of the boxes");
     }
-    for (size_t azimuth = 0; azimuth < directions_.size(); ++azimuth) {
-        std::transform(channels_.begin(), channels_.end(), &distance_[azimuth * channels_.size()],
-                       [](const Channel& channel) { return channel.ground; });
-    }
-    std::ranges::fill(target_, GROUND);
+    std::ranges::fill(distance_, std::numeric_limits<float>::infinity());
+    std::ranges::fill(front_, parameters_.range_max);
     std::ranges::fill(hits, 0U);
-    for (size_t i = 0; i < boxes.size(); ++i) {
+    order_.resize(boxes.size());
+    std::iota(order_.begin(), order_.end(), size_t{0});
+    std::ranges::sort(order_, {}, [&](size_t i) { return std::hypot(boxes[i].x - parameters_.x, boxes[i].y - parameters_.y); });
+    for (const size_t i : order_) {
         this->castBox(boxes[i], static_cast<int32_t>(i));
     }
+    this->castGround(ground);
 
     size_t written = 0;
     size_t ray = 0;

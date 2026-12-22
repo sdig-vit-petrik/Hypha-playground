@@ -28,7 +28,7 @@ hypha_generate_messages(
   MSG_DIR "${PORTS}/autoware_sensing_msgs/msg"
   DEPENDS std_msgs geometry_msgs)
 
-add_library(soak_simulator_core STATIC src/route.cpp src/scene.cpp src/lidar.cpp src/soak_simulator.cpp)
+add_library(soak_simulator_core STATIC src/route.cpp src/terrain.cpp src/scene.cpp src/city.cpp src/lidar.cpp src/soak_simulator.cpp)
 target_include_directories(soak_simulator_core PUBLIC inc)
 target_include_directories(soak_simulator_core SYSTEM PUBLIC ${GeographicLib_INCLUDE_DIR})
 target_link_libraries(soak_simulator_core PUBLIC hypha::sdk autoware_perception_msgs autoware_sensing_msgs ${GeographicLib_LIBRARIES})
@@ -40,7 +40,7 @@ target_link_libraries(autoware_soak_simulator PRIVATE soak_simulator_core)
 target_compile_options(autoware_soak_simulator PRIVATE -Wall -Wextra -Wpedantic)
 
 install(TARGETS autoware_soak_simulator RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}")
-install(FILES config/soak_simulator.toml DESTINATION "${CMAKE_INSTALL_DATADIR}/hypha-ports/autoware_soak_simulator")
+install(FILES config/soak_simulator.toml config/city.toml DESTINATION "${CMAKE_INSTALL_DATADIR}/hypha-ports/autoware_soak_simulator")
 
 if(NOT HYPHA_VEHICLE)
   add_subdirectory(test)

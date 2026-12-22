@@ -1,0 +1,115 @@
+# The soak simulator in a city: a block of 650 m with four corners, two cross streets and house fronts on both sides. The parameter file of the node
+# (its one argument). It is soak_simulator.toml, the open road, with another road and other things on it; the sensors, the frames and the topics are
+# the ones of that file.
+#
+#   build/soak/bin/autoware_soak_simulator systems/autoware/soak/simulator/config/city.toml
+
+include = ["soak_simulator.toml"]
+
+fixtures = []                  # the city makes its own
+
+# A square with round corners (the sharpest has a radius of 22 m). The traffic slows down eight times a lap and all but stops: before and after each
+# corner, which is also before and behind each cross street. Between them it goes at up to 11 m/s.
+[route]
+lap_s = 150.0
+x_cos = [100.0, 0.0, 11.1]
+y_sin = [100.0, 0.0, -11.1]
+speed_variation = 1.0
+speed_waves = 8
+
+# What the seed makes along that road (inc/soak_simulator/city.h has the lanes and the pavements).
+[city]
+period_laps = 4                # the scene repeats after so many laps: 10 minutes, one window of the monitor
+hill_height = 1.5              # of a hill along x and of one along y: slopes of up to 3 %
+hill_length = 200.0
+kerb = 0.14
+parked = 0.75                  # the part of the places at the kerb that is taken
+pedestrians = 48               # on the pavements, some in pairs
+crossing_people = 2            # who wait at each of the eight crossings, and cross twice in a period
+cyclists = 6
+cross_traffic = 24             # the vehicles that come out of the cross streets in a period
+
+# The traffic on the road, as in soak_simulator.toml. Two that follow each other in a lane are 0.05 of a lap or more apart: they close up to a few
+# metres where they stop.
+[[vehicles]]                   # ahead of the ego vehicle
+offset = 0.0
+laps = 1
+phase = 0.055
+length = 4.4
+width = 1.8
+height = 1.5
+
+[[vehicles]]
+kind = "bus"
+offset = 0.0
+laps = 1
+phase = 0.115
+length = 10.0
+width = 2.5
+height = 3.0
+
+[[vehicles]]                   # behind it
+offset = 0.0
+laps = 1
+phase = 0.945
+length = 4.6
+width = 1.9
+height = 1.7
+
+[[vehicles]]
+kind = "truck"
+offset = 0.0
+laps = 1
+phase = 0.885
+length = 7.5
+width = 2.4
+height = 3.2
+
+[[vehicles]]                   # oncoming
+offset = 3.9
+laps = -1
+phase = 0.08
+length = 4.5
+width = 1.8
+height = 1.5
+
+[[vehicles]]
+offset = 3.9
+laps = -1
+phase = 0.14
+length = 4.3
+width = 1.8
+height = 1.5
+
+[[vehicles]]
+kind = "bus"
+offset = 3.9
+laps = -1
+phase = 0.33
+length = 10.0
+width = 2.5
+height = 3.0
+
+[[vehicles]]
+offset = 3.9
+laps = -1
+phase = 0.47
+length = 5.4
+width = 2.0
+height = 2.2
+
+[[vehicles]]
+offset = 3.9
+laps = -1
+phase = 0.64
+length = 4.4
+width = 1.8
+height = 1.4
+
+[[vehicles]]
+offset = 3.9
+laps = -1
+phase = 0.86
+length = 4.7
+width = 1.9
+height = 1.6

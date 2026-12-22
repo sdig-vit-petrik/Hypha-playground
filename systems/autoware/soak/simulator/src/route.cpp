@@ -84,18 +84,19 @@ Route::Line Route::line(double angle) const
 Motion Route::at(int64_t elapsed_ns, const Lane& lane) const
 {
     // The part of the lap, from whole nanoseconds: exact, whatever the number of laps before it.
-    int64_t in_lap = elapsed_ns % parameters_.lap_ns;
+    const int64_t period = parameters_.lap_ns * lane.every;
+    int64_t       in_lap = elapsed_ns % period;
     if (in_lap < 0) {
-        in_lap += parameters_.lap_ns;
+        in_lap += period;
     }
-    const double ego = static_cast<double>(in_lap) / static_cast<double>(parameters_.lap_ns);
+    const double ego = static_cast<double>(in_lap) / static_cast<double>(period);
     const double unwrapped = lane.laps * ego + lane.phase;
     const double part = unwrapped - std::floor(unwrapped);
-    const double part_rate = lane.laps / (static_cast<double>(parameters_.lap_ns) * 1e-9);  // [1/s]
+    const double part_rate = lane.laps / (static_cast<double>(period) * 1e-9);  // [1/s]
 
     // The angle goes round once a lap, slower and faster `speed_waves` times.
     const double wave = kTurn * parameters_.speed_waves;
-    const double depth = parameters_.speed_variation;
+    const double depth = lane.steady ? 0.0 : parameters_.speed_variation;
     const double angle = kTurn * (part + depth / wave * std::sin(wave * part));
     const double angle_rate = kTurn * (1.0 + depth * std::cos(wave * part)) * part_rate;
     const double angle_acceleration = -kTurn * depth * wave * std::sin(wave * part) * part_rate * part_rate;
