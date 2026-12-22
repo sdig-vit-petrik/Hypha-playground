@@ -39,6 +39,10 @@ struct HookTrajectory
 /// The knot of aircraft @p i when the formation is in the state @p x.
 HookTrajectory::Knot hookOf(const Vehicle& vehicle, const State& x, int i, const Outside& outside);
 
+/// s after the start of its last path, without a newer one, an aircraft flies on alone. An MPC that comes back later than
+/// that begins anew: the aircraft are no longer on what it had planned.
+constexpr double kAlone = 0.5;
+
 /// The path of that hook when the formation is on the plan, all of it, from the time @p start on.
 HookTrajectory ownPath(const Vehicle& vehicle, const Plan& plan, double start, int i);
 

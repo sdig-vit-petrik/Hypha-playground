@@ -14,7 +14,6 @@ constexpr std::array<double, 4> kForward{1, -1, -1, 1}, kLeft{1, 1, -1, -1}, kTu
 constexpr double kYawMost = 0.1;  // N m. A rotor pays 16 N for each N m about z, and needs them to hold the tilt
 constexpr double kLevel = 0.94, kSteep = 0.87;  // cosines of 20 and 30 degrees: the nose is turned back below, left alone above
 
-constexpr double kAlone = 0.5;     // s without a new trajectory, of which each reaches 2 s ahead
 constexpr double kGoOver = 1.4;    // s: the last trajectory has that much left
 
 constexpr double kFactorTime = 1.0, kPushTime = 0.3;  // s, over which what is felt is smoothed
@@ -105,8 +104,11 @@ std::optional<Rotors> UavController::step(
 {
   const auto later = std::ranges::find_if(next_, [&](const HookTrajectory& waiting) { return time < waiting.start - 1e-9; });
   if (later != next_.begin()) {
-    this->take(*std::prev(later));
-    alone_ = over_ = false;
+    // one that comes too late is not gone back to
+    if (const HookTrajectory& newest = *std::prev(later); !alone_ || time <= newest.start + kAlone) {
+      this->take(newest);
+      alone_ = over_ = false;
+    }
     next_.erase(next_.begin(), later);
   }
   if (body_.empty()) {

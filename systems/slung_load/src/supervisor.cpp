@@ -73,8 +73,8 @@ std::string Supervisor::wrong(double now)
 void Supervisor::step(const hypha::CycleTime& time)
 {
   const double now = time.now.seconds();
-  if (maneuver.fresh()) {
-    orders_.hear(*maneuver, now);
+  if (maneuver.usable() && formation.usable()) {
+    orders_.hear(*maneuver, now, fromMessage(formation->pose.position));
   }
   slung_load_msgs::Health message;
   message.header.stamp = time.stamp;

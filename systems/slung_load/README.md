@@ -76,24 +76,26 @@ build/slung_load/fly_seeds lag,noise,mismatch,wind,sensed,wind=6 1 10           
 There is no place in a loop to stop at, so nothing has to be decided when something fails there. Each aircraft has the plans
 and hears which one is flown. When no path has come for 0.5 s it goes over, within 1.4 s, from its last path to its own part
 of the plan, and hovers where that ends. It does so whether the MPC, the load's estimator, a load cell or the radio is at
-fault. When paths come again it follows them.
+fault. When paths come again it follows them, unless they are old; an MPC that has been silent that long begins anew from
+the plan.
 
 What does need a decision is made before: a plan begins only while the supervisor is content, and one that is announced is
-taken back. A plan that has begun is finished, and an order that would make the formation jump is refused; a mission that
-starts again in the middle of a loop does no harm.
+taken back, until 0.5 s before its start: all have to hear it in time. A plan that has begun is finished, and an order that
+would make the formation jump is refused; a mission that starts again in the middle of a loop does no harm.
 
-Survived, with every effect on, each alone, with taut cables and a hover at the end:
+Survived, with every effect on, each alone, with taut cables and a hover at the end. `test_flight` flies the faults, with two
+seeds each; the wind, the mismatch and the 95 % were flown with `fly_seeds`, seeds 1 to 10:
 
 | | |
 |---|---|
 | for good, in the loop | the MPC, the load's estimator, a load cell, the load's IMU, or an aircraft that the load no longer hears |
-| in the loop | an MPC that starts again; 95 % of the paths lost; what the aircraft say 20 ms late |
+| in the loop | an MPC, a load cell or an aircraft that is silent for a while and comes back; 95 % of the paths lost; what the aircraft say 20 ms late |
 | in hover and on the way back | 10 N on the load for 0.5 s; a gust of 5 m/s; no MPC any more |
-| the whole loop | a mean wind of 6 m/s, though with nearly slack cables; four times the mismatch above |
+| the whole loop | a mean wind of 6 m/s, though with nearly slack cables (0.2 N); three times the mismatch above |
 
 **Not survived:**
 
-- a mean wind of 8 m/s in the loop (the supervisor begins none above 5), or six times the mismatch;
+- a mean wind of 8 m/s in the loop (the supervisor begins none above 5), or four times the mismatch, where a cable goes slack;
 - an aircraft without position fixes for more than 3 s. Its IMU alone drifts away, and it pulls the load with it;
 - an estimator or a controller of an aircraft that crashes: it flies on neither;
 - what the aircraft say more than 20 ms late: from 30 ms on a cable may go slack, and at 50 ms the loop may be lost;

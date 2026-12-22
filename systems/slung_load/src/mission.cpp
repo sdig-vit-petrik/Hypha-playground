@@ -12,6 +12,7 @@ namespace constraints = hypha::constraints;
 
 namespace {
 constexpr double kJoined = 0.05;  // m
+constexpr double kLast = 0.5;     // s before its start a plan can still be taken back: all have to hear it in time
 }
 
 Mission::Mission()
@@ -97,7 +98,7 @@ void Mission::step(const hypha::CycleTime& time)
     }
   } else if (*current_ == steps_.size()) {
     // all is flown
-  } else if (!order_.plan.empty() && now < seconds(order_.start) && !this->ready()) {
+  } else if (!order_.plan.empty() && now < seconds(order_.start) - kLast && !this->ready()) {
     HYPHA_LOG_WARN("The plan '{}' is taken back", order_.plan);
     toMessage(part(plans_.at(order_.plan).state(0), at::position), order_.hover);
     this->begin(now);

@@ -21,8 +21,8 @@ public:
   explicit Orders(const Vehicle& vehicle) : vehicle_(vehicle), plans_(loadPlans())
   {
   }
-  /// The first counts wherever it is. @return whether something else is flown now
-  bool hear(const slung_load_msgs::Maneuver& order, double now);
+  /// The first counts also in the middle of a plan, if it has the load where it is: @p load, for who knows that. @return whether something else is flown now
+  bool hear(const slung_load_msgs::Maneuver& order, double now, const std::optional<Vec3>& load = std::nullopt);
 
   const std::optional<Plan>& plan() const
   {

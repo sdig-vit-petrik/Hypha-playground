@@ -6,7 +6,7 @@
 ///   in   formation         slung_load_msgs/FormationState. Older than silence_ms, nothing is solved.
 ///   in   maneuver          slung_load_msgs/Maneuver: a plan of the parameter file and its start, or a hover
 ///   out  uav1_trajectory.. slung_load_msgs/HookTrajectory. When a solve fails nothing is sent: the aircraft have the last.
-///   out  step_ms           std_msgs/Float64: how long this step took, solver and all else
+///   out  step_ms           std_msgs/Float64: how long this step took, solver and all else; for each solution
 
 #include "slung_load/formation_pilot.h"
 #include "slung_load/orders.h"

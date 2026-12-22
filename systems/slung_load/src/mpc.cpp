@@ -21,10 +21,13 @@ Mpc::Mpc() : vehicle_(Vehicle::load(hypha::config().path("vehicle_file"))), pilo
 void Mpc::step(const hypha::CycleTime& time)
 {
   const auto begin = std::chrono::steady_clock::now();
-  if (maneuver.fresh()) {
-    orders_.hear(*maneuver, time.now.seconds());
+  if (!formation.usable()) {
+    return;
   }
-  if (!orders_.plan() || !formation.usable()) {
+  if (maneuver.usable()) {
+    orders_.hear(*maneuver, time.now.seconds(), fromMessage(formation->pose.position));
+  }
+  if (!orders_.plan()) {
     return;
   }
   const double now = time.now.seconds(), stamp = std::min(now, seconds(formation->header.stamp));
@@ -35,6 +38,7 @@ void Mpc::step(const hypha::CycleTime& time)
     }
   } else {
     HYPHA_LOG_WARN("No solution (status {}): the aircraft go on along the last", pilot_.solution().status);
+    return;
   }
   std_msgs::Float64 message;
   message.data = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - begin).count();

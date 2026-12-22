@@ -445,6 +445,22 @@ TEST_F(Alone, WithPathsThatKeepComingItsOwnDoesNotCount)
   EXPECT_LT((hook() - sent.knots[0].position + pull / vehicle.cable_stiffness).norm(), 0.01);
 }
 
+// As from an MPC that was stopped in the middle of a solve and goes on seconds later.
+TEST_F(Alone, APathThatIsOldIsNotFlown)
+{
+  const HookTrajectory sent = standing(vehicle, {0, 0, 5}, 0.0);
+  const Vec3           pull = sent.knots[0].pull;
+  put(sent);
+  controller.follow(sent);
+  controller.own(standing(vehicle, {0, 0, 5}, 0.0));
+  fly(3.0, pull);
+  ASSERT_TRUE(controller.alone());
+  controller.follow(standing(vehicle, {2, 0, 5}, 1.0));
+  fly(0.4, pull);
+  EXPECT_TRUE(controller.alone());
+  EXPECT_LT((hook() - sent.knots[0].position + pull / vehicle.cable_stiffness).norm(), 0.01);
+}
+
 TEST_F(Alone, WithoutItsOwnItStaysOnTheLast)
 {
   const HookTrajectory sent = standing(vehicle, {0, 0, 5}, 0.0);

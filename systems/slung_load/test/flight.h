@@ -188,6 +188,9 @@ inline const std::vector<Fault>& faults()
     {"mpc_loop", true, silence(Part::mpc, 5.0)},
     {"mpc_top", true, silence(Part::mpc, 5.9)},
     {"mpc_back", true, silence(Part::mpc, 4.5, 6.5)},
+    {"mpc_back_soon", true, silence(Part::mpc, 4.5, 5.5)},
+    {"cell_back_soon", true, silence(Part::cell, 4.2, 5.8)},
+    {"odometry_back_soon", true, silence(Part::odometry, 4.0, 5.3)},
     {"mpc_restarts", true, [](Conditions& c) {
        silence(Part::mpc, 5.5, 6.5)(c);
        c.replaced = 130;

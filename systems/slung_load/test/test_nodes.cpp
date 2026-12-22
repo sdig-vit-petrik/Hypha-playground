@@ -812,8 +812,18 @@ TEST_F(OrdersTest, APlanThatHasNotBegunCanBeTakenBack)
   EXPECT_TRUE(orders.hear(order("loop", 107), 104.5));
 }
 
+// One that starts in the middle of a loop, when also the mission has started again.
+TEST_F(OrdersTest, TheFirstOrderHasToBeWhereTheLoadIs)
+{
+  const Vec3 here = part(loop.state(5), at::position);
+  EXPECT_FALSE(orders.hear(order("", 0, begin), 107.5, here));
+  EXPECT_FALSE(orders.plan());
+  EXPECT_TRUE(orders.hear(order("loop", 102.5), 107.5, here));
+}
+
 TEST_F(OrdersTest, WhatIsNoOrderChangesNothing)
 {
+  EXPECT_FALSE(orders.hear(order("loop", 1.8e9), 100)) << "in years";
   EXPECT_FALSE(orders.hear(order("no such plan", 102), 100));
   EXPECT_FALSE(orders.hear(order("", 0, {kNan, 0, 5}), 100));
   EXPECT_FALSE(orders.plan());
@@ -1056,6 +1066,18 @@ TEST_F(MpcStep, WhatTheFormationSaysOfTheLoadCounts)
   EXPECT_NEAR(pulls[1] - pulls[0], 0.2 * vehicle.gravity, 0.5);
 }
 
+TEST_F(MpcStep, WithoutASolutionItDoesNotSayItHasOne)
+{
+  Node  node;
+  State far = hoverState(vehicle);
+  far.segment<3>(at::velocity) = Vec3(1e6, 0, 0);
+  node.order("", 0);
+  node.formationAt(far, 0);
+  node.step(0);
+  ASSERT_EQ(node.sent(), 0U);
+  EXPECT_TRUE(node.harness.sent(node.mpc.step_ms).empty());
+}
+
 TEST_F(MpcStep, AStaleFormationSendsNothing)
 {
   Node node;
@@ -1233,6 +1255,14 @@ TEST_F(MissionStep, APlanThatIsAnnouncedIsTakenBackAndOneThatHasBegunIsNot)
   ASSERT_EQ(after.orders.size(), 3U);  // it is finished, and it hovers where it ends for good
   EXPECT_NEAR((after.orders[2].at - after.orders[1].at) * 1e-9, 2.5 + loop.duration(), 0.15);
   EXPECT_EQ(after.orders[2].hover, loadAt(loop, loop.duration()));
+}
+
+// An aircraft that hears of it before the start and one that hears of it after would fly apart.
+TEST_F(MissionStep, JustBeforeItsStartAPlanIsNotTakenBack)
+{
+  const Flown flown = flyMission(configFile("slung_load_mission.toml"), 90, [](double now) { return now < 5.25; });
+  ASSERT_EQ(flown.orders.size(), 2U);
+  EXPECT_EQ(flown.orders[1].plan, "loop");
 }
 
 TEST_F(MissionStep, WithoutASupervisorItOnlyHovers)

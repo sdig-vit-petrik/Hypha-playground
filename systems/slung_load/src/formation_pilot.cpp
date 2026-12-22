@@ -33,8 +33,9 @@ std::optional<FormationPilot::Trajectories> FormationPilot::step(
   double now, double stamp, State measured, const Plan& plan, double plan_start, const Outside& outside)
 {
   normalize(measured);
-  if (!start_) {
+  if (!start_ || stamp > *start_ + kAlone) {
     // it begins in the middle of a flight that others have flown so far: along the plan
+    mpc_.reset();
     start_ = stamp;
     for (int n = 0; n <= FormationMpc::kSteps; ++n) {
       flown_.x[n] = plan.state(stamp - plan_start + n * kStep);
