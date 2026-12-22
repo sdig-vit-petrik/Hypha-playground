@@ -71,6 +71,20 @@ Before the start:
 - Fix the CPU frequency governor (`performance`), and run nothing else heavy. A busy host shows in the report as `host` trouble.
 - Have 1 GB free in `/dev/shm`: the run holds about 425 MB there.
 
+## Watch it in Foxglove
+
+```
+HYPHA_DOMAIN=soak hypha foxglove          # ws://<host>:8765; -a 127.0.0.1 for this host alone
+```
+
+Connect Foxglove to it and import `systems/autoware/launch/foxglove_layout.json`. Its tab **Soak** has the vehicle (`base_link`, with a box around it), the
+cloud by height, the tracks in cyan and the true objects as boxes: vehicles green, cyclists yellow, people magenta, the rest grey. Beside it are the
+view from above with the trail of the EKF, and its speed against the true one.
+
+- The vehicle build has no `hypha` tool. Take it from a normal build of the same commit of Hypha.
+- Without `-a` it listens on every network of the host, and asks for no login.
+- Watch a run of its own, not the one that sets the limits or the week: a viewer that is connected takes CPU and network.
+
 ## The limits
 
 `monitor/config/limits.json` holds starting values, and says so (`calibrated: false`). To set them for a target:

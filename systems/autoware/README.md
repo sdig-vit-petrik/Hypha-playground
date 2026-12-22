@@ -95,11 +95,12 @@ for 6 s, their `/tf` input loses samples (a warning: the input is advisory, the 
 
 At each loop of the bag every node on `/clock` builds its node again in its own process (nothing rewinds in place, Hypha #414 and #443),
 and the initializer activates the EKF again once it has sent the initial pose. Foxglove or ASUlyzer: `ws://localhost:8768`, layout `launch/foxglove_layout.json`
-(import it again after an update: its drawings are user scripts of the layout). Its four tabs: **Drive**, the chase view (the lidar by height, the car and
+(import it again after an update: its drawings are user scripts of the layout). Its tabs: **Drive**, the chase view (the lidar by height, the car and
 its EKF trail, the tracks, the grid map, the camera frustums), the three cameras with YOLOX's boxes, the speed, the GNSS on a map and one light for the
 stack; **Perception**, each stage of the chain as a 3D layer, the rectified cameras with their boxes and the points and objects each stage passes on;
 **Localization**, the GNSS on the map, the EKF and GNSS tracks from above, and the EKF against the GNSS, the gyro odometer and the IMU; **System**, a light
-for each node (from its `~/state`: a node not heard for 3 s is down), their states and step times, health over time, stage times and the diagnostics.
+for each node (from its `~/state`: a node not heard for 3 s is down), their states and step times, health over time, stage times and the diagnostics;
+**Soak**, for the soak run (`soak/README.md`).
 
 ## A city: the CMHT drive
 
