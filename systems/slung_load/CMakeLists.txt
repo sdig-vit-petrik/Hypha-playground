@@ -93,9 +93,9 @@ install(DIRECTORY data/ DESTINATION "${CMAKE_INSTALL_DATADIR}/hypha-ports/slung_
 
 enable_testing()
 
-function(slung_load_test name)
+function(slung_load_flying name)  # a program that flies in one process
   add_executable(${name} test/${name}.cpp)
-  target_link_libraries(${name} PRIVATE slung_load_plant GTest::gtest_main)
+  target_link_libraries(${name} PRIVATE slung_load_plant)
   target_compile_options(${name} PRIVATE -Wall -Wextra -Wpedantic)
   target_compile_definitions(${name} PRIVATE
     VEHICLE_FILE="${CMAKE_CURRENT_SOURCE_DIR}/config/vehicle.toml"
@@ -104,8 +104,15 @@ function(slung_load_test name)
     BACK_PLAN="${CMAKE_CURRENT_SOURCE_DIR}/data/back_plan.csv"
     GOLDEN_SOLVE="${CMAKE_CURRENT_SOURCE_DIR}/test/golden_solve.csv"
     GOLDEN_MOTION="${CMAKE_CURRENT_SOURCE_DIR}/test/golden_motion.csv")
+endfunction()
+
+function(slung_load_test name)
+  slung_load_flying(${name})
+  target_link_libraries(${name} PRIVATE GTest::gtest_main)
   hypha_add_test(${name})
 endfunction()
+
+slung_load_flying(fly_seeds)
 
 slung_load_test(test_formation_mpc)
 slung_load_test(test_uav)
