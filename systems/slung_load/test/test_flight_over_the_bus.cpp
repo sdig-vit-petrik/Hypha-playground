@@ -231,7 +231,7 @@ TEST(FlightOverTheBus, TheLoop)
   ASSERT_TRUE(start("slung_load_mission", MISSION_BINARY, "slung_load_mission.toml", true));
 
   std::string ended;
-  while (!truth.done && ended.empty() && std::chrono::steady_clock::now() - began < std::chrono::seconds(400)) {
+  while (hypha::ok() && !truth.done && ended.empty() && std::chrono::steady_clock::now() - began < std::chrono::seconds(400)) {
     ASSERT_TRUE(node.runFor(10_ms).ok());
     ended = processes.ended();
   }

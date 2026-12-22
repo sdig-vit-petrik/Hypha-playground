@@ -1,7 +1,8 @@
 # Four aircraft, one load
 
 Four multirotors carry a load on cables, one at each corner, through a vertical loop, as a system of Hypha nodes in C++.
-The world is MuJoCo. So far every node reads the simulator's truth: there are no sensors, no wind and no rotor lag yet.
+The world is MuJoCo. No node that flies reads its truth: they have noisy sensors, there is wind, the rotors lag, and the
+vehicle is not quite the one in the parameter file.
 
 ```bash
 cmake -S systems/slung_load -B build/slung_load -DCMAKE_PREFIX_PATH=$PWD/.sdk -DCMAKE_BUILD_TYPE=Release
@@ -16,13 +17,17 @@ Foxglove: connect to `ws://localhost:8767` and import `launch/foxglove_layout.js
 
 | Node | Rate | Does |
 |---|---|---|
-| `slung_load_sim` | 1 kHz | the world, `/clock` and the truth; holds everything still until all four aircraft send speeds |
+| `slung_load_sim` | 1 kHz | the world, `/clock`, the sensors and, under `/truth`, the truth; holds everything still until all four aircraft send speeds |
 | `slung_load_mission` | 10 Hz | says which plan is flown and since when, or where to hover |
 | `formation_mpc` | 20 Hz | the paths of all four hooks for the next 2 s |
+| `uav_estimator`, four times | 500 Hz | where one aircraft is, from its IMU and its position fixes |
+| `load_estimator` | 250 Hz | how the load hangs, how heavy it is and the wind it is in |
 | `uav_controller`, four times | 500 Hz | one aircraft: from the path of its hook to the speeds of its rotors |
 | `slung_load_view` | 30 Hz | transforms, the model and the load's trail, for Foxglove |
 
-An aircraft knows itself, the pull of its own cable and its own path, and nothing of the other three. The launch runs in
+An aircraft knows itself, the pull of its own cable and its own path, and nothing of the other three. The load has an IMU,
+a radio that measures how far each aircraft's hook is, and what the aircraft tell it. `/truth` is for the view and for
+whoever judges a flight; a test keeps it so. The launch runs in
 the open loop: the simulator keeps to the wall clock and waits for nobody. Without `HYPHA_OPEN_LOOP=1` it waits for all,
 which the closed-loop test uses.
 
@@ -37,6 +42,25 @@ which the closed-loop test uses.
   give way along the cable instead. The load cell tells them how hard the cable turns them.
 - **The nose is free.** Rotors make so little torque about their own axis that holding a heading through the top of the loop
   would ask more of them than the loop does. It is only damped, and brought back once the aircraft is upright.
+
+- **What is not known is estimated.** The load's estimator finds its mass and the wind, and the MPC plans with both. Each
+  aircraft learns from its accelerometer how strong its rotors are and how the wind pushes. Without the first two the load
+  is up to 34 cm off its path; with them all, 15 cm at worst in the loops of 40 seeds.
+
+## What goes wrong on purpose
+
+Each has a switch in `[effects]` of `config/slung_load_sim.toml`, and `seed` draws everything that is random.
+
+| | |
+|---|---|
+| `rotor_lag` | a rotor follows its command with a time constant of 30 ms |
+| `drag`, `wind` | air drag on the load and the aircraft; a mean wind of 2 m/s with gusts |
+| `noise` | noise and biases of every sensor, as large as `[sensors]` of `config/vehicle.toml` says |
+| `mismatch` | each cable off by up to 1 cm, the load's mass by up to 5 %, the strength of each aircraft's rotors by up to 5 % |
+
+```bash
+build/slung_load/fly_seeds lag,noise,mismatch,wind,told,sensed 1 10        # ten loops in one process, without the bus
+```
 
 ## The files
 
