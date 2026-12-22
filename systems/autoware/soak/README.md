@@ -30,6 +30,8 @@ The tests of the simulator and of the probe are part of `./test.sh autoware`. Th
 
 ## Run it
 
+From the root of a whole checkout: the configurations include those of `ports/`, and `soak.py` uses `compare/autoware`.
+
 ```
 export PATH=$PWD/build/soak/bin:$PATH HYPHA_DOMAIN=soak
 nohup python3 systems/autoware/soak/monitor/soak.py run --nodes systems/autoware/soak/nodes.txt \
@@ -39,6 +41,9 @@ python3 systems/autoware/soak/monitor/soak.py report soak-1h      # at any time:
 
 Exit code 0 is a complete run that met every limit, 1 any other verdict, 2 a run that was refused before it started. `--out` is a new directory; a week
 writes about 30 MB there, and at most 20 MB of logs. `SIGTERM` to `soak.py` stops the run early, and the report then says that it is incomplete.
+
+Until the run has reached its end, the report says FAIL with the reason `incomplete`. The other reasons show whether something is wrong. In the warm-up
+there is nothing to judge yet, and it says that data is missing.
 
 Before the start:
 
