@@ -1,5 +1,5 @@
 // The loop with some of the effects, one line for each seed:   fly_seeds lag,noise,mismatch,wind 1 10
-// `told`: the MPC knows the load's mass and the wind; `airless`: no drag
+// `sensed`: it flies on the filters; `told`: the MPC knows the load's mass and the wind; `airless`: no drag
 #include "flight.h"
 
 #include <cstdio>
@@ -24,6 +24,8 @@ int main(int argc, char** argv)
               {.after = flight == "hover" ? 10.0 : 3.0,
                .effects = {.rotor_lag = on("lag"), .drag = !on("airless"), .noise = on("noise"), .mismatch = on("mismatch"),
                            .wind = on("wind"), .seed = static_cast<unsigned>(seed)},
-               .told = on("told")});
+               .told = on("told"),
+               .sensed = on("sensed"),
+               .hold = 3.0});
   }
 }

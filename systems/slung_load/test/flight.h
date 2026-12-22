@@ -5,7 +5,10 @@
 /// trajectories arrive some time after their measurement. What it is judged by is the plant's truth.
 
 #include "slung_load/formation_pilot.h"
+#include "slung_load/load_filter.h"
 #include "slung_load/plant.h"
+#include "slung_load/sensors.h"
+#include "slung_load/uav_filter.h"
 
 #include <algorithm>
 #include <cmath>
@@ -71,6 +74,42 @@ private:
   std::array<std::array<double, 4>, 4> saturated_{};
 };
 
+/// The sensors, the filters of the aircraft and that of the load, fed as in a flight: step() every 1 ms.
+struct Onboard
+{
+  Sensors                sensors;
+  std::vector<UavFilter> uavs;
+  LoadFilter             load;
+  std::array<double, 4>  tensions{};
+  long                   k{0};
+
+  Onboard(const Plant& plant, const Vehicle& vehicle, const Effects& effects)
+    : sensors(plant, vehicle, effects), uavs(4, UavFilter(vehicle)), load(vehicle)
+  {}
+
+  void step(double now)
+  {
+    if (k % 2 == 0) {
+      for (int i = 0; i < 4; ++i) {
+        uavs[i].imu(now, sensors.uavImu(i));
+        if (k % 20 == 0) {
+          uavs[i].fix(now, sensors.fix(i));
+        }
+        if (const auto state = uavs[i].state()) {
+          load.uav(i, now, *state);
+        }
+        tensions[i] = sensors.tension(i);
+        load.tension(i, tensions[i]);
+      }
+      load.imu(now, sensors.loadImu());
+      for (int i = 0; k % 20 == 0 && i < 4; ++i) {
+        load.range(i, sensors.range(i));
+      }
+    }
+    ++k;
+  }
+};
+
 struct Conditions
 {
   double        start{0.0};         ///< the time at which the plan starts
@@ -80,6 +119,8 @@ struct Conditions
   int           replaced{-1};       ///< the step of the MPC at which a new one, that knows nothing, takes over
   Effects       effects{};
   bool          told{false};        ///< the MPC knows the mass of the load and the wind
+  bool          sensed{false};      ///< it flies on what the filters make of the sensors, not on the truth
+  double        hold{0.0};          ///< s before the start in which everything stands still, and is measured
   /// Called every step, before the controllers: for what is only to look at the flight.
   std::function<void(double, const Plant&)> watch{};
   std::set<int> missed{};           ///< steps of the MPC that do not happen
@@ -102,24 +143,42 @@ inline Score fly(const Vehicle& vehicle, const Plan& plan, const Conditions& con
     log.open(file);
   }
 
-  const auto know = [&] { return conditions.told ? Outside{plant.loadMass(), plant.wind()} : vehicle.still(); };
+  Onboard    onboard(plant, vehicle, conditions.effects);
+  const auto know = [&] {
+    return conditions.sensed ? onboard.load.outside() : conditions.told ? Outside{plant.loadMass(), plant.wind()} : vehicle.still();
+  };
+  const auto formation = [&] { return conditions.sensed ? onboard.load.formation().value() : plant.formation(); };
+  const auto aircraft = [&](int i) { return conditions.sensed ? onboard.uavs[i].state().value() : plant.uav(i); };
+  const auto tension = [&](int i) { return conditions.sensed ? onboard.tensions[i] : plant.tension(i); };
+  const auto look = [&](double now) {
+    if (conditions.sensed) {
+      onboard.step(now);
+    }
+    if (conditions.watch) {
+      conditions.watch(now, plant);
+    }
+  };
+  for (long k = std::lround(conditions.hold / Plant::kStep); k > 0; --k) {
+    look(conditions.start - static_cast<double>(k) * Plant::kStep);
+  }
   // before the start the formation is held, and the first trajectories are made
   for (int k = 0; k < 2; ++k) {
     const double now = conditions.start - (2 - k) * 0.05;
-    const auto   ways = pilot->step(now, now, plant.formation(), plan, conditions.start, know());
+    const auto   ways = pilot->step(now, now, formation(), plan, conditions.start, know());
     for (int i = 0; ways && i < 4; ++i) {
       controllers[i].follow((*ways)[i]);
-      controllers[i].step(now + 0.05, plant.uav(i), plant.tension(i));
+      controllers[i].step(now + 0.05, aircraft(i), tension(i));
     }
   }
   const long steps = std::lround((plan.duration() + conditions.after) / Plant::kStep);
   for (long k = 0; k < steps; ++k) {
     const double now = conditions.start + static_cast<double>(k) * Plant::kStep;
+    look(now);
     if (k == 50 * conditions.replaced) {
       pilot.emplace(vehicle);
     }
     if (k % 50 == 0 && !conditions.missed.contains(static_cast<int>(k / 50))) {
-      sent = pilot->step(now, now, plant.formation(), plan, conditions.start, know());
+      sent = pilot->step(now, now, formation(), plan, conditions.start, know());
       arrives = now + conditions.arrival;
     }
     if (sent && now >= arrives - 1e-9) {
@@ -128,14 +187,11 @@ inline Score fly(const Vehicle& vehicle, const Plan& plan, const Conditions& con
       }
       sent.reset();
     }
-    if (conditions.watch) {
-      conditions.watch(now, plant);
-    }
     std::array<UavState, 4> uavs;
     for (int i = 0; i < 4; ++i) {
       uavs[i] = plant.uav(i);
       if (k % 2 == 0) {
-        thrusts[i] = controllers[i].step(now, uavs[i], plant.tension(i)).value();
+        thrusts[i] = controllers[i].step(now, aircraft(i), tension(i)).value();
       }
     }
     const State x = plant.formation();

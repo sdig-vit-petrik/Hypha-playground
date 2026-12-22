@@ -219,6 +219,9 @@ TEST_F(PlantTest, AnAccelerometerReadsGravityAtRestAndNothingInFreeFall)
 {
   Sensors sensors(plant, vehicle, {});
   plant.reset(hover);
+  for (int i = 0; i < kUavs; ++i) {  // held, before the first step
+    EXPECT_LT((plant.uav(i).attitude * sensors.uavImu(i).accelerometer - Vec3(0, 0, 9.81)).norm(), 1e-9);
+  }
   plant.step(holding());
   for (int i = 0; i < kUavs; ++i) {
     EXPECT_LT((plant.uav(i).attitude * sensors.uavImu(i).accelerometer - Vec3(0, 0, 9.81)).norm(), 0.02);

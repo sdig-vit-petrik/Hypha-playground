@@ -1,7 +1,5 @@
 // The filters against the truth of a flight that does not listen to them.
 #include "flight.h"
-#include "slung_load/sensors.h"
-#include "slung_load/uav_filter.h"
 
 #include <gtest/gtest.h>
 
@@ -163,5 +161,63 @@ TEST_F(FiltersTest, AfterAGapOfTheImuItStartsAgainWithAFix)
   ASSERT_TRUE(filter.state());
   EXPECT_LT((filter.state()->position - still.position).norm(), 1e-6);
 }
+
+// ------------------------------------------------------------------------------------------- the load
+
+struct LoadTest : FiltersTest, ::testing::WithParamInterface<unsigned>
+{
+};
+
+TEST_P(LoadTest, TheLoadIsKnownAllAroundTheLoop)
+{
+  const Effects          all{.rotor_lag = true, .noise = true, .mismatch = true, .wind = true, .seed = GetParam()};
+  std::optional<test::Onboard> onboard;
+  Rms                    position, velocity, tilt, rate, cable, wind, normalized;
+  double                 mass_at_start = 0;
+  test::fly(vehicle, loop, {.effects = all, .told = true, .hold = 3.0, .watch = [&](double now, const Plant& plant) {
+    if (!onboard) {
+      onboard.emplace(plant, vehicle, all);
+    }
+    onboard->step(now);
+    const auto& estimate = onboard->load.estimate();
+    if (now < 0) {
+      mass_at_start = estimate.x.mass / plant.loadMass();
+    }
+    if (const auto got = onboard->load.formation(); got && onboard->k % 2 == 1 && now > 0) {
+      const State truth = plant.formation();
+      position.add((part(*got, at::position) - part(truth, at::position)).norm());
+      velocity.add((part(*got, at::velocity) - part(truth, at::velocity)).norm());
+      tilt.add(turn(attitude(*got), attitude(truth)));
+      rate.add((part(*got, at::body_rate) - part(truth, at::body_rate)).norm());
+      for (int i = 0; i < 4; ++i) {
+        cable.add((part(*got, at::cable(i)) - part(truth, at::cable(i))).norm());
+      }
+      if (now > 5 && now < 8) {
+        wind.add((estimate.x.wind - plant.wind()).norm());
+      }
+      LoadFilter::Estimate real = estimate.x;
+      real.position = part(truth, at::position);
+      real.velocity = part(truth, at::velocity);
+      real.attitude = attitude(truth);
+      const Eigen::Matrix<double, 9, 1> error = real.from(estimate.x).head<9>();
+      normalized.add(std::sqrt(error.dot(estimate.p.topLeftCorner<9, 9>().ldlt().solve(error)) / 9));
+    }
+  }});
+  std::printf("load: %.1f cm (%.1f), %.1f cm/s (%.1f), %.2f deg (%.2f), %.3f rad/s (%.3f), cables %.2f deg (%.2f), "
+              "mass %.2f %% off at the start, wind %.1f m/s (%.1f); normalized %.2f\n",
+              100 * position.value(), 100 * position.most, 100 * velocity.value(), 100 * velocity.most, tilt.value() / kDegree,
+              tilt.most / kDegree, rate.value(), rate.most, cable.value() / kDegree, cable.most / kDegree,
+              100 * (mass_at_start - 1), wind.value(), wind.most, normalized.value());
+  ASSERT_GT(position.count, 7000);
+  EXPECT_LT(position.value(), 0.04);
+  EXPECT_LT(velocity.value(), 0.10);
+  EXPECT_LT(tilt.value(), 2.0 * kDegree);
+  EXPECT_LT(cable.value(), 1.0 * kDegree);
+  EXPECT_NEAR(mass_at_start, 1.0, 0.015);
+  EXPECT_LT(wind.value(), 1.0);
+  EXPECT_GT(normalized.value(), 0.4);
+  EXPECT_LT(normalized.value(), 1.6);
+}
+INSTANTIATE_TEST_SUITE_P(Seeds, LoadTest, ::testing::Values(1U, 2U, 3U));
 
 }  // namespace
