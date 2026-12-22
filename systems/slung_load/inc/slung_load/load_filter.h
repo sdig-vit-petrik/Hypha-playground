@@ -65,16 +65,16 @@ public:
   }
 
 private:
+  struct Hook
+  {
+    Vec3 position, velocity, acceleration{Vec3::Zero()};
+  };
   struct Aircraft
   {
     std::optional<double> time;
-    UavState              state;
+    Hook                  hook;  ///< at that time
     double                tension{0.0};
     std::optional<double> tension_time, range_time;
-  };
-  struct Hook
-  {
-    Vec3 position, velocity;
   };
   Hook uavHook(int i) const;  ///< at the time of the last sample
   Hook loadHook(const Estimate& x, int i) const;

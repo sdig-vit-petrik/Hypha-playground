@@ -1,7 +1,7 @@
 // Flights with some of the effects, one line for each seed:   fly_seeds lag,noise,mismatch,wind,sensed 1 10
 // `sensed`: it flies on the filters; `told`: the MPC knows the load's mass and the wind; `airless`: no drag
-// NAME=VALUE among the effects sets one: wind=6 (m/s), gusts=2 (m/s RMS), lost=0.5 (of the trajectories), and in times of
-// what plant.h has: mismatch=3
+// NAME=VALUE among the effects sets one: wind=6 (m/s), gusts=2 (m/s RMS), lost=0.5 (of the trajectories),
+// late=0.02 (s, of what the aircraft say to the load), and in times of what plant.h has: mismatch=3
 // And with something going wrong (flight.h has the names):    fly_seeds lag,noise,mismatch,wind,sensed 1 10 loop cell
 #include "flight.h"
 
@@ -44,6 +44,8 @@ int main(int argc, char** argv)
         e.wind_turbulence = value;
       } else if (name == "lost") {
         conditions.lost = value;
+      } else if (name == "late") {
+        conditions.late = value;
       } else if (name == "mismatch") {
         e.stiffness_most = 1 + value * (e.stiffness_most - 1);
         e.length_off *= value;

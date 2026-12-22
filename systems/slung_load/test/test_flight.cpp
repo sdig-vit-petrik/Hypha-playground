@@ -181,7 +181,7 @@ TEST_P(FaultFlightTest, NothingIsLostAndItEndsInAHover)
       EXPECT_LE(score.error_max, real.effects.push ? 0.90 : 0.50) << seed;  // 5 N s on 2 kg
       EXPECT_LE(score.error_end, 0.15) << seed;
       EXPECT_GE(score.separation_min, 0.8) << seed;
-      EXPECT_LE(score.saturated_max, 0.05) << seed;
+      EXPECT_LE(score.saturated_max, real.late > 0 ? 0.10 : 0.05) << seed;
       EXPECT_NEAR(score.turn_deg, plan == &loop ? 360 : 0, 5) << seed;
     }
   }

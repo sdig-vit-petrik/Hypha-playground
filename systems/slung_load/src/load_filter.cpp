@@ -11,6 +11,7 @@ namespace {
 constexpr double kGapMost = 0.3;     // s, between two samples of the IMU
 constexpr double kStepMost = 0.005;  // s, in which a gap is bridged
 constexpr double kAgeMost = 0.05;    // s, of an odometry, a tension or a range
+constexpr double kSmooth = 0.01;     // s, over which the acceleration of an aircraft is taken
 constexpr double kAloneMost = 0.2;   // s, on the IMU alone, for which the formation is still given
 constexpr double kStill = 0.5;       // m/s, and
 constexpr double kStillForce = 1.0;  // m/s^2 from gravity: what counts as hanging still
@@ -63,8 +64,16 @@ void LoadFilter::uav(int i, double time, const UavState& state)
 {
   if (newer(aircraft_[i].time, time) && state.position.allFinite() && state.velocity.allFinite() && state.attitude.coeffs().allFinite() &&
       state.rate.allFinite()) {
-    aircraft_[i].time = time;
-    aircraft_[i].state = state;
+    Aircraft&  a = aircraft_[i];
+    const Vec3 lever = state.attitude * vehicle_.uav_hook, velocity = state.velocity + (state.attitude * state.rate).cross(lever);
+    if (const double since = a.time ? time - *a.time : kAgeMost; since < kAgeMost) {
+      a.hook.acceleration += since / (since + kSmooth) * ((velocity - a.hook.velocity) / since - a.hook.acceleration);
+    } else {
+      a.hook.acceleration.setZero();
+    }
+    a.hook.position = state.position + lever;
+    a.hook.velocity = velocity;
+    a.time = time;
   }
 }
 
@@ -85,10 +94,9 @@ bool LoadFilter::heard(int i) const
 
 LoadFilter::Hook LoadFilter::uavHook(int i) const
 {
-  const UavState& uav = aircraft_[i].state;
-  const Vec3      lever = uav.attitude * vehicle_.uav_hook;
-  const Vec3      velocity = uav.velocity + (uav.attitude * uav.rate).cross(lever);
-  return {uav.position + lever + (*time_ - *aircraft_[i].time) * velocity, velocity};
+  const Hook&  a = aircraft_[i].hook;
+  const double age = *time_ - *aircraft_[i].time;
+  return {a.position + age * a.velocity + 0.5 * age * age * a.acceleration, a.velocity + age * a.acceleration, a.acceleration};
 }
 
 LoadFilter::Hook LoadFilter::loadHook(const Estimate& x, int i) const

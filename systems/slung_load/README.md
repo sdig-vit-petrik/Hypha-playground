@@ -20,12 +20,13 @@ Foxglove: connect to `ws://localhost:8767` and import `launch/foxglove_layout.js
 | `slung_load_sim` | 1 kHz | the world, `/clock`, the sensors and, under `/truth`, the truth; holds everything still until all four aircraft send speeds |
 | `slung_load_mission` | 10 Hz | says which plan is flown and since when, or where to hover |
 | `formation_mpc` | 20 Hz | the paths of all four hooks for the next 2 s |
+| `flight_supervisor` | 50 Hz | says whether a plan may begin: it watches the sensors, the estimates, the cables, the MPC and the wind |
 | `uav_estimator`, four times | 500 Hz | where one aircraft is, from its IMU and its position fixes |
 | `load_estimator` | 250 Hz | how the load hangs, how heavy it is and the wind it is in |
 | `uav_controller`, four times | 500 Hz | one aircraft: from the path of its hook to the speeds of its rotors |
 | `slung_load_view` | 30 Hz | transforms, the model and the load's trail, for Foxglove |
 
-An aircraft knows itself, the pull of its own cable and its own path, and nothing of the other three. The load has an IMU,
+An aircraft knows itself, the pull of its own cable, its own path and the plans, and nothing of the other three. The load has an IMU,
 a radio that measures how far each aircraft's hook is, and what the aircraft tell it. `/truth` is for the view and for
 whoever judges a flight; a test keeps it so. The launch runs in
 the open loop: the simulator keeps to the wall clock and waits for nobody. Without `HYPHA_OPEN_LOOP=1` it waits for all,
@@ -62,10 +63,41 @@ Each has a switch in `[effects]` of `config/slung_load_sim.toml`, and `seed` dra
 build/slung_load/fly_seeds lag,noise,mismatch,wind,sensed 1 10        # ten loops in one process, without the bus
 ```
 
-A sensor may also fail. A sample that cannot be is refused. While a load cell or an aircraft is silent the load's estimator
-goes on with its IMU alone, for 0.2 s; then it says nothing, and the aircraft fly on along their last paths. A second of
-that in the loop is survived, a failure for good is not: nothing takes over yet. An estimator of an aircraft that starts
-again in the middle of the loop loses it too.
+`[effects.push]` and `[effects.gust]` add a push on the load and a gust. With the name of a fault (`test/flight.h` has them)
+`fly_seeds` flies with it:
+
+```bash
+build/slung_load/fly_seeds lag,noise,mismatch,wind,sensed 1 10 loop mpc_loop      # the MPC falls silent at the bottom of the loop
+build/slung_load/fly_seeds lag,noise,mismatch,wind,sensed,wind=6 1 10             # a mean wind of 6 m/s
+```
+
+## When something fails
+
+There is no place in a loop to stop at, so nothing has to be decided when something fails there. Each aircraft has the plans
+and hears which one is flown. When no path has come for 0.5 s it goes over, within 1.4 s, from its last path to its own part
+of the plan, and hovers where that ends. It does so whether the MPC, the load's estimator, a load cell or the radio is at
+fault. When paths come again it follows them.
+
+What does need a decision is made before: a plan begins only while the supervisor is content, and one that is announced is
+taken back. A plan that has begun is finished, and an order that would make the formation jump is refused; a mission that
+starts again in the middle of a loop does no harm.
+
+Survived, with every effect on, each alone, with taut cables and a hover at the end:
+
+| | |
+|---|---|
+| for good, in the loop | the MPC, the load's estimator, a load cell, the load's IMU, or an aircraft that the load no longer hears |
+| in the loop | an MPC that starts again; 95 % of the paths lost; what the aircraft say 20 ms late |
+| in hover and on the way back | 10 N on the load for 0.5 s; a gust of 5 m/s; no MPC any more |
+| the whole loop | a mean wind of 6 m/s, though with nearly slack cables; four times the mismatch above |
+
+**Not survived:**
+
+- a mean wind of 8 m/s in the loop (the supervisor begins none above 5), or six times the mismatch;
+- an aircraft without position fixes for more than 3 s. Its IMU alone drifts away, and it pulls the load with it;
+- an estimator or a controller of an aircraft that crashes: it flies on neither;
+- what the aircraft say more than 20 ms late: from 30 ms on a cable may go slack, and at 50 ms the loop may be lost;
+- a cable that goes slack while the MPC is flying: its model has them all taut (#132).
 
 ## The files
 

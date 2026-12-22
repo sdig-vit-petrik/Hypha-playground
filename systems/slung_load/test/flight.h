@@ -15,6 +15,7 @@
 #include <cstdlib>
 #include <fstream>
 #include <functional>
+#include <deque>
 #include <numbers>
 #include <optional>
 #include <set>
@@ -86,6 +87,15 @@ struct Onboard
   std::array<std::optional<double>, 4> tensions{};
   std::array<Felt, 4>    felt{};
   long                   k{0};
+  double                 late{0.0};  ///< s that what the aircraft say needs to the load
+  struct Said
+  {
+    double                  time;
+    int                     i;
+    std::optional<UavState> state;
+    std::optional<double>   tension;
+  };
+  std::deque<Said> underway{};
   std::function<bool(double, Part, int)> silent{[](double, Part, int) { return false; }};
 
   Onboard(const Plant& plant, const Vehicle& vehicle, const Effects& effects)
@@ -103,12 +113,20 @@ struct Onboard
           uavs[i].fix(now, fix);
         }
         if (const auto state = uavs[i].state(); state && !silent(now, Part::odometry, i)) {
-          load.uav(i, now, *state);
+          underway.push_back({now, i, state, {}});
         }
         const double cell = sensors.tension(i);
         tensions[i] = silent(now, Part::cell, i) ? std::nullopt : std::optional(cell);
         if (tensions[i]) {
-          load.tension(i, now, cell);
+          underway.push_back({now, i, {}, cell});
+        }
+      }
+      for (; !underway.empty() && underway.front().time <= now - late + 1e-9; underway.pop_front()) {
+        const Said& said = underway.front();
+        if (said.state) {
+          load.uav(said.i, said.time, *said.state);
+        } else {
+          load.tension(said.i, said.time, *said.tension);
         }
       }
       if (const Imu imu = sensors.loadImu(); !silent(now, Part::load_imu, 0)) {
@@ -139,6 +157,7 @@ struct Conditions
   std::function<void(double, const Plant&)> watch{};
   std::set<int> missed{};           ///< steps of the MPC that do not happen
   std::function<bool(double, Part, int)> silent{};  ///< what says nothing, and when; all but the MPC only with `sensed`
+  double                late{0.0};  ///< s, of what the aircraft say to the load's estimator
   double                lost{0.0};  ///< of the trajectories, each aircraft's by itself, this share does not arrive
 };
 
@@ -164,6 +183,7 @@ inline const std::vector<Fault>& faults()
     {"gust", false, [](Conditions& c) { c.effects.gust = Spell{2.0, 4.0, Vec3(-3, 4, 0)}; }},
     {"mpc", false, silence(Part::mpc, 2.0)},
     {"lost", true, [](Conditions& c) { c.lost = 0.2; }},
+    {"late", true, [](Conditions& c) { c.late = 0.02; }},
     {"mpc_200ms", true, silence(Part::mpc, 5.0, 5.2)},
     {"mpc_loop", true, silence(Part::mpc, 5.0)},
     {"mpc_top", true, silence(Part::mpc, 5.9)},
@@ -204,6 +224,7 @@ inline Score fly(const Vehicle& vehicle, const Plan& plan, const Conditions& con
   if (conditions.silent) {
     onboard.silent = conditions.silent;
   }
+  onboard.late = conditions.late;
   // as the node of the MPC: the last formation that was given out, until it is 0.1 s old
   struct
   {
