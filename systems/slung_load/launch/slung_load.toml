@@ -1,0 +1,87 @@
+# Four aircraft and one load under hypha launch: the simulator that drives /clock, one controller per aircraft, the MPC of
+# the formation, the mission, and the view. One tmux window each. Start it with launch/launch.sh:
+#
+#   systems/slung_load/launch/launch.sh up --attach
+#   systems/slung_load/launch/launch.sh down
+#
+# Executables are found on PATH, and SLUNG_LOAD_DIR (set by launch.sh) is systems/slung_load, where each unit changes
+# to. The units that follow /clock set HYPHA_USE_SIM_TIME in their own env; the simulator, which drives it, runs on host
+# time. launch.sh sets HYPHA_OPEN_LOOP for all of them: the simulator waits for no node, as a real world would not.
+
+[[units]]
+name = "slung_load_sim"
+exec = "/bin/sh"
+restart = "no"
+args = ["-c", 'cd "$SLUNG_LOAD_DIR" && exec slung_load_sim config/slung_load_sim.toml']
+
+[[units]]
+name = "uav_controller1"
+exec = "/bin/sh"
+restart = "on-failure"
+args = ["-c", 'cd "$SLUNG_LOAD_DIR" && exec uav_controller config/uav1.toml']
+after = ["slung_load_sim"]
+[units.env]
+HYPHA_USE_SIM_TIME = "1"
+
+[[units]]
+name = "uav_controller2"
+exec = "/bin/sh"
+restart = "on-failure"
+args = ["-c", 'cd "$SLUNG_LOAD_DIR" && exec uav_controller config/uav2.toml']
+after = ["slung_load_sim"]
+[units.env]
+HYPHA_USE_SIM_TIME = "1"
+
+[[units]]
+name = "uav_controller3"
+exec = "/bin/sh"
+restart = "on-failure"
+args = ["-c", 'cd "$SLUNG_LOAD_DIR" && exec uav_controller config/uav3.toml']
+after = ["slung_load_sim"]
+[units.env]
+HYPHA_USE_SIM_TIME = "1"
+
+[[units]]
+name = "uav_controller4"
+exec = "/bin/sh"
+restart = "on-failure"
+args = ["-c", 'cd "$SLUNG_LOAD_DIR" && exec uav_controller config/uav4.toml']
+after = ["slung_load_sim"]
+[units.env]
+HYPHA_USE_SIM_TIME = "1"
+
+[[units]]
+name = "formation_mpc"
+exec = "/bin/sh"
+restart = "on-failure"
+args = ["-c", 'cd "$SLUNG_LOAD_DIR" && exec formation_mpc config/formation_mpc.toml']
+after = ["slung_load_sim"]
+[units.env]
+HYPHA_USE_SIM_TIME = "1"
+
+[[units]]
+name = "slung_load_view"
+exec = "/bin/sh"
+restart = "on-failure"
+args = ["-c", 'cd "$SLUNG_LOAD_DIR" && exec slung_load_view config/slung_load_view.toml']
+after = ["slung_load_sim"]
+[units.env]
+HYPHA_USE_SIM_TIME = "1"
+
+# Foxglove Studio: connect to ws://localhost:8767 and import launch/foxglove_layout.json. 8765 and 8766 are those of other
+# systems. The bridge is no participant of the clock and runs on host time, at a lower priority (macOS: QoS clamp utility;
+# elsewhere: nice 5): under a busy machine the view lags before the flight does.
+[[units]]
+name = "foxglove_bridge"
+exec = "/bin/sh"
+args = ["-c", 'if command -v taskpolicy >/dev/null 2>&1; then exec taskpolicy -c utility hypha foxglove --port 8767; else exec nice -n 5 hypha foxglove --port 8767; fi']
+restart = "on-failure"
+
+[[units]]
+name = "slung_load_mission"
+exec = "/bin/sh"
+restart = "no"
+args = ["-c", 'cd "$SLUNG_LOAD_DIR" && exec slung_load_mission config/slung_load_mission.toml']
+after = ["uav_controller1", "uav_controller2", "uav_controller3", "uav_controller4", "formation_mpc"]
+[units.env]
+HYPHA_USE_SIM_TIME = "1"
