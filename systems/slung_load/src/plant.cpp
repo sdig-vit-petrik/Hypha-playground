@@ -120,6 +120,32 @@ void Plant::reset(const State& nominal)
   mj_forward(model_.get(), data_.get());
 }
 
+Vec3 Plant::air(const Vec3& place, int i) const
+{
+  Vec3 all = wind_;
+  for (int j = 0; effects_.wake > 0 && j < kUavs; ++j) {
+    if (j == i) {
+      continue;
+    }
+    const Body   uav = body(j + 1);
+    const Vec3   down = uav.attitude * -Vec3::UnitZ(), to = place - uav.position;
+    const double size = 2 * vehicle_.arm, s = to.dot(down) / size;
+    if (s <= 0) {
+      continue;
+    }
+    double thrust = 0;
+    for (double speed : speeds_[j]) {
+      thrust += vehicle_.thrustOf(speed);
+    }
+    // Bauersfeld et al. 2024, eq. 1, 3, 5, 6 and 9; nearer than 2.5 sizes the four jets are not one yet, and it is held
+    const double at_rotors = std::sqrt(thrust / (8 * vehicle_.air_density * std::numbers::pi * vehicle_.rotor_radius * vehicle_.rotor_radius));
+    const double far = std::max(s, 2.5) + 5.817;
+    const double xi = (to - s * size * down).norm() / (0.07668 * far * size);
+    all += effects_.wake * at_rotors * 10.11 / far / std::pow(1 + (std::numbers::sqrt2 - 1) * xi * xi, 2) * down;
+  }
+  return all;
+}
+
 void Plant::step(const std::array<Rotors, kUavs>& thrusts)
 {
   mju_zero(data_->xfrc_applied, 6 * model_->nbody);
@@ -141,7 +167,7 @@ void Plant::step(const std::array<Rotors, kUavs>& thrusts)
   force_on.fill(Vec3::Zero());
   const Body load = body(0);
   if (effects_.drag) {
-    apply(0, load, vehicle_.drag(vehicle_.load_area, load.velocity, wind_), Vec3::Zero());
+    apply(0, load, vehicle_.drag(vehicle_.load_area, load.velocity, air(load.position, -1)), Vec3::Zero());
   }
   if (lasts(effects_.push, now)) {
     apply(0, load, effects_.push->what, Vec3::Zero());
@@ -153,9 +179,16 @@ void Plant::step(const std::array<Rotors, kUavs>& thrusts)
       const double wanted = vehicle_.speedOf(thrusts[i][r]);
       speeds_[i][r] = effects_.rotor_lag ? wanted + (speeds_[i][r] - wanted) * std::exp(-kStep / vehicle_.rotor_lag) : wanted;
       given[r] = thrust_factor_[i] * (effects_.rotor_lag ? vehicle_.thrustOf(speeds_[i][r]) : thrusts[i][r]);
+      if (effects_.inflow > 0) {
+        constexpr double kX[4] = {1, -1, -1, 1}, kY[4] = {1, 1, -1, -1};
+        const double     a = vehicle_.arm / std::numbers::sqrt2;
+        const Vec3       lever = uav.attitude * Vec3(a * kX[r], a * kY[r], 0), axis = uav.attitude * Vec3::UnitZ();
+        const Vec3       moves = uav.velocity + (uav.attitude * uav.rate).cross(lever);
+        given[r] *= vehicle_.keeps(speeds_[i][r], effects_.inflow * (moves - air(uav.position + lever, i)).dot(axis));
+      }
     }
     if (effects_.drag) {
-      apply(i + 1, uav, vehicle_.drag(vehicle_.uav_area, uav.velocity, wind_), Vec3::Zero());
+      apply(i + 1, uav, vehicle_.drag(vehicle_.uav_area, uav.velocity, air(uav.position, i)), Vec3::Zero());
     }
     if (i == 0 && lasts(effects_.knock, now)) {
       apply(i + 1, uav, effects_.knock->what, Vec3::Zero());

@@ -114,8 +114,15 @@ struct Onboard
   std::deque<Said> underway{};
   std::function<bool(double, Part, int)> silent{[](double, Part, int) { return false; }};
 
+  Vehicle              vehicle;
+  Effects              effects;
+  const Plant*         plant;
+  std::array<Vec3, 4>  pulls{Vec3::Zero(), Vec3::Zero(), Vec3::Zero(), Vec3::Zero()};
+  double               pull_off{0}, pull_squares{0};
+  long                 pull_count{0};
+
   Onboard(const Plant& plant, const Vehicle& vehicle, const Effects& effects)
-    : sensors(plant, vehicle, effects), uavs(4, UavFilter(vehicle)), watches(4, CellWatch(vehicle)), load(vehicle)
+    : sensors(plant, vehicle, effects), vehicle(vehicle), effects(effects), plant(&plant), uavs(4, UavFilter(vehicle)), watches(4, CellWatch(vehicle)), load(vehicle)
   {}
 
   void step(double now)
@@ -132,8 +139,24 @@ struct Onboard
         if (state && !silent(now, Part::odometry, i)) {
           underway.push_back({now, i, state, {}});
         }
-        const double cell = sensors.tension(i);
-        const bool   believed = watches[i].believes(now, cell, felt[i], state ? state->velocity.norm() : 0.0);
+        double cell = sensors.tension(i);
+        if (effects.no_cell) {
+          double     thrust = 0;
+          const Vec3 velocity = state ? state->velocity : Vec3::Zero(), up = state ? state->attitude * Vec3::UnitZ() : Vec3::UnitZ();
+          for (double speed : felt[i].rotor_speeds) {
+            thrust += sensors.strength(i) * vehicle.thrustOf(speed) * (effects.inflow > 0 ? vehicle.keeps(speed, velocity.dot(up)) : 1.0);
+          }
+          const Vec3 all = vehicle.uav_mass * felt[i].accelerometer - Vec3(0, 0, thrust);
+          pulls[i] += 0.002 / 0.02 * (all - pulls[i]);
+          cell = pulls[i].norm();
+          if (state) {
+            const double was = plant->tension(i);
+            pull_off = std::max(pull_off, std::abs(cell - was));
+            pull_squares += (cell - was) * (cell - was);
+            ++pull_count;
+          }
+        }
+        const bool   believed = effects.no_cell || watches[i].believes(now, cell, felt[i], state ? state->velocity.norm() : 0.0);
         doubted += believed ? 0.0 : 0.002;
         tensions[i] = silent(now, Part::cell, i) || !believed ? std::nullopt : std::optional(cell);
         if (tensions[i]) {
@@ -177,6 +200,9 @@ struct Conditions
   std::set<int> missed{};           ///< steps of the MPC that do not happen
   std::function<bool(double, Part, int)> silent{};  ///< what says nothing, and when; all but the MPC only with `sensed`
   double                late{0.0};  ///< s, of what the aircraft say to the load's estimator
+  double                lead{0.0};  ///< s, the lag that the rotors are to seem to have
+  double                lag_known{1.0};  ///< times the true lag
+  UavGains              gains{kGains};
   double                lost{0.0};  ///< of the trajectories, each aircraft's by itself, this share does not arrive
 };
 
@@ -248,7 +274,7 @@ inline Score fly(const Vehicle& vehicle, const Plan& plan, const Conditions& con
   start.head<3>() += conditions.beside;
   plant.reset(start);
   std::optional<FormationPilot>               pilot(std::in_place, vehicle);
-  std::vector<UavController>                  controllers(4, UavController(vehicle, kGains));
+  std::vector<UavController>                  controllers(4, UavController(vehicle, conditions.gains));
   std::optional<FormationPilot::Trajectories> sent;
   double                                      arrives = 0;
   std::array<Rotors, 4>                       thrusts{};
@@ -334,6 +360,12 @@ inline Score fly(const Vehicle& vehicle, const Plan& plan, const Conditions& con
       uavs[i] = plant.uav(i);
       if (k % 2 == 0) {
         thrusts[i] = controllers[i].step(now, aircraft(i), tension(i), felt(i)).value();
+        if (conditions.lead > 0) {
+          for (int r = 0; r < 4; ++r) {
+            const double is = plant.rotorSpeeds(i)[r], to = is + (vehicle.speedOf(thrusts[i][r]) - is) * conditions.lag_known * vehicle.rotor_lag / conditions.lead;
+            thrusts[i][r] = vehicle.thrustOf(std::clamp(to, 0.0, vehicle.rotor_speed_max));
+          }
+        }
       }
     }
     const State x = plant.formation();
@@ -351,6 +383,9 @@ inline Score fly(const Vehicle& vehicle, const Plan& plan, const Conditions& con
     plant.step(thrusts);
   }
   score.doubted = onboard.doubted;
+  if (conditions.effects.no_cell) {
+    std::printf("(pull off by %.1f N RMS, %.1f most) ", std::sqrt(onboard.pull_squares / std::max(1L, onboard.pull_count)), onboard.pull_off);
+  }
   std::printf("load %.1f cm RMS, %.1f cm at most, %.1f cm at the end; tension %.2f to %.1f N; apart %.2f m; turn %.0f deg; "
               "a rotor at its limit for %.0f ms; nose %.1f deg off at the end; slack %d times, %.0f ms at most; tilt %.0f deg; a cell doubted for %.1f s\n",
               100 * score.error_rms, 100 * score.error_max, 100 * score.error_end, score.tension_min, score.tension_max,
