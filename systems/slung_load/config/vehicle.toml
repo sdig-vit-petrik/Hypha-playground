@@ -1,0 +1,36 @@
+# The aircraft, the load and the cables: every physical value and limit, once. SI units; angles in degrees.
+# The four aircraft are alike. The values are those of the thesis this system comes from (UPSTREAM.md), but for the
+# rotors and most of the limits, which are chosen here.
+
+gravity = 9.81
+
+[load]
+mass = 2.0
+inertia = [0.06, 0.06, 0.12]
+# Where the cables are tied, in the load's frame; cable i goes to aircraft i.
+hooks = [[0.20, 0.20, 0.05], [0.20, -0.20, 0.05], [-0.20, -0.20, 0.05], [-0.20, 0.20, 0.05]]
+
+[uav]
+mass = 4.0
+inertia = [0.05, 0.05, 0.09]
+hook = [0.0, 0.0, -0.15]     # the cable's hook, from the centre of mass
+
+[cable]
+length = 3.0
+stiffness = 500.0
+
+# Four rotors in an X.
+[rotors]
+arm = 0.25
+thrust_max = 27.5            # of one rotor
+yaw_ratio = 0.016            # yaw torque of a rotor per newton of its thrust, m
+
+[limits]
+thrust_min = 12.0            # of one aircraft: below it the rotors have no torque left
+thrust_max = 100.0
+tension_min_plan = 4.0       # what the plan keeps
+tension_min_mpc = 3.0        # what the MPC defends
+clearance_deg = 15.0         # of a cable below the plane of the rotors
+tilt_max_deg = 75.0          # of an aircraft from upright
+load_clearance_deg = 5.0     # of a cable above the load's own plane, so that it never crosses the load
+separation_min = 0.9         # between two centres of mass
