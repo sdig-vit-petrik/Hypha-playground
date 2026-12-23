@@ -87,7 +87,7 @@ def imitate(games, policy, arguments, say):
     optimizer = torch.optim.Adam(policy.parameters(), 1e-3)
     for k in range(arguments.imitations):
         taught = max(0.0, 1.0 - 0.35 * k)
-        played = games.play(policy, 0.06, taught, arguments.rates, arguments.throws // 3, 3, TRAIN + 10_000_000 + k * 10_000)
+        played = games.play(policy, 0.06, taught, arguments.rates, 80, 3, TRAIN + 10_000_000 + k * 10_000)
         seen.append(torch.from_numpy(played["seen"][played["mask"]]))
         right.append(torch.from_numpy(played["teacher"][played["mask"]]))
         x, y = torch.cat(seen), torch.cat(right)
@@ -108,7 +108,7 @@ def improve(games, policy, critic, deviation, arguments, say, state):
     if "optimizer" in state:
         optimizer.load_state_dict(state["optimizer"])
     best, begun, last = state.get("best", -1e9), time.time(), state.get("iteration", -1)
-    k = last
+    k, rate = last, state.get("rate", arguments.rate)
     while time.time() - begun < arguments.hours * 3600:
         k += 1
         played = games.play(policy, deviation.detach().exp().numpy(), 0.0, arguments.rates, arguments.throws // 3, 3, TRAIN + k * 1000)
@@ -120,17 +120,14 @@ def improve(games, policy, critic, deviation, arguments, say, state):
             gain, ahead = torch.zeros_like(value), torch.zeros(len(value))
             for t in reversed(range(games.steps)):
                 later = value[:, t + 1] if t + 1 < games.steps else torch.zeros(len(value))
-                ahead = (reward[:, t] + 0.995 * later - value[:, t] + 0.995 * 0.95 * ahead) * mask[:, t]
+                ahead = (reward[:, t] + 0.995 * later - value[:, t] + 0.995 * 0.97 * ahead) * mask[:, t]
                 gain[:, t] = ahead
             said = torch.distributions.Normal(policy(seen), deviation.exp()).log_prob(action).sum(2)
         x, xx, a, old, g, target = seen[mask], all_seen[mask], action[mask], said[mask], gain[mask], (gain + value)[mask]
         g = (g - g.mean()) / (g.std() + 1e-6)
         warm = k < arguments.warm_up  # the critic alone, until it knows the policy
-        # slower in the second half
-        done = (time.time() - begun) / (arguments.hours * 3600)
-        rate = arguments.rate * min(1.0, 2.0 * (1.0 - done))
-        for group, factor in zip(optimizer.param_groups, (0.0 if warm else 1.0, 0.0 if warm else 1.0, 3.0)):
-            group["lr"] = rate * factor
+        for group, its in zip(optimizer.param_groups, (0.0 if warm else rate, 0.0 if warm else rate, 5e-4)):
+            group["lr"] = its
         changes = []
         for _ in range(arguments.epochs):
             for i in torch.randperm(len(x)).split(4096):
@@ -142,17 +139,19 @@ def improve(games, policy, critic, deviation, arguments, say, state):
                 loss = -gained + 0.25 * off - arguments.curious * now.entropy().sum(1).mean()
                 optimizer.zero_grad()
                 loss.backward()
-                torch.nn.utils.clip_grad_norm_([p for q in optimizer.param_groups for p in q["params"]], 1.0)
+                torch.nn.utils.clip_grad_norm_([*policy.parameters(), deviation], 1.0)
+                torch.nn.utils.clip_grad_norm_(critic.parameters(), 1.0)
                 optimizer.step()
                 changes.append(((ratio - 1) - (log - old[i])).mean().item())
-            if not warm and np.mean(changes[-5:]) > 0.02:
-                break
+        change = np.mean(changes[len(changes) * 3 // 4:])
+        if not warm:  # so large steps that the policy changes by about as much as is wanted
+            rate = min(max(rate * (1.5 if change < arguments.change / 1.5 else 1 / 1.5 if change > 1.5 * arguments.change else 1.0), 1e-6), 1e-3)
         with torch.no_grad():
             deviation.clamp_(math.log(0.02), math.log(0.3))
         explained = 1 - ((gain[mask]).var() / ((gain + value)[mask]).var()).item()
         if k % 5 == 0:
             say(f"{k:4d} {(time.time() - begun) / 60:5.0f} min: worth {reward.sum(1).mean():6.2f}, {tell(played['outcome'])} | "
-                f"critic {explained:.2f}, change {np.mean(changes[-5:]):.4f}, deviation {deviation.exp().mean():.3f}")
+                f"critic {explained:.2f}, change {change:.4f} at {rate:.0e}, deviation {deviation.exp().mean():.3f}")
         if k % arguments.every == 0:
             tried = games.play(policy, 0.0, 0.0, arguments.rates, 96, 3, VALIDATE)["outcome"]
             now = score(tried, arguments.rates)
@@ -162,7 +161,7 @@ def improve(games, policy, critic, deviation, arguments, say, state):
                 save(policy, arguments.out / "best.weights")
             save(policy, arguments.out / "last.weights")
             torch.save({"policy": policy.state_dict(), "critic": critic.state_dict(), "deviation": deviation, "optimizer": optimizer.state_dict(),
-                        "iteration": k, "best": best}, arguments.out / "last.pt")
+                        "iteration": k, "best": best, "rate": rate}, arguments.out / "last.pt")
 
 
 def main():
@@ -171,14 +170,16 @@ def main():
     parser.add_argument("--out", type=pathlib.Path, required=True)
     parser.add_argument("--hours", type=float, default=8.0, help="of the second part")
     parser.add_argument("--resume", action="store_true", help="go on from last.pt")
+    parser.add_argument("--imitated", type=pathlib.Path, help="an imitation.pt to begin with, instead of imitating")
     parser.add_argument("--threads", type=int, default=8)
-    parser.add_argument("--throws", type=int, default=240, help="for each step of the learning")
+    parser.add_argument("--throws", type=int, default=480, help="for each step of the learning")
     parser.add_argument("--imitations", type=int, default=7)
     parser.add_argument("--imitation-batches", type=int, default=3000)
-    parser.add_argument("--epochs", type=int, default=8)
+    parser.add_argument("--epochs", type=int, default=5)
     parser.add_argument("--warm-up", type=int, default=6)
-    parser.add_argument("--every", type=int, default=20)
-    parser.add_argument("--rate", type=float, default=2e-4)
+    parser.add_argument("--every", type=int, default=10)
+    parser.add_argument("--rate", type=float, default=5e-5)
+    parser.add_argument("--change", type=float, default=0.008, help="of the policy in one step of the learning (KL)")
     parser.add_argument("--deviation", type=float, default=0.08)
     parser.add_argument("--curious", type=float, default=0.0)
     parser.add_argument("--rates", type=float, nargs=3, default=[2.0, 3.0, 0.02], help="the cost of a second in the net, a touch, a changed action")
@@ -203,6 +204,8 @@ def main():
         policy.load_state_dict(state["policy"])
         critic.load_state_dict(state["critic"])
         deviation.data = state["deviation"].data
+    elif arguments.imitated:
+        policy.load_state_dict(torch.load(arguments.imitated, weights_only=True)["policy"])
     else:
         imitate(games, policy, arguments, say)
         save(policy, arguments.out / "imitation.weights")
