@@ -14,7 +14,6 @@
 #include <cstdlib>
 #include <vector>
 
-#include "arena_camera/qos.h"
 #include "fake_arena.h"
 
 namespace {

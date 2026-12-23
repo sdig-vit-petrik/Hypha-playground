@@ -66,7 +66,7 @@ Not in the upstream, written for the port:
   sends an empty `TFMessage` for an empty vector, a `JointState` of no known joint and a robot of
   one link give one there. `hypha::StaticTransformBroadcaster` sends nothing for an empty vector either.
 - **Pool.** `/tf` and `/tf_static` carry the largest message a step can send, every transform of
-  the tree, as `maxPayloadDynamic`; the policy of the topic is `hypha::tfQos` as for every reader.
+  the tree, as `maxPayloadDynamic`.
 - **Not taken.** The `tf_prefix` search of the closest namespace (`searchParam`): `tf_prefix` is
   one key of the parameter file. The warning for a `JointState` older than 30 s and the one for
   an unknown joint are throttled as upstream, with `HYPHA_LOG_WARN_THROTTLE`.

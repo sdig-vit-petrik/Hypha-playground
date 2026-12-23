@@ -10,19 +10,13 @@
 /// - objects: the detections, an empty list for an image with none.
 
 #include <hypha/hypha.h>
-#include <hypha/qos.h>
 
 #include "autoware_yolox/yolox_detector.h"
 
 #include <sensor_msgs/Image.h>
 #include <tier4_perception_msgs/DetectedObjectsWithFeature.h>
 
-// The service policy of the objects with a feature of the stack, as the cluster node declares it (a topic refuses a port that names another
-// policy than the node that made it): the same name and limits, as an option of the port, since a specialisation for the type is the
-// cluster node's own (autoware_euclidean_cluster/qos.h) and two of them do not meet in one translation unit.
 namespace autoware_yolox {
-
-inline constexpr hypha::Qos kObjectsQos{.name = "cluster_objects", .publishers = 1, .subscribers = 2, .maxDepth = 3};
 
 class YoloXNode final : public hypha::CycleNode
 {
@@ -31,12 +25,10 @@ class YoloXNode final : public hypha::CycleNode
     using Objects = tier4_perception_msgs::DetectedObjectsWithFeature;
 
     Arrivals<hypha::View<Image>> image{
-        *this, "image", hypha::imageQos,
-        perStep(hypha::config().required<uint32_t>("max_queue_size", hypha::constraints::range(1, 2)))};
+        *this, "image", perStep(hypha::config().required<uint32_t>("max_queue_size", hypha::constraints::range(1, 2)))};
     // one output for each image of a step: the bound of the queue
     Output<Objects> objects{
-        *this, "objects", kObjectsQos,
-        perStep(hypha::config().required<uint32_t>("max_queue_size", hypha::constraints::range(1, 2))),
+        *this, "objects", perStep(hypha::config().required<uint32_t>("max_queue_size", hypha::constraints::range(1, 2))),
         maxPayloadDynamic(hypha::config().required<uint64_t>(
             "output_max_bytes", hypha::constraints::range(1, 1 << 30)))};
 

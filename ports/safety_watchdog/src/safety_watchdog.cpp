@@ -63,7 +63,7 @@ SafetyWatchdog::SafetyWatchdog()
   : diagnostic_updater_(diagnostics, hypha::config("node").optional<std::string>("name", std::string("safety_watchdog")))
 {
   const hypha::ConfigView p = hypha::config();
-  watch_ = p.optionalArray<std::string>("watch").value_or(std::vector<std::string>{});
+  watch_ = p.optional<std::vector<std::string>>("watch").value_or(std::vector<std::string>{});
   lock_on_waiting_ = p.optional<bool>("lock_on_waiting", false);
   state_timeout_s_ = p.optional<double>("state_timeout_s", 3.0, constraints::range(0.1, 3600.0));
   startup_grace_s_ = p.optional<double>("startup_grace_s", 10.0, constraints::range(0.0, 3600.0));

@@ -85,9 +85,8 @@ defaults are in the code and in `config/move_base.toml`), `package.xml`, `CMakeL
 
 * **The recovery behaviors stop the base when they are done** (`publishZeroVelocity`). Upstream left the
   last command to a base that stopped by its own timeout; a base that has none would turn on.
-* **Plans and grids are `imageQos` outputs** (one publisher, 2 subscribers): a typed subscriber declares
-  `hypha::imageQos` too. Hypha has no hook for a new subscriber, so `Costmap2DPublisher` cannot send the
-  current grid to it: `always_send_full_costmap = true` (the shipped file) sends the whole grid each time.
+* **A new subscriber gets no grid at once.** Hypha has no hook for a new subscriber, so `Costmap2DPublisher`
+  cannot send the current grid to it: `always_send_full_costmap = true` (the shipped file) sends the whole grid each time.
 * **`y_vels`**: upstream's `.cfg` default is `"-0.3,-0.1,0.1,-0.3"` (a typo of the loader's `0.3`); the
   port takes `-0.3, -0.1, 0.1, 0.3`.
 * **Not ported, because the SDK has not the message or the plugin ports are separate packages**: sources

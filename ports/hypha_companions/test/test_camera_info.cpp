@@ -213,16 +213,11 @@ TEST(CameraInfo, ABadSizeOrNumberIsRefused)
         refusal(changed("image_height = 480", "image_height = 48.5")).find("'image_height'"),
         std::string::npos
     );
-    EXPECT_EQ(
-        refusal(changed("0.000316", "nan")),
-        "hypha: camera calibration 'calib.toml': distortion_coefficients[3]: nan is not a "
-        "finite number"
-    );
-    EXPECT_EQ(
-        refusal(changed("432.0, 0.0, 306.0", "432.0, 0.0, -inf")),
-        "hypha: camera calibration 'calib.toml': projection_matrix[2]: -inf is not a finite "
-        "number"
-    );
+    // the loader refuses a number that is not finite, and logs which one
+    const std::string notLoaded = "hypha: camera calibration 'calib.toml': not a TOML file the parameter "
+                                  "loader accepts (its reason is logged above)";
+    EXPECT_EQ(refusal(changed("0.000316", "nan")), notLoaded);
+    EXPECT_EQ(refusal(changed("432.0, 0.0, 306.0", "432.0, 0.0, -inf")), notLoaded);
     EXPECT_NE(
         refusal(changed("\"plumb_bob\"", "\"\"")).find("'distortion_model'"), std::string::npos
     );

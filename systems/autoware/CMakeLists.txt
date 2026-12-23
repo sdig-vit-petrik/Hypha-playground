@@ -20,3 +20,5 @@ endforeach()
 
 add_subdirectory(app)
 add_subdirectory(test)
+add_subdirectory(soak/simulator)
+add_subdirectory(soak/monitor)

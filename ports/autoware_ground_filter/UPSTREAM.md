@@ -80,8 +80,7 @@ The node (`ground_filter_node.{hpp,cpp}`) and the integration test (`test_ground
 
 ## Files the port writes (not upstream)
 
-- `inc/autoware_ground_filter/ground_filter_node.h` (its clouds are on `hypha::cloudQos`, the SDK's policy of a point cloud, as every cloud
-  port of a chain has to be), `src/ground_filter_node.cpp`, `src/autoware_ground_filter.cpp`: the
+- `inc/autoware_ground_filter/ground_filter_node.h`, `src/ground_filter_node.cpp`, `src/autoware_ground_filter.cpp`: the
   triggered cycle (the parameters of the upstream constructor, `input` and `output` ports) and `main`.
 - `inc/autoware_ground_filter/{time_keeper,geometry}.hpp` and `ports/autoware_pcl_conversions/` (shared): edits 2 to 4.
 - `config/autoware_ground_filter.toml`: the upstream parameters, `wheel_base_m` and `vehicle_height_m` (the vehicle of

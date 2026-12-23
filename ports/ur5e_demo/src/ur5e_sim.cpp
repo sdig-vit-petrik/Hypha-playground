@@ -106,7 +106,7 @@ Ur5eSim::Ur5eSim()
   }
 
   // the arm starts at rest where the file says, its servos holding it
-  const std::array<double, 6> initial = hypha::config().requiredArray<double, 6>("initial_positions");
+  const std::array<double, 6> initial = hypha::config().required<std::array<double, 6>>("initial_positions");
   for (size_t i = 0; i < names_.size(); ++i) {
     data_->qpos[qpos_[i]] = initial[i];
     data_->ctrl[actuator_[i]] = initial[i];
@@ -120,7 +120,7 @@ Ur5eSim::Ur5eSim()
   model_->opt.timestep = static_cast<double>(period_ms) / 1000.0 / substeps_;
   this->setRate(hypha::Hz(1000.0 / static_cast<double>(period_ms)));
   hypha::ClockDriverOptions driver;
-  driver.start = hypha::Time::fromSeconds(clock.required<double>("start_s", constraints::finite()));
+  driver.start = hypha::Time::fromSeconds(clock.required<double>("start_s"));
   driver.timeout = hypha::Duration::fromSeconds(clock.required<double>("timeout_s", constraints::positive()));
   // Unset: as fast as the participants allow; 1.0 paces the run to the wall clock.
   driver.realTimeFactor = clock.optional<double>("real_time_factor", constraints::positive());

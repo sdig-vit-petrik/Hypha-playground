@@ -33,7 +33,7 @@ Every edited line is preceded by a `// hypha port:` comment; the numbers are the
 |---|---|
 | `src/rectify.cpp` (`f5d05194`), `RectifyNode::imageCb` from the check of the calibration (`k[0] == 0`), the pass-through of a camera without distortion, `model_.fromCameraInfo`, `model_.rectifyImage` | `src/rectify.cpp`: `Rectifier::rectify`, the same lines in the same order |
 | `src/resize.cpp` (`0227135b`), `ResizeNode::imageCb` from the `cv::resize`, and the scaling of the camera info (`K`, `P`, `roi`) | `src/resize.cpp`: `resize`, the same lines; `resizedSize` is the size that `cv::resize` makes, for the loan |
-| the two constructors: `declare_parameter` of `interpolation`, `use_scale`, `scale_height`, `scale_width`, `height`, `width`, `queue_size` | the TOML files of `config/` (`queue_size` is `max_queue_size`, 1 to 2, the depth of the images' service policy) |
+| the two constructors: `declare_parameter` of `interpolation`, `use_scale`, `scale_height`, `scale_width`, `height`, `width`, `queue_size` | the TOML files of `config/` (`queue_size` is `max_queue_size`, 1 to 2) |
 
 ## Edits
 

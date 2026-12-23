@@ -53,30 +53,30 @@ bool GenericAnalyzer::init(const string base_path, const hypha::ConfigView &sett
   }
   const string nice_name = *path_value;
 
-  const std::optional<vector<string> > find_remove = settings.optionalArray<string>("find_and_remove_prefix");
+  const std::optional<vector<string> > find_remove = settings.optional<std::vector<string>>("find_and_remove_prefix");
   if (find_remove.has_value())
   {
     chaff_ = *find_remove;
     startswith_ = *find_remove;
   }
   
-  const std::optional<vector<string> > removes = settings.optionalArray<string>("remove_prefix");
+  const std::optional<vector<string> > removes = settings.optional<std::vector<string>>("remove_prefix");
   if (removes.has_value())
     chaff_.insert(chaff_.end(), removes->begin(), removes->end());
     
-  const std::optional<vector<string> > startswith = settings.optionalArray<string>("startswith");
+  const std::optional<vector<string> > startswith = settings.optional<std::vector<string>>("startswith");
   if (startswith.has_value())
     startswith_.insert(startswith_.end(), startswith->begin(), startswith->end());
 
-  const std::optional<vector<string> > name_val = settings.optionalArray<string>("name");
+  const std::optional<vector<string> > name_val = settings.optional<std::vector<string>>("name");
   if (name_val.has_value())
     name_.insert(name_.end(), name_val->begin(), name_val->end());
 
-  const std::optional<vector<string> > contains = settings.optionalArray<string>("contains");
+  const std::optional<vector<string> > contains = settings.optional<std::vector<string>>("contains");
   if (contains.has_value())
     contains_.insert(contains_.end(), contains->begin(), contains->end());
 
-  const std::optional<vector<string> > expected = settings.optionalArray<string>("expected");
+  const std::optional<vector<string> > expected = settings.optional<std::vector<string>>("expected");
   if (expected.has_value())
   {
     expected_.insert(expected_.end(), expected->begin(), expected->end());
@@ -87,7 +87,7 @@ bool GenericAnalyzer::init(const string base_path, const hypha::ConfigView &sett
     }
  }
  
-  const std::optional<vector<string> > regexes = settings.optionalArray<string>("regex");
+  const std::optional<vector<string> > regexes = settings.optional<std::vector<string>>("regex");
   if (regexes.has_value())
   {
     const vector<string> regex_strs = *regexes;

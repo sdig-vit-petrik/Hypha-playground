@@ -14,7 +14,7 @@ namespace constraints = hypha::constraints;
 
 Vec3 vector(const hypha::ConfigView& table, const std::string& key)
 {
-  const std::array<double, 3> values = table.requiredArray<double, 3>(key);
+  const std::array<double, 3> values = table.required<std::array<double, 3>>(key);
   return {values[0], values[1], values[2]};
 }
 

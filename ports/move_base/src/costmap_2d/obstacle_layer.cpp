@@ -77,7 +77,7 @@ void ObstacleLayer::onInitialize()
   max_obstacle_height_ = params_.optional<double>("max_obstacle_height", 2.0, hypha::constraints::range(0.0, 50.0));
   combination_method_ = static_cast<int>(params_.optional<int64_t>("combination_method", 1, hypha::constraints::range(0, 2)));
 
-  const std::vector<std::string> sources = params_.optionalArray<std::string>("observation_sources").value_or(std::vector<std::string>{});
+  const std::vector<std::string> sources = params_.optional<std::vector<std::string>>("observation_sources").value_or(std::vector<std::string>{});
   for (const std::string& source : sources)
   {
     const hypha::ConfigView source_params(params_.name(source));
@@ -91,8 +91,8 @@ void ObstacleLayer::onInitialize()
     observation_keep_time = source_params.optional<double>("observation_persistence", 0.0, hypha::constraints::range(0.0, 3600.0));
     expected_update_rate = source_params.optional<double>("expected_update_rate", 0.0, hypha::constraints::range(0.0, 3600.0));
     data_type = source_params.optional<std::string>("data_type", std::string("LaserScan"));
-    min_obstacle_height = source_params.optional<double>("min_obstacle_height", 0.0, hypha::constraints::finite());
-    max_obstacle_height = source_params.optional<double>("max_obstacle_height", 2.0, hypha::constraints::finite());
+    min_obstacle_height = source_params.optional<double>("min_obstacle_height", 0.0);
+    max_obstacle_height = source_params.optional<double>("max_obstacle_height", 2.0);
     inf_is_valid = source_params.optional<bool>("inf_is_valid", false);
     clearing = source_params.optional<bool>("clearing", false);
     marking = source_params.optional<bool>("marking", true);

@@ -50,7 +50,7 @@ LineTrackerConfig LineTrackerConfig::read(const hypha::ConfigView &config) {
   read.vertical_acceleration = config.required<double>("vertical_tracker.vertical_acceleration", positive);
 
   read.heading_rate = config.required<double>("heading_tracker.heading_rate", positive);
-  read.heading_gain = config.required<double>("heading_tracker.heading_gain", hypha::constraints::finite());
+  read.heading_gain = config.required<double>("heading_tracker.heading_gain");
 
   return read;
 }

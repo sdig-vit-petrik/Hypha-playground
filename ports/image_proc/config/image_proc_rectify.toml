@@ -1,7 +1,7 @@
 # The rectify node of image_proc (image_pipeline): its parameter, with the upstream name and default.
 # 1 is OpenCV's linear interpolation.
 interpolation = 1
-# The depth of the image queue, 1 to 2: the depth of the service policy of the images (hypha::imageQos).
+# The depth of the image queue, 1 to 2.
 max_queue_size = 2
 # The largest rectified image, in bytes: the bound of the output's shared memory (added to the upstream
 # parameters; the ROS node had no bound). 2 MB holds 720 x 465 x 3 (1 MB) with room.

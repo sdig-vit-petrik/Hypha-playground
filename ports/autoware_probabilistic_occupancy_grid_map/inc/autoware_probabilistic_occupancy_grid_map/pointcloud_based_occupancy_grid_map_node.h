@@ -47,11 +47,9 @@ class PointcloudBasedOccupancyGridMapNode final : public hypha::CycleNode
 
     // keep_last(1) of upstream's SensorDataQoS: the latest cloud is the one that counts; a few are kept for a step that takes more
     Arrivals<hypha::View<PointCloud2>> raw_pointcloud{
-        *this, "raw_pointcloud", hypha::cloudQos,
-        perStep(hypha::config().required<uint32_t>("max_queue_size", hypha::constraints::range(1, 3)))};
+        *this, "raw_pointcloud", perStep(hypha::config().required<uint32_t>("max_queue_size", hypha::constraints::range(1, 3)))};
     Arrivals<hypha::View<PointCloud2>> obstacle_pointcloud{
-        *this, "obstacle_pointcloud", hypha::cloudQos,
-        perStep(hypha::config().required<uint32_t>("max_queue_size", hypha::constraints::range(1, 3)))};
+        *this, "obstacle_pointcloud", perStep(hypha::config().required<uint32_t>("max_queue_size", hypha::constraints::range(1, 3)))};
     // one grid for each pair of a step: the bound of the queue; the payload is the grid's cells and a header
     Output<OccupancyGrid> occupancy_grid_map{
         *this, "occupancy_grid_map",

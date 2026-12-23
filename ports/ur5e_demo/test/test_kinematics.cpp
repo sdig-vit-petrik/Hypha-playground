@@ -70,9 +70,9 @@ TEST_F(Kinematics6, ForwardKinematicsAreMuJoCosOwn)
 {
     size_t count = 0;
     for (const hypha::ConfigView pose : hypha::config().list("poses")) {
-        const Joints                q = fromArray(pose.requiredArray<double, 6>("q"));
-        const std::array<double, 3> position = pose.requiredArray<double, 3>("position");
-        const std::array<double, 9> rotation = pose.requiredArray<double, 9>("rotation");
+        const Joints                q = fromArray(pose.required<std::array<double, 6>>("q"));
+        const std::array<double, 3> position = pose.required<std::array<double, 3>>("position");
+        const std::array<double, 9> rotation = pose.required<std::array<double, 9>>("rotation");
         const KDL::Frame            frame = this->kinematics->forward(q);
         for (size_t i = 0; i < 3; ++i) {
             EXPECT_NEAR(frame.p(static_cast<int>(i)), position[i], 1e-8) << "pose " << count << " axis " << i;

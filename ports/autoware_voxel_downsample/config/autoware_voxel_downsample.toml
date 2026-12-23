@@ -3,7 +3,7 @@
 voxel_size_x = 1.5
 voxel_size_y = 1.5
 voxel_size_z = 1.5
-# The depth of the input queue, 1 to 3: the depth of the service policy of the clouds (qos.h).
+# The depth of the input queue, 1 to 3.
 max_queue_size = 3
 # The largest output cloud, in bytes: the bound of the output's shared memory (added to the
 # upstream parameters; the ROS node had no bound). 4 MB holds 250,000 points of 16 bytes.

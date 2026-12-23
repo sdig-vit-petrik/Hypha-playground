@@ -128,7 +128,7 @@ namespace base_local_planner {
     const bool simple_attractor = private_nh.optional<bool>("simple_attractor", false);
 
     // upstream's cfg default is the string "-0.3,-0.1,0.1,-0.3" (the last is a typo of its loader's list)
-    const std::vector<double> y_vels = private_nh.optionalArray<double>("y_vels").value_or(std::vector<double>{-0.3, -0.1, 0.1, 0.3});
+    const std::vector<double> y_vels = private_nh.optional<std::vector<double>>("y_vels").value_or(std::vector<double>{-0.3, -0.1, 0.1, 0.3});
 
     world_model_ = std::make_unique<CostmapModel>(*costmap_);
     tc_ = std::make_unique<TrajectoryPlanner>(*world_model_, *costmap_, costmap_ros_->getRobotFootprint(),

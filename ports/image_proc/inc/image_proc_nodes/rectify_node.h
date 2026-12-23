@@ -27,12 +27,10 @@ class RectifyNode final : public hypha::CycleNode
     using CameraInfo = sensor_msgs::CameraInfo;
 
     Arrivals<hypha::View<Image>> image{
-        *this, "image", hypha::imageQos,
-        perStep(hypha::config().required<uint32_t>("max_queue_size", hypha::constraints::range(1, 2)))};
+        *this, "image", perStep(hypha::config().required<uint32_t>("max_queue_size", hypha::constraints::range(1, 2)))};
     Latest<CameraInfo> camera_info{*this, "camera_info"};
     Output<Image> image_rect{
-        *this, "image_rect", hypha::imageQos,
-        perStep(hypha::config().required<uint32_t>("max_queue_size", hypha::constraints::range(1, 2))),
+        *this, "image_rect", perStep(hypha::config().required<uint32_t>("max_queue_size", hypha::constraints::range(1, 2))),
         maxPayloadDynamic(hypha::config().required<uint64_t>(
             "image_max_bytes", hypha::constraints::range(1, 1 << 30)))};
 

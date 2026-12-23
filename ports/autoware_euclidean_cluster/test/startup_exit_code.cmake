@@ -3,7 +3,7 @@
 #
 #   missing     tolerance_m is not in the file: a required key
 #   badvalue    tolerance_m = 0.0: not positive
-#   queue       max_queue_size = 4: above the depth of the policy of the clouds
+#   queue       max_queue_size = 4: above the largest, 3
 #   text        tolerance_m = "0.7": a text value where a number is read
 #   unread      a key that nothing reads
 #   malformed   a file that is not TOML

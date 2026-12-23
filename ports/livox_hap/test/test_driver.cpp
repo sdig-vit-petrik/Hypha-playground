@@ -19,7 +19,6 @@
 #include <sensor_msgs/Imu.h>
 #include <sensor_msgs/PointCloud2.h>
 
-#include "livox_hap/qos.h"
 #include "stream_formulas.h"
 
 #include <gtest/gtest.h>
