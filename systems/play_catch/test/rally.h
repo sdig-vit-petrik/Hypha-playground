@@ -14,7 +14,7 @@ namespace play_catch {
 
 inline constexpr Effects everything(unsigned seed)
 {
-  return {.rotor_lag = true, .noise = true, .mismatch = true, .seed = seed};
+  return {.rotor_lag = true, .noise = true, .mismatch = true, .wind = true, .seed = seed};
 }
 
 class Rally
