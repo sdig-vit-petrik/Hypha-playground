@@ -17,8 +17,7 @@ namespace play_catch {
 struct FlowTuning
 {
   double above, radius;      ///< while it waits: the hooks over the height at which the ball is met, m, and the radius in parts of the taut one
-  double brake, brake_least; ///< s, after the throw
-  double lean_back;          ///< rad, meanwhile
+  double brake, brake_least; ///< s, after the throw, to a level stop
   double back;               ///< s, from there to where it waits
   double kid_least;          ///< m, on the ground: no aircraft is sent nearer to the kid
   double longest;            ///< s that a ball may be in the net
@@ -32,7 +31,7 @@ class FlowPlanner
 public:
   static constexpr double kTick = 0.02;  ///< s, between two steps
   static constexpr int    kActions = 6;  ///< the place of the middle, the two leans, the radius
-  static constexpr int    kSeen = 55;
+  static constexpr int    kSeen = 54;
 
   using Action = std::array<float, kActions>;  ///< the acceleration that is asked for, in parts of the most: -1 to 1
   using Seen = std::array<float, kSeen>;
@@ -95,11 +94,13 @@ private:
   /// As @p action says, if the net can still be stopped then without leaving its limits. Else it does nothing and returns false.
   bool follow(double time, const Action& action);
   void goBack(double time);
-  /// Whether the net and each aircraft stay within their limits until its end. Every course that ends at rest is asked for it before it is
-  /// flown, so that the one that is flown can always be flown to its end.
+  /// Whether the net and each aircraft stay within their limits until its end. Every course is asked for it before it is flown, and each ends
+  /// at rest: so the one that is flown can always be flown to its end. It is about where the aircraft are sent; how well they follow is
+  /// what the room between kid_least and the 2.5 m is for.
   bool safe(const Course& course) const;
   /// Whether the rotors of each aircraft can do that.
   bool flyable(const Motion& motion) const;
+  bool flyable(const Course& course) const;
 
   Setup                   setup_;
   FlowTuning              tuning_;

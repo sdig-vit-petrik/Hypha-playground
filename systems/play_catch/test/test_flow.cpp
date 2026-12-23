@@ -86,6 +86,7 @@ struct Told
   FlowPlanner planner;
   double      time{0};
   int         flights{1};
+  double      meets{1.0};  ///< when the ball comes down
 
   FlowPlanner::Known known(bool flying, const Vec2& where = {0.3, 0.4}) const
   {
@@ -94,7 +95,7 @@ struct Told
     known.ball.ball = {now.pose.middle - Vec3(0, 0, 0.5), Vec3(-1, 0, 0)};
     if (flying) {
       known.ball.ball.position = Vec3(kSetup.kid.at.x(), kSetup.kid.at.y(), kSetup.kid.hand_height);
-      known.meet = Crossing{1.0, where, 0.0025 * Eigen::Matrix2d::Identity()};
+      known.meet = Crossing{meets, where, 0.0025 * Eigen::Matrix2d::Identity()};
     }
     for (int i = 0; i < kAircraft; ++i) {
       known.aircraft[i].position = placeOf(kSetup, now.pose, i);
@@ -145,6 +146,58 @@ TEST(Flow, IsAskedFromTheReleaseUntilTheBallHasLeft)
   }
   EXPECT_FALSE(told.flows());
   told.step(true);  // its own throw is not one to catch
+  EXPECT_FALSE(told.flows());
+}
+
+/// After a throw as the network makes them it is braked as the configuration says and comes to a level stop. No emergency stop.
+TEST(Flow, BrakesGentlyAfterTheThrow)
+{
+  const auto throws = [](const FlowPlanner::Known& known, const FlowPlanner::Seen&, const FlowPlanner& planner) {
+    const Motion now = planner.course().at(known.time);
+    Pose         wanted;  // 2.9 m/s forward and 1.9 m/s up after half a second, leaning ahead by 0.7
+    if (known.time > 1.2) {
+      const double s = std::min(1.0, (known.time - 1.2) / 0.5);
+      wanted.middle = 12.0 * (s * Vec3(2.9, 0, 1.9) - now.velocity.middle);
+      wanted.lean = 60.0 * (s * Vec2(0.7, 0) - now.pose.lean) - 14.0 * now.velocity.lean;
+    }
+    return FlowPlanner::toAction(now.acceleration, wanted);
+  };
+  Told told{{kSetup, kFlow, throws}};
+  while (told.time < 1.0) {
+    told.step(true, {-0.4, 0});
+  }
+  while (told.time < 1.86) {
+    told.step(false);
+  }
+  told.flights = 2;
+  while (told.flows()) {
+    FlowPlanner::Known known = told.known(true);
+    known.ball.ball.position = told.planner.course().at(told.time).pose.middle;
+    told.planner.step(known);
+    told.time += FlowPlanner::kTick;
+  }
+  ASSERT_LT(told.time, 2.1);
+  const double begun = told.time - FlowPlanner::kTick;
+  EXPECT_GT(told.planner.course().at(begun).velocity.middle.x(), 2.0);
+  double stops = begun;
+  while (told.planner.course().at(stops).velocity.middle.x() > 0.02) {
+    stops += 0.01;
+  }
+  const double lean = told.planner.course().at(stops).pose.lean.x();
+  EXPECT_GE(stops - begun, 0.95 * kFlow.brake_least);
+  EXPECT_NEAR(lean, 0, 0.05);
+}
+
+/// What comes down beside the net is not flown on with.
+TEST(Flow, ABallOnTheGroundIsNotInTheNet)
+{
+  Told told{{kSetup, kFlow, saying(0)}};
+  while (told.time < 1.2) {
+    told.step(true);
+  }
+  FlowPlanner::Known known = told.known(false);
+  known.ball.ball.position = Vec3(0.3, 1.2, 0.1);
+  told.planner.step(known);
   EXPECT_FALSE(told.flows());
 }
 
@@ -217,9 +270,8 @@ TEST(Flow, ATrackerStartsAgain)
   told.flights = 0;
   told.step(false);
   told.flights = 1;
-  told.time = 0;  // the flight that Told tells of comes down at 1 s
-  FlowPlanner::Known known = told.known(true);
-  told.planner.step(known);
+  told.meets = told.time + 1.0;
+  told.step(true);
   EXPECT_TRUE(told.flows());
 }
 
@@ -303,7 +355,7 @@ TEST(Flow, WhateverIsSaidTheAircraftStayAwayFromTheKid)
     }));
   }
   for (unsigned k = 0; k < pilots.size(); ++k) {
-    EXPECT_GE(games[k].get(), 2.4) << pilots[k].first;
+    EXPECT_GE(games[k].get(), 2.5) << pilots[k].first;
   }
 }
 

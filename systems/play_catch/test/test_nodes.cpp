@@ -264,12 +264,33 @@ TEST_P(PlannerOfEachKind, SendsEachAircraftItsPath)
 
   const double   release = at(planning.time).seconds();
   const BallState flying{.flying = true, .flights = 1, .time = release, .ball = {{5, 0, 1.3}, {-4.5, 0, 5.5}}, .deviation = 0.1};
-  double most = 0;
-  for (int k = 0; k < 40; ++k) {
+  const auto middle = [&] {
+    Vec3 sum = Vec3::Zero();
+    for (const auto& paths : planning.node.paths) {
+      sum += slung_load::fromMessage(planning.harness.sent(paths)[0])->knots.front().position / kAircraft;
+    }
+    return sum;
+  };
+  planning.step(toMessage(flying, Crossing{release + 1.1, {0.5, 0.3}, 0.01 * Eigen::Matrix2d::Identity()}));
+  const Vec3 before = middle();
+  while (at(planning.time).seconds() < release + 1.0) {
     planning.step(toMessage(flying, Crossing{release + 1.1, {0.5, 0.3}, 0.01 * Eigen::Matrix2d::Identity()}));
-    most = std::max(most, planning.farthest());
   }
-  EXPECT_GT(most, 0.2);  // off to where it comes down
+  EXPECT_GT((middle() - before).head<2>().dot(Vec2(0.5, 0.3).normalized()), 0.2);  // it went to where the ball comes down
+}
+
+TEST(Planner, ANetworkThatIsNotThereIsAnErrorOfTheConfiguration)
+{
+  const auto folder = std::filesystem::path(::testing::TempDir()) / "play_catch_config";
+  std::filesystem::copy(CONFIG_DIR, folder, std::filesystem::copy_options::recursive | std::filesystem::copy_options::overwrite_existing);
+  std::filesystem::remove(folder / "flow.weights");
+  {
+    hypha::ConfigContext configuration{(folder / "catch_planner_flow.toml").string()};
+    EXPECT_THROW(Planner(), hypha::ConfigError);
+    Network({3, 2}).save(folder / "flow.weights");
+    EXPECT_THROW(Planner(), hypha::ConfigError);
+  }
+  std::filesystem::remove_all(folder);
 }
 
 /// The node with the network says when the network flies; that without it does not know the word.

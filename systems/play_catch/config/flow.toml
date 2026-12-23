@@ -2,9 +2,9 @@
 [flow]
 above = 0.375                        # m: the hooks wait so much above the height at which the ball is met
 radius = 0.9                         # so loose, in parts of the circle on which net and strings are straight
-brake_s = 1.28                       # after the throw, at most and at least
-brake_least_s = 0.7
-lean_back = 0.54                     # rad, meanwhile
+brake_s = 1.28                       # after the throw, to a level stop: at most, and at least. As long as the kid leaves room for. (Leaning back,
+                                     # as the classical planner does, is only good in a long stop: in a short one it brought four times the contacts.)
+brake_least_s = 0.55
 back_s = 2.2                         # from there to where the net waits
-kid_least = 2.55                     # m, on the ground: nearer to the kid no aircraft is sent
+kid_least = 2.65                     # m, on the ground: nearer to the kid no aircraft is sent. 2.5 is what is to be kept; they follow to about 10 cm
 longest_s = 1.8                      # a ball that has been in the net for so long is not thrown any more

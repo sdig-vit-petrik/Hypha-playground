@@ -19,6 +19,10 @@ constexpr double kFastest = 5.0;      // m/s, along each axis
 constexpr double kLowest = 0.7;       // m, an aircraft over the ground
 constexpr double kFirm = 0.2;         // the part of the way to the acceleration asked for that is gone in one step: aircraft do not follow a jerk
 constexpr double kLightest = 1.0, kHardest = 26.0;  // m/s^2 against gravity: an aircraft cannot push down, and has 27 with its share of the net
+constexpr double kInNet = 1.0;        // m from below the hooks' middle, at most: what lies elsewhere has come down beside the net
+constexpr double kHangs = 0.55;       // m, how far below them the ball is
+constexpr double kAside = 0.05;       // m from where it waits: it has only been stopped
+constexpr double kLongestFlight = 3.0;  // s
 constexpr double kThrowStarts = 2.0;  // m from the kid, at most: what begins to fly elsewhere is no throw of its
 constexpr double kSample = 0.02;      // s
 
@@ -50,7 +54,7 @@ struct Bounds
   Bounds(const Setup& setup, double taut, double wider)
   {
     low = toSix({setup.wait - wider * Vec3(2.5, 2.5, 0.8), Vec2::Constant(-1.1 * wider), 0.5 * taut / wider});
-    high = toSix({setup.wait + wider * Vec3(2.5, 2.5, 1.6), Vec2::Constant(1.1 * wider), 1.02 * taut * wider});
+    high = toSix({setup.wait + wider * Vec3(2.5, 2.5, 2.5), Vec2::Constant(1.1 * wider), 1.02 * taut * wider});
   }
 };
 constexpr double kWider = 1.08;
@@ -67,7 +71,7 @@ FlowTuning FlowTuning::load(const std::string& path)
 {
   const hypha::ConfigFile file(path);
   const auto positive = [&](const char* key) { return file.view("flow").required<double>(key, hypha::constraints::positive()); };
-  return {positive("above"), positive("radius"), positive("brake_s"), positive("brake_least_s"), positive("lean_back"), positive("back_s"),
+  return {positive("above"), positive("radius"), positive("brake_s"), positive("brake_least_s"), positive("back_s"),
           positive("kid_least"), positive("longest_s")};
 }
 
@@ -114,7 +118,6 @@ FlowPlanner::Seen FlowPlanner::see(const Known& known) const
     put(radius * value.radius);
   };
   put(known.ball.flying);
-  put(landed_ ? 0.0 : meet_->time - known.time);
   put(landed_.has_value());
   put(landed_ ? known.time - *landed_ : 0.0);
   put(known.time - meet_->time);
@@ -188,6 +191,16 @@ bool FlowPlanner::follow(double time, const Action& action)
   return false;
 }
 
+bool FlowPlanner::flyable(const Course& course) const
+{
+  for (double t = course.start(); t < course.end(); t += 2 * kSample) {
+    if (!this->flyable(course.at(t))) {
+      return false;
+    }
+  }
+  return true;
+}
+
 bool FlowPlanner::flyable(const Motion& motion) const
 {
   constexpr double kSmall = 0.002;
@@ -204,20 +217,24 @@ bool FlowPlanner::flyable(const Motion& motion) const
 void FlowPlanner::goBack(double time)
 {
   phase_ = Phase::kWaiting;
-  const Motion now = course_.at(time);
-  const Vec2   ahead = (setup_.kid.at - now.pose.middle.head<2>()).normalized();
-  Pose         stop = this->waiting();
-  stop.lean = -tuning_.lean_back * std::clamp(now.velocity.middle.head<2>().dot(ahead) / 2.5, 0.0, 1.0) * ahead;  // or the net draws its strings up to the rotors
-  constexpr int kTries = 6;
-  for (int k = 0; k < kTries; ++k) {  // what stops later comes nearer to the kid
-    Course course(time, now);
-    course.rest(tuning_.brake + (tuning_.brake_least - tuning_.brake) * k / (kTries - 1), stop).to({this->waiting(), {}, {}}, tuning_.back);
-    if (this->safe(course)) {
-      course_ = course;
-      return;
+  const Motion now = course_.at(time), waiting{this->waiting(), {}, {}};
+  constexpr int kTries = 8;
+  for (const bool must_fly : {true, false}) {
+    for (int k = 0; k < kTries; ++k) {  // the gentlest stop first, but what stops later comes nearer to the kid
+      Course course(time, now);
+      course.rest(tuning_.brake + (tuning_.brake_least - tuning_.brake) * k / (kTries - 1), waiting.pose).to(waiting, tuning_.back);
+      if (this->safe(course) && (!must_fly || this->flyable(course))) {
+        course_ = course;
+        return;
+      }
     }
   }
-  course_.to({this->waiting(), {}, {}}, tuning_.back);  // it comes to rest as it already was to
+  // it comes to rest as it already was to, and from there it goes back
+  Course course = course_;
+  course.to(waiting, tuning_.back);
+  if (this->safe(course)) {
+    course_ = course;
+  }
 }
 
 void FlowPlanner::step(const Known& known)
@@ -227,6 +244,9 @@ void FlowPlanner::step(const Known& known)
     played_ = ball.flights - (ball.flying ? 1 : 0);
   }
   if (phase_ == Phase::kWaiting) {
+    if (time > course_.end() && (course_.at(time).pose.middle - this->waiting().middle).norm() > kAside) {
+      this->goBack(time);
+    }
     const bool comes = ball.flying && ball.flights > played_ && meet && (ball.ball.position.head<2>() - setup_.kid.at).norm() < kThrowStarts;
     if (!comes || (meet->place - setup_.wait.head<2>()).norm() > setup_.kid.reach + kBeyond + meet->deviation()) {
       return;
@@ -239,10 +259,11 @@ void FlowPlanner::step(const Known& known)
   if (!landed_ && ball.flying && meet) {
     meet_ = meet;
     Flight then = ball.ball;
-    then.fly(setup_, std::max(0.0, meet->time - ball.time));
+    then.fly(setup_, std::clamp(meet->time - ball.time, 0.0, kLongestFlight));
     comes_ = then.velocity;
   }
-  if (!landed_ && !ball.flying) {
+  const bool in_net = (ball.ball.position - course_.at(time).pose.middle + Vec3(0, 0, kHangs)).norm() < kInNet;
+  if (!landed_ && !ball.flying && in_net) {
     landed_ = time;
   }
   if (landed_ && ball.flying) {
@@ -251,7 +272,7 @@ void FlowPlanner::step(const Known& known)
     left_.reset();
   }
 
-  const bool missed = !landed_ && time > meet_->time + kTooLate;
+  const bool missed = !landed_ && (!ball.flying || time > meet_->time + kTooLate);
   const bool thrown = left_ && time - *left_ > kThrown && *left_ - *landed_ > kHop;
   const bool kept = landed_ && time - *landed_ > tuning_.longest;
   if (missed || thrown || kept || !this->follow(time, pilot_(known, this->see(known), *this))) {

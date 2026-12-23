@@ -2,7 +2,7 @@
 
 /// @file
 /// Teacher: one motion that catches the ball and throws it back, placed by where the ball comes down. Its values were found by a search in the
-/// simulator (search.cpp). It flies through three poses: when the ball comes, when it has been
+/// simulator (search_motion.cpp). It flies through three poses: when the ball comes, when it has been
 /// stopped, and at the end of the swing; then it brakes.
 
 #include "play_catch/flow_planner.h"

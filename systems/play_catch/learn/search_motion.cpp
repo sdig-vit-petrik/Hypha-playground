@@ -17,7 +17,7 @@ namespace {
 double cost(const Toss& toss, double second)
 {
   const double near = std::max(0.0, 2.56 - toss.nearest_kid);
-  return std::pow(std::min(toss.miss, 1.5), 2) + std::clamp(toss.miss - 1.5, 0.0, 3.0) + 0.4 * toss.touched + 2 * near + 50 * near * near +
+  return std::pow(std::min(toss.miss, 1.5), 2) + std::clamp(toss.miss - 1.5, 0.0, 3.0) + 1.0 * toss.touched + 2 * near + 50 * near * near +
          second * (toss.caught ? toss.in_net : 2.0);
 }
 

@@ -126,12 +126,12 @@ def improve(games, policy, critic, deviation, arguments, say, state):
         x, xx, a, old, g, target = seen[mask], all_seen[mask], action[mask], said[mask], gain[mask], (gain + value)[mask]
         g = (g - g.mean()) / (g.std() + 1e-6)
         warm = k < arguments.warm_up  # the critic alone, until it knows the policy
-        # from slow to fast and slow again
+        # slower in the second half
         done = (time.time() - begun) / (arguments.hours * 3600)
         rate = arguments.rate * min(1.0, 2.0 * (1.0 - done))
         for group, factor in zip(optimizer.param_groups, (0.0 if warm else 1.0, 0.0 if warm else 1.0, 3.0)):
             group["lr"] = rate * factor
-        changes, stop = [], False
+        changes = []
         for _ in range(arguments.epochs):
             for i in torch.randperm(len(x)).split(4096):
                 now = torch.distributions.Normal(policy(x[i]), deviation.exp())
@@ -154,7 +154,7 @@ def improve(games, policy, critic, deviation, arguments, say, state):
             say(f"{k:4d} {(time.time() - begun) / 60:5.0f} min: worth {reward.sum(1).mean():6.2f}, {tell(played['outcome'])} | "
                 f"critic {explained:.2f}, change {np.mean(changes[-5:]):.4f}, deviation {deviation.exp().mean():.3f}")
         if k % arguments.every == 0:
-            tried = games.play(policy, 0.0, 0.0, arguments.rates, 48, 3, VALIDATE)["outcome"]
+            tried = games.play(policy, 0.0, 0.0, arguments.rates, 96, 3, VALIDATE)["outcome"]
             now = score(tried, arguments.rates)
             say(f"     validation: {now:.3f} (best {best:.3f}): {tell(tried)}")
             if now > best:
@@ -177,7 +177,7 @@ def main():
     parser.add_argument("--imitation-batches", type=int, default=3000)
     parser.add_argument("--epochs", type=int, default=8)
     parser.add_argument("--warm-up", type=int, default=6)
-    parser.add_argument("--every", type=int, default=15)
+    parser.add_argument("--every", type=int, default=20)
     parser.add_argument("--rate", type=float, default=2e-4)
     parser.add_argument("--deviation", type=float, default=0.08)
     parser.add_argument("--curious", type=float, default=0.0)

@@ -12,8 +12,8 @@ learning, and nothing of it is needed to play: `src/network.cpp` reads the weigh
 
 1. **A motion is searched for** (`search_motion`): 28 numbers that say through which three poses the net goes while it catches and throws, placed by where
    the ball comes down. They are in `teacher.toml`; the search need not be run again.
-2. **The network imitates it.** It sees what the planner knows, and never the truth. After two rounds it flies itself, and the teacher only says what it
-   would have done.
+2. **The network imitates it.** It sees what the planner knows, and never the truth. From round to round it flies more of the throws itself, and the
+   teacher only says what it would have done.
 3. **It improves by trial** (PPO): for a ball that comes back near the kid's chest, against time in the net, contacts and an aircraft near the kid. Only the
    critic, which is thrown away afterwards, sees the truth.
 
