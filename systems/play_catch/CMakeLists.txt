@@ -33,7 +33,7 @@ function(play_catch_library name)
 endfunction()
 
 # What flies. It knows the values of the world's file, and nothing of the world itself.
-play_catch_library(play_catch_core src/setup.cpp)
+play_catch_library(play_catch_core src/setup.cpp src/ball_tracker.cpp)
 
 # The world: MuJoCo, the kid and the sensors.
 play_catch_library(play_catch_world src/plant.cpp src/kid.cpp src/sensors.cpp)
@@ -55,6 +55,7 @@ function(play_catch_test name)
 endfunction()
 
 play_catch_test(test_world)
+play_catch_test(test_ball_tracker)
 
 # scripts/build.sh runs the tests of a system by its label
 get_property(tests DIRECTORY PROPERTY TESTS)

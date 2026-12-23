@@ -3,6 +3,7 @@
 /// @file
 /// Sensors: what the aircraft and the ball can measure of the plant. Without noise they say the truth, but late all the same.
 
+#include "play_catch/ball_tracker.h"
 #include "play_catch/plant.h"
 
 #include "slung_load/measurements.h"
@@ -10,8 +11,6 @@
 #include <deque>
 
 namespace play_catch {
-
-using Ranges = std::array<double, kStations>;  ///< m, from each station to the ball
 
 struct TimedRanges
 {

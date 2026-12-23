@@ -1,0 +1,204 @@
+// The tracker, on throws of the kid as the sensors have them. No aircraft: the ball falls to the ground.
+
+#include "play_catch/ball_tracker.h"
+#include "play_catch/kid.h"
+#include "play_catch/sensors.h"
+
+#include <gtest/gtest.h>
+
+#include <algorithm>
+#include <cmath>
+#include <future>
+#include <iterator>
+#include <limits>
+#include <vector>
+
+namespace {
+
+using namespace play_catch;
+
+const Setup kSetup = Setup::load(WORLD_FILE);
+
+double percentile(std::vector<double> values, double part)
+{
+  std::ranges::sort(values);
+  return values[static_cast<size_t>(part * static_cast<double>(values.size() - 1))];
+}
+
+struct Throws
+{
+  std::vector<double> release_late;             ///< s, per throw
+  std::vector<double> after_450_ms, after_600;  ///< m that the landing point is off
+};
+
+/// Plays @p count throws and compares. @p silent: no distances from 0.2 s to 0.4 s after each release.
+Throws play(unsigned seed, int count, bool silent = false)
+{
+  const Effects effects{.noise = true, .mismatch = true, .seed = seed};
+  Plant         plant(kSetup, effects);
+  Kid           kid(kSetup, seed);
+  Sensors       sensors(plant, kSetup, effects);
+  BallTracker   tracker(kSetup);
+  Throws        result;
+  plant.reset(Vec3(5, 0, 1.3));
+  double released = -1, landing = -1;
+  Vec2   land;
+  bool   had = true, noticed = true;
+  int    done = 0;
+  for (long k = 0; (done < count || plant.time() < released + 0.7) && plant.time() < 100; ++k) {
+    kid.act(plant);
+    plant.step({});
+    kid.judge(plant);
+    const double now = plant.time();
+    if (had && !kid.hasBall()) {
+      released = now;
+      noticed = false;
+      Flight flight = plant.ball();  // where it will be, truly
+      double t = 0;
+      while (flight.velocity.z() > 0 || flight.position.z() > kSetup.wait.z()) {
+        flight.fly(kSetup, 0.001);
+        t += 0.001;
+      }
+      land = flight.position.head<2>();
+      landing = now + t;
+      ++done;
+    }
+    had = kid.hasBall();
+    if (k % 5 == 0) {
+      tracker.push(now, sensors.ballPush());
+    }
+    if (k % 20 == 0) {
+      const auto sample = sensors.ranges();
+      const bool hush = silent && released >= 0 && now > released + 0.2 && now < released + 0.4;
+      if (sample && !hush) {
+        tracker.ranges(sample->time, sample->ranges);
+      }
+    }
+    const BallState state = tracker.state();
+    EXPECT_TRUE(state.ball.position.allFinite());
+    if (!noticed && state.flying) {
+      noticed = true;
+      result.release_late.push_back(now - released);
+    }
+    const auto off = [&](std::vector<double>& to) {
+      const auto crossing = tracker.crossing(kSetup.wait.z());
+      if (!crossing) {
+        ADD_FAILURE() << "no crossing " << now - released << " s after the release";
+        return;
+      }
+      EXPECT_NEAR(crossing->time, landing, 0.15);
+      to.push_back((crossing->place - land).norm());
+    };
+    if (released >= 0 && std::abs(now - released - 0.45) < 5e-4) {
+      off(result.after_450_ms);
+    }
+    if (released >= 0 && std::abs(now - released - 0.6) < 5e-4) {
+      off(result.after_600);
+    }
+  }
+  return result;
+}
+
+/// play() for the seeds from 1 on, each in a thread of its own.
+std::vector<Throws> playAll(unsigned seeds, int count, bool silent = false)
+{
+  std::vector<std::future<Throws>> underway;
+  for (unsigned seed = 1; seed <= seeds; ++seed) {
+    underway.push_back(std::async(std::launch::async, play, seed, count, silent));
+  }
+  std::vector<Throws> all;
+  std::ranges::transform(underway, std::back_inserter(all), [](auto& one) { return one.get(); });
+  return all;
+}
+
+TEST(BallTracker, KnowsWhereTheBallWillComeDown)
+{
+  std::vector<double> early, late, release;
+  for (const Throws& throws : playAll(20, 4)) {
+    early.insert(early.end(), throws.after_450_ms.begin(), throws.after_450_ms.end());
+    late.insert(late.end(), throws.after_600.begin(), throws.after_600.end());
+    release.insert(release.end(), throws.release_late.begin(), throws.release_late.end());
+  }
+  ASSERT_GE(early.size(), 60);
+  RecordProperty("median_cm_after_450_ms", std::to_string(100 * percentile(early, 0.5)));
+  EXPECT_LT(percentile(early, 0.5), 0.22);
+  EXPECT_LT(percentile(early, 0.9), 0.40);
+  EXPECT_LT(percentile(late, 0.5), 0.18);
+  EXPECT_LT(percentile(release, 1.0), 0.04);
+}
+
+/// While the ball lies in the net the aircraft know where it is. That is where the next one will come down, too.
+TEST(BallTracker, LearnsHowFarOffTheStationsAre)
+{
+  std::array<std::vector<double>, 2> off;
+  for (const bool told : {false, true}) {
+    for (unsigned seed = 1; seed <= 100; ++seed) {
+      slung_load::Random random(seed);
+      Ranges             bias;
+      std::ranges::generate(bias, [&] { return kSetup.range_bias * random.normal(); });
+      BallTracker tracker(kSetup);
+      double      time = 0;
+      const auto  measure = [&](const Vec3& ball) {
+        Ranges ranges;
+        for (int s = 0; s < kStations; ++s) {
+          ranges[s] = (ball - kSetup.stations[s]).norm() + bias[s] + kSetup.range_noise * random.normal();
+        }
+        tracker.ranges(time, ranges);
+      };
+      for (const Vec3& place : {Vec3(kSetup.wait - Vec3(0, 0, 0.4)), Vec3(5, 0, 1.3)}) {  // it lies in the net, then the kid has it
+        for (int k = 0; k < 100; ++k) {
+          time += 0.02;
+          tracker.push(time, 9.81);
+          measure(place);
+          if (told && k == 50 && place.x() < 1) {
+            tracker.lies(place + 0.03 * random.normal3(), 0.05);
+          }
+        }
+      }
+      Kid              kid(kSetup, seed);
+      const Kid::Throw t = kid.draw(true);
+      Flight           ball = t.release;
+      const double     released = time;
+      while (time < released + 0.6) {
+        time += 0.005;
+        ball.fly(kSetup, 0.005);
+        tracker.push(time, 2.0);
+        if (std::lround((time - released) / 0.005) % 4 == 0) {
+          measure(ball.position);
+        }
+      }
+      const auto crossing = tracker.crossing(kSetup.wait.z());
+      ASSERT_TRUE(crossing) << seed;
+      off[told].push_back((crossing->place - t.aim.head<2>()).norm());
+    }
+  }
+  RecordProperty("untold_and_told_cm", std::to_string(100 * percentile(off[0], 0.5)) + " " + std::to_string(100 * percentile(off[1], 0.5)));
+  EXPECT_LT(percentile(off[1], 0.5), 0.8 * percentile(off[0], 0.5));
+}
+
+TEST(BallTracker, GoesOnWithoutTheStationsForAWhile)
+{
+  std::vector<double> off;
+  for (const Throws& throws : playAll(10, 2, true)) {
+    off.insert(off.end(), throws.after_600.begin(), throws.after_600.end());
+  }
+  ASSERT_GE(off.size(), 15);
+  EXPECT_LT(percentile(off, 0.5), 0.35);
+}
+
+TEST(BallTracker, LeavesOutWhatCannotBe)
+{
+  constexpr double kNan = std::numeric_limits<double>::quiet_NaN();
+  BallTracker      tracker(kSetup);
+  tracker.push(kNan, 9.8);
+  tracker.push(1.0, kNan);
+  tracker.ranges(kNan, {4, 4, 4, 4});
+  tracker.ranges(1.0, {4, kNan, 4, 4});
+  tracker.ranges(1.0, {4, 4e9, 4, 4});
+  tracker.lies(Vec3(kNan, 0, 0), 0.1);
+  EXPECT_TRUE(tracker.state().ball.position.allFinite());
+  EXPECT_FALSE(tracker.state().flying);
+  EXPECT_FALSE(tracker.crossing(2.0));
+}
+
+}  // namespace
