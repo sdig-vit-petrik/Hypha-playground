@@ -152,8 +152,8 @@ and `/tf_static` of `isuzu-localization.mcap` (all-sensors bag 4 of the Isuzu da
 
 ## The soak run
 
-[`soak/`](soak/README.md) runs the localization and the lidar perception without a bag, on a simulated drive that has no end, and judges the run: for a
-week on a target.
+[`soak/`](soak/README.md) runs the localization and the perception, cameras included, without a bag, on a simulated drive that has no end, and judges the
+run: for a week on a target.
 
 ## The grid map in Foxglove
 

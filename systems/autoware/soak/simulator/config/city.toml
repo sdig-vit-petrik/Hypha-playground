@@ -1,10 +1,7 @@
-# The soak simulator in a city: a block of 650 m with four corners, two cross streets and house fronts on both sides. The parameter file of the node
-# (its one argument). It is soak_simulator.toml, the open road, with another road and other things on it; the sensors, the frames and the topics are
-# the ones of that file.
-#
-#   build/soak/bin/autoware_soak_simulator systems/autoware/soak/simulator/config/city.toml
+# The soak simulator in a city: a block of 650 m with four corners, two cross streets and house fronts on both sides. It is open_road.toml with
+# another road and other things on it.
 
-include = ["soak_simulator.toml"]
+include = ["open_road.toml"]
 
 fixtures = []                  # the city makes its own
 
@@ -29,7 +26,7 @@ crossing_people = 2            # who wait at each of the eight crossings, and cr
 cyclists = 6
 cross_traffic = 24             # the vehicles that come out of the cross streets in a period
 
-# The traffic on the road, as in soak_simulator.toml. Two that follow each other in a lane are 0.05 of a lap or more apart: they close up to a few
+# The traffic on the road, as in open_road.toml. Two that follow each other in a lane are 0.05 of a lap or more apart: they close up to a few
 # metres where they stop.
 [[vehicles]]                   # ahead of the ego vehicle
 offset = 0.0

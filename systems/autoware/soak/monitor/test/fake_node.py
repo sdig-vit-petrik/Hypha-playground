@@ -22,7 +22,7 @@ def main():
     hub = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
     hub.connect(os.environ["FAKE_HUB"])
     signal.signal(signal.SIGTERM, signal.SIG_IGN if mode == "deaf" else lambda *_: os._exit(0))
-    print("[INFO] [%s] started" % name, flush=True)
+    print(" ".join(["[INFO] [%s] started" % name] + [os.environ[k] for k in ("FAKE_WORD",) if k in os.environ]), flush=True)
     hub.sendall(json.dumps({"name": name, "pid": os.getpid()}).encode() + b"\n")
     ticks = hub.makefile("r")
     kept = []

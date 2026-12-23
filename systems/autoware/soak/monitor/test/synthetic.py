@@ -12,7 +12,7 @@ import judge  # noqa: E402
 LIMITS = MONITOR / "config" / "limits.json"
 DAY = 86400.0
 HOUR = 3600.0
-NODES = {"crop_box_filter": (40.0, 9.0), "multi_object_tracker": (62.0, 6.0), "ekf_localizer": (24.0, 4.0), "soak_probe": (18.0, 1.5)}   # PSS MiB, CPU %
+NODES = {"crop_box_filter": (40.0, 9.0), "ground_filter": (155.0, 7.0), "multi_object_tracker": (62.0, 6.0), "ekf_localizer": (24.0, 4.0), "soak_probe": (18.0, 1.5)}   # PSS MiB, CPU %
 C = judge.COLUMN
 
 
@@ -64,7 +64,7 @@ class Soak:
             self.probe.append({
                 "m": round(m, 3), "w": round(m - self.began + self.wall, 3), "dt": dt, "late": 0.2, "o": outputs, "s": {n: [int(dt), 0, 0, 3, 0, 0, 0, 0] for n in NODES},
                 "pose": {"n": fast, "un": 0, "bad": 0, "xy": [0.03, 0.08, 0.12 + 0.05 * rng.random()], "yaw": [0.1, 0.3, 0.5], "z": 0.1},
-                "tracks": {"f": slow, "un": 0, "bad": 0, "vehicle": [4 * slow, rng.randrange(0, slow // 4)], "bicycle": [slow, 0],
+                "tracks": {"f": slow, "un": 0, "bad": 0, "vehicle": [4 * slow, rng.randrange(0, slow // 6)], "bicycle": [slow, 0],
                            "pedestrian": [2 * slow, rng.randrange(0, slow // 8)], "extra": rng.randrange(0, slow), "switch": rng.randrange(0, slow // 10), "e": [1.1, 2.3 + 0.2 * rng.random(), 3.0]}})
         self.events = [dict(m=self.began + 0.01 * k, w=self.wall, e="start", name=n, pid=100 + k) for k, n in enumerate(NODES)]
         self.events += [dict(m=self.end + 0.05, w=self.wall, e="stop", why="duration")]

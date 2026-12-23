@@ -14,10 +14,14 @@ hypha_generate_messages(
   PACKAGE autoware_perception_msgs
   MSG_DIR "${PORTS}/autoware_perception_msgs/msg"
   DEPENDS std_msgs geometry_msgs unique_identifier_msgs)
+hypha_generate_messages(
+  PACKAGE tier4_perception_msgs
+  MSG_DIR "${PORTS}/tier4_perception_msgs/msg"
+  DEPENDS std_msgs sensor_msgs autoware_perception_msgs)
 
 add_library(soak_probe_core STATIC src/checks.cpp src/soak_probe_node.cpp)
 target_include_directories(soak_probe_core PUBLIC inc)
-target_link_libraries(soak_probe_core PUBLIC autoware_perception_msgs hypha::sdk)
+target_link_libraries(soak_probe_core PUBLIC autoware_perception_msgs tier4_perception_msgs hypha::sdk)
 target_compile_features(soak_probe_core PUBLIC cxx_std_23)
 target_compile_options(soak_probe_core PRIVATE -Wall -Wextra -Wpedantic)
 

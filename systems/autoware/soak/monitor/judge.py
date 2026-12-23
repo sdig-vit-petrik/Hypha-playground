@@ -177,7 +177,7 @@ def slope(points):
 
 def curve(series):
     """What a memory curve did (values in MiB, time in s): its start and end, its highest level, the one step in it if a step is most of the
-    change, and the slopes per day without that step: of the whole and of the last third (a leak may begin late)."""
+    change and no other comes near it, and the slopes per day without that step: of the whole and of the last third (a leak may begin late)."""
     points = buckets(series)
     count = len(points)
     wide = max(3, count // 20)
@@ -187,7 +187,9 @@ def curve(series):
     top = max(range(count), key=lambda i: smooth[i])
     jumps = [(statistics.median(levels[i:i + 5]) - statistics.median(levels[max(0, i - 5):i]), i) for i in range(3, count - 2)]
     step, at = max(jumps, key=lambda j: abs(j[0])) if jumps else (0.0, 0)
-    if abs(step) < 0.6 * max(abs(end - start), smooth[top] - start) or step == 0:
+    # memory that follows the round of the city jumps up and down again and again: none of these is a step that stays
+    again = max((abs(jump) for jump, i in jumps if abs(i - at) >= 5), default=0.0)
+    if step == 0 or abs(step) < 0.6 * max(abs(end - start), smooth[top] - start) or again > 0.4 * abs(step):
         step, at = 0.0, None
     rest = points if at is None else [(t, v - step if i >= at else v) for i, (t, v) in enumerate(points)]
     third = rest[-max(3, count // 3):]

@@ -62,3 +62,23 @@ queue = 16
 topic = "/perception/occupancy_grid_map/map"
 type = "nav_msgs/OccupancyGrid"
 queue = 4
+
+[[outputs]]
+topic = "/perception/object_recognition/detection/rois_top"
+type = "tier4_perception_msgs/DetectedObjectsWithFeature"
+queue = 16
+
+[[outputs]]
+topic = "/perception/object_recognition/detection/rois_left"
+type = "tier4_perception_msgs/DetectedObjectsWithFeature"
+queue = 16
+
+[[outputs]]
+topic = "/perception/object_recognition/detection/rois_right"
+type = "tier4_perception_msgs/DetectedObjectsWithFeature"
+queue = 16
+
+[[outputs]]
+topic = "/perception/object_recognition/detection/clustering/camera_lidar_fusion/clusters"
+type = "tier4_perception_msgs/DetectedObjectsWithFeature"
+queue = 4

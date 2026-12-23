@@ -6,6 +6,7 @@
 #include <hypha_log/hypha_log.h>
 #include <nav_msgs/OccupancyGrid.h>
 #include <sensor_msgs/PointCloud2.h>
+#include <tier4_perception_msgs/DetectedObjectsWithFeature.h>
 
 #include <algorithm>
 #include <cerrno>
@@ -53,7 +54,8 @@ hypha::RawType typeNamed(const std::string& name)
 {
     const std::array types{typeOf<nav_msgs::Odometry>(), typeOf<nav_msgs::OccupancyGrid>(), typeOf<sensor_msgs::PointCloud2>(),
                            typeOf<geometry_msgs::PoseWithCovarianceStamped>(), typeOf<geometry_msgs::TwistWithCovarianceStamped>(),
-                           typeOf<autoware_perception_msgs::DetectedObjects>(), typeOf<autoware_perception_msgs::TrackedObjects>()};
+                           typeOf<autoware_perception_msgs::DetectedObjects>(), typeOf<autoware_perception_msgs::TrackedObjects>(),
+                           typeOf<tier4_perception_msgs::DetectedObjectsWithFeature>()};
     std::string known;
     for (const hypha::RawType& type : types) {
         if (type.dataType == name) {

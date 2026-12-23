@@ -42,7 +42,8 @@ class Terrain
     /// @throws std::invalid_argument for hills or an area that make no ground.
     Terrain(const Parameters& parameters, const Area& area, const std::function<bool(double x, double y)>& raised);
 
-    bool flat() const { return heights_.empty(); }
+    bool              flat() const { return heights_.empty(); }
+    const Parameters& parameters() const { return parameters_; }
     /// The height of the ground, pavements included. A kerb is a ramp as wide as a CELL.
     double height(double x, double y) const;
     /// How the vehicle with @p motion stands. It is on the road: its attitude is that of the hills.

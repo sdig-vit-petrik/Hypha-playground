@@ -1,6 +1,8 @@
 # The decompressor of the right camera of the Isuzu bag (camera_2): its JPEG images back to raw ones, in the encoding the camera named.
 include = ["../../../ports/autoware_image_transport_decompressor/config/autoware_image_transport_decompressor.toml"]
 
+image_max_bytes = 3000000      # 1280 x 720 x 3, the pictures of the soak run (soak/), with room
+
 [node]
 name = "image_transport_decompressor_right"
 

@@ -1,0 +1,7 @@
+# soak_cameras with the pictures of render/render.py instead of the drawn ones: name this file in a copy of nodes.txt, and set SOAK_PICTURES to the
+# folder of the pictures (an absolute path) in the environment of soak.py.
+
+include = ["soak_cameras.toml"]
+
+[camera]
+pictures = "${SOAK_PICTURES}"
