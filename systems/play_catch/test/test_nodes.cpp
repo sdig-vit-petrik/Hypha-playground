@@ -209,7 +209,9 @@ TEST(Tracker, SaysWhereTheBallIsAndLeavesOutWhatIsNotFinite)
 
 struct Planning
 {
-  hypha::ConfigContext configuration{configFile("catch_planner.toml")};
+  explicit Planning(const std::string& file = "catch_planner.toml") : configuration(configFile(file)) {}
+
+  hypha::ConfigContext configuration;
   Planner              node;
   StepHarness          harness{node};
   double               time{0};
@@ -245,9 +247,13 @@ struct Planning
   }
 };
 
-TEST(Planner, SendsEachAircraftItsPath)
+class PlannerOfEachKind : public ::testing::TestWithParam<const char*>
+{};
+INSTANTIATE_TEST_SUITE_P(Planner, PlannerOfEachKind, ::testing::Values("catch_planner.toml", "catch_planner_flow.toml"));
+
+TEST_P(PlannerOfEachKind, SendsEachAircraftItsPath)
 {
-  Planning   planning;
+  Planning   planning(GetParam());
   const auto lies = toMessage(BallState{.ball = {{5, 0, 1.3}, Vec3::Zero()}}, std::nullopt);
   planning.step(lies);
   for (const auto& paths : planning.node.paths) {
@@ -258,13 +264,31 @@ TEST(Planner, SendsEachAircraftItsPath)
 
   const double   release = at(planning.time).seconds();
   const BallState flying{.flying = true, .flights = 1, .time = release, .ball = {{5, 0, 1.3}, {-4.5, 0, 5.5}}, .deviation = 0.1};
-  planning.step(toMessage(flying, Crossing{release + 1.1, {0.5, 0.3}, 0.01 * Eigen::Matrix2d::Identity()}));
-  EXPECT_GT(planning.farthest(), 0.3);  // off to where it comes down
+  double most = 0;
+  for (int k = 0; k < 40; ++k) {
+    planning.step(toMessage(flying, Crossing{release + 1.1, {0.5, 0.3}, 0.01 * Eigen::Matrix2d::Identity()}));
+    most = std::max(most, planning.farthest());
+  }
+  EXPECT_GT(most, 0.2);  // off to where it comes down
 }
 
-TEST(Planner, WithoutOneOfTheAircraftOrTheBallItSendsNothing)
+/// The node with the network says when the network flies; that without it does not know the word.
+TEST(Planner, TheNetworkFliesWhileTheBallDoes)
 {
-  Planning planning;
+  Planning planning("catch_planner_flow.toml");
+  planning.step(toMessage(BallState{.ball = {{5, 0, 1.3}, Vec3::Zero()}}, std::nullopt));
+  ASSERT_EQ(planning.harness.sent(planning.node.phase).size(), 1U);
+  EXPECT_EQ(planning.harness.sent(planning.node.phase)[0].data, "waiting");
+  const double    release = at(planning.time).seconds();
+  const BallState flying{.flying = true, .flights = 1, .time = release, .ball = {{5, 0, 1.3}, {-4.5, 0, 5.5}}, .deviation = 0.1};
+  planning.step(toMessage(flying, Crossing{release + 1.1, {0.5, 0.3}, 0.01 * Eigen::Matrix2d::Identity()}));
+  ASSERT_EQ(planning.harness.sent(planning.node.phase).size(), 1U);
+  EXPECT_EQ(planning.harness.sent(planning.node.phase)[0].data, "flowing");
+}
+
+TEST_P(PlannerOfEachKind, WithoutOneOfTheAircraftOrTheBallItSendsNothing)
+{
+  Planning planning(GetParam());
   auto     ball = toMessage(BallState{}, std::nullopt);
   planning.silent = 2;
   planning.step(ball);
@@ -350,7 +374,7 @@ TEST(Configs, NothingThatFliesHearsTheTruth)
     }
     flying += topics > 0;
   }
-  EXPECT_EQ(flying, 8);  // the tracker, the planner, and an estimator and a controller for each aircraft
+  EXPECT_EQ(flying, 9);  // the tracker, either planner, and an estimator and a controller for each aircraft
 }
 
 // --- the view

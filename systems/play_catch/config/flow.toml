@@ -1,0 +1,10 @@
+# The planner that catches and throws in one motion (flow_planner.h): all that is not the network's.
+[flow]
+above = 0.375                        # m: the hooks wait so much above the height at which the ball is met
+radius = 0.9                         # so loose, in parts of the circle on which net and strings are straight
+brake_s = 1.28                       # after the throw, at most and at least
+brake_least_s = 0.7
+lean_back = 0.54                     # rad, meanwhile
+back_s = 2.2                         # from there to where the net waits
+kid_least = 2.55                     # m, on the ground: nearer to the kid no aircraft is sent
+longest_s = 1.8                      # a ball that has been in the net for so long is not thrown any more

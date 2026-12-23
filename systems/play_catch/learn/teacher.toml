@@ -1,0 +1,30 @@
+# The motion that catches and throws in one (teacher.h), as search_motion found it.
+[teacher]
+come_x = -0.009
+come_z = 0.360
+come_vx = -1.631
+come_vz = 0.119
+come_lean = 0.243
+come_radius = 0.874
+turn_s = 0.331
+turn_x = -0.209
+turn_z = 0.296
+turn_vx = -0.254
+turn_vz = 0.188
+turn_lean = 0.384
+turn_radius = 0.859
+throw_s = 0.465
+throw_x = 0.432
+throw_z = 0.555
+throw_vx = 2.420
+throw_vz = 1.626
+throw_ax = 3.616
+throw_az = 2.258
+throw_lean = 0.805
+throw_lean_rate = 0.389
+throw_radius = 0.938
+throw_radius_rate = 0.922
+farther = 0.151
+stop_s = 1.134
+stop_lean = -0.366
+stop_radius = 0.888
