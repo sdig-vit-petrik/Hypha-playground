@@ -33,7 +33,8 @@ to the wall clock and waits for nobody.
 
 - **The ball is tracked by radio.** Four UWB stations on the ground measure their distance to it 50 times a second, 50 ms late, and
   each is wrong by up to some 20 cm, always by the same. The tracker learns by how much. That the ball flies it knows from the
-  accelerometer: nothing pushes it then.
+  accelerometer: nothing pushes it then. How a kid throws it knows beforehand, though not the throw: each flight that starts near the
+  kid is first taken for a middling one at the net.
 - **The net goes where the ball will come down**, and the path is made anew every 20 ms as the prediction gets better, until 0.3 s
   before the ball is there. The net leans towards the ball and goes with it a little, and closes around it.
 - **The ball has to lie still before it is thrown.** So the planner waits 2 s. There the aircraft also know where the ball
@@ -45,21 +46,22 @@ to the wall clock and waits for nobody.
 
 ## How well
 
-A hundred rallies of ten throws, with noise, rotor lag and mismatch:
+A hundred rallies of ten throws, with noise, rotor lag and mismatch, seeds 1 to 100:
 
 | | |
 |---|---|
-| caught | 997 of 1000 |
-| came back to within 0.5 m of the kid's chest | 975 of 1000 |
-| net or string touched an aircraft (nearer than 10 cm to its middle) | 7 of 1000 |
-| nearest that an aircraft came to the kid, and to another | 2.5 m, 1.2 m |
-| fastest that the ball came back | 6.9 m/s |
+| caught | 998 of 1000 |
+| came back to within 0.5 m of the kid's chest | 973 of 1000 |
+| net or string touched an aircraft (nearer than 10 cm to its middle) | 10 of 1000 |
+| nearest that an aircraft came to the kid, and to another | 2.56 m, 1.19 m |
+| fastest that the ball came back | 7.0 m/s |
 
 ```bash
-build/play_catch/play_rallies 1 10        # ten rallies of ten throws in one process, without the bus
+build/play_catch/play_rallies 1 100       # the same, in one process, without the bus: some minutes
 ```
 
-What is lost is lost mostly at the hem: when the net has to go far to the side it swings on a hand's breadth, and the ball comes down beside it.
+Seeds 1 to 10, with which it was tuned, are the best of them: 100 of 100 come back and nothing touches an aircraft. What is lost is lost
+mostly at the hem: when the net has to go far to the side it swings on, and the ball comes down beside it.
 
 ## What is not real
 

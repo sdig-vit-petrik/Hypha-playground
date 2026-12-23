@@ -89,6 +89,7 @@ public:
 
 private:
   void chase(double time, const Crossing& meet, const Vec3& ball_velocity);
+  void hold();
   void goBack(double time);
   void learn(const Flight& ball);
 
@@ -99,7 +100,7 @@ private:
   Phase                 phase_{Phase::kWaiting};
   Aim                   aim_;
   std::optional<Vec3>   lies_;
-  double                swing_at_{0.0};  ///< when the hold ends
+  double                swing_at_{0.0};  ///< when the hold ends; 0: the ball is still being braked
   int                   played_{0};      ///< flights that are over or are not to be caught
   std::optional<int>    own_;            ///< the flight that is its own throw
   std::optional<Flight> back_;           ///< the ball on it, last seen

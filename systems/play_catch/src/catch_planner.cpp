@@ -119,6 +119,12 @@ void CatchPlanner::chase(double time, const Crossing& meet, const Vec3& ball_vel
   course_ = Course(time, now).reach(there, left).carry(carry, how.carry_time).rest(how.brake, closed);
 }
 
+void CatchPlanner::hold()
+{
+  phase_ = Phase::kHolding;
+  swing_at_ = 0;
+}
+
 void CatchPlanner::goBack(double time)
 {
   phase_ = Phase::kWaiting;
@@ -150,6 +156,11 @@ void CatchPlanner::learn(const Flight& ball)
 
 void CatchPlanner::step(double time, const BallState& ball, const std::optional<Crossing>& meet, const Vec3& hooks)
 {
+  if (ball.flights < played_) {  // a tracker that has started again counts anew
+    played_ = ball.flights - (ball.flying ? 1 : 0);
+    own_.reset();
+    back_.reset();
+  }
   if (own_ && ball.flying && ball.flights == *own_) {
     back_ = ball.ball;
   } else if (own_ && ball.flights >= *own_) {  // it is with the kid, or wherever
@@ -170,15 +181,14 @@ void CatchPlanner::step(double time, const BallState& ball, const std::optional<
           this->chase(time, *meet, ball.ball.velocity);
         }
       } else if (in_net && time > course_.end()) {  // it has not left the net
-        phase_ = Phase::kHolding;
+        this->hold();
       }
       break;
     case Phase::kCatching: {
       if (!ball.flying) {
         played_ = ball.flights;
         if (in_net) {
-          phase_ = Phase::kHolding;
-          swing_at_ = 0;
+          this->hold();
         } else {
           this->goBack(time);
         }
