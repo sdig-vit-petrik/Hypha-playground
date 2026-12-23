@@ -19,7 +19,7 @@ constexpr uint64_t kFastEvery = 2, kSlowEvery = 20, kFormationEvery = 5;  // ste
 std::optional<Spell> readSpell(const char* name, const char* what)
 {
   const hypha::ConfigView table = hypha::config(name);
-  const auto              value = table.optionalArray<double, 3>(what);
+  const auto              value = table.optional<std::array<double, 3>>(what);
   if (!value) {
     return std::nullopt;
   }
@@ -30,13 +30,13 @@ std::optional<Spell> readSpell(const char* name, const char* what)
 std::optional<Lie> readLie()
 {
   const hypha::ConfigView table = hypha::config("effects.cell");
-  const auto              factor = table.optional<double>("factor", constraints::finite());
+  const auto              factor = table.optional<double>("factor");
   if (!factor) {
     return std::nullopt;
   }
   const double from = table.required<double>("from_s", constraints::nonNegative());
   return Lie{from, from + table.required<double>("for_s", constraints::positive()), *factor,
-             table.required<double>("offset_newtons", constraints::finite())};
+             table.required<double>("offset_newtons")};
 }
 
 Plant makePlant(const Vehicle& vehicle, const Effects& effects)
@@ -87,12 +87,12 @@ SlungLoadSim::SlungLoadSim()
     fix.emplace_back(*this, uav + "_fix");
     odometry.emplace_back(*this, uav + "_odometry");
   }
-  const auto start = hypha::config().requiredArray<double, 3>("load_start");
+  const auto start = hypha::config().required<std::array<double, 3>>("load_start");
   plant_.reset(Plan::hover(vehicle_, {start[0], start[1], start[2]}).state(0));
 
   const hypha::ConfigView   clock = hypha::config("clock");
   hypha::ClockDriverOptions driver;
-  driver.start = hypha::Time::fromSeconds(clock.required<double>("start_s", constraints::finite()));
+  driver.start = hypha::Time::fromSeconds(clock.required<double>("start_s"));
   driver.timeout = hypha::Duration::fromSeconds(clock.required<double>("timeout_s", constraints::positive()));
   driver.realTimeFactor = clock.optional<double>("real_time_factor", constraints::positive());
   for (const hypha::ConfigView entry : clock.list("participants")) {
