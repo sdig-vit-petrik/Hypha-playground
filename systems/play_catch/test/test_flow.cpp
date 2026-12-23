@@ -1,5 +1,6 @@
 // The planner that catches and throws in one motion, and the network that flies it.
 
+#include "../learn/worlds.h"
 #include "rally.h"
 
 #include <gtest/gtest.h>
@@ -42,10 +43,46 @@ TEST_F(NetworkFile, ComputesLayerByLayer)
 {
   const std::array<float, 2> input{0.1F, -0.2F};
   const double               first = std::tanh(1 * 0.1 + 2 * -0.2 + 0.5), second = std::tanh(3 * 0.1 + 4 * -0.2 - 0.5);
-  const auto                 output = network(input);
+  Network::Memory            memory;
+  const auto                 output = network(input, memory);
+  EXPECT_TRUE(memory.empty());
   ASSERT_EQ(output.size(), 1U);
   EXPECT_NEAR(output[0], 2 * first - second + 0.25, 1e-6);
-  EXPECT_THROW(network(std::array<float, 3>{}), std::invalid_argument);
+  EXPECT_THROW(network(std::array<float, 3>{}, memory), std::invalid_argument);
+}
+
+/// One input, one value remembered, one output that says what is remembered.
+Network remembering()
+{
+  Network                     network({1, 1}, 1);
+  const std::array<float, 15> weights{0, 1, 0,                    // the output: of the input, of the memory, the offset
+                                      0.5F, -1, 2, 0.3F, 0.7F, -0.4F,  // of the input, of the memory: reset, keep, new
+                                      0.1F, 0.2F, -0.3F, 0.05F, -0.15F, 0.25F};
+  std::ranges::copy(weights, network.weights().begin());
+  return network;
+}
+
+TEST_F(NetworkFile, RemembersWhatItSaw)
+{
+  // the numbers of torch.nn.GRU(1, 1) with these weights
+  const auto say = [](double x, double h) {
+    const auto   gate = [](double value) { return 1 / (1 + std::exp(-value)); };
+    const double reset = gate(0.5 * x + 0.1 + 0.3 * h + 0.05), keep = gate(-x + 0.2 + 0.7 * h - 0.15);
+    return (1 - keep) * std::tanh(2 * x - 0.3 + reset * (-0.4 * h + 0.25)) + keep * h;
+  };
+  const Network   it = remembering();
+  Network::Memory memory, other;
+  double          expected = 0;
+  for (const float x : {0.8F, -0.3F, 0.0F, 1.5F}) {
+    expected = say(x, expected);
+    EXPECT_NEAR(it(std::array<float, 1>{x}, memory)[0], expected, 1e-6);
+  }
+  EXPECT_NEAR(it(std::array<float, 1>{0.8F}, other)[0], say(0.8, 0), 1e-6);  // each has its own
+
+  it.save(path);
+  Network back = Network::load(path);
+  EXPECT_EQ(back.memory(), 1);
+  EXPECT_NEAR(back(std::array<float, 1>{0.8F}, memory)[0], say(0.8, expected), 1e-6);
 }
 
 TEST_F(NetworkFile, SurvivesTheFile)
@@ -70,6 +107,42 @@ TEST_F(NetworkFile, AFileThatIsNoneIsRefused)
   network.weights()[3] = std::numeric_limits<float>::quiet_NaN();
   network.save(path);
   EXPECT_THROW(Network::load(path), std::runtime_error);
+}
+
+TEST(Miss, IsWhereABallPassesTheKid)
+{
+  Flight ball{kSetup.kid.chest(), {4, 0.5, -3}};
+  ball.fly(kSetup, -0.2);
+  const auto straight = missOf(kSetup, ball);
+  ASSERT_TRUE(straight);
+  EXPECT_LT(straight->norm(), 0.03);  // it slows down a little on the way
+  ball.position += Vec3(0, 0.3, 0.3);
+  const auto off = missOf(kSetup, ball);
+  ASSERT_TRUE(off);
+  EXPECT_NEAR(off->y(), 0.3, 0.02);
+  EXPECT_NEAR(off->x(), 0.4, 0.03);  // 0.3 m too high, falling 3 m while it goes 4
+  EXPECT_FALSE(missOf(kSetup, {kSetup.kid.chest(), {-4, 0, 1}}));  // the kid's own throw
+  EXPECT_FALSE(missOf(kSetup, {kSetup.kid.chest() + Vec3(0, 3, 0), {4, 0, -3}}));
+}
+
+TEST(Worlds, AreOffAsFarAsTheyMay)
+{
+  play_catch::Setup same = anotherWorld(kSetup, 7, 0.0), file = kSetup;
+  for (size_t k = 0; k < kGuesses; ++k) {
+    EXPECT_DOUBLE_EQ(*guesses(same)[k], *guesses(file)[k]);
+  }
+  double least = 0, most = 0;
+  for (unsigned seed = 0; seed < 200; ++seed) {
+    const play_catch::Setup world = anotherWorld(kSetup, seed);
+    for (const double off : howFarOff(kSetup, world)) {
+      least = std::min(least, off);
+      most = std::max(most, off);
+    }
+    EXPECT_GE(world.ball.mass, kSetup.ball.mass / 1.3 - 1e-9);
+    EXPECT_LE(world.ball.mass, kSetup.ball.mass * 1.3 + 1e-9);
+  }
+  EXPECT_NEAR(least, -1, 0.02);
+  EXPECT_NEAR(most, 1, 0.02);
 }
 
 TEST(Flow, ANetworkOfAnotherShapeIsRefused)
