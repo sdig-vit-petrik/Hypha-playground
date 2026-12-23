@@ -1,0 +1,38 @@
+# formation_mpc: every 50 ms, the trajectories of the four aircraft for the next 2 s.
+#
+#   formation_mpc config/formation_mpc.toml
+
+include = ["plans.toml"]
+
+vehicle_file = "vehicle.toml"
+
+[node]
+name = "formation_mpc"
+
+# Older than this, nothing is solved: the aircraft go on along what they have.
+[ports.inputs.formation]
+topic = "/formation"
+silence_ms = 100
+
+[ports.inputs.maneuver]
+topic = "/maneuver"
+silence_ms = 1000
+
+[ports.outputs.uav1_trajectory]
+topic = "/uav1/trajectory"
+
+[ports.outputs.uav2_trajectory]
+topic = "/uav2/trajectory"
+
+[ports.outputs.uav3_trajectory]
+topic = "/uav3/trajectory"
+
+[ports.outputs.uav4_trajectory]
+topic = "/uav4/trajectory"
+
+[ports.outputs.step_ms]
+topic = "/formation_mpc/step_ms"
+
+[log]
+level = "info"
+console = true

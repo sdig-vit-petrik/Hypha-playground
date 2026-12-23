@@ -64,11 +64,12 @@ def test_hook_derivatives():
             np.testing.assert_allclose(np.asarray(here[i + 1]), numeric, atol=atol)
 
 
-def test_load_matches_mujoco(model):
+@pytest.mark.parametrize("mass, wind", [(PARAMS.load_mass, [0, 0, 0]), (2.3, [2.0, -1.0, 0.5])])
+def test_load_matches_mujoco(model, mass, wind):
     inertia = " ".join(map(str, PARAMS.load_inertia))
     mj = mujoco.MjModel.from_xml_string(
         f'<mujoco><option gravity="0 0 -9.81"/><worldbody><body><freejoint/>'
-        f'<inertial pos="0 0 0" mass="{PARAMS.load_mass}" diaginertia="{inertia}"/></body></worldbody></mujoco>')
+        f'<inertial pos="0 0 0" mass="{mass}" diaginertia="{inertia}"/></body></worldbody></mujoco>')
     data = mujoco.MjData(mj)
     rng = np.random.default_rng(2)
     for _ in range(20):
@@ -80,10 +81,17 @@ def test_load_matches_mujoco(model):
             force = -x[T(i)] * x[S(i)]
             data.xfrc_applied[1, :3] += force
             data.xfrc_applied[1, 3:] += np.cross(rotation(x) @ PARAMS.load_hooks[i], force)
+        against = wind - x[V]
+        data.xfrc_applied[1, :3] += 0.5 * PARAMS.air_density * PARAMS.load_area * np.linalg.norm(against) * against
         mujoco.mj_forward(mj, data)
-        xdot = np.asarray(model.f(x, np.zeros(NU))).ravel()
+        xdot = np.asarray(model.f_outside(x, np.zeros(NU), [mass, *wind])).ravel()
         np.testing.assert_allclose(xdot[V], data.qacc[:3], atol=1e-8)
         np.testing.assert_allclose(xdot[W], data.qacc[3:], atol=1e-8)
+
+
+def test_without_a_word_the_load_is_that_of_the_file_and_the_air_is_still(model):
+    x = random_state(np.random.default_rng(5))
+    np.testing.assert_array_equal(model.f(x, np.zeros(NU)), model.f_outside(x, np.zeros(NU), [PARAMS.load_mass, 0, 0, 0]))
 
 
 def test_a_cable_never_gains_spin_about_itself(model):

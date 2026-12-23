@@ -1,5 +1,7 @@
 casadi==3.7.2
 matplotlib==3.10.3
+mcap-ros1-support==0.9.1
+mcap==1.7.0
 mujoco==3.6.0
 numpy==2.2.6
 pytest==8.4.2

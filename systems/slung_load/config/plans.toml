@@ -1,0 +1,10 @@
+# The flights by name (tools/slung_load/plan.py made the files): one file for the mission, the MPC and the aircraft, which
+# fly on with it when the MPC falls silent.
+
+[[plans]]
+name = "loop"
+file = "../data/loop_plan.csv"
+
+[[plans]]
+name = "back"
+file = "../data/back_plan.csv"

@@ -1,12 +1,13 @@
 #!/usr/bin/env bash
-# usage: perf/run.sh <arm6dof|nav2d|autoware> <seconds> <out> [warm-up seconds, default 10]
+# usage: perf/run.sh <arm6dof|nav2d|autoware|slung_load> <seconds> <out> [warm-up seconds, default 10]
 #
 # Runs the nodes of one system outside the lockstep, each started directly (no hypha launch, no tmux), and writes what
 # each process used between the end of the warm-up and the end of the run (perf/README.md):
 #   <out>/warm.txt, <out>/end.txt   one line per node: name pid cputime instructions cycles user_ns system_ns
 #   <out>/<node>.log                the node's log
 # arm6dof and nav2d run on host time, their plant as a rate cycle (SIM_HOST_TIME=1: apply perf/plants-host-time.patch to
-# the build); autoware is an open-loop playback (HYPHA_OPEN_LOOP=1) of ISUZU_INPUT.
+# the build); autoware is an open-loop playback (HYPHA_OPEN_LOOP=1) of ISUZU_INPUT; slung_load flies its loop over and over in
+# the open loop, on the /clock of its simulator at the speed of the wall clock.
 #
 # Environment:
 #   BUILD         the build directory of the ports (default <repo>/build, as scripts/build.sh makes it)
@@ -111,8 +112,20 @@ autoware)
     names+=(player)
     pids+=($!)
     ;;
+slung_load)
+    cd "$repo/systems/slung_load" || exit 1
+    start slung_load_sim slung_load_sim config/slung_load_sim.toml HYPHA_OPEN_LOOP=1
+    lockstep_off=(HYPHA_USE_SIM_TIME=1 HYPHA_OPEN_LOOP=1)
+    for i in 1 2 3 4; do
+        start "uav_estimator$i" uav_estimator "config/uav_estimator$i.toml" "${lockstep_off[@]}"
+        start "uav_controller$i" uav_controller "config/uav$i.toml" "${lockstep_off[@]}"
+    done
+    for node in load_estimator formation_mpc flight_supervisor slung_load_view slung_load_mission; do
+        start "$node" "$node" "config/$node.toml" "${lockstep_off[@]}"
+    done
+    ;;
 *)
-    echo "usage: perf/run.sh <arm6dof|nav2d|autoware> <seconds> <out> [warm-up seconds]" >&2
+    echo "usage: perf/run.sh <arm6dof|nav2d|autoware|slung_load> <seconds> <out> [warm-up seconds]" >&2
     exit 2
     ;;
 esac

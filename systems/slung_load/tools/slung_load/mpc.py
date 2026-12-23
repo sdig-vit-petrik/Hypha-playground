@@ -58,11 +58,12 @@ class Mpc:
         self.model = model
         params, x, u, q_ref = model.params, model.x, model.u, ca.SX.sym("q_ref", 4)
         ocp = AcadosOcp()
+        ocp.name = "slung_load_ocp"
         ocp.model = AcadosModel()
         ocp.model.name = "slung_load_mpc"
-        ocp.model.x, ocp.model.u, ocp.model.p = x, u, q_ref
+        ocp.model.x, ocp.model.u, ocp.model.p = x, u, ca.vertcat(q_ref, model.outside)
         ocp.model.f_expl_expr = model.xdot
-        ocp.parameter_values = np.array([1.0, 0, 0, 0])
+        ocp.parameter_values = np.array([1.0, 0, 0, 0, params.load_mass, 0, 0, 0])
 
         cables = [x[S(i)] for i in range(4)] + [x[R(i)] for i in range(4)] + [x[A(i)] for i in range(4)]
         state = ca.vertcat(x[P], _attitude_error(x[Q], q_ref), x[V], x[W], *cables, *[x[T(i)] for i in range(4)])
@@ -145,9 +146,11 @@ class Mpc:
         for k in range(STEPS):
             self._solver.set(k, "u", u[k])
 
-    def solve(self, x0, x_ref, u_ref) -> Solution:
+    def solve(self, x0, x_ref, u_ref, outside=None) -> Solution:
+        """`outside` as in Model: without it, the load of the file in still air."""
+        outside = np.asarray(self.model.still).ravel() if outside is None else np.asarray(outside, dtype=float)
         failed = np.full((STEPS + 1, NX), np.nan), np.full((STEPS, NU), np.nan)
-        if not all(np.isfinite(values).all() for values in (x0, x_ref, u_ref)):
+        if not all(np.isfinite(values).all() for values in (x0, x_ref, u_ref, outside)):
             return Solution(False, -1, *failed, 0.0, 0)
         solver, x0 = self._solver, np.array(x0)
         if not self._fresh and x0[Q] @ solver.get(0, "x")[Q] < 0:
@@ -158,7 +161,7 @@ class Mpc:
         for k in range(STEPS + 1):
             wanted = np.concatenate([x_ref[k, P], np.zeros(3), x_ref[k, self._after_attitude]])
             solver.set(k, "yref", wanted if k == STEPS else np.concatenate([wanted, u_ref[k]]))
-            solver.set(k, "p", x_ref[k, Q])
+            solver.set(k, "p", np.concatenate([x_ref[k, Q], outside]))
         solver.set(0, "lbx", x0)
         solver.set(0, "ubx", x0)
         status = solver.solve()

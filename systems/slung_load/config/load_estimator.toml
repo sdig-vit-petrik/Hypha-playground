@@ -1,0 +1,55 @@
+# load_estimator: how the load hangs, how heavy it is and what wind it is in. It is thought to run on the load, with the MPC.
+#
+#   load_estimator config/load_estimator.toml
+
+vehicle_file = "vehicle.toml"
+
+[node]
+name = "load_estimator"
+
+[ports.inputs.imu]
+topic = "/load/imu"
+silence_ms = 50
+
+[ports.inputs.ranges]
+topic = "/load/ranges"
+silence_ms = 200
+
+[ports.inputs.uav1_odometry]
+topic = "/uav1/odometry"
+silence_ms = 50
+
+[ports.inputs.uav1_tension]
+topic = "/uav1/pull"
+silence_ms = 50
+
+[ports.inputs.uav2_odometry]
+topic = "/uav2/odometry"
+silence_ms = 50
+
+[ports.inputs.uav2_tension]
+topic = "/uav2/pull"
+silence_ms = 50
+
+[ports.inputs.uav3_odometry]
+topic = "/uav3/odometry"
+silence_ms = 50
+
+[ports.inputs.uav3_tension]
+topic = "/uav3/pull"
+silence_ms = 50
+
+[ports.inputs.uav4_odometry]
+topic = "/uav4/odometry"
+silence_ms = 50
+
+[ports.inputs.uav4_tension]
+topic = "/uav4/pull"
+silence_ms = 50
+
+[ports.outputs.formation]
+topic = "/formation"
+
+[log]
+level = "info"
+console = true

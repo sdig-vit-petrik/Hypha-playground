@@ -17,7 +17,8 @@ source_dir="$root/ports/$port"
 tests=()
 if [ ! -f "$source_dir/CMakeLists.txt" ] && [ -f "$root/systems/$port/CMakeLists.txt" ]; then
   source_dir="$root/systems/$port"
-  tests=(-L "^${port}\$")
+  # none with that label is a mistake in its CMakeLists.txt, not a pass
+  tests=(-L "^${port}\$" --no-tests=error)
 fi
 build_dir="$root/build/$port"
 prefix="${HYPHA_PREFIX:-$root/.sdk}"
