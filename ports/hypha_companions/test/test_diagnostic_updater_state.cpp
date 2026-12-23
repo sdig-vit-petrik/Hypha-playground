@@ -1,6 +1,6 @@
 // The checks of a DiagnosticUpdater in `~/state` (#121): the bridge from the companion to
-// hypha::reportChecks. The rules of a check (degrade, replace per owner, bounds) are decided
-// in hypha_node (node_state.rs, node_checks/tests.rs).
+// hypha::Check. The rules of a check (its levels, its freshness, the bounds) are decided in
+// hypha_node (node_state.rs, node_checks/tests.rs).
 
 #include "hypha/application_node.h"
 #include "hypha/cycle_node.h"
@@ -94,7 +94,9 @@ TEST(DiagnosticUpdaterState, ACheckThatThrowsSetsNothingOrReportsStaleIsNotReady
     EXPECT_EQ(state.checks[0].message, "Exception in diagnostic task: boom");
     EXPECT_EQ(state.checks[1].level, hypha_msgs::NodeCheck::ERROR);
     EXPECT_EQ(state.checks[1].message, "No message was set");
-    EXPECT_EQ(state.checks[2].level, hypha_msgs::NodeCheck::STALE);
+    // STALE is the framework's verdict on a check: a task that reports it is an error
+    EXPECT_EQ(state.checks[2].level, hypha_msgs::NodeCheck::ERROR);
+    EXPECT_EQ(state.checks[2].message, "no fix for 5 s");
 }
 
 TEST(DiagnosticUpdaterState, TheSameChecksLeaveOnDiagnosticsWithTheNodeNameAndOnState)
@@ -121,26 +123,42 @@ TEST(DiagnosticUpdaterState, TheSameChecksLeaveOnDiagnosticsWithTheNodeNameAndOn
     EXPECT_EQ(stateNow().checks.at(0).level, hypha_msgs::NodeCheck::WARN);
 }
 
-TEST(DiagnosticUpdaterState, AGoneUpdaterTakesItsRowsAtOnce)
+TEST(DiagnosticUpdaterState, TheChecksOfAGoneUpdaterAreStale)
 {
     hypha::Node node("checks_removal");
     {
-        DiagnosticUpdater first;
-        DiagnosticUpdater second;
-        first.add("A", [](DiagnosticStatusWrapper& status) {
+        DiagnosticUpdater updater;
+        updater.add("A", [](DiagnosticStatusWrapper& status) {
             status.summary(DiagnosticStatus::OK, "a");
         });
-        first.add("B", [](DiagnosticStatusWrapper& status) {
-            status.summary(DiagnosticStatus::OK, "b");
-        });
-        second.add("B", [](DiagnosticStatusWrapper& status) {
-            status.summary(DiagnosticStatus::WARN, "other b");
-        });
-        first.forceUpdate(at(1.0));
-        second.forceUpdate(at(1.0));
-        EXPECT_EQ(stateNow().checks.size(), 3U) << "two updaters report apart";
+        updater.forceUpdate(at(1.0));
+        EXPECT_EQ(stateNow().state, hypha_msgs::NodeState::INPUTS_USABLE);
     }
-    EXPECT_TRUE(stateNow().checks.empty()) << "an updater that is gone vouches for nothing";
+    const hypha_msgs::NodeState state = stateNow();
+    ASSERT_EQ(state.checks.size(), 1U);
+    EXPECT_EQ(state.checks[0].level, hypha_msgs::NodeCheck::STALE);
+    EXPECT_EQ(state.state, hypha_msgs::NodeState::DEGRADED);
+}
+
+// A check name is one per node: tasks of one updater get a number, a second updater is refused.
+TEST(DiagnosticUpdaterState, TasksOfOneNameAreNumberedAndASecondUpdaterIsRefused)
+{
+    hypha::Node       node("checks_names");
+    DiagnosticUpdater first;
+    DiagnosticUpdater second;
+    const auto        fine = [](DiagnosticStatusWrapper& status) {
+        status.summary(DiagnosticStatus::OK, "b");
+    };
+    first.add("Joint 1", fine);
+    first.add("joint_1", fine);
+    second.add("Joint 1", fine);
+    first.forceUpdate(at(1.0));
+
+    const hypha_msgs::NodeState state = stateNow();
+    ASSERT_EQ(state.checks.size(), 2U);
+    EXPECT_EQ(state.checks[0].name, "diagnostics/joint_1");
+    EXPECT_EQ(state.checks[1].name, "diagnostics/joint_1_2");
+    EXPECT_THROW(second.forceUpdate(at(1.0)), std::runtime_error);
 }
 
 TEST(DiagnosticUpdaterState, ARefusedReportThrowsAndTheArrayStillLeaves)
@@ -158,7 +176,7 @@ TEST(DiagnosticUpdaterState, ARefusedReportThrowsAndTheArrayStillLeaves)
 
     ASSERT_EQ(sink.sent.size(), 1U);
     EXPECT_EQ(sink.sent[0].status.size(), 65U);
-    EXPECT_TRUE(stateNow().checks.empty()) << "nothing of a refused report is kept";
+    EXPECT_EQ(stateNow().state, hypha_msgs::NodeState::WAITING) << "no check of a refused report is set";
 }
 
 // What a ported driver writes: its step calls update(), and `~/state` carries the result.
@@ -168,12 +186,14 @@ TEST(DiagnosticUpdaterState, ADriverWhoseDeviceIsAbsentIsDegradedOnTheBus)
     Driver      driver;
     driver.connected = false;
     hypha::testing::StepHarness harness{driver};
-    harness.step(driver, hypha::CycleTime{.now = at(50.0)});
-    harness.step(driver, hypha::CycleTime{.now = at(51.0)});
+    // on the clock of the node, which judges how old a check is
+    const Time now = hypha::now();
+    harness.step(driver, hypha::CycleTime{.now = now - hypha::Duration::fromSeconds(1.0)});
+    harness.step(driver, hypha::CycleTime{.now = now});
 
     const hypha_msgs::NodeState state = stateNow();
     EXPECT_EQ(state.state, hypha_msgs::NodeState::DEGRADED);
-    const hypha_msgs::NodeCheck* connection = checkNamed(state, "Connection");
+    const hypha_msgs::NodeCheck* connection = checkNamed(state, "diagnostics/connection");
     ASSERT_NE(connection, nullptr);
     EXPECT_EQ(connection->message, "device absent");
 }
@@ -233,6 +253,7 @@ TEST(DiagnosticUpdaterState, TheDocumentedApplicationExampleReportsTheAbsentCame
     const hypha_msgs::NodeState state = stateNow();
     EXPECT_EQ(state.state, hypha_msgs::NodeState::DEGRADED);
     ASSERT_EQ(state.checks.size(), 1U);
-    EXPECT_EQ(state.checks[0].name, "Device");
+    EXPECT_EQ(state.checks[0].name, "diagnostics/device");
+    EXPECT_EQ(state.checks[0].description, "Device");
     EXPECT_EQ(state.checks[0].message, "camera absent");
 }

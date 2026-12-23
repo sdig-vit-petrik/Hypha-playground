@@ -103,11 +103,11 @@ class Reader
     {
         const std::string                        name = this->view_.name(key);
         const std::optional<std::vector<double>> found = this->guarded([this, key] {
-            return this->view_.optionalArray<double>(key);
+            return this->view_.optional<std::vector<double>>(key);
         });
         if (!found) {
             const bool rosLayout = this->guarded([this, key] {
-                return this->view_.optionalArray<double>(std::string(key) + ".data").has_value();
+                return this->view_.optional<std::vector<double>>(std::string(key) + ".data").has_value();
             });
             this->fail(
                 rosLayout ? name + ": write the numbers of its 'data' as one flat array, " + key
@@ -128,13 +128,6 @@ class Reader
                     values.size()
                 )
             );
-        }
-        for (size_t index = 0; index < values.size(); ++index) {
-            if (!std::isfinite(values[index])) {
-                this->fail(
-                    std::format("{}[{}]: {} is not a finite number", name, index, values[index])
-                );
-            }
         }
         return values;
     }

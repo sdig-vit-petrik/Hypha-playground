@@ -46,8 +46,9 @@ if ! docker run --rm -v "$sdk_volume:/sdk:ro" "$builder" test -e "/sdk/$commit/d
     /repo/compare/hypha/build-sdk.sh "$commit"
 fi
 
-# ccache keeps its files beside the SDKs, so a rebuild of an unchanged unit is a copy
-docker run --rm -e CMAKE_BUILD_TYPE="${CMAKE_BUILD_TYPE:-Release}" -e CMAKE_BUILD_PARALLEL_LEVEL \
+# ccache keeps its files beside the SDKs, so a rebuild of an unchanged unit is a copy.
+# A publisher reserves the slots of its subscribers in /dev/shm: those of a cloud do not fit Docker's 64 MB
+docker run --rm --shm-size 2g -e CMAKE_BUILD_TYPE="${CMAKE_BUILD_TYPE:-Release}" -e CMAKE_BUILD_PARALLEL_LEVEL \
   -e CCACHE_DIR=/sdk/ccache -e CCACHE_BASEDIR=/sdk -e CCACHE_MAXSIZE="${CCACHE_MAXSIZE:-5G}" \
   -v "$sdk_volume:/sdk" \
   -v "$root:/repo:ro" "$image" /repo/compare/hypha/build-port.sh "$commit" "$port"

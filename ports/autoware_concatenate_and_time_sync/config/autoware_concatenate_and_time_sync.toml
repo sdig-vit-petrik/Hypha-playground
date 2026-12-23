@@ -11,7 +11,7 @@ output_frame = "base_link"
 # `input_topics` of upstream is `input_names` here: the names of the cloud inputs, whose topics are in their tables below. The
 # names are what upstream's topics are in the matching strategy (the offsets and noise windows follow this order).
 input_names = ["right", "top", "left"]
-# The depth of the input queues and of the outputs, 1 to 3: the depth of the service policy of the clouds (hypha::cloudQos).
+# The depth of the input queues and of the outputs, 1 to 3.
 # Upstream: maximum_queue_size (5).
 max_queue_size = 3
 # The largest output cloud, in bytes: the bound of the outputs' shared memory (added to the upstream parameters).

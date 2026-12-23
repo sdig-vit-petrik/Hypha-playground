@@ -74,8 +74,6 @@ Messages, as they are (the SDK generates the types; the directory is shared, `po
 
 ## Files the port writes (not upstream)
 
-- The clouds are on `hypha::cloudQos`, the SDK's policy of a point cloud (publishers 1, subscribers 2, maxDepth 3), at every cloud port:
-  a topic refuses a port that names another policy, so the nodes of a chain agree on it.
 - `inc/autoware_concatenate_and_time_sync/concatenate_and_time_sync_node.h`, `src/concatenate_and_time_sync_node.cpp`: the triggered cycle node.
 - `src/autoware_concatenate_and_time_sync.cpp`: `main`, one call of `hypha::runNode`.
 - `config/autoware_concatenate_and_time_sync.toml`: the upstream parameters, and `max_queue_size`, `cloud_max_bytes`, `tf_topic`.
@@ -96,7 +94,7 @@ Messages, as they are (the SDK generates the types; the directory is shared, `po
 - **The transform of a cloud's frame into `output_frame`** is looked up from the cycle's `Transforms` port when the cloud arrives, at its
   stamp, and cached by the core as upstream's (the latest per frame: the extrinsics are static); upstream waited one second for it. A frame
   with none is dropped from the group, said in the info (`STATUS_INVALID`) and in the diagnostics, as upstream does.
-- **`maximum_queue_size` is `max_queue_size`**, 1 to 3, the depth of the service policy of the clouds: upstream's default is 5.
+- **`maximum_queue_size` is `max_queue_size`**, 1 to 3: upstream's default is 5.
 - **The diagnostics** are one `DiagnosticArray` of one status for each concatenation, from upstream's `build_diagnostic_status`
   (`autoware_utils::DiagnosticsInterface` is not carried); the processing time of the step is the wall time of it.
 - Not taken: `debug_mode` (the log of each cloud and the collector), the processing-time, cyclic-time and pipeline-latency debug topics

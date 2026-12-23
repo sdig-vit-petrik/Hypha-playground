@@ -83,7 +83,7 @@ hypha::Duration publishInterval()
 {
   // set publish frequency
   const double publish_freq = hypha::config().optional<double>(
-    "publish_frequency", 50.0, hypha::constraints::finite());
+    "publish_frequency", 50.0);
   return hypha::Duration::fromSeconds(1.0 / std::max(publish_freq, 1.0));
 }
 

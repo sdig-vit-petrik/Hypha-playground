@@ -64,8 +64,8 @@ FailsafeControllerConfig FailsafeControllerConfig::read(const hypha::ConfigView 
   read.kq = config.required<double>("attitude_controller.gains.kp", positive);
   read.kw = config.required<double>("rate_controller.gains.kp", positive);
 
-  read.descend_speed        = config.required<double>("velocity_output.descend_speed", hypha::constraints::finite());
-  read.descend_acceleration = config.required<double>("acceleration_output.descend_acceleration", hypha::constraints::finite());
+  read.descend_speed        = config.required<double>("velocity_output.descend_speed");
+  read.descend_acceleration = config.required<double>("acceleration_output.descend_acceleration");
 
   return read;
 }

@@ -39,7 +39,6 @@
 #include "hesai_ros_driver/UdpFrame.h"
 #include "hesai_ros_driver/UdpPacket.h"
 
-#include "hesai_lidar/qos.h"
 #include "hesai_lidar/read_driver_param.h"
 #include "hesai_lidar/to_ros_msg.h"
 

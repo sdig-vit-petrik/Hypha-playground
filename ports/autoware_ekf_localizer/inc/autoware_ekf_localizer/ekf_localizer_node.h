@@ -37,6 +37,7 @@
 
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -89,6 +90,8 @@ class EkfLocalizerNode final : public hypha::CycleNode
 
     // the merged status of the last update, as upstream keeps it between the update and the periodic publication
     diagnostic_msgs::DiagnosticStatus merged_diagnostic_status_;
+    // the merged status as a hypha check, so that ~/state, hypha doctor and hypha_sovd see it (made in setup: it needs the node)
+    std::optional<hypha::Check>       diagnostic_check_;
     int64_t                           merged_diagnostic_last_transition_ns_{0};
     int64_t                           last_pose_callback_time_ns_{0};
     int64_t                           last_twist_callback_time_ns_{0};

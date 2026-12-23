@@ -21,7 +21,7 @@ namespace {
 
 double readFrameRate(const hypha::ConfigView& settings)
 {
-    const double frame_rate = settings.optional<double>("frame_rate", 5.0, hypha::constraints::finite());
+    const double frame_rate = settings.optional<double>("frame_rate", 5.0);
     if (frame_rate != -1.0 && frame_rate <= 0.0) {
         refuse("frame_rate", "expected -1 (the fastest the camera does) or a positive rate");
     }
@@ -46,7 +46,7 @@ std::optional<size_t> readBinning(const hypha::ConfigView& settings, const std::
 
 std::optional<double> readExposure(const hypha::ConfigView& settings)
 {
-    const std::optional<double> exposure = settings.optional<double>("exposure", hypha::constraints::finite());
+    const std::optional<double> exposure = settings.optional<double>("exposure");
     if (exposure && (*exposure <= 0.0 || *exposure > 1e7)) {
         refuse("exposure", "expected microseconds in (0, 1e7]");
     }
@@ -78,7 +78,7 @@ CameraParameter readCameraParameter()
     parameter.binning_y = readBinning(settings, "binning_y");
     parameter.exposure = readExposure(settings);
     parameter.gain = settings.optional<double>("gain", hypha::constraints::range(0.0, 1.0));
-    parameter.gamma = settings.optional<double>("gamma", hypha::constraints::finite());
+    parameter.gamma = settings.optional<double>("gamma");
     parameter.exposure_auto = readAuto(settings, "exposure", parameter.exposure.has_value());
     parameter.gain_auto = readAuto(settings, "gain", parameter.gain.has_value());
     parameter.grab_timeout =

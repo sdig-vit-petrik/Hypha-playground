@@ -24,12 +24,10 @@ class ResizeNode final : public hypha::CycleNode
     using CameraInfo = sensor_msgs::CameraInfo;
 
     Arrivals<hypha::View<Image>> image{
-        *this, "image", hypha::imageQos,
-        perStep(hypha::config().required<uint32_t>("max_queue_size", hypha::constraints::range(1, 2)))};
+        *this, "image", perStep(hypha::config().required<uint32_t>("max_queue_size", hypha::constraints::range(1, 2)))};
     Latest<CameraInfo> camera_info{*this, "camera_info"};
     Output<Image> image_out{
-        *this, "image_out", hypha::imageQos,
-        perStep(hypha::config().required<uint32_t>("max_queue_size", hypha::constraints::range(1, 2))),
+        *this, "image_out", perStep(hypha::config().required<uint32_t>("max_queue_size", hypha::constraints::range(1, 2))),
         maxPayloadDynamic(hypha::config().required<uint64_t>(
             "image_max_bytes", hypha::constraints::range(1, 1 << 30)))};
     Output<CameraInfo> camera_info_out{

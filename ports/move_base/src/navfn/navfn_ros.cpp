@@ -71,8 +71,8 @@ namespace navfn {
       const hypha::ConfigView private_nh(name);
       visualize_potential_ = private_nh.optional<bool>("visualize_potential", false);
       allow_unknown_ = private_nh.optional<bool>("allow_unknown", true);
-      planner_window_x_ = private_nh.optional<double>("planner_window_x", 0.0, hypha::constraints::finite());
-      planner_window_y_ = private_nh.optional<double>("planner_window_y", 0.0, hypha::constraints::finite());
+      planner_window_x_ = private_nh.optional<double>("planner_window_x", 0.0);
+      planner_window_y_ = private_nh.optional<double>("planner_window_y", 0.0);
       default_tolerance_ = private_nh.optional<double>("default_tolerance", 0.0, hypha::constraints::range(0.0, 100.0));
 
       initialized_ = true;

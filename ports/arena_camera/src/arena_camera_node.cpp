@@ -38,7 +38,6 @@
 #include <hypha/worker.h>
 
 #include "arena_camera/camera_info.h"
-#include "arena_camera/qos.h"
 
 HYPHA_LOG_MODULE_INIT("arena_camera")
 

@@ -261,19 +261,6 @@ TEST(TransformBuffer, TheConstructorRefusesWhatAStartWouldAndAMovedBufferKeepsIt
     never = std::move(first);
     EXPECT_TRUE(never.lookupLatest("base", "lidar").has_value());
     EXPECT_FALSE(first.isValid());  // NOLINT(bugprone-use-after-move): a moved-from buffer says so
-
-    auto other = node.advertise<tf2_msgs::TFMessage>(
-        hypha::Topic{testTopic("/tf_default")}, hypha::defaultQos
-    );
-    EXPECT_THROW(
-        static_cast<void>(hypha::TransformBuffer(
-            node,
-            hypha::TransformTopics{
-                .tf = testTopic("/tf_default"), .tfStatic = testTopic("/tf_static_2")
-            }
-        )),
-        hypha::ConfigError
-    );
 }
 
 namespace {

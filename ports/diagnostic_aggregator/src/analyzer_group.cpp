@@ -89,7 +89,7 @@ bool AnalyzerGroup::init(const string base_path, const hypha::ConfigView &settin
     path_ = "/" + path_;
 
   const string analyzers_name = settings.name("analyzers");
-  const vector<string> analyzer_names = settings.optionalArray<string>("analyzer_names").value_or(vector<string>());
+  const vector<string> analyzer_names = settings.optional<std::vector<string>>("analyzer_names").value_or(vector<string>());
 
   bool init_ok = true;
 

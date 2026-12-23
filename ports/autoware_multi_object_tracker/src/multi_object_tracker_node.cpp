@@ -136,7 +136,7 @@ MultiObjectTrackerParameters MultiObjectTrackerNode::readParameters()
                 params.creation_config.setCreation(shape_type, label, parseTrackerType(create_str, create_param));
 
                 const auto match_param = "tracker_assignment." + shape_name + "." + label_name + ".match";
-                const auto match_names = config.optionalArray<std::string>(match_param).value_or(std::vector<std::string>{});
+                const auto match_names = config.optional<std::vector<std::string>>(match_param).value_or(std::vector<std::string>{});
                 if (match_names.empty()) {
                     continue;
                 }

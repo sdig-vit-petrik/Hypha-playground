@@ -51,8 +51,8 @@ does what upstream's callback does, in the same order: nothing while nobody read
 is converted to PCL, its shape and pose estimated by `ShapeEstimator::estimateShapeAndPose` by its label (with the reference yaw and shape size for a
 vehicle if the parameters ask), one that fails is sent as UNKNOWN, or dropped (`fix_filtered_objects_label_to_unknown`); the shape and the pose are
 written into the object, which keeps its cluster. `autoware_utils::deg2rad(10)` is `10 * pi / 180`. The parameters have the upstream names in
-`config/autoware_shape_estimation.toml`, with `max_queue_size` and `output_max_bytes` added (as in `autoware_euclidean_cluster`); the output is on
-the policy of the clustering's output (the same type). Added by the issue family (#12, #14), not upstream: a `DiagnosticUpdater` task `status`
+`config/autoware_shape_estimation.toml`, with `max_queue_size` and `output_max_bytes` added (as in
+`autoware_euclidean_cluster`). Added by the issue family (#12, #14), not upstream: a `DiagnosticUpdater` task `status`
 (objects estimated, not estimated), always OK.
 
 ## Tests

@@ -27,14 +27,6 @@
 
 namespace autoware_shape_estimation {
 
-namespace policies {
-
-// The service policy of the objects: the one of the clustering's output, which is the same type (a topic refuses a port that names
-// another policy).
-inline constexpr hypha::Qos objects{.name = "cluster_objects", .publishers = 1, .subscribers = 2, .maxDepth = 3};
-
-}  // namespace policies
-
 class ShapeEstimationNode final : public hypha::CycleNode
 {
   public:
@@ -42,11 +34,9 @@ class ShapeEstimationNode final : public hypha::CycleNode
     using Float64Stamped = autoware_internal_debug_msgs::Float64Stamped;
 
     Arrivals<Objects> input{
-        *this, "input", policies::objects,
-        perStep(hypha::config().required<uint32_t>("max_queue_size", hypha::constraints::range(1, 3)))};
+        *this, "input", perStep(hypha::config().required<uint32_t>("max_queue_size", hypha::constraints::range(1, 3)))};
     Output<Objects> objects{
-        *this, "objects", policies::objects,
-        perStep(hypha::config().required<uint32_t>("max_queue_size", hypha::constraints::range(1, 3))),
+        *this, "objects", perStep(hypha::config().required<uint32_t>("max_queue_size", hypha::constraints::range(1, 3))),
         maxPayloadDynamic(hypha::config().required<uint64_t>("output_max_bytes", hypha::constraints::range(1, 1 << 30)))};
     Output<Float64Stamped>                   debug_cyclic_time_ms{*this, "debug_cyclic_time_ms", optionalTopic, perStep(3)};
     Output<Float64Stamped>                   debug_processing_time_ms{*this, "debug_processing_time_ms", optionalTopic, perStep(3)};

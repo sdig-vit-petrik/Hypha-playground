@@ -1,9 +1,10 @@
 #pragma once
 
 /// @file
-/// DiagnosticUpdater: the named checks of a node, each a status task. Every update runs
-/// them and (1) puts each into `~/state` (`NodeState.checks`), where an ERROR or STALE check
-/// makes the node DEGRADED and `hypha top` shows it, and (2) when the updater has a sink,
+/// DiagnosticUpdater: the named status tasks of a node. Every update runs them and (1) sets
+/// one declared `hypha::Check` per task (`diagnostics/<task>`, the name lower-cased, any other
+/// character `_`; silent for three periods is STALE), so `~/state`, `hypha top` and
+/// `hypha_sovd` see it, and an ERROR or STALE task makes the node DEGRADED, and (2) when the updater has a sink,
 /// publishes them as one `diagnostic_msgs/DiagnosticArray` for a ROS
 /// `diagnostic_aggregator`. A node declares a check once. It is ROS's
 /// `diagnostic_updater::Updater` without the timer and the node handle: the node calls
@@ -29,6 +30,7 @@
 
 #include <diagnostic_msgs/DiagnosticArray.h>
 
+#include <algorithm>
 #include <cmath>
 #include <cstdint>
 #include <exception>
@@ -41,7 +43,7 @@
 
 namespace hypha {
 
-/// @brief A named check. run() fills the status of the task; it returns, or throws, and a
+/// @brief A named status task. run() fills the status of the task; it returns, or throws, and a
 ///        throw becomes an ERROR status that names the task and the reason.
 class DiagnosticTask
 {
@@ -164,11 +166,8 @@ class DiagnosticUpdater
     DiagnosticUpdater(const DiagnosticUpdater&) = delete;
     DiagnosticUpdater& operator=(const DiagnosticUpdater&) = delete;
 
-    /// @brief Takes this updater's rows out of `~/state`.
-    ~DiagnosticUpdater()
-    {
-        static_cast<void>(reportChecks(this->owner(), {}));
-    }
+    /// Destroying the updater leaves its checks STALE, "owner destroyed".
+    ~DiagnosticUpdater() = default;
 
     /// @brief The `hardware_id` of every status; ROS's default is "unspecified".
     void setHardwareID(std::string hardwareId)
@@ -234,18 +233,18 @@ class DiagnosticUpdater
         this->update(hypha::now());
     }
 
-    /// @brief Run the tasks, put their rows into `~/state` and send the array now.
-    /// @throws std::runtime_error when `~/state` refuses the rows (more than 64 checks in
-    ///         all, a name over 128 bytes) or the sink refuses the array; the other still
-    ///         happens.
+    /// @brief Run the tasks, set their checks and send the array now.
+    /// @throws std::runtime_error when a check cannot be declared (more than 64 in the node,
+    ///         a name another updater of the node took) or the sink refuses the array; the
+    ///         other still happens.
     void forceUpdate(Time now)
     {
         diagnostic_msgs::DiagnosticArray array;
         array.header.stamp = toRosTime(now);
-        std::vector<HealthCheck> rows;
+        std::vector<diagnostic_msgs::DiagnosticStatus> rows;
         for (const Entry& entry : this->tasks_) {
             diagnostic_msgs::DiagnosticStatus status = this->runTask(entry, now);
-            rows.push_back(row(entry, status));
+            rows.push_back(status);
             array.status.push_back(std::move(status));
         }
         this->next_ = now + this->period_;
@@ -263,13 +262,13 @@ class DiagnosticUpdater
     {
         diagnostic_msgs::DiagnosticArray array;
         array.header.stamp = toRosTime(now);
-        std::vector<HealthCheck> rows;
+        std::vector<diagnostic_msgs::DiagnosticStatus> rows;
         for (const Entry& entry : this->tasks_) {
             DiagnosticStatusWrapper status;
             this->fill(status, entry, now);
             status.summary(level, message);
             diagnostic_msgs::DiagnosticStatus checked = this->checked(std::move(status));
-            rows.push_back(row(entry, checked));
+            rows.push_back(checked);
             array.status.push_back(std::move(checked));
         }
         this->deliver(array, rows);
@@ -310,34 +309,69 @@ class DiagnosticUpdater
         status.name = this->nodeName_ + ": " + entry.name;
     }
 
-    static HealthCheck row(const Entry& entry, const diagnostic_msgs::DiagnosticStatus& status)
+    /// The check name of a task: `diagnostics/` and the task's name, lower-cased, any
+    /// character outside `[a-z0-9_/]` as `_`; a name this updater took already gets `_2`, `_3`.
+    std::string checkName(const std::string& task) const
     {
-        return HealthCheck{
-            .name = entry.name,
-            .level = static_cast<uint8_t>(status.level),
-            .message = status.message
-        };
+        std::string name = "diagnostics/";
+        for (const char c : task.substr(0, 100)) {
+            const char lower = (c >= 'A' && c <= 'Z') ? static_cast<char>(c - 'A' + 'a') : c;
+            const bool kept = (lower >= 'a' && lower <= 'z') || (lower >= '0' && lower <= '9')
+                           || lower == '_' || lower == '/';
+            name.push_back(kept ? lower : '_');
+        }
+        std::string unique = name;
+        for (int n = 2; std::ranges::any_of(this->checkNames_, [&](const std::string& taken) {
+                 return taken == unique;
+             });
+             ++n) {
+            unique = name + "_" + std::to_string(n);
+        }
+        return unique;
     }
 
-    /// The key of this updater's rows in the node.
-    uint64_t owner() const
+    /// Sets the check of each row, declaring the ones not declared yet. A process with no
+    /// node (a StepHarness) has no `~/state`: there the checks are not made.
+    void setChecks(const std::vector<diagnostic_msgs::DiagnosticStatus>& rows)
     {
-        return static_cast<uint64_t>(reinterpret_cast<std::uintptr_t>(this));
+        if (this->checks_.empty() && hypha::nodeName().empty()) {
+            return;
+        }
+        for (std::size_t i = this->checks_.size(); i < this->tasks_.size(); ++i) {
+            std::string name = this->checkName(this->tasks_[i].name);
+            this->checks_.emplace_back(
+                std::in_place, name, this->tasks_[i].name.substr(0, 128),
+                silence(Duration::fromNanos(this->period_.nanos() * 3))
+            );
+            this->checkNames_.push_back(std::move(name));
+        }
+        for (std::size_t i = 0; i < rows.size(); ++i) {
+            Check& check = *this->checks_[i];
+            switch (rows[i].level) {
+                case diagnostic_msgs::DiagnosticStatus::OK: check.ok(rows[i].message); break;
+                case diagnostic_msgs::DiagnosticStatus::WARN: check.warn(rows[i].message); break;
+                default: check.error(rows[i].message); break;
+            }
+        }
     }
 
     /// Both destinations get the result, whatever the other does.
-    void
-    deliver(const diagnostic_msgs::DiagnosticArray& array, const std::vector<HealthCheck>& rows)
+    void deliver(
+        const diagnostic_msgs::DiagnosticArray&               array,
+        const std::vector<diagnostic_msgs::DiagnosticStatus>& rows
+    )
     {
-        const Status reported = reportChecks(this->owner(), rows);
+        std::string refused;
+        try {
+            this->setChecks(rows);
+        } catch (const std::exception& error) {
+            refused = error.what();
+        }
         if (this->send_) {
             this->send_(array);
         }
-        if (reported != Status::Ok) {
-            throw std::runtime_error(
-                "hypha: diagnostics: ~/state refused the checks: " + std::string(reported.name())
-                + " (see the log)"
-            );
+        if (!refused.empty()) {
+            throw std::runtime_error("hypha: diagnostics: a check was refused: " + refused);
         }
     }
 
@@ -384,6 +418,9 @@ class DiagnosticUpdater
     Duration            period_{Duration::fromSeconds(1.0)};
     std::optional<Time> next_;
     std::vector<Entry>  tasks_;
+    // the check of each task, in the order of tasks_, declared at its first delivery
+    std::vector<std::optional<Check>> checks_;
+    std::vector<std::string>          checkNames_;
 };
 
 }  // namespace hypha

@@ -42,21 +42,21 @@ Kinematics::Kinematics(const hypha::ConfigView& chain)
   for (const hypha::ConfigView joint : chain.list("joints")) {
     const std::string name = joint.required<std::string>("name", constraints::nonempty());
     const std::string type = joint.required<std::string>("type");
-    const std::array<double, 3> rpy = joint.requiredArray<double, 3>("rpy");
-    const KDL::Frame            origin(KDL::Rotation::RPY(rpy[0], rpy[1], rpy[2]), vector(joint.requiredArray<double, 3>("xyz")));
+    const std::array<double, 3> rpy = joint.required<std::array<double, 3>>("rpy");
+    const KDL::Frame            origin(KDL::Rotation::RPY(rpy[0], rpy[1], rpy[2]), vector(joint.required<std::array<double, 3>>("xyz")));
     if (type == "fixed") {
       chain_.addSegment(KDL::Segment(name, KDL::Joint(KDL::Joint::Fixed), origin));
     } else if (type == "revolute") {
       if (revolute == kJoints) {
         throw hypha::ConfigError("ur5e_demo: [chain] has more than six revolute joints");
       }
-      const std::array<double, 3> axis = joint.requiredArray<double, 3>("axis");
+      const std::array<double, 3> axis = joint.required<std::array<double, 3>>("axis");
       const double length = std::sqrt(axis[0] * axis[0] + axis[1] * axis[1] + axis[2] * axis[2]);
       if (!(length > 1e-9)) {
         throw hypha::ConfigError("ur5e_demo: joint '" + name + "' has an axis of no length");
       }
-      const double lo = joint.required<double>("lower", constraints::finite());
-      const double hi = joint.required<double>("upper", constraints::finite());
+      const double lo = joint.required<double>("lower");
+      const double hi = joint.required<double>("upper");
       if (!(lo < hi)) {
         throw hypha::ConfigError("ur5e_demo: joint '" + name + "' has an empty range");
       }

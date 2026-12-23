@@ -54,8 +54,8 @@ Pose2D readInitialPose()
 {
   const hypha::ConfigView pose = hypha::config("initial_pose");
   return {
-    pose.required<double>("x", constraints::finite()), pose.required<double>("y", constraints::finite()),
-    pose.required<double>("yaw", constraints::finite())};
+    pose.required<double>("x"), pose.required<double>("y"),
+    pose.required<double>("yaw")};
 }
 
 LaserParams readLaser()
@@ -63,11 +63,11 @@ LaserParams readLaser()
   const hypha::ConfigView laser = hypha::config("laser");
   LaserParams             params{};
   params.mount = {
-    laser.required<double>("x", constraints::finite()), laser.required<double>("y", constraints::finite()),
-    laser.required<double>("yaw", constraints::finite())};
-  params.angle_min = laser.required<double>("angle_min", constraints::finite());
-  params.angle_max = laser.required<double>("angle_max", constraints::finite());
-  params.range_min = laser.required<double>("range_min", constraints::finite());
+    laser.required<double>("x"), laser.required<double>("y"),
+    laser.required<double>("yaw")};
+  params.angle_min = laser.required<double>("angle_min");
+  params.angle_max = laser.required<double>("angle_max");
+  params.range_min = laser.required<double>("range_min");
   params.range_max = laser.required<double>("range_max", constraints::positive());
   params.beams = static_cast<size_t>(laser.required<int64_t>("beams", constraints::range(2, 100000)));
   params.rate_hz = laser.required<double>("rate_hz", constraints::positive());
@@ -85,11 +85,11 @@ Covariances readCovariances()
   const hypha::ConfigView odom = hypha::config("odom");
   const hypha::ConfigView imu = hypha::config("imu");
   return {
-    odom.requiredArray<double, 6>("pose_covariance_diagonal"),
-    odom.requiredArray<double, 6>("twist_covariance_diagonal"),
-    imu.requiredArray<double, 3>("orientation_covariance_diagonal"),
-    imu.requiredArray<double, 3>("angular_velocity_covariance_diagonal"),
-    imu.requiredArray<double, 3>("linear_acceleration_covariance_diagonal")};
+    odom.required<std::array<double, 6>>("pose_covariance_diagonal"),
+    odom.required<std::array<double, 6>>("twist_covariance_diagonal"),
+    imu.required<std::array<double, 3>>("orientation_covariance_diagonal"),
+    imu.required<std::array<double, 3>>("angular_velocity_covariance_diagonal"),
+    imu.required<std::array<double, 3>>("linear_acceleration_covariance_diagonal")};
 }
 
 /// The robot of the parameters, or a ConfigError that says what the model refused.
@@ -164,7 +164,7 @@ Nav2dSim::Nav2dSim()
   const hypha::ConfigView clock = hypha::config("clock");
   this->setRate(hypha::Hz(1.0 / period_s_));
   hypha::ClockDriverOptions driver;
-  driver.start = hypha::Time::fromSeconds(clock.required<double>("start_s", constraints::finite()));
+  driver.start = hypha::Time::fromSeconds(clock.required<double>("start_s"));
   driver.timeout = hypha::Duration::fromSeconds(clock.required<double>("timeout_s", constraints::positive()));
   // Unset: as fast as the participants allow; 1.0 paces the run to the wall clock.
   driver.realTimeFactor = clock.optional<double>("real_time_factor", constraints::positive());

@@ -16,7 +16,6 @@
 #include <hesai_ros_driver/UdpPacket.h>
 #include <sensor_msgs/PointCloud2.h>
 
-#include "hesai_lidar/qos.h"
 
 #include <gtest/gtest.h>
 
@@ -217,7 +216,8 @@ class DriverTest : public ::testing::Test
             hypha::Topic{"/lidar_packets"}, hypha::bind<&Received::onFrame>(this->received)
         );
         this->packet = this->bus->subscribe<UdpPacket>(
-            hypha::Topic{"/lidar_every_packet"}, hypha::bind<&Received::onPacket>(this->received)
+            hypha::Topic{"/lidar_every_packet"}, hypha::bind<&Received::onPacket>(this->received),
+            hypha::queueSize(256)  // a played pcap sends a frame of 250 packets at once
         );
     }
 

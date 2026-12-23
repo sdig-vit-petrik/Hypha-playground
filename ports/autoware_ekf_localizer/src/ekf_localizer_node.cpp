@@ -40,47 +40,47 @@ HyperParameters EkfLocalizerNode::readParameters()
     p.show_debug_info = node.required<bool>("show_debug_info");
     p.ekf_rate = node.required<double>("predict_frequency", constraints::positive());
     p.ekf_dt = 1.0 / std::max(p.ekf_rate, 0.1);
-    p.tf_rate_ = node.required<double>("tf_rate", constraints::finite());
+    p.tf_rate_ = node.required<double>("tf_rate");
     p.enable_yaw_bias_estimation = node.required<bool>("enable_yaw_bias_estimation");
     p.extend_state_step = count(node, "extend_state_step");
     p.pose_frame_id = hypha::config("misc").required<std::string>("pose_frame_id", constraints::nonempty());
 
     const auto pose = hypha::config("pose_measurement");
-    p.pose_additional_delay = pose.required<double>("pose_additional_delay", constraints::finite());
+    p.pose_additional_delay = pose.required<double>("pose_additional_delay");
     p.pose_gate_dist = pose.required<double>("pose_gate_dist", constraints::positive());
     p.pose_smoothing_steps = count(pose, "pose_smoothing_steps");
     p.max_pose_queue_size = count(pose, "max_pose_queue_size");
 
     const auto twist = hypha::config("twist_measurement");
-    p.twist_additional_delay = twist.required<double>("twist_additional_delay", constraints::finite());
+    p.twist_additional_delay = twist.required<double>("twist_additional_delay");
     p.twist_gate_dist = twist.required<double>("twist_gate_dist", constraints::positive());
     p.twist_smoothing_steps = count(twist, "twist_smoothing_steps");
     p.max_twist_queue_size = count(twist, "max_twist_queue_size");
 
     const auto noise = hypha::config("process_noise");
-    p.proc_stddev_vx_c = noise.required<double>("proc_stddev_vx_c", constraints::finite());
-    p.proc_stddev_wz_c = noise.required<double>("proc_stddev_wz_c", constraints::finite());
-    p.proc_stddev_yaw_c = noise.required<double>("proc_stddev_yaw_c", constraints::finite());
+    p.proc_stddev_vx_c = noise.required<double>("proc_stddev_vx_c");
+    p.proc_stddev_wz_c = noise.required<double>("proc_stddev_wz_c");
+    p.proc_stddev_yaw_c = noise.required<double>("proc_stddev_yaw_c");
 
     const auto simple = hypha::config("simple_1d_filter_parameters");
-    p.z_filter_proc_dev = simple.required<double>("z_filter_proc_dev", constraints::finite());
-    p.roll_filter_proc_dev = simple.required<double>("roll_filter_proc_dev", constraints::finite());
-    p.pitch_filter_proc_dev = simple.required<double>("pitch_filter_proc_dev", constraints::finite());
+    p.z_filter_proc_dev = simple.required<double>("z_filter_proc_dev");
+    p.roll_filter_proc_dev = simple.required<double>("roll_filter_proc_dev");
+    p.pitch_filter_proc_dev = simple.required<double>("pitch_filter_proc_dev");
 
     const auto diagnostics = hypha::config("diagnostics");
     p.pose_no_update_count_threshold_warn = count(diagnostics, "pose_no_update_count_threshold_warn");
     p.pose_no_update_count_threshold_error = count(diagnostics, "pose_no_update_count_threshold_error");
     p.twist_no_update_count_threshold_warn = count(diagnostics, "twist_no_update_count_threshold_warn");
     p.twist_no_update_count_threshold_error = count(diagnostics, "twist_no_update_count_threshold_error");
-    p.ellipse_scale = diagnostics.required<double>("ellipse_scale", constraints::finite());
-    p.error_ellipse_size = diagnostics.required<double>("error_ellipse_size", constraints::finite());
-    p.warn_ellipse_size = diagnostics.required<double>("warn_ellipse_size", constraints::finite());
-    p.error_ellipse_size_lateral_direction = diagnostics.required<double>("error_ellipse_size_lateral_direction", constraints::finite());
-    p.warn_ellipse_size_lateral_direction = diagnostics.required<double>("warn_ellipse_size_lateral_direction", constraints::finite());
+    p.ellipse_scale = diagnostics.required<double>("ellipse_scale");
+    p.error_ellipse_size = diagnostics.required<double>("error_ellipse_size");
+    p.warn_ellipse_size = diagnostics.required<double>("warn_ellipse_size");
+    p.error_ellipse_size_lateral_direction = diagnostics.required<double>("error_ellipse_size_lateral_direction");
+    p.warn_ellipse_size_lateral_direction = diagnostics.required<double>("warn_ellipse_size_lateral_direction");
     p.diagnostics_publish_frequency = diagnostics.required<double>("diagnostics_publish_frequency", constraints::positive());
     p.diagnostics_publish_period = 1.0 / p.diagnostics_publish_frequency;
 
-    p.threshold_observable_velocity_mps = hypha::config("misc").required<double>("threshold_observable_velocity_mps", constraints::finite());
+    p.threshold_observable_velocity_mps = hypha::config("misc").required<double>("threshold_observable_velocity_mps");
     return p;
 }
 
@@ -96,6 +96,8 @@ void EkfLocalizerNode::setup(hypha::Node&)
 {
     // upstream's timer_control_: the period of the filter
     this->setRate(hypha::Hz(params_.ekf_rate));
+    // set in each step (updateDiagnostics); 1 s of the node clock without one is STALE
+    diagnostic_check_.emplace("localization/ekf", "EKF localizer diagnostics", hypha::silence(hypha::Duration::fromSeconds(1.0)));
 }
 
 // callback_initial_pose
@@ -305,6 +307,11 @@ void EkfLocalizerNode::updateDiagnostics(const std::vector<diagnostic_msgs::Diag
     // merged_diagnostic_status_ always tracks merge: ERROR->WARN when merge worst is WARN, ERROR/WARN->OK when merge is all
     // OK, same level refreshes message/values.
     merged_diagnostic_status_ = diag_merged_status;
+    switch (level_merged) {
+        case diagnostic_msgs::DiagnosticStatus::OK: diagnostic_check_->ok(diag_merged_status.message); break;
+        case diagnostic_msgs::DiagnosticStatus::WARN: diagnostic_check_->warn(diag_merged_status.message); break;
+        default: diagnostic_check_->error(diag_merged_status.message); break;
+    }
 
     // last_transition_time: any level change; immediate publish below: severity increase only
     if (level_merged != level_before) {

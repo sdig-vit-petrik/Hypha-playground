@@ -39,7 +39,6 @@
 #include "livox_hap/handover.h"
 #include "livox_hap/lidar_bring_up.h"
 #include "livox_hap/lidar_pub_handler.h"
-#include "livox_hap/qos.h"
 #include "livox_hap/to_ros_msg.h"
 
 #include <livox_lidar_api.h>

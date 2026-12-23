@@ -149,6 +149,11 @@ and `/tf_static` of `isuzu-localization.mcap` (all-sensors bag 4 of the Isuzu da
 | (the same test, the grid map) | The raw clouds of the bag and the obstacle clouds of the ground filter through the occupancy grid map (the vehicle stands in the map): a grid of 300 x 300 cells of 0.5 m in `map`, at the stamp of the clouds; the first grid holds the free space of the rays, the obstacles and the unknown (three values), every lethal cell has an obstacle point in it and 97 % of the cells with points are lethal; what the first frame saw is seen again by the second; the grids repeat to the bit |
 | `autoware_localization_replay_test` | The loader (the projection of the yaml, once); the GSOF records through the driver (a fix, an orientation and the INS speed for each, on the clock, in `gnss_ins_link`); the poser (poses in the map, headed where the vehicle goes: the frames of the INS orientation); the initializer, the gyro odometer and the EKF (activated by its service): the EKF ends 4 cm from the GNSS, at the INS speed, its diagnostics OK |
 
+## The soak run
+
+[`soak/`](soak/README.md) runs the localization and the lidar perception without a bag, on a simulated drive that has no end, and judges the run: for a
+week on a target.
+
 ## The grid map in Foxglove
 
 `/perception/occupancy_grid_map/map` is a `nav_msgs/OccupancyGrid` in `map`, centred on the vehicle at the cells of its resolution, and the 3D panel of

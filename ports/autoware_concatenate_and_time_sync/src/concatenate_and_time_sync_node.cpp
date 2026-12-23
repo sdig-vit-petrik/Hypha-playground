@@ -43,10 +43,10 @@ MatchingStrategyType strategyOfFile()
 
 ConcatenateAndTimeSyncNode::CloudInput::CloudInput(hypha::Cycle& cycle, const std::string& name, uint32_t queue_size,
                                                    std::optional<uint64_t> cloud_max_bytes)
-: name(name), port(cycle, name, hypha::cloudQos, hypha::perStep(queue_size))
+: name(name), port(cycle, name, hypha::perStep(queue_size))
 {
     if (cloud_max_bytes) {
-        synchronized.emplace(cycle, name + "_synchronized", hypha::cloudQos, hypha::perStep(queue_size),
+        synchronized.emplace(cycle, name + "_synchronized", hypha::perStep(queue_size),
                              hypha::maxPayloadDynamic(*cloud_max_bytes));
     }
 }
@@ -54,10 +54,9 @@ ConcatenateAndTimeSyncNode::CloudInput::CloudInput(hypha::Cycle& cycle, const st
 // The parameters of the constructor of the node (concatenate_and_time_sync_node.ipp), by their names; `input_topics` is
 // `input_names`, the tables of the ports (UPSTREAM.md).
 ConcatenateAndTimeSyncNode::ConcatenateAndTimeSyncNode()
-: output(*this, "output", hypha::cloudQos,
-         hypha::perStep(hypha::config().required<uint32_t>("max_queue_size", constraints::range(1, 3))),
+: output(*this, "output", hypha::perStep(hypha::config().required<uint32_t>("max_queue_size", constraints::range(1, 3))),
          hypha::maxPayloadDynamic(hypha::config().required<uint64_t>("cloud_max_bytes", constraints::range(1, 1 << 30)))),
-  input_names_(hypha::config().requiredArray<std::string>("input_names")),
+  input_names_(hypha::config().required<std::vector<std::string>>("input_names")),
   output_frame_(hypha::config().required<std::string>("output_frame", constraints::nonempty())),
   diagnostic_name_(hypha::config("node").optional<std::string>("name", std::string("concatenate_and_time_sync"))),
   timeout_sec_(hypha::config().required<double>("timeout_sec", constraints::positive())),
@@ -77,8 +76,8 @@ ConcatenateAndTimeSyncNode::ConcatenateAndTimeSyncNode()
     if (matching_strategy_ == MatchingStrategyType::advanced) {
         const auto strategy = hypha::config("matching_strategy");
         policy_ = std::make_unique<AdvancedMatchingPolicy>(
-            input_names_, strategy.requiredArray<double>("lidar_timestamp_offsets"),
-            strategy.requiredArray<double>("lidar_timestamp_noise_window"));
+            input_names_, strategy.required<std::vector<double>>("lidar_timestamp_offsets"),
+            strategy.required<std::vector<double>>("lidar_timestamp_noise_window"));
     } else {
         policy_ = std::make_unique<NaiveMatchingPolicy>();
     }

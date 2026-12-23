@@ -17,7 +17,7 @@ SDK's installed headers. Licence: Apache-2.0, Hypha's.
   needs `hypha::testing_mcap`). Written for Hypha after tf2's API, not copied from it.
 - `include/hypha/diagnostic_updater.h`, `diagnostic_status.h`, `diagnostic_functions.h`: `DiagnosticUpdater` and its
   tasks, after ROS's `diagnostic_updater`, not copied from it. The updater reports its checks to `~/state` through the
-  SDK's public `hypha::reportChecks`.
+  SDK's public `hypha::Check`, one check for each task.
 - `include/hypha/camera_info.h`: the camera calibration in TOML as `sensor_msgs::CameraInfo`.
 - `include/hypha/worker.h`: `sleepFor` and `sleepUntil`, a worker's sleep that ends at `ApplicationNode::stopToken()`.
 - `include/hypha/handover.h`: `Handover<Kinds...>`, the bounded queue from foreign threads to the publishing worker.

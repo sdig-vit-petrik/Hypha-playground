@@ -41,7 +41,7 @@ ClearCostmapRecovery::ClearCostmapRecovery(const std::string& name, double defau
   }
 
   const std::vector<std::string> clearable_layers =
-    private_nh.optionalArray<std::string>("layer_names").value_or(std::vector<std::string>{"obstacles"});
+    private_nh.optional<std::vector<std::string>>("layer_names").value_or(std::vector<std::string>{"obstacles"});
   for (const std::string& layer : clearable_layers) {
     HYPHA_LOG_INFO("Recovery behavior will clear layer '{}'", layer);
     clearable_layers_.insert(layer);

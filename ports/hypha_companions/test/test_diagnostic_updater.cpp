@@ -495,11 +495,9 @@ TEST(DiagnosticUpdater, AnAggregatorReceivesTheArrayOfAPublisherOnTheBus)
     EXPECT_EQ(array.status[1].name, "arm: Joint 2");
 }
 
-// A system has many nodes with status tasks: more publishers than the default policy admits.
-TEST(DiagnosticUpdater, ManyNodesPublishOnTheDiagnosticsTopicUnderItsOwnPolicy)
+// A system has many nodes with status tasks, all on one topic.
+TEST(DiagnosticUpdater, ManyNodesPublishOnTheDiagnosticsTopic)
 {
-    static_assert(hypha::QosOf<DiagnosticArray>::value.name == hypha::diagnosticsQos.name);
-    static_assert(hypha::diagnosticsQos.publishers > hypha::defaultQos.publishers);
     hypha::Node                                    node("diagnostics_many_test");
     std::vector<hypha::Publisher<DiagnosticArray>> publishers;
     for (int index = 0; index < 20; ++index) {

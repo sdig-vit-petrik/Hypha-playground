@@ -22,7 +22,7 @@ double period()
 /// The six positive limits of [limits] @p key.
 Joints limit(const char* key)
 {
-  const Joints values = hypha::config("limits").requiredArray<double, kJoints>(key);
+  const Joints values = hypha::config("limits").required<std::array<double, kJoints>>(key);
   for (const double value : values) {
     if (!(value > 0.0) || !std::isfinite(value)) {
       throw hypha::ConfigError(std::string("ur5e_control: [limits] ") + key + " must be six positive numbers");
@@ -36,7 +36,7 @@ std::vector<Waypoint> readWaypoints()
   std::vector<Waypoint> waypoints;
   for (const hypha::ConfigView entry : hypha::config().list("waypoints")) {
     waypoints.push_back(Waypoint{
-      Pose{entry.requiredArray<double, 3>("position"), entry.requiredArray<double, 3>("rpy")},
+      Pose{entry.required<std::array<double, 3>>("position"), entry.required<std::array<double, 3>>("rpy")},
       entry.required<double>("dwell_s", constraints::range(0.0, 3600.0))});
   }
   return waypoints;
@@ -95,7 +95,7 @@ Ur5eControl::Ur5eControl()
     tracking_warn_rad_(hypha::config().optional<double>("tracking_warn_rad", 0.4, constraints::positive())),
     safety_lock_expires_(safetyLockExpires())
 {
-  home_ = hypha::config().requiredArray<double, kJoints>("home");
+  home_ = hypha::config().required<std::array<double, kJoints>>("home");
   demo_mode_ = hypha::config().optional<bool>("demo_mode", true);
   path_.header.frame_id = frame_id_;
   diagnostic_updater_.setHardwareID("None");

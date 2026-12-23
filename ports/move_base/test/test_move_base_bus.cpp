@@ -62,7 +62,7 @@ class MoveBaseBus : public ::testing::Test
         this->statusSubscriber.emplace(this->node->subscribe<MoveBaseStatus>(
             hypha::Topic{"/move_base/status"}, Collect<MoveBaseStatus>{&this->statuses}));
         this->planSubscriber.emplace(this->node->subscribe<nav_msgs::Path>(
-            hypha::Topic{"/move_base/NavfnROS/plan"}, Collect<nav_msgs::Path>{&this->plans}, hypha::imageQos));  // the policy of the port: a large message
+            hypha::Topic{"/move_base/NavfnROS/plan"}, Collect<nav_msgs::Path>{&this->plans}));
 
         // the laser is on the base, once and for all
         ASSERT_TRUE(this->staticPublisher->send(move_base_test::stamped(

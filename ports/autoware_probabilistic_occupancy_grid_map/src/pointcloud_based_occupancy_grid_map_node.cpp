@@ -47,7 +47,7 @@ rclcpp::ParameterValue parameter(const std::string& name, rclcpp::ParameterType 
     case rclcpp::ParameterType::PARAMETER_INTEGER:
         return rclcpp::ParameterValue(static_cast<int64_t>(configuration.required<int64_t>(key)));
     case rclcpp::ParameterType::PARAMETER_DOUBLE:
-        return rclcpp::ParameterValue(configuration.required<double>(key, constraints::finite()));
+        return rclcpp::ParameterValue(configuration.required<double>(key));
     case rclcpp::ParameterType::PARAMETER_STRING:
         return rclcpp::ParameterValue(configuration.required<std::string>(key));
     }
@@ -85,8 +85,8 @@ PointcloudBasedOccupancyGridMapNode::PointcloudBasedOccupancyGridMapNode()
   // "" is the frame of the raw cloud, as upstream's default is
   scan_origin_frame_(hypha::config().optional<std::string>("scan_origin_frame", std::string())),
   use_height_filter_(hypha::config("height_filter").required<bool>("use_height_filter")),
-  min_height_(hypha::config("height_filter").required<double>("min_height", constraints::finite())),
-  max_height_(hypha::config("height_filter").required<double>("max_height", constraints::finite())),
+  min_height_(hypha::config("height_filter").required<double>("min_height")),
+  max_height_(hypha::config("height_filter").required<double>("max_height")),
   enable_single_frame_mode_(hypha::config().required<bool>("enable_single_frame_mode")),
   processing_time_tolerance_ms_(hypha::config().required<double>("processing_time_tolerance_ms", constraints::positive())),
   processing_time_consecutive_excess_tolerance_ms_(

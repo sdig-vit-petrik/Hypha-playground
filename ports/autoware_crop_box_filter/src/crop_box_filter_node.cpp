@@ -12,7 +12,7 @@ namespace constraints = hypha::constraints;
 
 float limit(const char* key)
 {
-    return static_cast<float>(hypha::config().required<double>(key, constraints::finite()));
+    return static_cast<float>(hypha::config().required<double>(key));
 }
 
 }  // namespace

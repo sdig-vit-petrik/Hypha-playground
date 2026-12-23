@@ -46,12 +46,10 @@ class TransformBuffer
   public:
     TransformBuffer() = default;
 
-    /// @brief Subscribe @p topics (default `/tf`, `/tf_static`) on the policy
-    ///        `hypha::tfQos` and keep @p cache of dynamic transforms per frame. Create it
-    ///        before node.run().
+    /// @brief Subscribe @p topics (default `/tf`, `/tf_static`) and keep @p cache of dynamic
+    ///        transforms per frame. Create it before node.run().
     /// @throws std::invalid_argument for a cache that is not positive or one topic named
-    ///         twice. ConfigError when a topic exists with another policy (QosMismatch).
-    ///         std::runtime_error for any other refusal of a subscribe.
+    ///         twice. std::runtime_error for the refusal of a subscribe.
     explicit TransformBuffer(
         Node& node, TransformTopics topics = {}, Duration cache = tf::DEFAULT_CACHE
     )

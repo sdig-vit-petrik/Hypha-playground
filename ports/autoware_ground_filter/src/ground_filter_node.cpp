@@ -17,7 +17,7 @@ namespace constraints = hypha::constraints;
 
 float real(const char* key)
 {
-    return static_cast<float>(hypha::config().required<double>(key, constraints::finite()));
+    return static_cast<float>(hypha::config().required<double>(key));
 }
 
 }  // namespace
@@ -31,9 +31,9 @@ GroundFilterNode::GroundFilterNode()
     param_.radial_divider_angle_rad =
         static_cast<float>(deg2rad(hypha::config().required<double>("radial_divider_angle_deg", constraints::positive())));
     param_.global_slope_max_angle_rad =
-        static_cast<float>(deg2rad(hypha::config().required<double>("global_slope_max_angle_deg", constraints::finite())));
+        static_cast<float>(deg2rad(hypha::config().required<double>("global_slope_max_angle_deg")));
     param_.local_slope_max_angle_rad =
-        static_cast<float>(deg2rad(hypha::config().required<double>("local_slope_max_angle_deg", constraints::finite())));
+        static_cast<float>(deg2rad(hypha::config().required<double>("local_slope_max_angle_deg")));
     param_.split_points_distance_tolerance = real("split_points_distance_tolerance");
 
     // the vehicle: upstream's VehicleInfoUtils(*this).getVehicleInfo()

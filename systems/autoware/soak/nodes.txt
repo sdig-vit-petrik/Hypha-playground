@@ -1,0 +1,18 @@
+# The processes of the soak run: <name> <executable> <config path from the repository root>, as compare/autoware/hypha/nodes.txt. That list without
+# the Applanix client, whose topics the simulator sends, and with the occupancy grid map. <name> is the name of the node: the probe reads
+# /<name>/state. Each starts in systems/autoware (map_projector_info_path is relative to it), on the clock of the host. The probe is last: it is
+# stopped first, and does not take the end of the others for silence.
+soak_simulator autoware_soak_simulator systems/autoware/soak/simulator/config/soak_simulator.toml
+map_projection_loader autoware_map_projection_loader systems/autoware/config/map_projection_loader.toml
+crop_box_filter autoware_crop_box_filter systems/autoware/config/crop_box_filter.toml
+ground_filter autoware_ground_filter systems/autoware/config/ground_filter.toml
+voxel_grid_based_euclidean_cluster autoware_voxel_grid_based_euclidean_cluster systems/autoware/config/voxel_grid_based_euclidean_cluster.toml
+shape_estimation autoware_shape_estimation compare/autoware/hypha/shape_estimation.toml
+detected_object_feature_remover autoware_detected_object_feature_remover systems/autoware/config/detected_object_feature_remover.toml
+multi_object_tracker autoware_multi_object_tracker systems/autoware/config/multi_object_tracker.toml
+pointcloud_based_occupancy_grid_map autoware_probabilistic_occupancy_grid_map systems/autoware/config/occupancy_grid_map.toml
+isuzu_initializer autoware_isuzu_initializer systems/autoware/config/isuzu_initializer.toml
+gyro_odometer autoware_gyro_odometer systems/autoware/config/gyro_odometer.toml
+gnss_poser autoware_gnss_poser systems/autoware/config/gnss_poser.toml
+ekf_localizer autoware_ekf_localizer compare/autoware/hypha/ekf_localizer.toml
+soak_probe soak_probe systems/autoware/soak/monitor/config/soak_probe.toml

@@ -7,7 +7,7 @@ use_vehicle_reference_shape_size = false
 use_boost_bbox_optimizer = false
 fix_filtered_objects_label_to_unknown = true
 
-# The depth of the input queue, 1 to 3: the depth of the service policy of the objects.
+# The depth of the input queue, 1 to 3.
 max_queue_size = 3
 # The largest output (the objects with their clusters), in bytes: the bound of the output's shared memory (added to the upstream
 # parameters).

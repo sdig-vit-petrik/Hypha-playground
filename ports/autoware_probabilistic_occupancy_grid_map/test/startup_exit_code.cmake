@@ -3,7 +3,7 @@
 #
 #   missing     map_length is not in the file: a required key
 #   badvalue    map_resolution = 0.0: not positive
-#   queue       max_queue_size = 4: above the depth of the policy of the clouds
+#   queue       max_queue_size = 4: above the largest, 3
 #   text        map_length = "150.0": a text value where a number is read
 #   projective  grid_map_type of the projective grid map, which this port does not take: refused
 #   toolarge    a grid that does not fit grid_max_bytes
