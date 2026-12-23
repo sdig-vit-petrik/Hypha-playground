@@ -18,7 +18,8 @@ A line of probe.jsonl:
   s.<node>       STATE_FIELDS: the ~/state messages, those that said WAITING and DEGRADED, and the counters of the last one, summed over its inputs
   why.<node>     what was wrong in ~/state, in words; only when something was
   pose           n (compared), un (no truth for the stamp), bad (not finite), xy and yaw [p50, p95, max] in m and degrees, z (max, m)
-  tracks         f (frames compared), un, bad, t (truth objects), miss, extra (tracks without an object), e [p50, p95, max] in m
+  tracks         f (frames compared), un, bad, extra (tracks without an object), switch (objects that changed their track), e [p50, p95, max] in m,
+                 and for each of TRACK_CLASSES [truth objects, those without a track]
 """
 import json
 import math
@@ -65,8 +66,11 @@ OUTPUT_LIMITS = {
     "latency_drift_ratio": "p50 and p99 of the last span over the first", "latency_drift_floor_ms": "and at least this much more",
 }
 POSE_LIMITS = {"max_xy_m": "at any time", "max_z_m": "at any time", "max_yaw_deg": "at any time", "max_unchecked": "the part of the poses without a truth"}
+TRACK_CLASSES = ["vehicle", "bicycle", "pedestrian"]
 TRACK_LIMITS = {
-    "max_missed": "the part of the truth objects without a track, in any window", "max_false_per_frame": "tracks without an object, in any window",
+    "max_missed_vehicle": "the part of the true vehicles without a track, in any window", "max_missed_bicycle": "of the bicycles",
+    "max_missed_pedestrian": "of the people", "max_false_per_frame": "tracks without an object, in any window",
+    "max_switched": "the part of the objects with a track that have another one than just before, in any window",
     "max_p95_m": "position error of the matched tracks, the median of its p95 in any window", "max_unchecked": "the part of the frames without a truth",
 }
 
@@ -577,20 +581,28 @@ class Judge:
 
     def tracks(self):
         def figures(row, limits, groups, lines):
-            row["truth_objects"] = sum(number(p["tracks"].get("t")) or 0 for p in lines)
-            if not row["truth_objects"]:
+            usable = {id(p) for p in lines}
+            windows = [([p["tracks"] for p in group if id(p) in usable], group[-1]["m"]) for group in groups]
+            def total(rows, key, index=None):
+                return sum(number(r.get(key) if index is None else at(r.get(key), index)) or 0 for r in rows)
+            def worst(part, whole):
+                return max((part(rows) / whole(rows) if whole(rows) else 0.0, m) for rows, m in windows)
+            everything = [p["tracks"] for p in lines]
+            seen = [c for c in TRACK_CLASSES if total(everything, c, 0)]
+            for c in TRACK_CLASSES:
+                row["true_" + c] = total(everything, c, 0)
+            if not seen:
                 self.fail("data", "tracks", "tracks", "the truth held no object: the tracker was not checked")
                 return []
-            usable = {id(p) for p in lines}
-            sums = []
-            for group in groups:
-                t, miss, extra, f = (sum(number(p["tracks"].get(k)) or 0 for p in group if id(p) in usable) for k in ("t", "miss", "extra", "f"))
-                sums.append((miss / t if t else 0.0, extra / f if f else 0.0, group[-1]["m"]))
             matched = [p for p in lines if number(at(p["tracks"].get("e"), 1)) is not None]
             row["error_p50_m"] = statistics.median(p["tracks"]["e"][0] for p in matched) if matched else None
             return [
-                ("missed", "of the objects", "objects without a track", max((s[0], s[2]) for s in sums), limits["max_missed"]),
-                ("false_per_frame", "a frame", "tracks without an object", max((s[1], s[2]) for s in sums), limits["max_false_per_frame"]),
+                ("missed_" + c, "of the objects", "objects of class %s without a track" % c,
+                 worst(lambda rows, c=c: total(rows, c, 1), lambda rows, c=c: total(rows, c, 0)), limits["max_missed_" + c]) for c in seen
+            ] + [
+                ("false_per_frame", "a frame", "tracks without an object", worst(lambda rows: total(rows, "extra"), lambda rows: total(rows, "f")), limits["max_false_per_frame"]),
+                ("switched", "of the objects", "objects that changed their track",
+                 worst(lambda rows: total(rows, "switch"), lambda rows: sum(total(rows, c, 0) - total(rows, c, 1) for c in TRACK_CLASSES)), limits["max_switched"]),
                 ("error_p95_m", "m", "position error p95",
                  self._worst(groups, lambda p: at((p.get("tracks") or {}).get("e"), 1)) if matched else (math.nan, None), limits["max_p95_m"])]
         return self._truth("tracks", "f", figures)

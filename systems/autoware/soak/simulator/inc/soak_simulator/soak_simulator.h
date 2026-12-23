@@ -15,13 +15,14 @@
 ///   out  fix                    the fix of the antenna, which `gnss` puts beside base_link: the inverse of the projection of the GNSS poser
 ///   out  twist                  the speed of the INS, in base_link
 ///   out  imu                    in base_link
-///   out  truth_odometry         base_link in the map, with no noise
+///   out  truth_odometry         base_link in the map, with no noise. It stands on the ground: on a slope it has a height, a pitch and a roll, and
+///                               so have the messages above
 /// The steps nearest to `rates.lidar_hz`, both of the instant `lidar.delay_ms` before the step, which is their stamp: a cloud is sent after the turn
 /// that made it, and the stack counts on that (it looks up the pose at the stamp of the cloud, which the localization must have sent by then):
 ///   out  cloud                  the lidar, in base_link, as PointXYZIRC
-///   out  truth_objects          the things that have `lidar.visible_points` points or more in that cloud, in the map: the vehicles as CAR, the
-///                               fixtures as UNKNOWN, which the monitor takes for what may be tracked and need not be. The id of a thing is always
-///                               the same.
+///   out  truth_objects          the things that have `lidar.visible_points` points or more in that cloud, in the map: the vehicles and the people
+///                               with their class, what stands there as UNKNOWN, which the monitor takes for what may be tracked and need not be.
+///                               The id of a thing is always the same.
 /// Once, latched:
 ///   out  tf_static              base_link to the antenna, the one static transform the stack looks up
 
@@ -51,6 +52,10 @@ namespace soak_simulator {
 
 class SoakSimulator final : public hypha::CycleNode
 {
+    // Before the outputs, whose memory they are the measure of.
+    Scene scene_;
+    Lidar lidar_;
+
   public:
     /// Reads the parameter file. @throws hypha::ConfigError for a value that is missing or that makes no road, no lidar or no rate.
     SoakSimulator();
@@ -80,13 +85,13 @@ class SoakSimulator final : public hypha::CycleNode
 
     /// Everything of a cloud but its size and its points.
     static sensor_msgs::PointCloud2 cloudHead();
-    /// The largest cloud and the largest set of objects of the parameter file, in bytes.
-    static uint64_t cloudBound();
-    static uint64_t objectsBound();
+    /// The largest cloud and the largest set of objects of the scene, in bytes.
+    uint64_t cloudBound() const;
+    uint64_t objectsBound() const;
     static Deviations readDeviations();
 
     void sendStatic(const hypha::CycleTime& time);
-    void sendNavigation(const hypha::CycleTime& time, int64_t elapsed_ns, const Motion& ego);
+    void sendNavigation(const hypha::CycleTime& time, int64_t elapsed_ns);
     void sendCloud(const hypha::CycleTime& time, int64_t elapsed_ns);
 
     std::string                   map_frame_, base_frame_, gnss_frame_;
@@ -96,16 +101,15 @@ class SoakSimulator final : public hypha::CycleNode
     Deviations                    deviations_;
     std::array<double, 3>         antenna_;  // in base_link [m]
     GeographicLib::LocalCartesian projection_;
-    Scene                         scene_;
-    Lidar                         lidar_;
     uint32_t                      visible_points_;
     sensor_msgs::PointCloud2      cloud_head_;
 
     std::optional<hypha::Time>    start_;       // of the first step
     std::optional<int64_t>        last_cloud_;  // its number
-    // of the last cloud, kept for their memory: the boxes in base_link and the points on each
+    // of the last cloud, kept for their memory: the boxes in base_link, the thing of each and the points on each, and the points on each thing
     std::vector<Box>              boxes_;
-    std::vector<uint32_t>         hits_;
+    std::vector<size_t>           owners_;
+    std::vector<uint32_t>         hits_, thing_hits_;
 };
 
 }  // namespace soak_simulator

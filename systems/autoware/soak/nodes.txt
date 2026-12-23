@@ -1,8 +1,9 @@
 # The processes of the soak run: <name> <executable> <config path from the repository root>, as compare/autoware/hypha/nodes.txt. That list without
 # the Applanix client, whose topics the simulator sends, and with the occupancy grid map. <name> is the name of the node: the probe reads
 # /<name>/state. Each starts in systems/autoware (map_projector_info_path is relative to it), on the clock of the host. The probe is last: it is
-# stopped first, and does not take the end of the others for silence.
-soak_simulator autoware_soak_simulator systems/autoware/soak/simulator/config/soak_simulator.toml
+# stopped first, and does not take the end of the others for silence. The simulator drives in the city; soak_simulator.toml beside its file is the open
+# road, a lighter scene.
+soak_simulator autoware_soak_simulator systems/autoware/soak/simulator/config/city.toml
 map_projection_loader autoware_map_projection_loader systems/autoware/config/map_projection_loader.toml
 crop_box_filter autoware_crop_box_filter systems/autoware/config/crop_box_filter.toml
 ground_filter autoware_ground_filter systems/autoware/config/ground_filter.toml

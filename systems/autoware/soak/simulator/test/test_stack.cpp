@@ -20,8 +20,6 @@
 
 namespace {
 
-constexpr int64_t kLap = 90 * kSecond;
-
 /// What the simulator sent in one step.
 struct Sent
 {
@@ -36,10 +34,10 @@ struct Drive
 {
     /// A lap in steps of @p interval_ns, each at a cloud. One process has one parameter file at a time, so the simulator is gone before a node of
     /// the stack is made.
-    explicit Drive(int64_t interval_ns)
+    explicit Drive(const std::string& file, int64_t interval_ns)
     {
-        Rig rig;
-        for (int64_t t = 0; t < kLap; t += interval_ns) {
+        Rig rig(file);
+        for (int64_t t = 0; t < rig.node.scene().route().lapNs(); t += interval_ns) {
             rig.step(t);
             if (t == 0) {
                 tree = rig.harness.sent(rig.node.tf_static).at(0);
@@ -85,11 +83,18 @@ Points pointsOf(const sensor_msgs::PointCloud2& cloud)
     return points;
 }
 
+class Stack : public testing::TestWithParam<const char*>
+{
+};
+
+INSTANTIATE_TEST_SUITE_P(BothScenes, Stack, testing::Values(SOAK_SIMULATOR_CONFIG, SOAK_SIMULATOR_CITY),
+                         [](const auto& info) { return std::string(info.index == 0 ? "OpenRoad" : "City"); });
+
 }  // namespace
 
-TEST(Stack, TheGnssPoserFindsTheTruth)
+TEST_P(Stack, TheGnssPoserFindsTheTruth)
 {
-    const Drive drive(1'300 * kMilli);
+    const Drive drive(GetParam(), 1'300 * kMilli);
 
     const hypha::ConfigContext         configuration(std::string(AUTOWARE_CONFIG) + "/gnss_poser.toml");
     autoware_gnss_poser::GnssPoserNode poser;
@@ -120,9 +125,9 @@ TEST(Stack, TheGnssPoserFindsTheTruth)
     }
 }
 
-TEST(Stack, TheGroundFilterTakesTheCloudAndLeavesWhatStandsOnTheGround)
+TEST_P(Stack, TheGroundFilterTakesTheCloudAndLeavesWhatStandsOnTheGround)
 {
-    const Drive drive(3 * kSecond);
+    const Drive drive(GetParam(), 3 * kSecond);
 
     const hypha::ConfigContext              configuration(std::string(AUTOWARE_CONFIG) + "/ground_filter.toml");
     autoware_ground_filter::GroundFilterNode filter;
@@ -151,7 +156,7 @@ TEST(Stack, TheGroundFilterTakesTheCloudAndLeavesWhatStandsOnTheGround)
         kept_standing += after.standing;
     }
     // Not all: a point less than 10 degrees above the last ground that the filter saw before it is ground to it, as one seen over the roof of a
-    // vehicle in front can be.
+    // vehicle in front can be: 3 % of them on the open road, 10 % in the city.
     EXPECT_GT(standing, 10'000U);
-    EXPECT_GT(kept_standing, standing * 9 / 10);
+    EXPECT_GT(kept_standing, standing * 85 / 100);
 }

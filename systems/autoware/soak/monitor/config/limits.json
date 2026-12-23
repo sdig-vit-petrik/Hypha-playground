@@ -33,5 +33,5 @@
     "/perception/occupancy_grid_map/map": {"max_gap_s": 1.0, "min_rate_hz": 9.0, "max_p99_ms": 370.0, "latency_drift_ratio": 1.0, "latency_drift_floor_ms": 10.0}
   },
   "pose": {"max_xy_m": 0.2, "max_z_m": 0.2, "max_yaw_deg": 1.0, "max_unchecked": 0.01},
-  "tracks": {"max_missed": 0.1, "max_false_per_frame": 3.0, "max_p95_m": 3.0, "max_unchecked": 0.01}
+  "tracks": {"max_missed_vehicle": 0.12, "max_missed_bicycle": 0.3, "max_missed_pedestrian": 0.22, "max_false_per_frame": 4.0, "max_switched": 0.07, "max_p95_m": 3.5, "max_unchecked": 0.01}
 }
