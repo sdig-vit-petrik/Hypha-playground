@@ -52,7 +52,10 @@ Setup Setup::load(const std::string& path)
 
   setup.net = {positive("net", "side"), positive("net", "mass"), positive("net", "string"),
                file.view("net").required<double>("pocket", constraints::nonNegative()),
-               static_cast<int>(file.view("net").required<int64_t>("edges", constraints::range(2, 32)))};
+               static_cast<int>(file.view("net").required<int64_t>("edges", constraints::range(2, 32))),
+               positive("net", "drag_area")};
+  setup.wake = positive("rotors", "wake");
+  setup.wind = file.view("air").required<double>("wind", constraints::nonNegative());
   setup.ball = {positive("ball", "radius"), positive("ball", "mass"), positive("ball", "drag_area")};
   setup.wait = vector(file.view("field"), "wait");
 

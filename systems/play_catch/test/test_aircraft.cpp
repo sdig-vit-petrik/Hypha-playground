@@ -76,7 +76,9 @@ TEST(Aircraft, AreWhereTheBallComesDownInTime)
     Pose there = kWaiting;
     there.middle += aside;
     Course course(kFrom, {kWaiting, {}, {}});
-    course.reach(there, kFor).rest(0.6, kWaiting);
+    Pose closed = kWaiting;  // it stops as the planner does: taut, the net would billow up into the rotors
+    closed.radius = 0.745 * tautRadius(kSetup);
+    course.reach(there, kFor).rest(0.72, closed);
     Crew crew(kSetup, kGains, kAll);
     crew.plant.reset(Vec3(5, 0, 0.05));
     fly(crew, course, kFrom + kFor);

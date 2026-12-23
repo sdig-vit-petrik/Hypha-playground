@@ -29,6 +29,7 @@ struct Setup
     double side, mass, string;
     double pocket;  ///< how deep its middle hangs when the hem is tight
     int    edges;
+    double drag_area;  ///< drag coefficient times the area of all its threads
     /// From the middle to a corner.
     double corner() const
     {
@@ -40,6 +41,9 @@ struct Setup
   {
     double radius, mass, drag_area;
   } ball;
+
+  double wake;  ///< the wash of an aircraft where it leaves the rotors: from its middle to where it has fallen to 1/e, m
+  double wind;  ///< of a rally, at most, m/s
 
   Vec3 wait;  ///< the middle of the net
 

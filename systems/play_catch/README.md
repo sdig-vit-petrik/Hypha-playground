@@ -46,30 +46,33 @@ to the wall clock and waits for nobody.
 
 ## How well
 
-A hundred rallies of ten throws, with noise, rotor lag and mismatch, seeds 1 to 100:
+A hundred rallies of ten throws, with noise, rotor lag, mismatch, the wash of the rotors and a draught, seeds 1 to 100:
 
 | | |
 |---|---|
-| caught | 998 of 1000 |
-| came back to within 0.5 m of the kid's chest | 973 of 1000 |
-| net or string touched an aircraft (nearer than 10 cm to its middle) | 10 of 1000 |
-| nearest that an aircraft came to the kid, and to another | 2.56 m, 1.19 m |
-| fastest that the ball came back | 7.0 m/s |
+| caught | 1000 of 1000 |
+| came back to within 0.5 m of the kid's chest | 998 of 1000 |
+| net or string touched an aircraft (nearer than 10 cm to its middle) | 3 of 1000 |
+| nearest that an aircraft came to the kid, and to another | 2.57 m, 1.22 m |
+| fastest that the ball came back | 6.6 m/s |
 
 ```bash
 build/play_catch/play_rallies 1 100       # the same, in one process, without the bus: some minutes
 ```
 
-Seeds 1 to 10, with which it was tuned, are the best of them: 100 of 100 come back and nothing touches an aircraft. What is lost is lost
-mostly at the hem: when the net has to go far to the side it swings on, and the ball comes down beside it.
+Before the air acted on the net these numbers were 998 caught, 973 back and 10 touched, and they were worth little: the swing that made them
+brought none of 100 back, about a metre short, as soon as the net had drag and the rotors blew at it. The swing was searched for anew in
+the new air. That it then became better than before is the drag's doing: it calms the net after the swing. It also shows how much
+all of this hangs on values that nobody has measured.
 
 ## What is not real
 
 - Every value of the aircraft, the net and the ball is a guess or from a data sheet (`config/world.toml`), and nothing was measured.
-- There is no wind, and no downwash: the air that the rotors push down moves neither the ball nor the net. In reality it
-  would press on the net all the time.
+- The air is simple. Each point of the net has drag, the wash of an aircraft is a round jet that widens and keeps its momentum, and a draught of at most
+  0.5 m/s stays the same for a rally. The wash is there at once, however far below; it is not bent or held up by the net; an aircraft loses no
+  thrust in the wash of another; and there are no gusts.
 - The net is cloth sewn with a pocket 20 cm deep, as a lacrosse stick has. A flat one let the ball roll out. It is computed as a grid with 12 edges
-  along each side. With 8 the ball lay on a facet somewhere and one throw in ten went wrong; 14 and 16 play as 12 does.
+  along each side. With 8 the ball lay on a facet somewhere and one throw in ten went wrong; before it had drag, 14 and 16 played as 12 does.
 - The kid stands still, catches whatever comes within its arms, and does not run. Nothing here is safe to fly near a person: the
   2.5 m are a number that the planner's tuning keeps, not something that is watched in flight.
 - A ball thrown out of reach may hit an aircraft. None of them dodges.
