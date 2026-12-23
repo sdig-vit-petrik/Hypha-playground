@@ -33,7 +33,7 @@ function(play_catch_library name)
 endfunction()
 
 # What flies. It knows the values of the world's file, and nothing of the world itself.
-play_catch_library(play_catch_core src/setup.cpp src/ball_tracker.cpp)
+play_catch_library(play_catch_core src/setup.cpp src/ball_tracker.cpp src/formation.cpp src/course.cpp src/aircraft_controller.cpp)
 
 # The world: MuJoCo, the kid and the sensors.
 play_catch_library(play_catch_world src/plant.cpp src/kid.cpp src/sensors.cpp)
@@ -45,7 +45,8 @@ function(play_catch_program name)
   add_executable(${name} test/${name}.cpp)
   target_link_libraries(${name} PRIVATE play_catch_world)
   target_compile_options(${name} PRIVATE -Wall -Wextra -Wpedantic)
-  target_compile_definitions(${name} PRIVATE WORLD_FILE="${CMAKE_CURRENT_SOURCE_DIR}/config/world.toml")
+  target_compile_definitions(${name} PRIVATE
+    WORLD_FILE="${CMAKE_CURRENT_SOURCE_DIR}/config/world.toml" FLIGHT_FILE="${CMAKE_CURRENT_SOURCE_DIR}/config/flight.toml")
 endfunction()
 
 function(play_catch_test name)
@@ -56,6 +57,7 @@ endfunction()
 
 play_catch_test(test_world)
 play_catch_test(test_ball_tracker)
+play_catch_test(test_aircraft)
 
 # scripts/build.sh runs the tests of a system by its label
 get_property(tests DIRECTORY PROPERTY TESTS)

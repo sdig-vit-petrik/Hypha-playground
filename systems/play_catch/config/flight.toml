@@ -1,0 +1,11 @@
+# What the flying nodes are tuned with. The values of the world are in world.toml.
+
+# aircraft_controller
+[gains]
+position = 30.0                      # 1/s^2
+velocity = 9.0                       # 1/s
+tilt = 260.0                         # 1/s^2
+tilt_rate = 28.0                     # 1/s
+heading = 10.0                       # 1/s^2
+heading_rate = 6.0                   # 1/s
+pull_time_s = 0.04                   # over which what pulls on the aircraft is smoothed

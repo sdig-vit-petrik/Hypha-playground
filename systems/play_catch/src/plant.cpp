@@ -227,10 +227,11 @@ void Plant::look()
       touch_.ball_ground |= other == ground_geom_;
     }
   }
-  for (int i = 0; i < kAircraft; ++i) {  // a string that goes up from its hook goes through the rotors
+  for (int i = 0; i < kAircraft; ++i) {  // a straight string that is above the middle where the rotors end has gone through them
     const UavState state = this->aircraft(i);
-    const Vec3     along = this->corner(i) - state.position - state.attitude * setup_.aircraft.uav_hook;
-    touch_.aircraft |= along.norm() > 0.98 * setup_.net.string && along.dot(state.attitude * Vec3::UnitZ()) > 0;
+    const Vec3     hook = setup_.aircraft.uav_hook;
+    const Vec3     along = state.attitude.conjugate() * (this->corner(i) - state.position) - hook;
+    touch_.aircraft |= along.norm() > 0.98 * setup_.net.string && along.z() * setup_.aircraft_radius > -hook.z() * along.head<2>().norm();
   }
 }
 
