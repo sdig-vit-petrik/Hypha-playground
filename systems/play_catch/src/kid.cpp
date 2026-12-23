@@ -61,7 +61,7 @@ void Kid::act(Plant& plant)
 {
   const double now = plant.time();
   if (state_ == State::kHolding) {
-    const bool begin = asked_ || (alone_ && now >= until_);
+    const bool begin = now >= since_ + setup_.kid.wait[0] && (asked_ || (alone_ && now >= until_));
     if (begin) {
       const bool within = asked_.value_or(true);
       throw_ = this->draw(within);

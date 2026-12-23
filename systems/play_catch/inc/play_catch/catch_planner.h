@@ -28,7 +28,7 @@ struct Tuning
   {
     double length, forward;
     Vec2   velocity, acceleration;  ///< towards the kid, and up
-    double lean, lean_rate, radius, radius_rate, brake, back, learn;
+    double lean, lean_rate, radius, radius_rate, brake, lean_back, back, learn;
   } throwing;
 
   /// Of config/flight.toml. @throws hypha::ConfigError
@@ -71,6 +71,7 @@ public:
   {
     return aim_;
   }
+  static constexpr double kLiesOff = 0.06;  ///< m, how well lies() knows it
   /// Where the ball lies in the net, while it does and is still.
   std::optional<Vec3> lies() const
   {

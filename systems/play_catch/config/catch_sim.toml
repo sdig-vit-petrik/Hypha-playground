@@ -1,0 +1,101 @@
+# catch_sim: the world of the game, in MuJoCo, with the kid in it, and the clock of the run.
+#
+#   catch_sim config/catch_sim.toml
+
+world_file = "world.toml"
+kid_plays_alone = true               # it throws whenever it has the ball; false: only when it is told to (/throw)
+
+[node]
+name = "catch_sim"
+
+# /clock, at 1 kHz: the step of the plant.
+[clock]
+start_s = 0.0
+timeout_s = 5.0
+real_time_factor = 1.0               # to the wall clock; without it as fast as the participants allow
+# Who acknowledges the start. With HYPHA_OPEN_LOOP=1 nobody is waited for, and this is not read.
+participants = ["aircraft_estimator1", "aircraft_estimator2", "aircraft_estimator3",
+                "aircraft_controller1", "aircraft_controller2", "aircraft_controller3", "ball_tracker", "catch_planner"]
+
+# What sets the world apart from what the nodes know of it. How large each is stands in world.toml ([sensors], rotors) and in
+# plant.h (mismatch).
+[effects]
+rotor_lag = true
+noise = true                         # of the sensors, and their biases
+mismatch = true                      # of the rotors' strength, the ball's mass and its drag
+seed = 1                             # of everything that is drawn, the kid's throws too
+
+# std_msgs/Bool. The kid throws when it has had the ball for a second; true: where the aircraft do not get to.
+[ports.inputs.throw_now]
+topic = "/throw"
+silence_ms = 1000
+
+# A controller that is silent for this long has its rotors stopped.
+[ports.inputs.aircraft1_rotors]
+topic = "/aircraft1/rotor_speeds"
+silence_ms = 100
+
+[ports.inputs.aircraft2_rotors]
+topic = "/aircraft2/rotor_speeds"
+silence_ms = 100
+
+[ports.inputs.aircraft3_rotors]
+topic = "/aircraft3/rotor_speeds"
+silence_ms = 100
+
+# What the sensors say.
+[ports.outputs.aircraft1_imu]
+topic = "/aircraft1/imu"
+
+[ports.outputs.aircraft1_counted]
+topic = "/aircraft1/rotors_counted"
+
+[ports.outputs.aircraft1_fix]
+topic = "/aircraft1/fix"
+
+[ports.outputs.aircraft2_imu]
+topic = "/aircraft2/imu"
+
+[ports.outputs.aircraft2_counted]
+topic = "/aircraft2/rotors_counted"
+
+[ports.outputs.aircraft2_fix]
+topic = "/aircraft2/fix"
+
+[ports.outputs.aircraft3_imu]
+topic = "/aircraft3/imu"
+
+[ports.outputs.aircraft3_counted]
+topic = "/aircraft3/rotors_counted"
+
+[ports.outputs.aircraft3_fix]
+topic = "/aircraft3/fix"
+
+[ports.outputs.ball_push]
+topic = "/ball/push"
+
+[ports.outputs.ball_ranges]
+topic = "/ball/ranges"
+
+# The truth: for the view and for whoever judges the game. No node that flies reads it.
+[ports.outputs.aircraft1_odometry]
+topic = "/truth/aircraft1/odometry"
+
+[ports.outputs.aircraft2_odometry]
+topic = "/truth/aircraft2/odometry"
+
+[ports.outputs.aircraft3_odometry]
+topic = "/truth/aircraft3/odometry"
+
+[ports.outputs.ball]
+topic = "/truth/ball"
+
+[ports.outputs.net]
+topic = "/truth/net"
+
+[ports.outputs.score]
+topic = "/kid/score"
+
+[log]
+level = "info"
+console = true

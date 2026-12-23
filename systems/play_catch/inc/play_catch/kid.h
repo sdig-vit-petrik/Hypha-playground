@@ -34,7 +34,7 @@ public:
   /// After it.
   void judge(const Plant& plant);
 
-  /// The next throw comes at once if the kid has the ball, and else when it has it again.
+  /// The next throw comes as soon as the kid has had the ball for the least time it waits.
   void throwNow(bool within_reach);
   /// Without: only throws that are asked for.
   void playAlone(bool alone)

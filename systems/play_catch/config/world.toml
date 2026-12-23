@@ -22,7 +22,7 @@ lag = 0.03                           # s, a guess
 [net]
 side = 1.4
 mass = 0.03                          # a guess
-edges = 8                            # of the grid along one side
+edges = 12                            # of the grid along one side
 string = 0.3
 pocket = 0.2                         # m: so deep hangs its middle when the hem is tight, as in a lacrosse stick
 

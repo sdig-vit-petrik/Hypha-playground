@@ -39,8 +39,8 @@ public:
   {
     path_ = path;
   }
-  /// The thrusts of the rotors; nothing before there is a path.
-  std::optional<Rotors> step(double time, const UavState& state, const Felt& felt);
+  /// The thrusts of the rotors; nothing before there is a path. Without @p felt the pull is as it was.
+  std::optional<Rotors> step(double time, const UavState& state, const std::optional<Felt>& felt);
 
   /// What pulls on it beside its weight and its rotors, N, world.
   const Vec3& pull() const

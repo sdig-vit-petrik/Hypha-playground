@@ -10,6 +10,8 @@ namespace play_catch {
 namespace {
 
 constexpr double kTooLate = 0.4;     // s after it should have come: it has not
+constexpr double kBeyond = 0.3;      // m beyond the reach that the net still tries: where the ball comes down is known no better
+constexpr double kThrown = 0.4;      // s after the swing the ball has left the net
 constexpr double kInNet = 0.6;       // m around where it should lie
 constexpr double kFasterMost = 0.15, kLeftMost = 0.25;
 
@@ -35,7 +37,7 @@ Tuning Tuning::load(const std::string& path)
            positive("hold", "sag")},
           {positive("throw", "length_s"), any("throw", "forward"), Vec2(velocity[0], velocity[1]), Vec2(acceleration[0], acceleration[1]),
            any("throw", "lean"), any("throw", "lean_rate"), positive("throw", "radius"), any("throw", "radius_rate"),
-           positive("throw", "brake_s"), positive("throw", "back_s"), any("throw", "learn")}};
+           positive("throw", "brake_s"), any("throw", "lean_back"), positive("throw", "back_s"), any("throw", "learn")}};
 }
 
 const char* nameOf(Phase phase)
@@ -79,7 +81,7 @@ Course CatchPlanner::swing(double start, const Aim& aim) const
   course.to({there, {along(faster * t.velocity), t.lean_rate * ahead, t.radius_rate}, {along(faster * t.acceleration), Vec2::Zero(), 0}}, t.length);
   Pose stop = there;
   stop.middle += along(faster * t.velocity) * t.brake / 2;
-  stop.lean = Vec2::Zero();
+  stop.lean = -t.lean_back * ahead;  // the aircraft in front lean back: level, the net would draw their strings up to the rotors
   stop.radius = tuning_.catching.radius * taut_;
   course.to({stop, {}, {}}, t.brake).to({this->waiting(), {}, {}}, t.back);
   return course;
@@ -163,7 +165,7 @@ void CatchPlanner::step(double time, const BallState& ball, const std::optional<
     case Phase::kWaiting:
       if (ball.flying && ball.flights > played_ && meet) {
         const double far = (meet->place - setup_.wait.head<2>()).norm();
-        if (far < setup_.kid.reach + meet->deviation()) {
+        if (far < setup_.kid.reach + kBeyond + meet->deviation()) {
           phase_ = Phase::kCatching;
           this->chase(time, *meet, ball.ball.velocity);
         }
@@ -182,7 +184,7 @@ void CatchPlanner::step(double time, const BallState& ball, const std::optional<
         }
       } else if (meet) {
         const double far = (meet->place - setup_.wait.head<2>()).norm();
-        if (far > setup_.kid.reach + 2 * meet->deviation()) {
+        if (far > setup_.kid.reach + kBeyond + 2 * meet->deviation()) {
           played_ = ball.flights;
           this->goBack(time);
         } else {
@@ -218,16 +220,19 @@ void CatchPlanner::step(double time, const BallState& ball, const std::optional<
       }
       break;
     }
-    case Phase::kThrowing:
-      played_ = ball.flights;  // where the swing dips the ball may hop: its own throw is the flight that is on when the net stands
-      if (time > course_.end() - tuning_.throwing.back) {
+    case Phase::kThrowing: {
+      played_ = ball.flights;
+      const double stands = course_.end() - tuning_.throwing.back;
+      // where the swing dips the ball may hop: its own throw is the flight that is on a little after the swing
+      if (!own_ && ball.flying && time > stands - tuning_.throwing.brake + kThrown) {
+        own_ = ball.flights;
+        back_ = ball.ball;
+      }
+      if (time > stands) {
         phase_ = Phase::kWaiting;
-        if (ball.flying) {
-          own_ = ball.flights;
-          back_ = ball.ball;
-        }
       }
       break;
+    }
   }
 }
 

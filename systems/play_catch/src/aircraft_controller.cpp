@@ -32,18 +32,20 @@ Vec3 AircraftController::forceAt(double time) const
   return vehicle_.uav_mass * (path_->at(time).acceleration + Vec3(0, 0, vehicle_.gravity)) - pull_;
 }
 
-std::optional<Rotors> AircraftController::step(double time, const UavState& state, const Felt& felt)
+std::optional<Rotors> AircraftController::step(double time, const UavState& state, const std::optional<Felt>& felt)
 {
   const double weight = vehicle_.uav_mass * vehicle_.gravity;
   const double dt = time_ ? std::clamp(time - *time_, 0.0, kLongestStep) : 0.0;
   time_ = time;
-  double thrust = 0;
-  for (const double speed : felt.rotor_speeds) {
-    thrust += vehicle_.thrustOf(speed);
-  }
-  const Vec3 pull = state.attitude * Vec3(vehicle_.uav_mass * felt.accelerometer - Vec3(0, 0, thrust));
-  if (pull.allFinite()) {
-    pull_ += (1.0 - std::exp(-dt / gains_.pull_time)) * (pull.cwiseMax(-kPullMost * weight).cwiseMin(kPullMost * weight) - pull_);
+  if (felt) {
+    double thrust = 0;
+    for (const double speed : felt->rotor_speeds) {
+      thrust += vehicle_.thrustOf(speed);
+    }
+    const Vec3 pull = state.attitude * Vec3(vehicle_.uav_mass * felt->accelerometer - Vec3(0, 0, thrust));
+    if (pull.allFinite()) {
+      pull_ += (1.0 - std::exp(-dt / gains_.pull_time)) * (pull.cwiseMax(-kPullMost * weight).cwiseMin(kPullMost * weight) - pull_);
+    }
   }
   if (!path_) {
     return std::nullopt;

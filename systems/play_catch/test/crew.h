@@ -51,7 +51,7 @@ public:
       filters[i].imu(plant.time(), imu);
       if (const auto state = filters[i].state()) {
         states[i] = *state;
-        if (const auto rotors = controllers[i].step(plant.time(), *state, {imu.accelerometer, sensors.rotorSpeeds(i)})) {
+        if (const auto rotors = controllers[i].step(plant.time(), *state, Felt{imu.accelerometer, sensors.rotorSpeeds(i)})) {
           thrusts[i] = *rotors;
         }
       }

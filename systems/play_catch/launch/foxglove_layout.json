@@ -1,0 +1,208 @@
+{
+  "configById": {
+    "3D!game": {
+      "cameraState": {
+        "perspective": true,
+        "distance": 9.5,
+        "phi": 78,
+        "thetaOffset": 0,
+        "targetOffset": [
+          2.3,
+          0,
+          1.6
+        ],
+        "target": [
+          0,
+          0,
+          0
+        ],
+        "targetOrientation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "fovy": 45,
+        "near": 0.1,
+        "far": 5000
+      },
+      "followTf": "world",
+      "followMode": "follow-none",
+      "scene": {
+        "backgroundColor": "#d9e6f5",
+        "meshUpAxis": "z_up",
+        "transforms": {
+          "showLabel": false,
+          "axisScale": 0,
+          "enablePreloading": false
+        }
+      },
+      "transforms": {},
+      "topics": {
+        "/robot_description": {
+          "visible": true
+        },
+        "/view/net": {
+          "visible": true,
+          "type": "line",
+          "lineWidth": 0.008,
+          "gradient": [
+            "#374151",
+            "#374151"
+          ]
+        },
+        "/view/trail": {
+          "visible": true,
+          "type": "line",
+          "lineWidth": 0.02,
+          "gradient": [
+            "#f97316",
+            "#f97316"
+          ]
+        },
+        "/view/prediction": {
+          "visible": true,
+          "type": "line",
+          "lineWidth": 0.02,
+          "gradient": [
+            "#2563eb",
+            "#2563eb"
+          ]
+        }
+      },
+      "layers": {
+        "ground-grid": {
+          "visible": true,
+          "frameLocked": true,
+          "label": "Ground",
+          "instanceId": "ground-grid",
+          "layerId": "foxglove.Grid",
+          "frameId": "world",
+          "size": 12,
+          "divisions": 12,
+          "lineWidth": 1,
+          "color": "#5a6578",
+          "position": [
+            0,
+            0,
+            0
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "order": 1
+        }
+      },
+      "publish": {
+        "type": "point",
+        "pointTopic": "/clicked_point",
+        "poseTopic": "/move_base_simple/goal",
+        "poseEstimateTopic": "/initialpose",
+        "poseEstimateXDeviation": 0.5,
+        "poseEstimateYDeviation": 0.5,
+        "poseEstimateThetaDeviation": 0.26179939
+      }
+    },
+    "Publish!throw": {
+      "topicName": "/throw",
+      "datatype": "std_msgs/Bool",
+      "buttonText": "Throw!",
+      "buttonTooltip": "",
+      "buttonColor": "#16a34a",
+      "advancedView": false,
+      "value": "{\"data\": false}"
+    },
+    "Publish!wide": {
+      "topicName": "/throw",
+      "datatype": "std_msgs/Bool",
+      "buttonText": "Throw it out of reach",
+      "buttonTooltip": "",
+      "buttonColor": "#b45309",
+      "advancedView": false,
+      "value": "{\"data\": true}"
+    },
+    "RawMessages!score": {
+      "topicPath": "/view/scoreboard.data",
+      "diffEnabled": false,
+      "diffMethod": "custom",
+      "diffTopicPath": "",
+      "showFullMessageForDiff": false,
+      "expansion": "all"
+    },
+    "RawMessages!phase": {
+      "topicPath": "/catch_planner/phase.data",
+      "diffEnabled": false,
+      "diffMethod": "custom",
+      "diffTopicPath": "",
+      "showFullMessageForDiff": false,
+      "expansion": "all"
+    },
+    "Plot!height": {
+      "title": "Height (m)",
+      "paths": [
+        {
+          "value": "/truth/ball.pose.pose.position.z",
+          "enabled": true,
+          "timestampMethod": "receiveTime",
+          "label": "ball",
+          "color": "#f97316"
+        },
+        {
+          "value": "/truth/aircraft1/odometry.pose.pose.position.z",
+          "enabled": true,
+          "timestampMethod": "receiveTime",
+          "label": "aircraft 1",
+          "color": "#2978d6"
+        },
+        {
+          "value": "/truth/aircraft2/odometry.pose.pose.position.z",
+          "enabled": true,
+          "timestampMethod": "receiveTime",
+          "label": "aircraft 2",
+          "color": "#1cb07a"
+        },
+        {
+          "value": "/truth/aircraft3/odometry.pose.pose.position.z",
+          "enabled": true,
+          "timestampMethod": "receiveTime",
+          "label": "aircraft 3",
+          "color": "#8a5cd1"
+        }
+      ],
+      "showLegend": true,
+      "xAxisVal": "timestamp",
+      "followingViewWidth": 15
+    }
+  },
+  "globalVariables": {},
+  "userNodes": {},
+  "playbackConfig": {
+    "speed": 1
+  },
+  "layout": {
+    "first": "3D!game",
+    "second": {
+      "first": {
+        "first": "Publish!throw",
+        "second": "Publish!wide",
+        "direction": "row"
+      },
+      "second": {
+        "first": {
+          "first": "RawMessages!score",
+          "second": "RawMessages!phase",
+          "direction": "column"
+        },
+        "second": "Plot!height",
+        "direction": "column",
+        "splitPercentage": 45
+      },
+      "direction": "column",
+      "splitPercentage": 18
+    },
+    "direction": "row",
+    "splitPercentage": 72
+  }
+}

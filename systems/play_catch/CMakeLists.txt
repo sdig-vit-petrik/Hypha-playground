@@ -40,6 +40,28 @@ play_catch_library(play_catch_core src/setup.cpp src/ball_tracker.cpp src/format
 play_catch_library(play_catch_world src/plant.cpp src/kid.cpp src/sensors.cpp)
 target_link_libraries(play_catch_world PUBLIC play_catch_core mujoco)
 
+hypha_generate_messages(
+  PACKAGE play_catch_msgs
+  MSG_DIR "${CMAKE_CURRENT_SOURCE_DIR}/msg"
+  DEPENDS std_msgs geometry_msgs)
+
+# The nodes: the world, what flies, and the view.
+play_catch_library(play_catch_nodes src/messages.cpp src/catch_sim.cpp src/tracker.cpp src/planner.cpp src/estimator.cpp
+  src/controller.cpp src/view.cpp)
+target_link_libraries(play_catch_nodes PUBLIC play_catch_world play_catch_msgs)
+foreach(node IN ITEMS "catch_sim catch_sim" "ball_tracker tracker" "catch_planner planner" "aircraft_estimator estimator" "aircraft_controller controller" "catch_view view")
+  separate_arguments(node)
+  list(GET node 0 program)
+  list(GET node 1 source)
+  hypha_add_node(${program} src/${source}_node.cpp)
+  target_link_libraries(${program} PRIVATE play_catch_nodes)
+  target_compile_options(${program} PRIVATE -Wall -Wextra -Wpedantic)
+  install(TARGETS ${program} RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}")
+endforeach()
+
+install(DIRECTORY config/ DESTINATION "${CMAKE_INSTALL_DATADIR}/hypha-ports/play_catch/config")
+install(DIRECTORY model/ DESTINATION "${CMAKE_INSTALL_DATADIR}/hypha-ports/play_catch/model")
+
 enable_testing()
 
 function(play_catch_program name)
@@ -62,6 +84,20 @@ play_catch_test(test_aircraft)
 play_catch_test(test_rally)
 
 play_catch_program(play_rallies)
+
+play_catch_test(test_nodes)
+target_link_libraries(test_nodes PRIVATE play_catch_nodes)
+target_compile_definitions(test_nodes PRIVATE CONFIG_DIR="${CMAKE_CURRENT_SOURCE_DIR}/config")
+
+# the game as deployed: it starts the programs itself
+play_catch_program(test_rally_over_the_bus)
+target_include_directories(test_rally_over_the_bus PRIVATE ../slung_load/test)
+target_link_libraries(test_rally_over_the_bus PRIVATE play_catch_nodes GTest::gtest_main)
+target_compile_definitions(test_rally_over_the_bus PRIVATE
+  SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}" BINARY_DIR="$<TARGET_FILE_DIR:catch_sim>")
+add_dependencies(test_rally_over_the_bus catch_sim ball_tracker catch_planner aircraft_estimator aircraft_controller)
+hypha_add_test(test_rally_over_the_bus COMMAND test_rally_over_the_bus --gtest_filter=*.TenThrows)
+hypha_add_test(test_button_over_the_bus COMMAND test_rally_over_the_bus --gtest_filter=*.TheButton)
 
 # scripts/build.sh runs the tests of a system by its label
 get_property(tests DIRECTORY PROPERTY TESTS)

@@ -47,7 +47,7 @@ public:
       }
       planner.step(now, tracker.state(), tracker.crossing(planner.meetHeight()), hooks);
       if (const auto where = planner.lies()) {
-        tracker.lies(*where, 0.06);
+        tracker.lies(*where, CatchPlanner::kLiesOff);
       }
       crew.fly(setup_, planner.course());
     }
