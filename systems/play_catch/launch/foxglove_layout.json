@@ -105,24 +105,6 @@
         "poseEstimateThetaDeviation": 0.26179939
       }
     },
-    "Publish!throw": {
-      "topicName": "/throw",
-      "datatype": "std_msgs/Bool",
-      "buttonText": "Throw!",
-      "buttonTooltip": "",
-      "buttonColor": "#16a34a",
-      "advancedView": false,
-      "value": "{\"data\": false}"
-    },
-    "Publish!wide": {
-      "topicName": "/throw",
-      "datatype": "std_msgs/Bool",
-      "buttonText": "Throw it out of reach",
-      "buttonTooltip": "",
-      "buttonColor": "#b45309",
-      "advancedView": false,
-      "value": "{\"data\": true}"
-    },
     "RawMessages!score": {
       "topicPath": "/view/scoreboard.data",
       "diffEnabled": false,
@@ -185,22 +167,13 @@
     "first": "3D!game",
     "second": {
       "first": {
-        "first": "Publish!throw",
-        "second": "Publish!wide",
-        "direction": "row"
+        "first": "RawMessages!score",
+        "second": "RawMessages!phase",
+        "direction": "column"
       },
-      "second": {
-        "first": {
-          "first": "RawMessages!score",
-          "second": "RawMessages!phase",
-          "direction": "column"
-        },
-        "second": "Plot!height",
-        "direction": "column",
-        "splitPercentage": 45
-      },
+      "second": "Plot!height",
       "direction": "column",
-      "splitPercentage": 18
+      "splitPercentage": 45
     },
     "direction": "row",
     "splitPercentage": 72

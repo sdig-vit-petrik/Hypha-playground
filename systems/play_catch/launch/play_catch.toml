@@ -2,6 +2,7 @@
 # per aircraft, the tracker of the ball, the planner, and the view. One tmux window each. Start it with launch/launch.sh:
 #
 #   systems/play_catch/launch/launch.sh up --attach
+#   systems/play_catch/launch/launch.sh throw         # the next ball at once; throw wide: where nobody gets to
 #   systems/play_catch/launch/launch.sh down
 #
 # Executables are found on PATH, and PLAY_CATCH_DIR (set by launch.sh) is systems/play_catch, where each unit changes to. The units

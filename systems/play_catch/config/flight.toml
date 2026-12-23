@@ -27,7 +27,7 @@ acceleration_most = 11.9             # m/s^2
 
 [hold]
 radius = 0.705
-hooks = [-0.38, 0.0, 2.0]            # where the swing begins: the middle of the hooks
+hooks = [-0.40, 0.0, 2.0]            # where the swing begins: the middle of the hooks
 move_s = 1.7                         # to there
 settle_s = 2.0                       # and until the ball lies still
 sag = 0.6                            # m, how far below the hooks it lies

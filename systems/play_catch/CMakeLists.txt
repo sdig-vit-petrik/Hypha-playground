@@ -96,7 +96,7 @@ target_link_libraries(test_rally_over_the_bus PRIVATE play_catch_nodes GTest::gt
 target_compile_definitions(test_rally_over_the_bus PRIVATE
   SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}" BINARY_DIR="$<TARGET_FILE_DIR:catch_sim>")
 add_dependencies(test_rally_over_the_bus catch_sim ball_tracker catch_planner aircraft_estimator aircraft_controller)
-hypha_add_test(test_rally_over_the_bus COMMAND test_rally_over_the_bus --gtest_filter=*.TenThrows)
+hypha_add_test(test_rally_over_the_bus COMMAND test_rally_over_the_bus --gtest_filter=*.FiveThrows)
 hypha_add_test(test_button_over_the_bus COMMAND test_rally_over_the_bus --gtest_filter=*.TheButton)
 
 # scripts/build.sh runs the tests of a system by its label

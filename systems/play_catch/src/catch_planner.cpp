@@ -80,7 +80,7 @@ Course CatchPlanner::swing(double start, const Aim& aim) const
   Course course(start, {this->holding(), {}, {}});
   course.to({there, {along(faster * t.velocity), t.lean_rate * ahead, t.radius_rate}, {along(faster * t.acceleration), Vec2::Zero(), 0}}, t.length);
   Pose stop = there;
-  stop.middle += along(faster * t.velocity) * t.brake / 2;
+  stop.middle += along(t.velocity) * t.brake / 2;  // a stronger throw stops no nearer to the kid
   stop.lean = -t.lean_back * ahead;  // the aircraft in front lean back: level, the net would draw their strings up to the rotors
   stop.radius = tuning_.catching.radius * taut_;
   course.to({stop, {}, {}}, t.brake).to({this->waiting(), {}, {}}, t.back);
