@@ -5,6 +5,7 @@
 
 #include "slung_load/state.h"
 
+#include <algorithm>
 #include <array>
 #include <string>
 
@@ -35,6 +36,8 @@ struct Vehicle
   double              cable_length, cable_stiffness, cable_damping;
   double              arm, rotor_max, yaw_ratio, rotor_speed_max;
   double              rotor_lag;                             ///< s
+  double              rotor_radius{0.1375}, rotor_pitch{0.175};  ///< m, m for one turn
+  double              rotor_turns{1005.0};                   ///< rad/s, the true speed at rotor_max
   double              air_density, load_area, uav_area;
   SensorNoise         noise;
 
@@ -51,6 +54,12 @@ struct Vehicle
     return rotor_max * speed * speed / (rotor_speed_max * rotor_speed_max);
   }
   double speedOf(double thrust) const;
+  /// The part of its thrust that a rotor keeps in air that comes along its axis from above.
+  double keeps(double speed, double inflow) const
+  {
+    const double pitch_speed = std::max(speed / rotor_speed_max, 0.2) * rotor_turns / 6.2832 * rotor_pitch;
+    return std::clamp(1.0 - inflow / pitch_speed, 0.0, 1.5);
+  }
   /// The load of the file, in still air.
   Outside still() const
   {

@@ -50,6 +50,13 @@ struct Effects
   double length_off{0.01};                          ///< m, of each cable, at most
   double mass_off{0.05}, thrust_off{0.05};          ///< parts, of the load and of the rotors of each aircraft, at most
 
+  double wake{0.0};       ///< of the air that the rotors blow down, in times of what was measured
+  double inflow{0.0};     ///< of the thrust that a rotor loses to air that comes along its axis, in times of blade theory
+  double drift{0.0}, drift_time{2.0};  ///< m RMS of each axis, by which the fixes of an aircraft are off, and s over which that is alike
+  double shared{0.0};  ///< the part of the drift's variance that is the same for all four
+  double calibrated{0.02};             ///< without a load cell: parts, by which the strength of the rotors is known at most
+  bool   no_cell{false};               ///< the pull is what the accelerometer and the speeds of the rotors make of it
+
   std::optional<Spell> push{};  ///< N on the load, at its middle
   std::optional<Spell> gust{};  ///< m/s, on top of the wind, on all
   std::optional<Spell> knock{};  ///< N on the first aircraft, at its middle
@@ -88,6 +95,8 @@ public:
   {
     return thrust_factor_[i];
   }
+  /// Of the air at a place, but for what aircraft i blows itself.
+  Vec3 air(const Vec3& place, int i) const;
   const Vec3& wind() const
   {
     return wind_;

@@ -23,12 +23,22 @@ public:
   /// Of the rotors of aircraft i, rad/s. They are counted, not measured: there is no noise.
   Rotors rotorSpeeds(int i) const;
 
+  /// Without a load cell: how strong the rotors of aircraft i are thought to be, by their calibration.
+  double strength(int i) const
+  {
+    return known_[i] * plant_.thrustFactor(i);
+  }
+
 private:
   Imu imu(int body);
 
   const Plant&                 plant_;
   SensorNoise                  noise_;
   std::optional<Lie>           cell_;
+  Effects                      effects_;
+  std::array<Vec3, kUavs>      drift_;
+  Vec3                         common_{Vec3::Zero()};
+  std::array<double, kUavs>    known_;
   Random                       random_;
   std::array<Vec3, kUavs + 1> gyro_bias_, accelerometer_bias_;
 };
