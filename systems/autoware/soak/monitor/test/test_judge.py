@@ -126,6 +126,18 @@ class Memory(Base):
         soak.add(TRACKER, "anon_kb", lambda h: 200 * 1024 if 50 < h < 56 else 0)
         self.assert_fails(self.judge(soak), ("fault", "memory step", TRACKER, "and fell back"))
 
+    def test_memory_that_follows_the_round_of_the_city_is_no_leak(self):
+        by_minute = (16, 16, 12, 12, 14, 16, 16, 12, 12, 14)          # MiB, as measured: the clustering, in each minute of a round
+        for length, period in ((3600, 60), (8 * 3600, 60), (86400, 60), (7 * 86400, 600)):
+            for shift in range(0, 10, 3):
+                with self.subTest(length=length, shift=shift):
+                    soak = Soak(length, period)
+                    soak.add(TRACKER, "anon_kb", lambda h, s=shift: 1024 * by_minute[int(h * 60 + s) % 10])
+                    self.assertEqual([f for f in self.judge(soak)["failures"] if f["check"] == "leak"], [])
+        soak = Soak(8 * 3600)
+        soak.add(TRACKER, "anon_kb", lambda h: 1024 * (by_minute[int(h * 60) % 10] + 8 * h / 24))
+        self.assertIn(("fault", "leak", TRACKER), [(f["kind"], f["check"], f["subject"]) for f in self.judge(soak)["failures"]])
+
     def test_a_small_step_passes(self):
         soak = Soak(7 * 86400, 600)
         soak.add(TRACKER, "anon_kb", lambda h: 2 * 1024 if h > 80 else 0)
