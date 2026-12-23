@@ -1,0 +1,72 @@
+#pragma once
+
+/// @file
+/// Crew: the world, and in each aircraft its filter and its controller, in one process and without the bus.
+
+#include "play_catch/aircraft_controller.h"
+#include "play_catch/plant.h"
+#include "play_catch/sensors.h"
+
+#include "slung_load/uav_filter.h"
+
+#include <algorithm>
+#include <array>
+#include <deque>
+
+namespace play_catch {
+
+class Crew
+{
+public:
+  Crew(const Setup& setup, const Gains& gains, const Effects& effects) : plant(setup, effects), sensors(plant, setup, effects)
+  {
+    for (int i = 0; i < kAircraft; ++i) {
+      filters.emplace_back(setup.aircraft);
+      controllers.emplace_back(setup, gains);
+    }
+    thrusts.fill({});
+    for (Rotors& each : thrusts) {
+      each.fill(setup.aircraft.uav_mass * setup.aircraft.gravity / 4);
+    }
+  }
+
+  /// All fly that course, as far as it goes and a second more.
+  void fly(const Setup& setup, const Course& course)
+  {
+    for (int i = 0; i < kAircraft; ++i) {
+      controllers[i].follow(pathOf(setup, course, i, plant.time(), std::max(0.0, course.end() - plant.time()) + 1.0));
+    }
+  }
+
+  /// One step of the world and, when it is their turn, of the aircraft.
+  void step()
+  {
+    plant.step(thrusts);
+    ++steps_;
+    for (int i = 0; i < kAircraft && steps_ % 2 == 0; ++i) {
+      const slung_load::Imu imu = sensors.imu(i);
+      if (steps_ % 20 == 0) {
+        filters[i].fix(plant.time(), sensors.fix(i));
+      }
+      filters[i].imu(plant.time(), imu);
+      if (const auto state = filters[i].state()) {
+        states[i] = *state;
+        if (const auto rotors = controllers[i].step(plant.time(), *state, Felt{imu.accelerometer, sensors.rotorSpeeds(i)})) {
+          thrusts[i] = *rotors;
+        }
+      }
+    }
+  }
+
+  Plant                               plant;
+  Sensors                             sensors;
+  std::deque<slung_load::UavFilter>   filters;
+  std::deque<AircraftController>      controllers;
+  std::array<UavState, kAircraft>     states{};
+  std::array<Rotors, kAircraft>       thrusts;
+
+private:
+  long steps_{0};
+};
+
+}  // namespace play_catch

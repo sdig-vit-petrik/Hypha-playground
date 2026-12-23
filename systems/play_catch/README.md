@@ -1,0 +1,75 @@
+# A kid, a ball and three aircraft with a net
+
+A kid throws a ball, three small multirotors with a triangular net between them catch it and throw it back, and the kid throws
+again: a simulated game, as a system of Hypha nodes in C++. No throw is planned beforehand. Each is drawn at random, and what
+flies knows of the ball only what a radio and an accelerometer in it say.
+
+```bash
+cmake -S systems/play_catch -B build/play_catch -DCMAKE_PREFIX_PATH=$PWD/.sdk -DCMAKE_BUILD_TYPE=Release
+cmake --build build/play_catch --parallel     # the first time also MuJoCo
+systems/play_catch/launch/launch.sh up        # the kid plays on and on
+systems/play_catch/launch/launch.sh throw     # the next ball at once; `throw wide`: one that nobody gets to
+systems/play_catch/launch/launch.sh down
+```
+
+Foxglove: connect to `ws://localhost:8768` and import `launch/foxglove_layout.json`. With `kid_plays_alone = false`
+in `config/catch_sim.toml` the kid throws only when it is told to.
+
+## The nodes
+
+| Node | Rate | Does |
+|---|---|---|
+| `catch_sim` | 1 kHz | the world, the kid, `/clock`, the sensors and, under `/truth`, the truth; holds everything still until all three aircraft send speeds |
+| `ball_tracker` | 50 Hz | where the ball is, where and when it will come down, and how sure that is |
+| `catch_planner` | 50 Hz | how the net is held: it waits, catches, lets the ball come to rest, throws; a path for each aircraft |
+| `aircraft_estimator`, three times | 500 Hz | where one aircraft is, by slung_load's filter |
+| `aircraft_controller`, three times | 500 Hz | one aircraft: from its path to the speeds of its rotors |
+| `catch_view` | 30 Hz | transforms, the model, the net, the ball's trail and its predicted flight, the score, for Foxglove |
+
+What flies never reads `/truth`, the kid or its button; a test keeps it so. The launch runs in the open loop: the simulator keeps
+to the wall clock and waits for nobody.
+
+## How it plays
+
+- **The ball is tracked by radio.** Four UWB stations on the ground measure their distance to it 50 times a second, 50 ms late, and
+  each is wrong by up to some 20 cm, always by the same. The tracker learns by how much. That the ball flies it knows from the
+  accelerometer: nothing pushes it then. How a kid throws it knows beforehand, though not the throw: each flight that starts near the
+  kid is first taken for a middling one at the net.
+- **The net goes where the ball will come down**, and the path is made anew every 20 ms as the prediction gets better, until 0.3 s
+  before the ball is there. The net leans towards the ball and goes with it a little, and closes around it.
+- **The ball has to lie still before it is thrown.** So the planner waits 2 s. There the aircraft also know where the ball
+  is, and the tracker learns from that.
+- **The throw is one swing**, forward, up and over, while the net is drawn tight. A search in the simulator found it. It is the same each
+  time but for its strength and its direction, which the planner corrects by where its last throws went.
+- **After the swing the net is the danger.** It is light and flies on up into the rotors. So the aircraft stay apart, brake for 1.3 s
+  and lean back meanwhile.
+
+## How well
+
+A hundred rallies of ten throws, with noise, rotor lag and mismatch, seeds 1 to 100:
+
+| | |
+|---|---|
+| caught | 998 of 1000 |
+| came back to within 0.5 m of the kid's chest | 973 of 1000 |
+| net or string touched an aircraft (nearer than 10 cm to its middle) | 10 of 1000 |
+| nearest that an aircraft came to the kid, and to another | 2.56 m, 1.19 m |
+| fastest that the ball came back | 7.0 m/s |
+
+```bash
+build/play_catch/play_rallies 1 100       # the same, in one process, without the bus: some minutes
+```
+
+Seeds 1 to 10, with which it was tuned, are the best of them: 100 of 100 come back and nothing touches an aircraft. What is lost is lost
+mostly at the hem: when the net has to go far to the side it swings on, and the ball comes down beside it.
+
+## What is not real
+
+- Every value of the aircraft, the net and the ball is a guess or from a data sheet (`config/world.toml`), and nothing was measured.
+- There is no wind, and no downwash: the air that the rotors push down moves neither the ball nor the net. In reality it
+  would press on the net all the time.
+- The net is cloth sewn with a pocket 20 cm deep, as a lacrosse stick has. A flat one let the ball roll out. It is computed as a grid with 12 edges
+  along each side. With 8 the ball lay on a facet somewhere and one throw in ten went wrong; 14 and 16 play as 12 does.
+- The kid stands still, catches whatever comes within its arms, and does not run. Nothing here is safe to fly near a person: the
+  2.5 m are a number that the planner's tuning keeps, not something that is watched in flight.
+- A ball thrown out of reach may hit an aircraft. None of them dodges.

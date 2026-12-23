@@ -1,0 +1,45 @@
+# catch_planner: how the net is to be held, as a path for each aircraft.
+#
+#   catch_planner config/catch_planner.toml
+
+world_file = "world.toml"
+flight_file = "flight.toml"
+
+[node]
+name = "catch_planner"
+
+[ports.inputs.ball]
+topic = "/ball/state"
+silence_ms = 200
+
+# Older than this, nothing is planned: the aircraft go on along what they have.
+[ports.inputs.aircraft1_odometry]
+topic = "/aircraft1/odometry"
+silence_ms = 100
+
+[ports.inputs.aircraft2_odometry]
+topic = "/aircraft2/odometry"
+silence_ms = 100
+
+[ports.inputs.aircraft3_odometry]
+topic = "/aircraft3/odometry"
+silence_ms = 100
+
+[ports.outputs.aircraft1_path]
+topic = "/aircraft1/path"
+
+[ports.outputs.aircraft2_path]
+topic = "/aircraft2/path"
+
+[ports.outputs.aircraft3_path]
+topic = "/aircraft3/path"
+
+[ports.outputs.lies]
+topic = "/ball/lies"
+
+[ports.outputs.phase]
+topic = "/catch_planner/phase"
+
+[log]
+level = "info"
+console = true

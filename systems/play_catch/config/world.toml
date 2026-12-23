@@ -1,0 +1,75 @@
+# The world of the game: every physical value, once. SI units; angles in degrees. The kid stands at x = 5 and throws towards x = 0.
+# Nothing here is measured on a real aircraft, net or ball; those that are guesses say so.
+
+gravity = 9.81
+
+# Three alike: 3-inch quadrotors, 45 degrees to the propellers in an X.
+[aircraft]
+mass = 0.2
+inertia = [2.5e-4, 2.5e-4, 4.0e-4]   # a guess
+hook = [0.0, 0.0, -0.04]             # where the string is tied, from the centre of mass
+radius = 0.10                        # nothing may come nearer to its middle: a crash
+drag_area = 0.008                    # drag coefficient times area, m^2, a guess
+
+[rotors]
+arm = 0.07
+thrust_max = 1.67                    # of one rotor: 170 g
+yaw_ratio = 0.012                    # yaw torque per newton of thrust, m
+speed_max = 3000.0                   # rad/s, at which a rotor gives thrust_max; the thrust goes with the square
+lag = 0.03                           # s, a guess
+
+# An equilateral triangle of cloth, each corner on a string to its aircraft.
+[net]
+side = 1.4
+mass = 0.03                          # a guess
+edges = 12                            # of the grid along one side
+string = 0.3
+pocket = 0.2                         # m: so deep hangs its middle when the hem is tight, as in a lacrosse stick
+
+[ball]
+radius = 0.05
+mass = 0.04                          # with its radio, a guess
+drag_area = 0.0037                   # a smooth sphere's 0.47 times its cross-section
+
+[air]
+density = 1.225
+
+# Where the net waits for a throw: its middle.
+[field]
+wait = [0.0, 0.0, 2.0]
+
+# The kid throws from its hand so that the ball comes down through the height of the waiting net within `reach` of its middle.
+[kid]
+at = [5.0, 0.0]
+hand_height = 1.3
+hand_off = 0.15                      # m, each axis, at most
+reach = 0.8
+flight_s = [0.95, 1.2]
+wait_s = [1.0, 3.0]                  # between two throws
+swing_s = 0.15                       # the hand moves the ball for that long before it lets go
+chest_height = 1.2
+arms = 0.5                           # what passes the chest nearer than that is caught
+speed_most = 8.0                     # m/s, of a ball that can be caught
+
+# Four UWB stations on the ground, at the corners of the field.
+[stations]
+at = [
+  { point = [-1.0, -2.5, 0.1] },
+  { point = [6.0, -2.5, 0.1] },
+  { point = [-1.0, 2.5, 0.1] },
+  { point = [6.0, 2.5, 0.1] },
+]
+late_s = 0.05                        # so long after it was measured a distance arrives
+
+# What the sensors add to the truth: RMS per axis and sample, and of the biases that stay for a rally.
+[sensors]
+range = 0.10                         # m
+range_bias = 0.10
+gyro = 0.02                          # rad/s
+gyro_bias = 0.005
+accelerometer = 0.1                  # m/s^2; the ball's too
+accelerometer_bias = 0.05
+position = 0.03                      # m, of an aircraft's fix. It wanders over `position_time`
+position_time_s = 5.0
+velocity = 0.05                      # m/s
+heading_deg = 1.0

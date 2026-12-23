@@ -1,0 +1,49 @@
+# What the flying nodes are tuned with. The values of the world are in world.toml.
+
+# aircraft_controller
+[gains]
+position = 30.0                      # 1/s^2
+velocity = 13.7                      # 1/s
+tilt = 450.0                         # 1/s^2
+tilt_rate = 45.0                     # 1/s
+heading = 10.0                       # 1/s^2
+heading_rate = 6.0                   # 1/s
+pull_time_s = 0.04                   # over which what pulls on the aircraft is smoothed
+
+# catch_planner. The net hangs from three hooks on a circle; `radius` is in parts of the circle on which net and strings are
+# straight, so that less lets it hang loose, as a bag.
+[catch]
+radius = 0.9                         # while it waits and when the ball comes
+close = 0.745                        # and once the ball is in it
+above = 0.375                        # m: the hooks are so much above the height at which the ball is met
+behind = -0.05                       # m: and so much farther along the way of the ball
+lean = 0.25                          # rad, towards the ball
+along = 0.2                          # the net goes with the ball: so much of how fast the ball is
+carry = 0.145                        # once it has come the net goes with it, so much of how fast it was,
+carry_s = 0.275                      # after so long; it leans until then
+brake_s = 0.72                       # until it stands again
+last_s = 0.29                        # later than so long before the ball comes the course is left as it is
+acceleration_most = 11.9             # m/s^2
+
+[hold]
+radius = 0.705
+hooks = [-0.40, 0.0, 2.0]            # where the swing begins: the middle of the hooks
+move_s = 1.7                         # to there
+settle_s = 2.0                       # and until the ball lies still
+sag = 0.6                            # m, how far below the hooks it lies
+
+# The swing: the net goes up and forward while it leans towards the kid and is drawn tight, and where the swing ends it is stopped. The
+# values were found by a search in the simulator, for the least miss at the kid without a contact and with every aircraft 2.5 m from it.
+[throw]
+length_s = 0.520
+forward = 0.479                      # m, how far the hooks have come when it ends
+velocity = [2.95, 1.0]               # m/s there, towards the kid and up
+acceleration = [5.877, -2.796]       # m/s^2 there
+lean = 0.684                         # rad there, and how fast it still leans more
+lean_rate = -0.134
+radius = 0.948                       # there, and how fast it still grows, m/s
+radius_rate = 0.988
+brake_s = 1.3                        # from there to a stop
+lean_back = 0.45                     # rad there
+back_s = 1.402                       # from there to where the net waits
+learn = 0.2                          # how much of a miss the next throw makes good
