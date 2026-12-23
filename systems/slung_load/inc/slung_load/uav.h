@@ -14,6 +14,7 @@
 ///   out  rotor_speeds  slung_load_msgs/RotorSpeeds; nothing before the first trajectory.
 
 #include "slung_load/orders.h"
+#include "slung_load/uav_controller.h"
 
 #include <geometry_msgs/WrenchStamped.h>
 
