@@ -12,6 +12,7 @@ namespace {
 
 constexpr double kUpLeast = 0.3;     // of its weight: the force it wants has at least that upward
 constexpr double kAsideMost = 2.75;  // the tangent of 70 degrees: and no more than that to the side
+constexpr double kOffMost = 0.2;        // m: what has been dragged farther off its path does not rush back any harder
 constexpr double kLongestStep = 0.02;  // s
 constexpr double kDifference = 0.01;   // s, for the slopes of the path's force
 constexpr double kPullMost = 3.0;      // of its weight
@@ -49,7 +50,8 @@ std::optional<Rotors> AircraftController::step(double time, const UavState& stat
   }
 
   const Path::Knot want = path_->at(time);
-  Vec3             force = this->forceAt(time) + vehicle_.uav_mass * (gains_.position * (want.position - state.position) +
+  const Vec3       off = want.position - state.position;
+  Vec3             force = this->forceAt(time) + vehicle_.uav_mass * (gains_.position * off * std::min(1.0, kOffMost / std::max(off.norm(), 1e-9)) +
                                                                      gains_.velocity * (want.velocity - state.velocity));
   force.z() = std::max(force.z(), kUpLeast * weight);
   force.head<2>() *= std::min(1.0, kAsideMost * force.z() / std::max(force.head<2>().norm(), 1e-9));

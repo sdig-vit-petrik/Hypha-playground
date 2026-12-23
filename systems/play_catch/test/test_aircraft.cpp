@@ -5,6 +5,7 @@
 #include <gtest/gtest.h>
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 
 namespace {
@@ -75,7 +76,7 @@ TEST(Aircraft, AreWhereTheBallComesDownInTime)
     Pose there = kWaiting;
     there.middle += aside;
     Course course(kFrom, {kWaiting, {}, {}});
-    course.reach(there, kFor).rest(0.6);
+    course.reach(there, kFor).rest(0.6, kWaiting);
     Crew crew(kSetup, kGains, kAll);
     crew.plant.reset(Vec3(5, 0, 0.05));
     fly(crew, course, kFrom + kFor);
@@ -83,6 +84,31 @@ TEST(Aircraft, AreWhereTheBallComesDownInTime)
     fly(crew, course, kFrom + 2.0);
     EXPECT_LT(off(crew, course.at(kFrom + 2.0).pose), 0.15);
   }
+}
+
+/// A path that is sent anew all the time is the same path.
+TEST(Aircraft, FlyTheSameHoweverOftenTheyAreTold)
+{
+  Pose there = kWaiting;
+  there.middle += Vec3(0, 0.8, 0);
+  Course course(1.0, {kWaiting, {}, {}});
+  course.reach(there, 0.6).rest(0.6, kWaiting);
+  std::array<Crew, 2> crews{Crew(kSetup, kGains, Effects{}), Crew(kSetup, kGains, Effects{})};
+  for (Crew& crew : crews) {
+    crew.plant.reset(Vec3(5, 0, 0.05));
+    crew.fly(kSetup, course);
+  }
+  double most = 0;
+  for (int k = 1; k < 2500; ++k) {
+    if (k % 20 == 0) {
+      crews[1].fly(kSetup, course);
+    }
+    for (Crew& crew : crews) {
+      crew.step();
+    }
+    most = std::max(most, (crews[0].plant.aircraft(1).position - crews[1].plant.aircraft(1).position).norm());
+  }
+  EXPECT_LT(most, 0.01);
 }
 
 TEST(Aircraft, StayWithoutAPath)

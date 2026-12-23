@@ -6,6 +6,7 @@
 #include "slung_load/rotors.h"
 
 #include <array>
+#include <optional>
 #include <string>
 
 namespace play_catch {
@@ -26,6 +27,7 @@ struct Setup
   struct Net
   {
     double side, mass, string;
+    double pocket;  ///< how deep its middle hangs when the hem is tight
     int    edges;
     /// From the middle to a corner.
     double corner() const
@@ -80,5 +82,8 @@ struct Flight
   /// Moves on by @p time.
   void fly(const Setup& setup, double time);
 };
+
+/// Where a ball that flies so comes down through a height, and after how long: x, y, s. Nothing if it does not get up there.
+std::optional<Vec3> fall(const Setup& setup, const Flight& ball, double height);
 
 }  // namespace play_catch

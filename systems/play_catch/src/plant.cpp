@@ -31,7 +31,9 @@ Grid makeGrid(const Setup::Net& net)
   Grid       grid;
   for (int i = 0; i <= n; ++i) {
     for (int j = 0; j <= n - i; ++j) {
-      grid.points.push_back(c[0] + (c[1] - c[0]) * i / n + (c[2] - c[0]) * j / n);
+      // sewn with a pocket: the hem is straight, and the cloth within it is cut larger than a flat triangle
+      const double a = double(i) / n, b = double(j) / n;
+      grid.points.push_back(c[0] + (c[1] - c[0]) * a + (c[2] - c[0]) * b - Vec3(0, 0, net.pocket * 27 * a * b * (1 - a - b)));
       if (i + j < n) {
         grid.triangles.push_back({index(i, j), index(i + 1, j), index(i, j + 1)});
       }

@@ -61,7 +61,7 @@ TEST(World, TheNetHangsBetweenTheAircraft)
   Plant plant(kSetup);
   plant.reset(Vec3(kAway, kAway, 0.05));
   const double share = kSetup.net.mass * 9.81 / 3;
-  while (plant.time() < 2.0) {
+  while (plant.time() < 4.0) {
     plant.step(hover(plant, 1.0, 1.0, share));
   }
   double lift = 0;

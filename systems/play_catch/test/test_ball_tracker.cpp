@@ -176,6 +176,86 @@ TEST(BallTracker, LearnsHowFarOffTheStationsAre)
   EXPECT_LT(percentile(off[1], 0.5), 0.8 * percentile(off[0], 0.5));
 }
 
+/// Two throws of the kid as the stations and the ball's own accelerometer have them, without a plant. @p back: between the
+/// two the ball lies in the net, which then swings it back to the kid. How far the landing point is off 0.5 s after the second release,
+/// in m and in the deviations that the tracker claims.
+std::array<double, 2> secondThrow(unsigned seed, bool back)
+{
+  slung_load::Random random(seed);
+  Ranges             bias;
+  std::ranges::generate(bias, [&] { return kSetup.range_bias * random.normal(); });
+  Kid         kid(kSetup, seed);
+  BallTracker tracker(kSetup);
+  long        k = 0;
+  const auto  sample = [&](const Vec3& ball, double push) {
+    const double time = 0.005 * static_cast<double>(++k);
+    tracker.push(time, push);
+    if (k % 4 == 0) {
+      Ranges ranges;
+      for (int s = 0; s < kStations; ++s) {
+        ranges[s] = (ball - kSetup.stations[s]).norm() + bias[s] + kSetup.range_noise * random.normal();
+      }
+      tracker.ranges(time, ranges);
+    }
+  };
+  const auto fly = [&](double length) {
+    const Kid::Throw t = kid.draw(true);
+    Flight           ball = t.release;
+    for (int n = 0; n < 400; ++n) {
+      sample(t.release.position, 9.81);
+    }
+    for (double flown = 0; flown < length; flown += 0.005) {
+      ball.fly(kSetup, 0.005);
+      sample(ball.position, 2.0);
+    }
+    return Vec2(t.aim.head<2>());
+  };
+  fly(0.9);
+  if (back) {
+    Flight ball{kSetup.wait - Vec3(0, 0, 0.4), Vec3::Zero()};
+    for (int n = 0; n < 400; ++n) {
+      if (n == 200) {
+        tracker.lies(ball.position, 0.05);
+      }
+      sample(ball.position, 9.81);
+    }
+    const Vec3 swing(16, 0, 17);  // for 0.3 s
+    for (int n = 0; n < 60; ++n) {
+      ball.position += 0.005 * ball.velocity;
+      ball.velocity += 0.005 * swing;
+      sample(ball.position, 23.0);
+    }
+    while (ball.position.x() < kSetup.kid.at.x()) {
+      ball.fly(kSetup, 0.005);
+      sample(ball.position, 2.0);
+    }
+  }
+  const Vec2 aim = fly(0.5);
+  const auto crossing = tracker.crossing(kSetup.wait.z());
+  if (!crossing) {
+    ADD_FAILURE() << "no crossing, seed " << seed;
+    return {};
+  }
+  const double off = (crossing->place - aim).norm();
+  return {off, off / crossing->deviation()};
+}
+
+/// When the ball leaves the net it is far from where it lay, and the stations are not to blame for that.
+TEST(BallTracker, TheThrowBackTeachesNothingWrong)
+{
+  std::array<std::vector<double>, 2> off, claimed;
+  for (const bool back : {false, true}) {
+    for (unsigned seed = 1; seed <= 200; ++seed) {
+      const auto [m, deviations] = secondThrow(seed, back);
+      off[back].push_back(m);
+      claimed[back].push_back(deviations);
+    }
+  }
+  RecordProperty("median_cm", std::to_string(100 * percentile(off[0], 0.5)) + " " + std::to_string(100 * percentile(off[1], 0.5)));
+  EXPECT_LT(percentile(off[1], 0.5), 1.1 * percentile(off[0], 0.5));
+  EXPECT_LT(percentile(claimed[1], 0.9), 2.6) << "it claims to know better than it does";
+}
+
 TEST(BallTracker, GoesOnWithoutTheStationsForAWhile)
 {
   std::vector<double> off;

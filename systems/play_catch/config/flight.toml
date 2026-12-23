@@ -3,9 +3,46 @@
 # aircraft_controller
 [gains]
 position = 30.0                      # 1/s^2
-velocity = 9.0                       # 1/s
-tilt = 260.0                         # 1/s^2
-tilt_rate = 28.0                     # 1/s
+velocity = 13.7                       # 1/s
+tilt = 450.0                         # 1/s^2
+tilt_rate = 45.0                     # 1/s
 heading = 10.0                       # 1/s^2
 heading_rate = 6.0                   # 1/s
 pull_time_s = 0.04                   # over which what pulls on the aircraft is smoothed
+
+# catch_planner. The net hangs from three hooks on a circle; `radius` is in parts of the circle on which net and strings are
+# straight, so that less lets it hang loose, as a bag.
+[catch]
+radius = 0.85                        # while it waits and when the ball comes
+close = 0.745                         # and once the ball is in it
+above = 0.375                         # m: the hooks are so much above the height at which the ball is met
+behind = -0.05                        # m: and so much farther along the way of the ball
+lean = 0.335                          # rad, towards the ball
+along = 0.2                         # the net goes with the ball: so much of how fast the ball is
+carry = 0.145                         # once it has come the net goes with it, so much of how fast it was,
+carry_s = 0.275                       # after so long; it leans until then
+brake_s = 0.72                        # until it stands again
+last_s = 0.29                        # later than so long before the ball comes the course is left as it is
+acceleration_most = 11.9             # m/s^2
+
+[hold]
+radius = 0.76
+hooks = [0.0, 0.0, 2.0]              # where the swing begins: the middle of the hooks
+move_s = 1.7                         # to there
+settle_s = 0.8                       # and until the ball lies still
+sag = 0.6                            # m, how far below the hooks it lies
+
+# The swing, found by a search in the simulator (test/find_swing.cpp): the net goes back a little and down, then up and forward while it leans towards the
+# kid and is drawn tight, and where the swing ends it is stopped.
+[throw]
+length_s = 0.503
+forward = 0.447                      # m, how far the hooks have come when it ends
+velocity = [2.96, 2.058]            # m/s there, towards the kid and up
+acceleration = [3.343, -4.279]       # m/s^2 there
+lean = 0.356                         # rad there, and how fast it still leans more
+lean_rate = 0.066
+radius = 0.976                       # there, and how fast it still grows, m/s
+radius_rate = 0.59
+brake_s = 0.958
+back_s = 1.485                         # from there to where the net waits
+learn = 0.4                          # how much of a miss the next throw makes good

@@ -20,16 +20,49 @@ Course& Course::reach(const Pose& there, double length)
   return this->to({there, a.velocity + a.acceleration * t + short_of * (2.5 / t), a.acceleration + short_of * (10.0 / (3.0 * t * t))}, t);
 }
 
-Course& Course::rest(double length)
+Course& Course::pass(const Pose& there, const Pose& velocity, double length)
+{
+  // the jerk that is least with a free acceleration at the end is zero there
+  const Motion& a = this->last();
+  const double  t = length;
+  const Pose    acceleration = ((there - a.pose) * -60 + a.velocity * (24 * t) + velocity * (36 * t) + a.acceleration * (3 * t * t)) * (1 / (9 * t * t));
+  return this->to({there, velocity, acceleration}, t);
+}
+
+double Course::hardest() const
+{
+  double most = 0;
+  for (double t = start_; t < this->end(); t += 0.02) {
+    most = std::max(most, this->at(t).acceleration.middle.norm());
+  }
+  return most;
+}
+
+Course& Course::carry(const Vec3& velocity, double length)
 {
   const Motion& a = this->last();
-  return this->to({a.pose + a.velocity * (length / 2) + a.acceleration * (length * length / 12), {}, {}}, length);
+  Motion        there{a.pose, {}, {}};
+  there.pose.middle += (a.velocity.middle + velocity) * (length / 2) + a.acceleration.middle * (length * length / 12);
+  there.velocity.middle = velocity;
+  return this->to(there, length);
+}
+
+Course& Course::rest(double length, const Pose& held)
+{
+  const Motion& a = this->last();
+  Pose          there = held;
+  there.middle = a.pose.middle + a.velocity.middle * (length / 2) + a.acceleration.middle * (length * length / 12);
+  return this->to({there, {}, {}}, length);
 }
 
 Motion Course::at(double time) const
 {
-  if (legs_.empty() || time <= start_) {
-    return time <= start_ && !legs_.empty() ? from_ : Motion{from_.pose, {}, {}};
+  if (legs_.empty()) {
+    return {from_.pose, {}, {}};
+  }
+  if (time <= start_) {  // as it must have come there
+    const double t = time - start_;
+    return {from_.pose + from_.velocity * t + from_.acceleration * (t * t / 2), from_.velocity + from_.acceleration * t, from_.acceleration};
   }
   if (time >= this->end()) {
     return {legs_.back().to.pose, {}, {}};
@@ -48,9 +81,10 @@ Motion Course::at(double time) const
 Path pathOf(const Setup& setup, const Course& course, int i, double from, double length)
 {
   constexpr double kStep = 0.02, kSmall = 0.002;
-  Path             path{from, kStep, {}};
-  for (int k = 0; k * kStep <= length + 1e-9; ++k) {
-    const Motion now = course.at(from + k * kStep);
+  // from a little before: who follows it takes slopes on both sides of now
+  Path path{from - kStep, kStep, {}};
+  for (int k = 0; (k - 1) * kStep <= length + 1e-9; ++k) {
+    const Motion now = course.at(path.start + k * kStep);
     const auto   place = [&](double t) { return placeOf(setup, now.pose + now.velocity * t + now.acceleration * (t * t / 2), i); };
     const Vec3   here = place(0), before = place(-kSmall), after = place(kSmall);
     path.knots.push_back({here, (after - before) / (2 * kSmall), (after - 2 * here + before) / (kSmall * kSmall), Vec3::Zero()});

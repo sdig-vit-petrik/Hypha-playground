@@ -51,6 +51,7 @@ Setup Setup::load(const std::string& path)
   v.air_density = positive("air", "density");
 
   setup.net = {positive("net", "side"), positive("net", "mass"), positive("net", "string"),
+               file.view("net").required<double>("pocket", constraints::nonNegative()),
                static_cast<int>(file.view("net").required<int64_t>("edges", constraints::range(2, 32)))};
   setup.ball = {positive("ball", "radius"), positive("ball", "mass"), positive("ball", "drag_area")};
   setup.wait = vector(file.view("field"), "wait");
@@ -109,6 +110,25 @@ void Flight::fly(const Setup& setup, double time)
     position += h * half;
     velocity += h * setup.ballAcceleration(half);
   }
+}
+
+std::optional<Vec3> fall(const Setup& setup, const Flight& now, double height)
+{
+  constexpr double kStep = 0.02, kLongest = 3.0;
+  Flight           ball = now;
+  for (double t = 0; t < kLongest; t += kStep) {
+    const Flight before = ball;
+    ball.fly(setup, kStep);
+    if (ball.velocity.z() < 0 && ball.position.z() < height) {
+      if (before.position.z() < height) {
+        return std::nullopt;  // it is below already
+      }
+      const double part = (before.position.z() - height) / (before.position.z() - ball.position.z());
+      const Vec3   place = before.position + part * (ball.position - before.position);
+      return Vec3(place.x(), place.y(), t + part * kStep);
+    }
+  }
+  return std::nullopt;
 }
 
 }  // namespace play_catch

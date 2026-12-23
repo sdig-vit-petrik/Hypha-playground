@@ -9,6 +9,7 @@ namespace play_catch {
 namespace {
 
 constexpr double kCaught = 0.3;       // s that a caught ball lies in the net
+constexpr double kLow = 0.3;          // m: a net that is lower lies on the ground itself
 constexpr double kAirborne = 0.05;    // s without the net: it has left it
 constexpr double kLost = 1.0;         // s on the ground, until the kid is given it back
 constexpr double kPatience = 12.0;    // s after which it is given back wherever it is
@@ -115,7 +116,7 @@ void Kid::judge(const Plant& plant)
     since_ = now;
     left_ = false;
   }
-  score_.caught |= lain_ > kCaught;
+  score_.caught |= lain_ > kCaught && ball.position.z() > kLow;
   left_ |= score_.caught && now - since_ > kAirborne;
   bool over = false;
   if (left_ && !lost_) {

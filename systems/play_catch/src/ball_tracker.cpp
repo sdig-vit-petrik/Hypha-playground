@@ -23,6 +23,7 @@ constexpr double kFarOff = 1.0;     // m: distances that are so far off mean tha
 constexpr double kNearKid = 1.5;                 // m
 constexpr double kHandOff = 0.1, kThrowOff = 0.6;  // m, m/s
 constexpr double kLost = 3.0, kAnySpeed = 5.0;   // m, m/s: nothing is known
+constexpr double kSwung = 1.5;                   // m
 
 }  // namespace
 
@@ -84,6 +85,8 @@ void BallTracker::letGo(double time)
     this->forget(0, hand, Vec3::Constant(kHandOff));
     this->forget(3, velocity, Vec3::Constant(kThrowOff));
   } else {
+    // thrown by the net: while it was swung it went faster than a ball that lies somewhere
+    this->forget(0, estimate_.x.flight().position, Vec3::Constant(kSwung));
     this->forget(3, Vec3::Zero(), Vec3::Constant(kAnySpeed));
   }
   flying_ = true;
@@ -181,32 +184,14 @@ std::optional<Crossing> BallTracker::crossing(double height) const
   if (!flying_) {
     return std::nullopt;
   }
-  // the time and place at which a ball that is so now falls through the height
-  const auto fall = [&](const Flight& now) -> std::optional<Vec3> {
-    constexpr double kStep = 0.02, kLongest = 3.0;
-    Flight           ball = now;
-    for (double t = 0; t < kLongest; t += kStep) {
-      const Flight before = ball;
-      ball.fly(setup_, kStep);
-      if (ball.velocity.z() < 0 && ball.position.z() < height) {
-        if (before.position.z() < height) {
-          return std::nullopt;  // it is below already
-        }
-        const double part = (before.position.z() - height) / (before.position.z() - ball.position.z());
-        const Vec2   place = before.position.head<2>() + part * (ball.position - before.position).head<2>();
-        return Vec3(place.x(), place.y(), t + part * kStep);
-      }
-    }
-    return std::nullopt;
-  };
-  const auto here = fall(estimate_.x.flight());
+  const auto here = fall(setup_, estimate_.x.flight(), height);
   if (!here) {
     return std::nullopt;
   }
   Eigen::Matrix<double, 2, 6> slope;
   for (int k = 0; k < 6; ++k) {
     constexpr double kSmall = 1e-3;
-    const auto       more = fall(estimate_.x.moved(kSmall * Estimate::Error::Unit(k)).flight());
+    const auto       more = fall(setup_, estimate_.x.moved(kSmall * Estimate::Error::Unit(k)).flight(), height);
     if (!more) {
       return std::nullopt;
     }

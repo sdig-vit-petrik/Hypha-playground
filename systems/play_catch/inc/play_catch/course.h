@@ -30,10 +30,16 @@ public:
   /// And to @p there, however fast it is then: the least jerk that is there in time.
   Course& reach(const Pose& there, double length);
 
-  /// And comes to rest in @p length seconds, wherever that is.
-  Course& rest(double length);
+  /// And to @p there with that velocity.
+  Course& pass(const Pose& there, const Pose& velocity, double length);
+  /// And in @p length seconds comes to that velocity, wherever that is, held as before.
+  Course& carry(const Vec3& velocity, double length);
+  /// And comes to rest in @p length seconds, wherever that is, with the lean and the radius of @p held.
+  Course& rest(double length, const Pose& held);
 
   Motion at(double time) const;
+  /// The most that the hooks' middle is accelerated from its start on, m/s^2.
+  double hardest() const;
   double start() const
   {
     return start_;
@@ -59,7 +65,7 @@ private:
   std::vector<Leg> legs_;
 };
 
-/// The path of aircraft @p i on that course, from the time @p from on for @p length seconds.
+/// The path of aircraft @p i on that course, from a little before the time @p from until @p length seconds after it.
 Path pathOf(const Setup& setup, const Course& course, int i, double from, double length);
 
 }  // namespace play_catch
