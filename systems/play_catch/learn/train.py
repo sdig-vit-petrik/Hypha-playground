@@ -165,6 +165,36 @@ def imitate(games, policy, arguments, say):
         say(f"imitation {k}: off by {off.item() ** 0.5:.3f}; the teacher flew {100 * taught:.0f} %: {tell(outcome)}")
 
 
+def remember(games, policy, arguments, say):
+    """Teaches the memory to tell the world's values. It needs many worlds: from the few of one step of improve() it would learn those by heart."""
+    size = 100
+    parts = [games.play(policy, arguments.deviation, 0.0, arguments, size, TRAIN + 20_000_000 + 1000 * k)[0]
+             for k in range(math.ceil(arguments.worlds / size))]
+    longest = max(part["seen"].shape[1] for part in parts)
+    longer = lambda a: torch.nn.functional.pad(a, (0, 0) * (a.dim() - 2) + (0, longest - a.shape[1]))
+    seen, truth, mask, ends = (torch.cat([longer(part[k]) for part in parts]) for k in ("seen", "truth", "mask", "ends"))
+    world = truth[..., -games.world:]
+    held_out = len(seen) // 10
+    memory = [*policy.gru.parameters(), *policy.guess.parameters()]
+    optimizer = torch.optim.Adam(memory, 2e-3)
+    slower = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, arguments.memory_batches)
+    for _ in range(arguments.memory_batches):
+        i = held_out + torch.randint(len(seen) - held_out, (32,))
+        loss = (policy.guess(policy.gru(seen[i])[0]) - world[i])[mask[i]].square().mean()
+        optimizer.zero_grad()
+        loss.backward()
+        torch.nn.utils.clip_grad_norm_(memory, 1.0)
+        optimizer.step()
+        slower.step()
+    with torch.no_grad():
+        i = slice(held_out)
+        wrong = (policy.guess(policy.gru(seen[i])[0]) - world[i]).square()
+        number = ends[i].cumsum(1)
+        for n in range(1, arguments.each + 1):
+            known = 1 - wrong[ends[i] & (number == n)].mean(0) / world[i][:, 0].square().mean(0)
+            say(f"after {n} throws it knows of worlds that it has not seen " + " ".join(f"{100 * max(0.0, one):.0f}" for one in known.tolist()) + " %")
+
+
 def improve(games, policy, critic, deviation, arguments, say, state):
     memory = [*policy.gru.parameters(), *policy.guess.parameters()] if policy.memory else []
     optimizer = torch.optim.Adam([{"params": policy.net.parameters()}, {"params": [deviation]}, {"params": critic.parameters()}, {"params": memory}],
@@ -189,10 +219,10 @@ def improve(games, policy, critic, deviation, arguments, say, state):
             old = torch.distributions.Normal(policy(seen)[0], deviation.exp()).log_prob(action).sum(2)
         target = gain + value
         g = (gain - gain[mask].mean()) / (gain[mask].std() + 1e-6)
-        warm = k < arguments.warm_up  # the critic alone, until it knows the policy, and the memory, to which nobody listens yet
-        for group, its in zip(optimizer.param_groups, (0.0 if warm else rate, 0.0 if warm else rate, 5e-4, 1e-3 if warm else rate)):
+        warm = k < arguments.warm_up  # the critic alone, until it knows the policy
+        for group, its in zip(optimizer.param_groups, (0.0 if warm else rate, 0.0 if warm else rate, 5e-4, 0.0 if warm else rate)):
             group["lr"] = its
-        changes, known = [], torch.zeros(games.world)
+        changes = []
         for _ in range(arguments.epochs):
             for i in torch.randperm(len(seen)).split(max(1, len(seen) // 8)):
                 m = mask[i]
@@ -204,9 +234,7 @@ def improve(games, policy, critic, deviation, arguments, say, state):
                 off = (critic(all_seen[i][m])[:, 0] - target[i][m]).square().mean()
                 loss = -gained + 0.25 * off
                 if policy.memory:
-                    wrong = (policy.guess(held[m]) - world[i][m]).square().mean(0)
-                    known = 1 - wrong.detach() / (world[i][m].square().mean(0) + 1e-6)
-                    loss = loss + arguments.guess * wrong.mean()
+                    loss = loss + arguments.guess * (policy.guess(held[m]) - world[i][m]).square().mean()
                 optimizer.zero_grad()
                 loss.backward()
                 torch.nn.utils.clip_grad_norm_([*policy.net.parameters(), deviation], 1.0)
@@ -228,8 +256,6 @@ def improve(games, policy, critic, deviation, arguments, say, state):
             tried = games.play(policy, 0.0, 0.0, arguments, 96, VALIDATE)[1]
             now = score(tried, arguments.rates)
             say(f"     validation: {now:.3f} (best {best:.3f}): {tell(tried)}")
-            if memory:
-                say("     of the world it knows " + " ".join(f"{100 * max(0.0, one):.0f}" for one in known.tolist()) + " %")
             if now > best:
                 best = now
                 policy.save(arguments.out / "best.weights")
@@ -248,13 +274,15 @@ def main():
     parser.add_argument("--memory", type=int, default=32, help="values that it remembers; 0: none")
     parser.add_argument("--strength", type=float, default=1.0, help="how far off the worlds are (worlds.h); 0: always that of the file")
     parser.add_argument("--each", type=int, default=4, help="throws in a game")
+    parser.add_argument("--worlds", type=int, default=1200, help="from which the memory learns first, if it begins with a file")
+    parser.add_argument("--memory-batches", type=int, default=2000)
     parser.add_argument("--guess", type=float, default=0.05, help="the weight of telling the world's values from the memory")
     parser.add_argument("--threads", type=int, default=8)
     parser.add_argument("--throws", type=int, default=480, help="for each step of the learning")
     parser.add_argument("--imitations", type=int, default=7)
     parser.add_argument("--imitation-batches", type=int, default=3000)
     parser.add_argument("--epochs", type=int, default=5)
-    parser.add_argument("--warm-up", type=int, default=10)
+    parser.add_argument("--warm-up", type=int, default=6)
     parser.add_argument("--every", type=int, default=10)
     parser.add_argument("--rate", type=float, default=5e-5)
     parser.add_argument("--change", type=float, default=0.008, help="of the policy in one step of the learning (KL)")
@@ -284,6 +312,8 @@ def main():
         deviation.data = state["deviation"].data
     elif arguments.begin:
         policy.begin_with(arguments.begin)
+        if policy.memory:
+            remember(games, policy, arguments, say)
     else:
         imitate(games, policy, arguments, say)
         policy.save(arguments.out / "imitation.weights")
