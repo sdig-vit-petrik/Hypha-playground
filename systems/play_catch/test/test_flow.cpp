@@ -287,6 +287,39 @@ TEST(Flow, OnlyWhatTheKidThrowsIsCaught)
   EXPECT_TRUE(told.flows());
 }
 
+/// How far its last throw went off the chest is what it is told with the next one.
+TEST(Flow, IsToldHowItsLastThrowWent)
+{
+  std::array<float, 3> last{9, 9, 9};
+  Told                 told{{kSetup, kFlow, [&](const FlowPlanner::Known&, const FlowPlanner::Seen& seen, const FlowPlanner&) {
+                 std::copy_n(seen.end() - 3, 3, last.begin());
+                 return FlowPlanner::Action{};
+               }}};
+  while (told.time < 1.0) {
+    told.step(true);
+  }
+  while (told.time < 1.5) {
+    told.step(false);
+  }
+  EXPECT_EQ(last, (std::array<float, 3>{0, 0, 0}));
+  told.flights = 2;
+  for (int k = 0; k < 40; ++k) {  // the last that is seen of it is 0.3 m to the left of the chest
+    FlowPlanner::Known known = told.known(true);
+    known.ball.ball = {kSetup.kid.chest() + Vec3(0.08 * (k - 39), 0.3, 0), Vec3(4, 0, -3)};
+    told.planner.step(known);
+    told.time += FlowPlanner::kTick;
+  }
+  told.step(false);
+  ASSERT_FALSE(told.flows());
+  told.flights = 3;
+  told.meets = told.time + 1.0;
+  told.step(true);
+  ASSERT_TRUE(told.flows());
+  EXPECT_EQ(last[0], 1);
+  EXPECT_NEAR(last[1], 0, 0.01);
+  EXPECT_NEAR(last[2], 2 * 0.3, 0.01);
+}
+
 /// A ball that hops in the net has not been thrown.
 TEST(Flow, AHopIsNoThrow)
 {
