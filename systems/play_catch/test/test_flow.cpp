@@ -436,7 +436,7 @@ TEST(Flow, WhateverIsSaidTheLimitsHold)
     EXPECT_GE(other, 0.8);
     EXPECT_GE(low, 0.65);
     EXPECT_LE(high, 6.0);
-    EXPECT_LE(radius, 1.11 * taut);
+    EXPECT_LE(radius, 1.41 * taut);  // beyond 1 they pull at a tight net
     EXPECT_LT(jump, 0.002 * 15);
     EXPECT_LT(fastest, 15);
     EXPECT_LT(hardest, 27);

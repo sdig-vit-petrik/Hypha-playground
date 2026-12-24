@@ -50,7 +50,7 @@ int main(int argc, char** argv)
   }
   std::ranges::for_each(threads, &std::thread::join);
 
-  std::vector<double> misses, in_net;
+  std::vector<double> misses, in_net, rises;
   int                 all = 0, caught = 0, back = 0, touched = 0;
   double              kid = 9, speed = 0;
   for (const auto& rally : rallies) {
@@ -66,6 +66,7 @@ int main(int argc, char** argv)
         ++back;
         misses.push_back(toss.miss);
         in_net.push_back(toss.in_net);
+        rises.push_back(toss.rise);
         speed = std::max(speed, toss.speed);
       }
     }
@@ -76,7 +77,7 @@ int main(int argc, char** argv)
   };
   std::printf("%d throws: %d touched the net, %d came back (%.1f %%), an aircraft was touched in %d; nearest to the kid %.2f m\n", all, caught, back,
               100.0 * back / std::max(all, 1), touched, kid);
-  std::printf("of those that came back: in the net %.2f s (median; 9 of 10 below %.2f), off the chest %.2f m (median), at most %.1f m/s\n",
-              part(in_net, 0.5), part(in_net, 0.9), part(misses, 0.5), speed);
+  std::printf("of those that came back: in the net %.2f s (median; 9 of 10 below %.2f), off the chest %.2f m (median), at most %.1f m/s, climbed %.2f m from the net (median)\n",
+              part(in_net, 0.5), part(in_net, 0.9), part(misses, 0.5), speed, part(rises, 0.5));
   return 0;
 }

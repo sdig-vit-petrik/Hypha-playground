@@ -14,6 +14,8 @@ struct Toss
   double miss{9.0};         ///< how near the ball came to the kid's chest after it was in the net, m
   double speed{0.0};        ///< there, m/s
   double in_net{0.0};       ///< s, from its first touch to its last
+  double rise{0.0};         ///< how far the ball climbed after it had left the net, m: a ball that is thrown climbs, one that is tipped out does not
+  double from{0.0};         ///< how high it left the net, m
   double nearest_kid{9.0};  ///< m
   bool   touched{false};    ///< something touched an aircraft, from this throw to the next
 
@@ -62,6 +64,10 @@ std::vector<Toss> playTosses(const Setup& setup, Game<Planner>& game, size_t thr
           toss.caught = true;
           toss.miss = 9.0;
           toss.in_net = last - first;
+          toss.rise = 0.0;
+          toss.from = ball.position.z();
+        } else if (last > 0 && !ground) {
+          toss.rise = std::max(toss.rise, ball.position.z() - toss.from);
         }
         const double miss = (ball.position - setup.kid.chest()).norm();
         if (last > 0 && !ground && now > last + 0.04 && miss < toss.miss) {
