@@ -19,7 +19,7 @@ namespace {
 constexpr int kSteps = 160;  // at most, for one throw
 constexpr int kLook = 16;    // what only the critic sees of the ball and the net
 constexpr int kTruth = kLook + static_cast<int>(kGuesses);  // and of the world
-constexpr int kOutcome = 6;
+constexpr int kOutcome = 7;
 
 /// One throw as it is written down; the arrays belong to who called.
 struct Record
@@ -63,7 +63,7 @@ double worth(const Toss& toss, const Setup& setup, const float* rates)
   const double miss = std::min(toss.miss, 4.0);
   all += 5.0 * std::exp(-miss * miss / (0.35 * 0.35)) + 3.0 * std::max(0.0, 1.0 - miss / 3.0);
   all -= rates[0] * toss.in_net + (toss.speed > setup.kid.speed_most && miss < 1.0 ? 2.0 : 0.0);
-  return all;
+  return all + rates[3] * std::min(toss.rise, 1.0) * std::exp(-miss * miss);
 }
 
 }  // namespace
@@ -98,7 +98,8 @@ void pc_sizes(int* sizes)
 }
 
 /// Plays @p games of @p throws each, each but every fourth in another world than that of the file (worlds.h, @p strength). An action is what the network says and a random part of @p deviation. In a part @p taught of the throws the
-/// teacher flies. @p rates: what a second in the net costs, what a touched aircraft, and what a changed action.
+/// teacher flies. @p rates: what a second in the net costs, what a touched aircraft, what a changed
+/// action, and what a metre is worth that the ball climbs after it has left the net, up to one.
 void pc_play(const void* opened, const int* sizes, int layers, int memory, const float* weights, const float* deviation, float taught, const float* rates,
              float strength, int games, int throws, unsigned first_seed, int threads, float* seen, float* truth, float* action, float* teacher, float* reward,
              float* outcome, int* steps)
@@ -169,7 +170,7 @@ void pc_play(const void* opened, const int* sizes, int layers, int memory, const
             here.reward[*here.steps - 1] += static_cast<float>(worth(toss, files.setup, rates));
           }
           const std::array<double, kOutcome> how{double(toss.caught), toss.back(files.setup) ? 1.0 : 0.0, toss.miss, toss.in_net,
-                                                 double(toss.touched), toss.nearest_kid};
+                                                 double(toss.touched), toss.nearest_kid, toss.rise};
           std::ranges::transform(how, here.outcome, [](double one) { return static_cast<float>(one); });
         }
       }
