@@ -18,7 +18,7 @@ double cost(const Setup& setup, const Toss& toss, double second, double climb)
 {
   const double near = std::max(0.0, 2.56 - toss.nearest_kid);
   return std::pow(std::min(toss.miss, 1.5), 2) + std::clamp(toss.miss - 1.5, 0.0, 3.0) + 1.0 * toss.touched + 2 * near + 50 * near * near +
-         second * (toss.caught ? toss.in_net : 2.0) + 1.5 * std::max(0.0, climb - toss.rise) +
+         second * (toss.caught ? toss.in_net : 2.0) + 1.5 * std::max(0.0, climb - toss.rise) + (climb > 0 ? 0.4 * std::max(0.0, toss.from - 2.3) : 0.0) +
          std::max(0.0, toss.speed - (setup.kid.speed_most - 0.4));
 }
 
@@ -68,20 +68,21 @@ int main(int argc, char** argv)
       }
       order.emplace_back(all, a);
     }
-    double miss = 0, in_net = 0, rise = 0, speed = 0, kid = 9;
+    double miss = 0, in_net = 0, rise = 0, from = 0, speed = 0, kid = 9;
     int    back = 0, touched = 0;
     for (int s = 0; s < seeds; ++s) {
       const Toss& toss = tosses[s];
       miss += std::min(toss.miss, 5.0) / seeds;
       in_net += toss.in_net / seeds;
       rise += toss.rise / seeds;
+      from += toss.from / seeds;
       speed += toss.speed / seeds;
       kid = std::min(kid, toss.nearest_kid);
       back += toss.back(files.setup);
       touched += toss.touched;
     }
-    std::printf("# generation %d, its mean: cost %.2f, %d of %d back, %d touched, miss %.2f m, in the net %.2f s, climbs %.2f m, comes at %.1f m/s, nearest to the kid %.2f m\n", g,
-                order[0].first, back, seeds, touched, miss, in_net, rise, speed, kid);
+    std::printf("# generation %d, its mean: cost %.2f, %d of %d back, %d touched, miss %.2f m, in the net %.2f s, climbs %.2f m from %.2f m, comes at %.1f m/s, nearest to the kid %.2f m\n", g,
+                order[0].first, back, seeds, touched, miss, in_net, rise, from, speed, kid);
     std::ranges::sort(order);
     const int best = std::max(5, population / 6);
     for (size_t k = 0; k < Teacher::kCount; ++k) {

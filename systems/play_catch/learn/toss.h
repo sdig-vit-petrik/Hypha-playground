@@ -15,6 +15,7 @@ struct Toss
   double speed{0.0};        ///< there, m/s
   double in_net{0.0};       ///< s, from its first touch to its last
   double rise{0.0};         ///< how far the ball climbed after it had left the net, m: a ball that is thrown climbs, one that is tipped out does not
+  double from{0.0};         ///< how high it left the net, m
   double nearest_kid{9.0};  ///< m
   bool   touched{false};    ///< something touched an aircraft, from this throw to the next
 
@@ -31,7 +32,7 @@ std::vector<Toss> playTosses(const Setup& setup, Game<Planner>& game, size_t thr
   std::vector<Toss> tosses(throws);
   size_t            begun = 0;
   bool              had = true, ground = false;
-  double            first = 0, last = 0, left = 0, over = 1e9;  // left: how high the ball was at its last touch
+  double            first = 0, last = 0, over = 1e9;
   const double      longest = 20.0 * static_cast<double>(throws);
   while (game.crew.plant.time() < std::min(over + 1.0, longest)) {
     game.step();
@@ -64,9 +65,9 @@ std::vector<Toss> playTosses(const Setup& setup, Game<Planner>& game, size_t thr
           toss.miss = 9.0;
           toss.in_net = last - first;
           toss.rise = 0.0;
-          left = ball.position.z();
+          toss.from = ball.position.z();
         } else if (last > 0 && !ground) {
-          toss.rise = std::max(toss.rise, ball.position.z() - left);
+          toss.rise = std::max(toss.rise, ball.position.z() - toss.from);
         }
         const double miss = (ball.position - setup.kid.chest()).norm();
         if (last > 0 && !ground && now > last + 0.04 && miss < toss.miss) {

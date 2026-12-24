@@ -23,6 +23,7 @@ constexpr double kInNet = 1.0;        // m from below the hooks' middle, at most
 constexpr double kHangs = 0.55;       // m, how far below them the ball is
 constexpr double kAside = 0.05;       // m from where it waits: it has only been stopped
 constexpr double kLongestFlight = 3.0;  // s
+constexpr double kPull = 1.3;         // parts of the taut radius: an aircraft that is sent beyond it pulls the net tight, which throws the ball
 constexpr double kThrowStarts = 2.0;  // m from the kid, at most: what begins to fly elsewhere is no throw of its
 constexpr double kSample = 0.02;      // s
 
@@ -54,7 +55,7 @@ struct Bounds
   Bounds(const Setup& setup, double taut, double wider)
   {
     low = toSix({setup.wait - wider * Vec3(2.5, 2.5, 0.8), Vec2::Constant(-1.1 * wider), 0.5 * taut / wider});
-    high = toSix({setup.wait + wider * Vec3(2.5, 2.5, 2.5), Vec2::Constant(1.1 * wider), 1.02 * taut * wider});
+    high = toSix({setup.wait + wider * Vec3(2.5, 2.5, 2.5), Vec2::Constant(1.1 * wider), kPull * taut * wider});
   }
 };
 constexpr double kWider = 1.08;

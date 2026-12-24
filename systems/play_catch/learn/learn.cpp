@@ -63,7 +63,8 @@ double worth(const Toss& toss, const Setup& setup, const float* rates)
   const double miss = std::min(toss.miss, 4.0);
   all += 5.0 * std::exp(-miss * miss / (0.35 * 0.35)) + 3.0 * std::max(0.0, 1.0 - miss / 3.0);
   all -= rates[0] * toss.in_net + (toss.speed > setup.kid.speed_most && miss < 1.0 ? 2.0 : 0.0);
-  return all + rates[3] * std::min(toss.rise, 1.0) * std::exp(-miss * miss);
+  // thrown by the net, and not carried up and tipped out
+  return all + rates[3] * (std::min(toss.rise, 1.0) - 0.4 * std::max(0.0, toss.from - 2.3)) * std::exp(-miss * miss);
 }
 
 }  // namespace
