@@ -2,10 +2,12 @@
 
 ```bash
 python3 -m venv build/learn_venv && build/learn_venv/bin/pip install torch numpy
-build/learn_venv/bin/python systems/play_catch/learn/train.py --library build/play_catch/libplay_catch_learn.* --out build/learnt   # HOURS
+build/learn_venv/bin/python systems/play_catch/learn/train.py --library build/play_catch/libplay_catch_learn.* --out build/learnt --hours 6
 cp build/learnt/best.weights systems/play_catch/config/flow.weights
 build/play_catch/play_tosses systems/play_catch/config/flow.weights 1 100      # how good it is; also: teacher, classical
 ```
+
+On a laptop with 10 cores (M1 Pro) the imitation takes some minutes and the rest the 6 hours that it is given. It was still getting a little better at their end.
 
 The games are played in C++ on all cores, by the same planner, tracker and controllers that the nodes run (`learn.cpp`). Python only does the
 learning, and nothing of it is needed to play: `src/network.cpp` reads the weights.
