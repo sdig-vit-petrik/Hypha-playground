@@ -22,8 +22,7 @@ in `config/catch_sim.toml` the kid throws only when it is told to.
 |---|---|---|
 | `catch_sim` | 1 kHz | the world, the kid, `/clock`, the sensors and, under `/truth`, the truth; holds everything still until all three aircraft send speeds |
 | `ball_tracker` | 50 Hz | where the ball is, where and when it will come down, and how sure that is |
-| `catch_planner` | 50 Hz | how the net is held: it waits, catches, lets the ball come to rest, throws; a path for each aircraft |
-| `catch_planner_flow` | 50 Hz | the same in one motion, in its place with `launch.sh flow` |
+| `catch_planner` | 50 Hz | how the net is held: it waits, catches, lets the ball come to rest, throws, or does it all in one motion; a path for each aircraft |
 | `aircraft_estimator`, three times | 500 Hz | where one aircraft is, by slung_load's filter |
 | `aircraft_controller`, three times | 500 Hz | one aircraft: from its path to the speeds of its rotors |
 | `catch_view` | 30 Hz | transforms, the model, the net, the ball's trail and its predicted flight, the score, for Foxglove |
