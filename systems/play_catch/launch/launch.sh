@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Usage: launch.sh [up [--attach] | attach | down | throw [wide]]
+# Usage: launch.sh [up [--attach] | flow [--attach] | attach | down | throw [wide]]
+# flow is up with the network as the planner.
 # Three aircraft, a net and a kid under hypha launch (launch/play_catch.toml). It builds nothing:
 #   cmake -S systems/play_catch -B build/play_catch -DCMAKE_PREFIX_PATH=<prefix> && cmake --build build/play_catch
 set -euo pipefail
@@ -19,5 +20,9 @@ cd "$PLAY_CATCH_DIR"
 if [ "${1:-}" = throw ]; then  # on the game's clock: the simulator refuses what is sent ahead of it
   [ "${2:-}" = wide ] && wide=true || wide=false
   HYPHA_USE_SIM_TIME=1 exec hypha topic pub /throw "data = $wide"
+fi
+if [ "${1:-}" = flow ]; then
+  export PLAY_CATCH_PLANNER=catch_planner_flow
+  set -- up "${@:2}"
 fi
 exec hypha launch "${1:-up}" launch/play_catch.toml "${@:2}"
