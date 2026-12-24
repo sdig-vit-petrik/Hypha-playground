@@ -2,6 +2,7 @@
 
 #include "files.h"
 #include "toss.h"
+#include "worlds.h"
 
 #include <algorithm>
 #include <atomic>
@@ -16,7 +17,8 @@ using namespace play_catch;
 namespace {
 
 constexpr int kSteps = 160;  // at most, for one throw
-constexpr int kTruth = 16;   // what only the critic sees
+constexpr int kLook = 16;    // what only the critic sees of the ball and the net
+constexpr int kTruth = kLook + static_cast<int>(kGuesses);  // and of the world
 constexpr int kOutcome = 6;
 
 /// One throw as it is written down; the arrays belong to who called.
@@ -92,16 +94,17 @@ void pc_sizes(int* sizes)
   sizes[2] = FlowPlanner::kActions;
   sizes[3] = kSteps;
   sizes[4] = kOutcome;
+  sizes[5] = static_cast<int>(kGuesses);
 }
 
-/// Plays @p games of @p throws each. An action is what the network says and a random part of @p deviation. In a part @p taught of the throws the
+/// Plays @p games of @p throws each, each but every fourth in another world than that of the file (worlds.h, @p strength). An action is what the network says and a random part of @p deviation. In a part @p taught of the throws the
 /// teacher flies. @p rates: what a second in the net costs, what a touched aircraft, and what a changed action.
-void pc_play(const void* opened, const int* sizes, int layers, const float* weights, const float* deviation, float taught, const float* rates,
-             int games, int throws, unsigned first_seed, int threads, float* seen, float* truth, float* action, float* teacher, float* reward,
+void pc_play(const void* opened, const int* sizes, int layers, int memory, const float* weights, const float* deviation, float taught, const float* rates,
+             float strength, int games, int throws, unsigned first_seed, int threads, float* seen, float* truth, float* action, float* teacher, float* reward,
              float* outcome, int* steps)
 {
   const Files& files = *static_cast<const Files*>(opened);
-  Network      network(std::vector<int>(sizes, sizes + layers));
+  Network      network(std::vector<int>(sizes, sizes + layers), memory);
   std::copy_n(weights, network.weights().size(), network.weights().begin());
   const Record             all{seen, truth, action, teacher, reward, outcome, steps};
   std::atomic<int>         next{0};
@@ -117,11 +120,14 @@ void pc_play(const void* opened, const int* sizes, int layers, const float* weig
         bool                       by_teacher = false;
         const Plant*               plant = nullptr;
         FlowPlanner::Action        before{};
+        Network::Memory            remembered;
+        const Setup                world = anotherWorld(files.setup, seed, g % 4 == 0 ? 0.0 : strength);
+        const auto                 off = howFarOff(files.setup, world);
         std::fill_n(steps + static_cast<size_t>(g) * throws, throws, 0);
         const auto pilot = [&](const FlowPlanner::Known& known, const FlowPlanner::Seen& sees, const FlowPlanner& planner) {
           const FlowPlanner::Action right = knows(known, sees, planner);
           FlowPlanner::Action       said;
-          std::ranges::copy(network(sees), said.begin());
+          std::ranges::copy(network(sees, remembered), said.begin());
           for (int k = 0; k < FlowPlanner::kActions; ++k) {
             said[k] = (by_teacher ? right[k] : said[k]) + deviation[k] * static_cast<float>(normal(random));
           }
@@ -130,7 +136,9 @@ void pc_play(const void* opened, const int* sizes, int layers, const float* weig
             const int    n = *here.steps;
             if (n < kSteps) {
               std::ranges::copy(sees, here.seen + static_cast<ptrdiff_t>(n) * FlowPlanner::kSeen);
-              lookAt(*plant, planner.course().at(known.time).pose.middle, here.truth + static_cast<ptrdiff_t>(n) * kTruth);
+              float* truth_now = here.truth + static_cast<ptrdiff_t>(n) * kTruth;
+              lookAt(*plant, planner.course().at(known.time).pose.middle, truth_now);
+              std::ranges::transform(off, truth_now + kLook, [](double one) { return static_cast<float>(one); });
               std::ranges::copy(said, here.action + static_cast<ptrdiff_t>(n) * FlowPlanner::kActions);
               std::ranges::copy(right, here.teacher + static_cast<ptrdiff_t>(n) * FlowPlanner::kActions);
               float changed = 0, over = 0;
@@ -146,7 +154,7 @@ void pc_play(const void* opened, const int* sizes, int layers, const float* weig
           before = said;
           return said;
         };
-        Game<FlowPlanner> game(files.setup, files.gains, FlowPlanner(files.setup, files.flow, pilot), everything(seed));
+        Game<FlowPlanner> game(files.setup, files.gains, FlowPlanner(files.setup, files.flow, pilot), everything(seed), world);
         plant = &game.crew.plant;
         const std::vector<Toss> tosses = playTosses(files.setup, game, static_cast<size_t>(throws), [&](size_t number) {
           if (number != begun) {

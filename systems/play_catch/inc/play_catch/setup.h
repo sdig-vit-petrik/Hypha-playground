@@ -90,4 +90,7 @@ struct Flight
 /// Where a ball that flies so comes down through a height, and after how long: x, y, s. Nothing if it does not get up there.
 std::optional<Vec3> fall(const Setup& setup, const Flight& ball, double height);
 
+/// By how much a ball that was seen so near the kid went too far, and too far to the left: it passed the chest, or will. Nothing if it did not fly there.
+std::optional<Vec2> missOf(const Setup& setup, const Flight& ball);
+
 }  // namespace play_catch

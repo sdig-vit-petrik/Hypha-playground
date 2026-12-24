@@ -50,14 +50,14 @@ to the wall clock and waits for nobody.
 With `launch.sh flow` the ball does not come to rest: the net gives way under it and is on its way back up when the ball has reached its bottom.
 
 - **A small network says every 20 ms how the net is to be accelerated**: its middle, its two leans and how wide it is, from the kid's release until
-  the ball has left again. It sees 54 numbers, all of them from what the aircraft, the tracker and the planner know: how the net moves, and where
-  the ball is, will come down and how sure that is.
+  the ball has left again. It sees 57 numbers, all of them from what the aircraft, the tracker and the planner know: how the net moves, where
+  the ball is, will come down and how sure that is, and where its last throw passed the kid.
 - **The limits are not the network's.** What it asks for is flown only if the net can still be stopped afterwards without an aircraft coming too near to
   the kid, to another or to the ground, and only if the rotors can do it. Else the last path that was found good is flown to its end. The tests put pilots
   that say nonsense in its place.
-- **It learnt from a searched motion and then by trial and error** in the simulator, a night on a laptop: [learn/README.md](learn/README.md).
-
-The other planner corrects its throw by where the last ones went. The network does not.
+- **It has a memory of 32 numbers**, which it keeps over a rally, and learnt in worlds that were each a little different: the mass and drag of the ball and
+  the net, the thrust, the wash, the wind and more. It is not told in which it is.
+- **It learnt from a searched motion and then by trial and error** in the simulator, eleven hours on a laptop: [learn/README.md](learn/README.md).
 
 ## How well
 
@@ -80,25 +80,34 @@ brought none of 100 back, about a metre short, as soon as the net had drag and t
 the new air. That it then became better than before is the drag's doing: it calms the net after the swing. It also shows how much
 all of this hangs on values that nobody has measured.
 
-The same throws, a thousand each:
+Both planners again and three more, a thousand throws each and the same for all. In the world of `config/world.toml`, which the planners take for the real
+one, and in others, where thirteen of its values are off by up to 5 to 100 % (`learn/worlds.h`) and nobody who flies is told:
 
-| | at rest first (`up`) | searched motion | network (`flow`) |
-|---|---|---|---|
-| caught | 1000 | 999 | 1000 |
-| came back | 998 | 907 | 975 |
-| net or string touched an aircraft | 3 | 71 | 57 |
-| time in the net, median | 5.8 s | 1.16 s | 1.15 s |
-| off the kid's chest, median of those that came back | 0.09 m | 0.22 m | 0.18 m |
-| nearest that an aircraft came to the kid | 2.57 m | 2.50 m | 2.60 m |
+| | at rest first (`up`) | searched motion | network, learnt in one world | network, learnt in many | the same with a memory (`flow`) |
+|---|---|---|---|---|---|
+| time in the net, median | 5.8 s | 1.16 s | 1.15 s | 1.15 s | 1.15 s |
+| **world of the file:** came back | 998 | 907 | 979 | 968 | 983 |
+| something touched an aircraft | 3 | 71 | 55 | 93 | 62 |
+| nearest to the kid | 2.57 m | 2.50 m | 2.59 m | 2.55 m | 2.59 m |
+| **other worlds:** came back | 888 | 827 | 894 | 928 | 944 |
+| something touched an aircraft | 28 | 154 | 143 | 152 | 144 |
+| nearest to the kid | 1.99 m | 2.58 m | 2.53 m | 2.49 m | 2.57 m |
 
 ```bash
-build/play_catch/play_tosses systems/play_catch/config/flow.weights 1 100   # or: teacher, classical
+build/play_catch/play_tosses systems/play_catch/config/flow.weights 1 100 10     # or: teacher, classical
+build/play_catch/play_tosses systems/play_catch/config/flow.weights 1 100 10 1   # in other worlds
 ```
 
-So the network is five times as quick and better than the motion it learnt from, and the slow way is still the more reliable one. Most of all **something
-touches an aircraft in every 17th throw**. The simulator only counts that; a real aircraft may well fall from it.
-On a finer net, 14 edges instead of the 12 it learnt with, it plays the same within chance: of 300 throws 293 came back and 26 ended with a touch,
-against 291 and 19.
+- **Where the guesses are right the slow way is the best one. Where they are wrong the network brings more balls back**, and five times as quickly.
+- **Something touches an aircraft in every 16th throw**, in other worlds in every 7th. The simulator only counts that; a real aircraft may well fall from
+  it. Learning in many worlds did not help there.
+- **What the memory is good for is only partly known.** On 2000 more throws in other worlds the network with a memory brought 3.6 % more back than the one
+  without (95 % sure: 2.4 to 5.0). But with its memory wiped before each throw it lost only 0.9 % of them (0.1 to 1.8). So little of it is learnt from one throw for
+  the next. The rest is what it feels within a throw, or luck: each was trained only once.
+- **The 2.5 m to the kid do not quite hold in other worlds**: in 2 of those 2000 throws an aircraft came nearer, to 2.44 m. The slow planner, which does not check
+  its paths, came to 1.99 m.
+- On a finer net, 14 edges instead of the 12 it learnt with, it plays the same within chance: of 300 throws 296 came back and 28 ended with a touch,
+  against 294 and 19.
 
 ## What is not real
 

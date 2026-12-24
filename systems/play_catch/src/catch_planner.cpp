@@ -136,22 +136,13 @@ void CatchPlanner::goBack(double time)
 
 void CatchPlanner::learn(const Flight& ball)
 {
-  // where it passed the kid, a little later or earlier than it was last seen, by its height above the ground
-  Flight       there = ball;
-  const double speed = there.velocity.x();
-  if (!(speed > 1.0)) {
+  const auto miss = missOf(setup_, ball);
+  if (!miss) {
     return;
   }
-  there.fly(setup_, std::clamp((setup_.kid.at.x() - there.position.x()) / speed, -0.3, 0.5));
-  const Vec3   off = there.position - setup_.kid.chest();
   const double far = (setup_.kid.at - tuning_.hold.hooks.head<2>()).norm();
-  // too high there is too far: as much as it is above, it would come down farther
-  const double too_far = off.z() * std::abs(there.velocity.x()) / std::max(1.0, -there.velocity.z());
-  if (std::abs(too_far) > 2.0 || std::abs(off.y()) > 2.0) {
-    return;  // that was no aim
-  }
-  aim_.faster = std::clamp(aim_.faster - tuning_.throwing.learn * too_far / (2 * far), -kFasterMost, kFasterMost);
-  aim_.left = std::clamp(aim_.left - tuning_.throwing.learn * off.y() / far, -kLeftMost, kLeftMost);
+  aim_.faster = std::clamp(aim_.faster - tuning_.throwing.learn * miss->x() / (2 * far), -kFasterMost, kFasterMost);
+  aim_.left = std::clamp(aim_.left - tuning_.throwing.learn * miss->y() / far, -kLeftMost, kLeftMost);
 }
 
 void CatchPlanner::step(double time, const BallState& ball, const std::optional<Crossing>& meet, const Vec3& hooks)

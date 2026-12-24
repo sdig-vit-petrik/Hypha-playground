@@ -134,4 +134,22 @@ std::optional<Vec3> fall(const Setup& setup, const Flight& now, double height)
   return std::nullopt;
 }
 
+std::optional<Vec2> missOf(const Setup& setup, const Flight& ball)
+{
+  const double speed = ball.velocity.x();
+  if (!(speed > 1.0)) {
+    return std::nullopt;
+  }
+  // a little later or earlier than it was last seen, by its height above the ground
+  Flight there = ball;
+  there.fly(setup, std::clamp((setup.kid.at.x() - there.position.x()) / speed, -0.3, 0.5));
+  const Vec3 off = there.position - setup.kid.chest();
+  // too high there is too far: as much as it is above, it would come down farther
+  const double too_far = off.z() * std::abs(there.velocity.x()) / std::max(1.0, -there.velocity.z());
+  if (std::abs(too_far) > 2.0 || std::abs(off.y()) > 2.0) {
+    return std::nullopt;  // that was no aim
+  }
+  return Vec2(too_far, off.y());
+}
+
 }  // namespace play_catch
