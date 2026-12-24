@@ -58,7 +58,7 @@ With `launch.sh flow` the ball does not come to rest: the net gives way under it
   that say nonsense in its place.
 - **It learnt from a searched motion and then by trial and error** in the simulator, a night on a laptop: [learn/README.md](learn/README.md).
 
-It corrects nothing from one throw to the next, as the other planner does.
+The other planner corrects its throw by where the last ones went. The network does not.
 
 ## How well
 
