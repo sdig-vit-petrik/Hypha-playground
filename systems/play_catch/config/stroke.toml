@@ -1,3 +1,5 @@
+# The stroke that catches and throws in one (stroke.h). Along the ground towards the kid (x) and up (z) from where the ball is met; radii in parts of the
+# taut one; SI units. A search in the simulator found its values. The guide's below ([[aim.steps]], guide.h) are fitted: learn/README.md.
 [stroke]
 come_x = -0.0583
 come_z = 0.1545

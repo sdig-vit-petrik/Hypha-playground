@@ -9,6 +9,7 @@ cmake -S systems/play_catch -B build/play_catch -DCMAKE_PREFIX_PATH=$PWD/.sdk -D
 cmake --build build/play_catch --parallel     # the first time also MuJoCo
 systems/play_catch/launch/launch.sh up        # the kid plays on and on
 systems/play_catch/launch/launch.sh flow      # the same, but a neural network catches and throws back in one motion
+systems/play_catch/launch/launch.sh stroke    # the same, but it throws in a high arc, and a stroke that is guided takes the place of the network
 systems/play_catch/launch/launch.sh throw     # the next ball at once; `throw wide`: one that nobody gets to
 systems/play_catch/launch/launch.sh down
 ```
@@ -23,8 +24,8 @@ in `config/catch_sim.toml` the kid throws only when it is told to.
 | `catch_sim` | 1 kHz | the world, the kid, `/clock`, the sensors and, under `/truth`, the truth; holds everything still until all three aircraft send speeds |
 | `ball_tracker` | 50 Hz | where the ball is, where and when it will come down, and how sure that is |
 | `catch_planner` | 50 Hz | how the net is held: it waits, catches, lets the ball come to rest, throws, or does it all in one motion; a path for each aircraft |
-| `aircraft_estimator`, three times | 500 Hz | where one aircraft is, by slung_load's filter |
-| `aircraft_controller`, three times | 500 Hz | one aircraft: from its path to the speeds of its rotors |
+| `aircraft_estimator`, three times | 1 kHz | where one aircraft is, by slung_load's filter |
+| `aircraft_controller`, three times | 1 kHz | one aircraft: from its path to the speeds of its rotors, and what the net pulls at it |
 | `catch_view` | 30 Hz | transforms, the model, the net, the ball's trail and its predicted flight, the score, for Foxglove |
 
 What flies never reads `/truth`, the kid or its button; a test keeps it so. The launch runs in the open loop: the simulator keeps
@@ -58,6 +59,23 @@ With `launch.sh flow` the ball does not come to rest: the net gives way under it
 - **It has a memory of 32 numbers**, which it keeps over a rally, and learnt in worlds that were each a little different: the mass and drag of the ball and
   the net, the thrust, the wash, the wind and more. It is not told in which it is.
 - **It learnt from a searched motion and then by trial and error** in the simulator, eleven hours on a laptop: [learn/README.md](learn/README.md).
+
+## A throw that is one
+
+With `launch.sh stroke` the aircraft close in under the ball, go up with it and fly apart: the net snaps tight and throws the ball, which climbs a metre
+more after it has left.
+
+- **The motion is a chain of quintics through three poses** (`config/stroke.toml`), placed by where the ball comes down. It can be drawn anew at any
+  moment, and what is left of it stays the same path. So it can be changed while it is flown.
+- **It is guided as a missile is: by how far it would miss if nobody steered any more.** Six times while the ball is in the net `Guide` foretells where this
+  throw will pass the kid, and has the net go faster or slower, forward and sideways, for it to pass at the chest. It goes by the tracker, by how far each
+  aircraft is off its path, and by how the strings pull: that tells where in the net the ball lies. Both the forecast and what a push does are linear, and
+  were [fitted](learn/README.md) to throws that had been pushed at random. No network is in it.
+- **It learns its habit.** What all throws of a rally have in common, too far or too far to the left, a Kalman filter learns from one to the next.
+- **The strings stay out of the rotors.** An aircraft that tilts towards its own string by more than 22 degrees above it has it in the rotors. The
+  strings' and the rotors' directions follow from the course, so that is known before it is flown: the net goes along with the ball less where it must, and
+  brakes long. On the way back it sinks no faster than 1.3 m/s: at 1.9 a net floats, and comes up into the rotors.
+- **What no aircraft can do is not flown**, and the limits towards the kid are those of the network's planner.
 
 ## How well
 
