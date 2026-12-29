@@ -87,6 +87,79 @@ TEST(World, TheNetHangsBetweenTheAircraft)
   EXPECT_FALSE(plant.touching().aircraft);
 }
 
+/// The momentum of the wash through a plane below an aircraft is the thrust that made it, however far below.
+TEST(World, TheWashCarriesTheThrust)
+{
+  Plant plant(kSetup);
+  plant.reset(Vec3(kAway, kAway, 0.05));
+  while (plant.time() < 0.5) {
+    plant.step(hover(plant, 1.0, 0.0, kSetup.net.mass * 9.81 / 3));
+  }
+  const UavState s = plant.aircraft(0);
+  double         thrust = 0;
+  for (const double speed : plant.rotorSpeeds(0)) {
+    thrust += kSetup.aircraft.thrustOf(speed);
+  }
+  for (const double below : {0.2, 1.0}) {
+    double           momentum = 0;
+    constexpr double kCell = 0.01;
+    for (double x = -0.6; x <= 0.6; x += kCell) {
+      for (double y = -0.6; y <= 0.6; y += kCell) {
+        const Vec3 air = plant.air(s.position + s.attitude * Vec3(x, y, -below));
+        momentum += kSetup.aircraft.air_density * air.squaredNorm() * kCell * kCell;
+      }
+    }
+    EXPECT_NEAR(momentum, thrust, 0.03 * thrust) << below;
+  }
+  EXPECT_EQ(plant.air(s.position + s.attitude * Vec3(0, 0, 0.1)).norm(), 0.0) << "above it";
+}
+
+TEST(World, TheWashPushesTheBallDown)
+{
+  Plant plant(kSetup);
+  plant.reset(Vec3(kAway, kAway, 0.05));
+  const auto hovering = [&] { return hover(plant, 1.0, 0.0, kSetup.net.mass * 9.81 / 3); };
+  while (plant.time() < 0.5) {
+    plant.step(hovering());
+  }
+  const Vec3 below = plant.aircraft(0).position - Vec3(0, 0, 0.4);
+  plant.hold({below, Vec3::Zero()}, Vec3::Zero());
+  plant.step(hovering());
+  plant.release();
+  for (int k = 0; k < 200; ++k) {
+    plant.step(hovering());
+  }
+  EXPECT_LT(plant.ball().velocity.z(), -9.81 * 0.2 - 0.3);
+}
+
+/// In a draught the aircraft have to hold what the air does to the net and to themselves.
+TEST(World, TheAirDragsAtTheNet)
+{
+  play_catch::Setup windy = kSetup;
+  windy.wind = 8.0;
+  Plant plant(windy, Effects{.wind = true, .seed = 5});
+  plant.reset(Vec3(kAway, kAway, 0.05));
+  const Vec3 wind = plant.air(Vec3(50, 50, 1));
+  ASSERT_GT(wind.norm(), 1.5);
+  EXPECT_LE(wind.norm(), 8.0);
+  const double share = kSetup.net.mass * 9.81 / 3;
+  while (plant.time() < 4.0) {
+    plant.step(hover(plant, 1.0, 1.0, share));
+  }
+  double held = 0;
+  for (int k = 0; k < 2000; ++k) {
+    plant.step(hover(plant, 1.0, 1.0, share));
+    for (int i = 0; i < kAircraft; ++i) {
+      for (const double speed : plant.rotorSpeeds(i)) {
+        held -= kSetup.aircraft.thrustOf(speed) * (plant.aircraft(i).attitude * Vec3::UnitZ()).dot(wind.normalized()) / 2000;
+      }
+    }
+  }
+  const double area = kSetup.net.drag_area + 3 * kSetup.aircraft.uav_area;
+  const double expected = 0.5 * kSetup.aircraft.air_density * area * wind.squaredNorm();
+  EXPECT_NEAR(held, expected, 0.15 * expected);
+}
+
 /// Stretched flat it would let the ball roll over its edge; let loose it hangs around it.
 TEST(World, ADroppedBallStaysInALooseNet)
 {

@@ -23,6 +23,7 @@ participants = ["aircraft_estimator1", "aircraft_estimator2", "aircraft_estimato
 rotor_lag = true
 noise = true                         # of the sensors, and their biases
 mismatch = true                      # of the rotors' strength, the ball's mass and its drag
+wind = true                          # a draught, as strong as [air] of world.toml says at most
 seed = 1                             # of everything that is drawn, the kid's throws too
 
 # std_msgs/Bool. The kid throws when it has had the ball for a second; true: where the aircraft do not get to.

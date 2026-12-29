@@ -17,6 +17,7 @@ thrust_max = 1.67                    # of one rotor: 170 g
 yaw_ratio = 0.012                    # yaw torque per newton of thrust, m
 speed_max = 3000.0                   # rad/s, at which a rotor gives thrust_max; the thrust goes with the square
 lag = 0.03                           # s, a guess
+wake = 0.076                         # m: so wide is the wash of all four, which is 13 m/s in hover by momentum theory
 
 # An equilateral triangle of cloth, each corner on a string to its aircraft.
 [net]
@@ -24,6 +25,7 @@ side = 1.4
 mass = 0.03                          # a guess
 edges = 12                            # of the grid along one side
 string = 0.3
+drag_area = 0.13                     # all its threads: 0.3 mm thick at that mass, 13 % of the cloth, times a coefficient of 1.2; a guess
 pocket = 0.2                         # m: so deep hangs its middle when the hem is tight, as in a lacrosse stick
 
 [ball]
@@ -33,6 +35,7 @@ drag_area = 0.0037                   # a smooth sphere's 0.47 times its cross-se
 
 [air]
 density = 1.225
+wind = 0.5                           # m/s, a draught that stays for a rally: at most, level, from anywhere
 
 # Where the net waits for a throw: its middle.
 [field]

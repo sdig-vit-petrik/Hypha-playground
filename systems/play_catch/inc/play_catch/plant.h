@@ -21,6 +21,7 @@ struct Effects
   bool     rotor_lag{false};
   bool     noise{false};     ///< of the sensors (sensors.h)
   bool     mismatch{false};  ///< the plant is not quite the one of the file
+  bool     wind{false};
   unsigned seed{1};          ///< of all that is drawn
 
   double thrust_off{0.05}, ball_mass_off{0.05}, ball_drag_off{0.1};  ///< parts, at most
@@ -68,6 +69,8 @@ public:
   {
     return speeds_[i];
   }
+  /// How the air moves there: the draught, and the wash of the aircraft but for @p but.
+  Vec3  air(const Vec3& place, int but = -1) const;
   Touch touching() const
   {
     return touch_;
@@ -92,12 +95,20 @@ private:
     return Eigen::Map<const Vec3>(data_->xpos + 3 * body);
   }
   void look();
+  void blow();  ///< works out what the aircraft blow
 
   Setup                                               setup_;
   Effects                                             effects_;
   slung_load::Random                                  random_;
   std::array<double, kAircraft>                       thrust_factor_;
   double                                              ball_mass_, ball_drag_;
+  Vec3                                                wind_{Vec3::Zero()};
+  struct Wash
+  {
+    Vec3   from, along;
+    double strength;  ///< its speed times its width, m^2/s
+  };
+  std::array<Wash, kAircraft> wash_{};
   long                                                steps_{0};
   std::array<Rotors, kAircraft>                       speeds_{};
   std::array<Vec3, kAircraft>                         specific_force_;

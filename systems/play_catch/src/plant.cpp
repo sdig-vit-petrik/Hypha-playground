@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <numbers>
 #include <sstream>
 #include <stdexcept>
 #include <vector>
@@ -10,6 +11,7 @@ namespace play_catch {
 
 namespace {
 
+constexpr double kSpread = 0.113;  // how fast a round jet widens: from its middle to 1/e
 constexpr double kThread = 0.004;  // m, half the thickness of the net
 
 struct Grid
@@ -88,6 +90,11 @@ Plant::Plant(const Setup& setup, const Effects& effects)
     std::ranges::for_each(thrust_factor_, [&](double& factor) { factor = off(effects.thrust_off); });
   }
 
+  if (effects.wind) {
+    const double speed = random_.uniform(0, setup.wind), from = random_.uniform(0, 2 * std::numbers::pi);
+    wind_ = speed * Vec3(std::cos(from), std::sin(from), 0);
+  }
+
   const Grid grid = makeGrid(setup.net);
   char       error[1000] = "";
   const std::unique_ptr<mjSpec, decltype(&mj_deleteSpec)> spec(
@@ -163,6 +170,37 @@ void Plant::reset(const Vec3& ball)
   }
   ball_force_ = Vec3(0, 0, setup_.aircraft.gravity);
   mj_forward(model_.get(), data_.get());
+  this->blow();
+}
+
+void Plant::blow()
+{
+  for (int i = 0; i < kAircraft; ++i) {
+    const UavState state = this->aircraft(i);
+    double         thrust = 0;
+    for (const double speed : speeds_[i]) {
+      thrust += thrust_factor_[i] * setup_.aircraft.thrustOf(speed);
+    }
+    // the momentum of a jet stays: density pi/2 width^2 speed^2 is the thrust, however wide it has become
+    wash_[i] = {state.position, state.attitude * -Vec3::UnitZ(), std::sqrt(2 * thrust / (setup_.aircraft.air_density * std::numbers::pi))};
+  }
+}
+
+Vec3 Plant::air(const Vec3& place, int but) const
+{
+  Vec3 air = wind_;
+  for (int i = 0; i < kAircraft; ++i) {
+    const Vec3   off = place - wash_[i].from;
+    const double along = off.dot(wash_[i].along);
+    if (i == but || along <= 0) {
+      continue;
+    }
+    const double width = setup_.wake + kSpread * along, aside = (off.squaredNorm() - along * along) / (width * width);
+    if (aside < 9.0) {
+      air += wash_[i].strength / width * std::exp(-aside) * wash_[i].along;
+    }
+  }
+  return air;
 }
 
 void Plant::hold(const Flight& ball, const Vec3& acceleration)
@@ -180,6 +218,7 @@ void Plant::step(const std::array<Rotors, kAircraft>& thrusts)
       data_->xfrc_applied[6 * id + 3 + k] = torque[k];
     }
   };
+  this->blow();
   for (int i = 0; i < kAircraft; ++i) {
     const UavState state = this->aircraft(i);
     Rotors         given;
@@ -189,7 +228,7 @@ void Plant::step(const std::array<Rotors, kAircraft>& thrusts)
       given[r] = thrust_factor_[i] * vehicle.thrustOf(speeds_[i][r]);
     }
     const Eigen::Vector4d rotors = slung_load::wrench(vehicle, given);
-    apply(aircraft_[i].id, state.attitude * Vec3(0, 0, rotors[0]) + vehicle.drag(vehicle.uav_area, state.velocity, Vec3::Zero()),
+    apply(aircraft_[i].id, state.attitude * Vec3(0, 0, rotors[0]) + vehicle.drag(vehicle.uav_area, state.velocity, this->air(state.position, i)),
           state.attitude * Vec3(rotors.tail<3>()));
   }
   if (held_) {
@@ -200,7 +239,14 @@ void Plant::step(const std::array<Rotors, kAircraft>& thrusts)
     std::fill_n(v + 3, 3, 0.0);
     apply(ball_.id, ball_mass_ * (held_->acceleration + Vec3(0, 0, vehicle.gravity)), Vec3::Zero());
   } else {
-    apply(ball_.id, vehicle.drag(ball_drag_, this->ball().velocity, Vec3::Zero()), Vec3::Zero());
+    const Flight ball = this->ball();
+    apply(ball_.id, vehicle.drag(ball_drag_, ball.velocity, this->air(ball.position)), Vec3::Zero());
+  }
+  const double thread = setup_.net.drag_area / static_cast<double>(points_.size());
+  for (const int id : points_) {  // a point slides along the axes of the world
+    const int  dof = model_->body_dofadr[id];
+    const Vec3 velocity = Eigen::Map<const Vec3>(data_->qvel + dof);
+    apply(id, vehicle.drag(thread, velocity, this->air(this->at(id))), Vec3::Zero());
   }
   mj_step(model_.get(), data_.get());
   ++steps_;

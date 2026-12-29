@@ -20,7 +20,7 @@ Effects readEffects()
 {
   const hypha::ConfigView table = hypha::config("effects");
   const auto              on = [&](const char* name) { return table.required<bool>(name); };
-  return {.rotor_lag = on("rotor_lag"), .noise = on("noise"), .mismatch = on("mismatch"), .seed = table.required<uint32_t>("seed")};
+  return {.rotor_lag = on("rotor_lag"), .noise = on("noise"), .mismatch = on("mismatch"), .wind = on("wind"), .seed = table.required<uint32_t>("seed")};
 }
 
 /// HYPHA_OPEN_LOOP=1: this node waits for no other.
