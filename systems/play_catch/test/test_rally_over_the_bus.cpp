@@ -44,7 +44,8 @@ protected:
     }
   }
 
-  void start()
+  /// @p planner is the parameter file of the planner.
+  void start(const std::string& planner = "catch_planner")
   {
     const auto run = [&](const std::string& name, const std::string& program, bool sim_time) {
       ASSERT_TRUE(processes.start(name, (std::string(BINARY_DIR) + "/" + program).c_str(), files->config(name + ".toml"), files->log(name), sim_time));
@@ -52,11 +53,31 @@ protected:
     };
     run("catch_sim", "catch_sim", false);
     run("ball_tracker", "ball_tracker", true);
-    run("catch_planner", "catch_planner", true);
+    run(planner, "catch_planner", true);
     for (int i = 1; i <= kAircraft; ++i) {
       run("aircraft_estimator" + std::to_string(i), "aircraft_estimator", true);
       run("aircraft_controller" + std::to_string(i), "aircraft_controller", true);
     }
+  }
+
+  /// Three throws, as fast as the nodes keep up.
+  void playThree(const std::string& planner)
+  {
+    files->replace("catch_sim.toml", "real_time_factor", "# Who", "");
+    ASSERT_FALSE(HasFailure());
+    ASSERT_NO_FATAL_FAILURE(this->start(planner));
+    ASSERT_NO_FATAL_FAILURE(this->playUntil([&] { return scores.size() >= 3; }, std::chrono::seconds(400)));
+    int caught = 0, returned = 0;
+    for (const auto& one : scores) {
+      caught += one.caught;
+      returned += one.returned;
+    }
+    std::printf("%s over the bus: %.0f s of the game; %d of 3 caught, %d back; nearest to the kid %.2f m\n", planner.c_str(), time, caught, returned,
+                nearest_to_kid);
+    EXPECT_GE(caught, 2);
+    EXPECT_GE(returned, 2);
+    EXPECT_GE(nearest_to_kid, 2.5);
+    EXPECT_GT(lowest, 0.5);
   }
 
   void playUntil(const std::function<bool()>& over, std::chrono::seconds most)
@@ -91,23 +112,14 @@ protected:
   double                                             nearest_to_kid{1e9}, lowest{1e9}, time{0};
 };
 
-/// Three throws, as fast as the nodes keep up.
 TEST_F(RallyOverTheBus, ThreeThrows)
 {
-  files->replace("catch_sim.toml", "real_time_factor", "# Who", "");
-  ASSERT_FALSE(HasFailure());
-  ASSERT_NO_FATAL_FAILURE(this->start());
-  ASSERT_NO_FATAL_FAILURE(this->playUntil([&] { return scores.size() >= 3; }, std::chrono::seconds(400)));
-  int caught = 0, returned = 0;
-  for (const auto& one : scores) {
-    caught += one.caught;
-    returned += one.returned;
-  }
-  std::printf("rally over the bus: %.0f s of the game; %d of 3 caught, %d back; nearest to the kid %.2f m\n", time, caught, returned, nearest_to_kid);
-  EXPECT_GE(caught, 2);
-  EXPECT_GE(returned, 2);
-  EXPECT_GE(nearest_to_kid, 2.5);
-  EXPECT_GT(lowest, 0.5);
+  this->playThree("catch_planner");
+}
+
+TEST_F(RallyOverTheBus, ThreeThrowsInOneMotion)
+{
+  this->playThree("catch_planner_flow");
 }
 
 /// The kid throws when it is told to and not before, and nobody waits for anyone.

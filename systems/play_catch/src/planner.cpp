@@ -3,6 +3,8 @@
 #include <hypha_log/hypha_log.h>
 
 #include <algorithm>
+#include <optional>
+#include <stdexcept>
 
 HYPHA_LOG_MODULE_INIT("catch_planner")
 
@@ -13,10 +15,24 @@ namespace {
 constexpr double kFarther = 1.0;   // s that a path goes on after the course has ended
 constexpr double kLongest = 6.0;   // s
 
+std::variant<CatchPlanner, FlowPlanner> makePlanner(const Setup& setup)
+{
+  if (!hypha::config().optional<std::string>("network_file")) {
+    return CatchPlanner(setup, Tuning::load(hypha::config().path("flight_file")));
+  }
+  const std::string file = hypha::config().path("network_file");
+  try {
+    return FlowPlanner(setup, FlowTuning::load(hypha::config().path("flow_file")), Network::load(file));
+  } catch (const std::logic_error& error) {
+    throw hypha::ConfigError(file + ": " + error.what());
+  } catch (const std::runtime_error& error) {
+    throw hypha::ConfigError(error.what());
+  }
+}
+
 }  // namespace
 
-Planner::Planner()
-  : setup_(Setup::load(hypha::config().path("world_file"))), planner_(setup_, Tuning::load(hypha::config().path("flight_file")))
+Planner::Planner() : setup_(Setup::load(hypha::config().path("world_file"))), planner_(makePlanner(setup_))
 {
   for (int i = 1; i <= kAircraft; ++i) {
     const std::string aircraft = "aircraft" + std::to_string(i);
@@ -32,34 +48,47 @@ void Planner::step(const hypha::CycleTime& time)
   if (ball.samples().empty() || !std::ranges::all_of(odometry, [](const auto& port) { return port.usable(); })) {
     return;
   }
-  const auto tracked = fromMessage(ball.samples().back());
-  Vec3       hooks = setup_.aircraft.uav_hook;
-  for (const auto& port : odometry) {
-    hooks += slung_load::fromMessage(port->pose.pose.position) / kAircraft;
-  }
-  if (!tracked || !hooks.allFinite()) {
+  const auto                      tracked = fromMessage(ball.samples().back());
+  std::array<UavState, kAircraft> aircraft;
+  std::ranges::transform(odometry, aircraft.begin(), [](const auto& port) { return slung_load::fromMessage(*port); });
+  if (!tracked || !std::ranges::all_of(aircraft, [](const UavState& state) { return state.position.allFinite() && state.velocity.allFinite(); })) {
     HYPHA_LOG_WARN("Refused a ball or an aircraft that is not finite");
     return;
   }
 
-  const double now = time.now.seconds();
-  planner_.step(now, tracked->ball, tracked->meet, hooks);
-  const Course& course = planner_.course();
+  const double        now = time.now.seconds();
+  std::optional<Vec3> where;
+  if (auto* flow = std::get_if<FlowPlanner>(&planner_)) {
+    flow->step({now, tracked->ball, tracked->meet, aircraft});
+    this->say(flow->phase() == FlowPlanner::Phase::kWaiting ? "waiting" : "flowing");
+  } else {
+    CatchPlanner& planner = std::get<CatchPlanner>(planner_);
+    Vec3          hooks = setup_.aircraft.uav_hook;
+    std::ranges::for_each(aircraft, [&](const UavState& state) { hooks += state.position / kAircraft; });
+    planner.step(now, tracked->ball, tracked->meet, hooks);
+    where = planner.lies();
+    this->say(nameOf(planner.phase()));
+  }
+  const Course& course = std::visit([](const auto& planner) -> const Course& { return planner.course(); }, planner_);
   const double  length = std::clamp(course.end() - now, 0.0, kLongest) + kFarther;
   for (int i = 0; i < kAircraft; ++i) {
     paths[i].send(slung_load::toMessage(pathOf(setup_, course, i, now, length)));
   }
-  if (const auto where = planner_.lies()) {
+  if (where) {
     geometry_msgs::PointStamped message;
     message.header.stamp = time.stamp;
     message.header.frame_id = "world";
     slung_load::toMessage(*where, message.point);
     lies.send(message);
   }
-  if (said_ != planner_.phase()) {
-    said_ = planner_.phase();
+}
+
+void Planner::say(const char* now)
+{
+  if (said_ != now) {
+    said_ = now;
     std_msgs::String message;
-    message.data = nameOf(*said_);
+    message.data = said_;
     phase.send(message);
   }
 }
