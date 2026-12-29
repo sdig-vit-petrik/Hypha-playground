@@ -153,3 +153,18 @@ hypha_add_test(test_crash_over_the_bus COMMAND test_flight_over_the_bus --gtest_
 # scripts/build.sh runs the tests of a system by its label
 get_property(tests DIRECTORY PROPERTY TESTS)
 set_tests_properties(${tests} PROPERTIES LABELS slung_load)
+
+# The laws that are compared on the bench of lab/ (lab/README.md); not built by default.
+option(SLUNG_LOAD_LAB "build the laws of lab/" OFF)
+if(SLUNG_LOAD_LAB)
+  file(GLOB duels CONFIGURE_DEPENDS lab/duel_*.cpp)
+  foreach(source ${duels})
+    get_filename_component(name ${source} NAME_WE)
+    add_executable(${name} ${source})
+    target_link_libraries(${name} PRIVATE slung_load_plant)
+    target_compile_options(${name} PRIVATE -Wall -Wextra)
+    target_compile_definitions(${name} PRIVATE
+      VEHICLE_FILE="${CMAKE_CURRENT_SOURCE_DIR}/config/vehicle.toml" MODEL_FILE="${CMAKE_CURRENT_SOURCE_DIR}/model/formation.xml"
+      LOOP_PLAN="${CMAKE_CURRENT_SOURCE_DIR}/data/loop_plan.csv" BACK_PLAN="${CMAKE_CURRENT_SOURCE_DIR}/data/back_plan.csv")
+  endforeach()
+endif()
