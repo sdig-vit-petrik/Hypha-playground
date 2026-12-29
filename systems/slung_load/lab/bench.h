@@ -4,6 +4,7 @@
 /// The bench: flies a Law through a scenario with a seed and scores it from the truth. Every law sees the same worlds.
 
 #include "../test/flight.h"
+#include "joint_onboard.h"
 #include "law.h"
 
 #include <chrono>
@@ -123,7 +124,13 @@ inline Result fly(Law& law, const Vehicle& vehicle, const Plan& plan, const Scen
   scenario.happens(conditions);
   Plant plant(vehicle, MODEL_FILE, conditions.effects);
   plant.reset(plan.state(0));
-  test::Onboard onboard(plant, vehicle, conditions.effects);
+  test::Onboard plain(plant, vehicle, conditions.effects);
+  // ESTIMATOR=joint in the environment: the formation comes from lab/joint_filter.h and not from LoadFilter; all else, and every sample, stays the same
+  std::optional<JointOnboard> joint;
+  if (const char* which = std::getenv("ESTIMATOR"); which != nullptr && std::string(which) == "joint") {
+    joint.emplace(plant, vehicle, conditions.effects);
+  }
+  test::Onboard& onboard = joint ? *joint : plain;
   if (conditions.silent) {
     onboard.silent = conditions.silent;
   }
@@ -132,14 +139,16 @@ inline Result fly(Law& law, const Vehicle& vehicle, const Plan& plan, const Scen
   Sight             sight{};
   std::deque<Sight> wire;
   const auto        look = [&](double now) {
-    onboard.step(now);
+    joint ? static_cast<void>(joint->step(now)) : onboard.step(now);
     sight.time = now;
     for (int i = 0; i < 4; ++i) {
       if (const auto state = onboard.uavs[i].state()) {
         sight.own[i] = {*state, onboard.tensions[i], onboard.felt[i]};
       }
     }
-    if (const auto formation = onboard.load.formation()) {
+    if (const auto formation = joint ? joint->joint.formation() : std::nullopt) {
+      sight.formation = *formation, sight.formation_time = joint->joint.time(), sight.outside = joint->joint.outside();
+    } else if (const auto formation = joint ? std::nullopt : onboard.load.formation()) {
       sight.formation = *formation, sight.formation_time = onboard.load.time(), sight.outside = onboard.load.outside();
     }
     wire.push_back(sight);
