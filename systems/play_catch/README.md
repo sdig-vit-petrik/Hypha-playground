@@ -71,7 +71,8 @@ more after it has left.
   throw will pass the kid, and has the net go faster or slower, forward and sideways, for it to pass at the chest. It goes by the tracker, by how far each
   aircraft is off its path, and by how the strings pull: that tells where in the net the ball lies. Both the forecast and what a push does are linear, and
   were [fitted](learn/README.md) to throws that had been pushed at random. No network is in it.
-- **It learns its habit.** What all throws of a rally have in common, too far or too far to the left, a Kalman filter learns from one to the next.
+- **It learns its habit.** What all throws of a rally have in common, too far or too far to the left, a Kalman filter learns from one to the next. That
+  this helps is not shown: without it, of 400 throws in other worlds 2.5 % fewer came back, and that may be chance (3 % more to 7.5 % fewer).
 - **The strings stay out of the rotors.** An aircraft that tilts towards its own string by more than 22 degrees above it has it in the rotors. The
   strings' and the rotors' directions follow from the course, so that is known before it is flown: the net goes along with the ball less where it must, and
   brakes long. On the way back it sinks no faster than 1.3 m/s: at 1.9 a net floats, and comes up into the rotors.
@@ -126,6 +127,28 @@ build/play_catch/play_tosses systems/play_catch/config/flow.weights 1 100 10 1  
   its paths, came to 1.99 m.
 - On a finer net, 14 edges instead of the 12 it learnt with, it plays the same within chance: of 300 throws 296 came back and 28 ended with a touch,
   against 294 and 19.
+
+The guided stroke (`stroke`) throws the ball, which the planners above only tip out of the net: with them it climbs 0.1 to 0.2 m. A thousand throws, seeds 101 to 200, with
+none of which anything was tuned; in brackets where it may lie, 95 % sure:
+
+| | world of the file | other worlds |
+|---|---|---|
+| came back | 959 (934 to 978) | 867 (828 to 901) |
+| something touched an aircraft | 18 (11 to 26) | 60 (43 to 79) |
+| did not touch the net | 0 | 2 |
+| climbed from the net, median | 1.05 m | 0.98 m |
+| time in the net, median | 1.01 s | 1.02 s |
+| nearest to the kid | 2.63 m | 2.60 m |
+
+```bash
+build/play_catch/play_tosses stroke 101 100 10        # with a 1 behind it in other worlds
+```
+
+- **The table before this one was measured when the net was not yet pulled beyond taut.** Since it is, `flow` plays worse, until its network is trained anew: of 300 throws,
+  seeds 101 to 130, 245 came back and 32 ended with a touch. The slow planner (`up`) plays as before: 297 back, no touch.
+- **The slow way still brings the most balls back.** One that climbs a metre is in the air for longer, and goes astray farther.
+- **What is left is mostly chance.** Those that do not come back mostly pass the kid a little beyond its arms: they scatter by 0.23 m along the way and 0.16 m across it.
+- **In other worlds** a push does not do what was fitted, and only the searched motion brought fewer back there.
 
 ## What is not real
 
