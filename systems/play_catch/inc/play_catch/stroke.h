@@ -8,7 +8,7 @@
 #include "play_catch/course.h"
 
 #include <array>
-#include <functional>
+#include <optional>
 #include <string>
 
 namespace play_catch {
@@ -38,19 +38,19 @@ public:
 
   Stroke(const Setup& setup, const Values& values) : setup_(setup), v_(values), taut_(tautRadius(setup)) {}
 
-  /// How much otherwise than ever the net throws, towards the kid and to the left of that.
+  /// How much otherwise than ever the net goes. The push is towards the kid and to the left of that.
   struct Push
   {
     Vec2 velocity{Vec2::Zero()};  ///< m/s
     Vec2 place{Vec2::Zero()};     ///< m: where it then is
-    bool operator==(const Push&) const = default;
+    double along{1.0};            ///< when the ball comes it goes with it, so much of what is in the file
   };
 
   /// The whole of it from @p now on, for a ball that is met at @p place at the time @p meets. It brakes in @p brake of the time of the file.
   Course from(double time, const Motion& now, double meets, const Vec2& place, const Push& push, double brake = 1.0) const;
-  /// The same before the ball has come. How fast the net goes with the ball when it comes is as in the file, or less if an aircraft would have to tilt
-  /// its rotors into its own string for it.
-  Course towards(double time, const Motion& now, double meets, const Vec2& place, double brake = 1.0) const;
+  /// Before the ball has come: how much the net can go with it (Push::along) without an aircraft having to tilt its rotors into its own string. Nothing
+  /// if they cannot get there any more, whatever it is.
+  std::optional<double> along(double time, const Motion& now, double meets, const Vec2& place) const;
 
   /// s after the meeting: when it has thrown and begins to brake.
   double throws() const
@@ -59,9 +59,12 @@ public:
   }
 
 private:
-  Course from(double time, const Motion& now, double meets, const Vec2& place, const Push& push, double brake, double along) const;
-  /// The least angle from a string up to the rotors of its aircraft on that course until @p end, rad, less what makes them touch.
-  double room(const Course& course, double end) const;
+  struct Strain
+  {
+    double room;   ///< rad: the least angle from a string up to the rotors of its aircraft, less what makes them touch
+    double force;  ///< m/s^2: the most that an aircraft has to give, over its mass
+  };
+  Strain strain(const Course& course, double end) const;
 
   Setup  setup_;
   Values v_;

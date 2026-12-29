@@ -19,6 +19,7 @@ constexpr double kFastest = 5.0;      // m/s, along each axis
 constexpr double kLowest = 0.7;       // m, an aircraft over the ground
 constexpr double kFirm = 0.2;         // the part of the way to the acceleration asked for that is gone in one step: aircraft do not follow a jerk
 constexpr double kLightest = 1.0, kHardest = 26.0;  // m/s^2 against gravity: an aircraft cannot push down, and has 27 with its share of the net
+constexpr double kAbsurd = 40.0;      // m/s^2: a stroke may ask for a little more than they have, but whoever wants so much has jumped
 constexpr double kInNet = 1.0;        // m from below the hooks' middle, at most: what lies elsewhere has come down beside the net
 constexpr double kHangs = 0.55;       // m, how far below them the ball is
 constexpr double kAside = 0.05;       // m from where it waits: it has only been stopped
@@ -66,6 +67,18 @@ constexpr double kWider = 1.08;
 Six stopOf(const Six& place, const Six& velocity, const Six& acceleration)
 {
   return place + velocity * (kStandstill / 2) + acceleration * (kStandstill * kStandstill / 12);
+}
+
+/// The most that an aircraft has to give for that motion, over its mass, m/s^2.
+double hardestOf(const Setup& setup, const Motion& motion)
+{
+  constexpr double kSmall = 0.002;
+  double           most = 0;
+  for (int i = 0; i < kAircraft; ++i) {
+    const auto place = [&](double t) { return placeOf(setup, motion.pose + motion.velocity * t + motion.acceleration * (t * t / 2), i); };
+    most = std::max(most, ((place(kSmall) - 2 * place(0) + place(-kSmall)) / (kSmall * kSmall) + Vec3(0, 0, setup.aircraft.gravity)).norm());
+  }
+  return most;
 }
 
 }  // namespace
@@ -226,9 +239,16 @@ bool FlowPlanner::flyable(const Motion& motion) const
 
 void FlowPlanner::draw(const Known& known)
 {
-  if (const auto course = drawer_(known, *this); course && this->safe(*course)) {
-    course_ = *course;
+  const auto course = drawer_(known, *this);
+  if (!course || !this->safe(*course)) {
+    return;
   }
+  for (double t = course->start(); t < course->end(); t += 2 * kSample) {
+    if (!(hardestOf(setup_, course->at(t)) < kAbsurd)) {
+      return;
+    }
+  }
+  course_ = *course;
 }
 
 void FlowPlanner::goBack(double time, bool stops)

@@ -11,7 +11,7 @@ namespace {
 
 constexpr double kLast = 0.2;     // s before the ball comes: from then on the place stays
 constexpr double kLate = 0.1;     // s before the net has thrown: too late to aim
-constexpr double kPushMost = 1.0;  // m/s, each way
+constexpr double kPushMost = 0.6;  // m/s, each way
 constexpr double kChance = 0.25;     // m: so far a throw goes astray by chance
 constexpr double kAstrayMost = 0.8;  // m: farther was no throw to learn from
 
@@ -109,12 +109,16 @@ std::optional<Course> Thrower::operator()(const FlowPlanner::Known& known, const
     if (planner.meet()->time - known.time < kLast || (met_ && met_->time == planner.meet()->time)) {
       return std::nullopt;
     }
+    const auto along = stroke_.along(known.time, now, planner.meet()->time, planner.meet()->place);
+    if (!along && met_ && met_->time > known.time) {
+      return std::nullopt;  // where the ball was to come down has jumped, too late to get there: rather there than nowhere
+    }
     met_ = planner.meet();
-    push_ = {};
+    push_ = {.along = along.value_or(1.0)};
     if (guide_) {
       guide_->begin(planner, *met_);
     }
-    return withinLimits([&](double brake) { return stroke_.towards(known.time, now, met_->time, met_->place, brake); });
+    return withinLimits([&](double brake) { return stroke_.from(known.time, now, met_->time, met_->place, push_, brake); });
   }
   const double since = known.time - met_->time;
   if (since > stroke_.throws() - kLate) {
