@@ -4,7 +4,7 @@
 /// DiagnosticUpdater: the named status tasks of a node. Every update runs them and (1) sets
 /// one declared `hypha::Check` per task (`diagnostics/<task>`, the name lower-cased, any other
 /// character `_`; silent for three periods is STALE), so `~/state`, `hypha top` and
-/// `hypha_sovd` see it, and an ERROR or STALE task makes the node DEGRADED, and (2) when the updater has a sink,
+/// `hypha_sovd` see it, and a supervisor takes the node with an ERROR or STALE task for DEGRADED (companions::judged), and (2) when the updater has a sink,
 /// publishes them as one `diagnostic_msgs/DiagnosticArray` for a ROS
 /// `diagnostic_aggregator`. A node declares a check once. It is ROS's
 /// `diagnostic_updater::Updater` without the timer and the node handle: the node calls

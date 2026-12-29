@@ -28,7 +28,7 @@ public:
   hypha::Latest<geometry_msgs::PointStamped>  lies{*this, "lies", hypha::advisory};
   hypha::Output<play_catch_msgs::BallState>   state{*this, "state"};
 
-  void step(const hypha::CycleTime& time) override;
+  hypha::State step(const hypha::CycleTime& time) override;
 
 private:
   Setup       setup_;

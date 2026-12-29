@@ -100,7 +100,7 @@ public:
   TwistMux(const std::vector<std::string>& velocity_names, const std::vector<std::string>& lock_names);
 
   /// The step: the callback of each velocity input that fired.
-  void step(const hypha::CycleTime&) override;
+  hypha::State step(const hypha::CycleTime&) override;
 
   /// The velocity input named @p name.
   VelocityInput& velocity(const std::string& name);

@@ -1,4 +1,5 @@
 #include <hypha/hypha.h>
+#include <hypha/companions/node_state.h>
 
 HYPHA_LOG_MODULE_INIT("gnss_poser")
 
@@ -69,7 +70,7 @@ void GnssPoserNode::setup(hypha::Node&)
     this->setTrigger(this->fix);
 }
 
-void GnssPoserNode::step(const hypha::CycleTime&)
+hypha::State GnssPoserNode::step(const hypha::CycleTime&)
 {
     // callback_map_projector_info
     if (map_projector_info.fresh()) {
@@ -81,7 +82,7 @@ void GnssPoserNode::step(const hypha::CycleTime&)
 
     // hypha port: a fix whose stamp has not changed for `stagnation_ms` is the driver's last one again, not a measurement
     if (fix.stagnant()) {
-        return;
+        return hypha::degraded("the fix is stagnant");
     }
     for (const sensor_msgs::NavSatFix& message : fix.samples()) {
         // get_static_transform: the transform of the base link in the antenna frame at the stamp of the fix; none
@@ -141,6 +142,7 @@ void GnssPoserNode::step(const hypha::CycleTime&)
             tf.send(tf_message);
         }
     }
+    return hypha::companions::stateOf(map_projector_info, "map projector info", fix, "fix");
 }
 
 }  // namespace autoware_gnss_poser

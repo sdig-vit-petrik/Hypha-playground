@@ -44,7 +44,7 @@ public:
   Output<nav_msgs::Path>      trail{*this, "trail", maxPayloadDynamic(128 * 1024)};
   Output<nav_msgs::Path>      plan{*this, "plan", latched, maxPayloadDynamic(128 * 1024)};
 
-  void step(const hypha::CycleTime& time) override;
+  hypha::State step(const hypha::CycleTime& time) override;
 
 private:
   void sendTransforms(const hypha::CycleTime& time);

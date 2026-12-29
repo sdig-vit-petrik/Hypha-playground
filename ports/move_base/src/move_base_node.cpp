@@ -848,7 +848,7 @@ bool MoveBaseNode::planService(const nav_msgs::GetPlan::Request& req, nav_msgs::
 
 // ---- the step
 
-void MoveBaseNode::step(const hypha::CycleTime& time)
+hypha::State MoveBaseNode::step(const hypha::CycleTime& time)
 {
   now_ = time.now;
   cmd_out_.reset();
@@ -918,6 +918,7 @@ void MoveBaseNode::step(const hypha::CycleTime& time)
   }
 
   publishStatus(time);
+  return hypha::ready();
 }
 
 void MoveBaseNode::publishStatus(const hypha::CycleTime& time)

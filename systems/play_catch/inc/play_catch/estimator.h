@@ -25,7 +25,7 @@ public:
   hypha::Arrivals<slung_load_msgs::Fix> fix{*this, "fix"};
   hypha::Output<nav_msgs::Odometry>     odometry{*this, "odometry"};
 
-  void step(const hypha::CycleTime& time) override;
+  hypha::State step(const hypha::CycleTime& time) override;
 
 private:
   slung_load::UavFilter filter_;

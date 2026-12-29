@@ -37,6 +37,7 @@ add_executable(hypha_companions_test
   test/test_diagnostic_updater.cpp
   test/test_diagnostic_updater_state.cpp
   test/test_handover.cpp
+  test/test_node_state.cpp
   test/test_point_cloud2_unaligned.cpp
   test/test_sensor_msgs_companions.cpp
   test/test_tf_buffer_core.cpp

@@ -25,8 +25,10 @@ lock that expires). A watchdog that crashes, or hangs, stops the robot.
 
 ## What is judged
 
-A node is a problem when its state is `DEGRADED` (the rule of `~/state`: an input stale or stagnant, or a
-check at `ERROR` or `STALE`), when it is `WAITING` and `lock_on_waiting` is set, when it has said nothing for
+A node is a problem when it is `DEGRADED`: it says so, or an input of it is stale or stagnant, or a check of it
+is at `ERROR` or `STALE`. Since Hypha 0.6.0 `state` is only what the step of the node returned (AoU-04 of Hypha's
+safety manual), so the watchdog judges the inputs and the checks itself (`hypha/companions/node_state.h`, which the
+soak probe uses too). It is also a problem when it is `WAITING` and `lock_on_waiting` is set, when it has said nothing for
 `state_timeout_s`, when it is not alive in the registry, or, for a node of `watch`, when it has not reported in
 `startup_grace_s`. The lock is set in the step that finds a problem; it is released after `release_after_s`
 with none, and the watchdog starts locked, until the nodes have been healthy that long.

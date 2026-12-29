@@ -1,4 +1,5 @@
 #include <hypha/hypha.h>
+#include <hypha/companions/node_state.h>
 
 HYPHA_LOG_MODULE_INIT("yolox")
 
@@ -58,11 +59,12 @@ void YoloXNode::setup(hypha::Node&)
     this->setTrigger(this->image);
 }
 
-void YoloXNode::step(const hypha::CycleTime&)
+hypha::State YoloXNode::step(const hypha::CycleTime&)
 {
     for (const hypha::ViewPtr<Image>& image_msg : this->image.samples()) {
         this->onImage(image_msg);
     }
+    return hypha::companions::stateOf(this->image, "image");
 }
 
 void YoloXNode::onImage(const hypha::ViewPtr<Image>& image_msg)

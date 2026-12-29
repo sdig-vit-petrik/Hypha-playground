@@ -22,7 +22,7 @@ class MapProjectionLoaderNode final : public hypha::CycleNode
     MapProjectionLoaderNode();
 
     void setup(hypha::Node&) override;
-    void step(const hypha::CycleTime& time) override;
+    hypha::State step(const hypha::CycleTime& time) override;
 
     const autoware_map_msgs::MapProjectorInfo& info() const { return info_; }
 

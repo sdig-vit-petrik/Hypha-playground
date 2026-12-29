@@ -509,7 +509,7 @@ namespace RobotLocalization
     this->setRate(hypha::Hz(frequency_));
   }
 
-  void RosEkf::step(const hypha::CycleTime &time)
+  hypha::State RosEkf::step(const hypha::CycleTime &time)
   {
     // An input that is silent or never arrived hands over no sample. Upstream has no rule for it
     // besides the sensor_timeout of the filter, which predicts forward when nothing arrives
@@ -567,6 +567,7 @@ namespace RobotLocalization
     }
 
     periodicUpdate(time);
+    return filter_.getInitializedStatus() ? hypha::ready() : hypha::waiting("no measurement yet");
   }
 
   void RosEkf::reset()

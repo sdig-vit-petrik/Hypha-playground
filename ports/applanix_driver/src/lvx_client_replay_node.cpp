@@ -1,4 +1,5 @@
 #include <hypha/hypha.h>
+#include <hypha/companions/node_state.h>
 
 HYPHA_LOG_MODULE_INIT("lvx_client")
 
@@ -53,7 +54,7 @@ hypha_msgs::RosTime LvxClientReplayNode::rosTimestamp(const applanix_driver::gso
     return time.stamp;
 }
 
-void LvxClientReplayNode::step(const hypha::CycleTime& time)
+hypha::State LvxClientReplayNode::step(const hypha::CycleTime& time)
 {
     serve();
 
@@ -67,6 +68,7 @@ void LvxClientReplayNode::step(const hypha::CycleTime& time)
     for (const applanix_msgs::NavigationSolutionGsof49& message : ins_solution_49.samples()) {
         onInsSolution(message, time);
     }
+    return hypha::companions::stateOf(ins_solution_49, "INS solution");
 }
 
 // The callbacks of upstream for a GSOF 49, in the order upstream registers them: save, then the ROS messages (fix, odometry and its

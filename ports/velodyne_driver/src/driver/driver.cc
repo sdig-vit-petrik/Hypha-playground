@@ -198,6 +198,7 @@ void VelodyneDriver::setup(hypha::Node& node)
 
 void VelodyneDriver::started(hypha::Node& /*node*/)
 {
+  hypha::setState(config_.enabled ? hypha::waiting("no scan yet") : hypha::ready("idle: polling is not enabled"));
   this->worker_ = std::thread(&VelodyneDriver::readLoop, this);
 }
 
@@ -208,8 +209,10 @@ void VelodyneDriver::readLoop()
     try {
       // poll device until end of file
       bool polled_ = this->poll();
-      if (!polled_)
+      if (!polled_) {
         HYPHA_LOG_ERROR_THROTTLE(1.0, "Velodyne - Failed to poll device.");
+        hypha::setState(hypha::degraded("the device cannot be polled, or its file has ended"));
+      }
       // upstream's diagnostics timer: an update when the period has passed, also without scans
       this->diagnostics_->update();
     } catch (const std::exception& error) {
@@ -311,6 +314,7 @@ bool VelodyneDriver::poll(void)
   // its status
   diag_topic_->tick(scan->header.stamp);
   diagnostics_->update();
+  hypha::setState(hypha::ready());
 
   return true;
 }

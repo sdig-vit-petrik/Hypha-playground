@@ -119,19 +119,28 @@ def _string(body: bytes, offset: int):
     return body[offset + 4:offset + 4 + n], offset + 4 + n
 
 
-def mcap_messages(path: Path):
-    """-> {topic: [(log_time_ns, payload)]} of an MCAP file (messages in chunks, lz4 or uncompressed, or at the top level)."""
+def mcap_messages(path: Path, definitions: dict | None = None):
+    """-> {topic: [(log_time_ns, payload)]} of an MCAP file (messages in chunks, lz4 or uncompressed, or at the top level).
+    `definitions`, when given, gets {topic: the text of its schema}."""
     data = Path(path).read_bytes()
     if data[:8] != b"\x89MCAP0\r\n":
         raise BagError(f"{path}: not an MCAP file")
     channels: dict[int, str] = {}
+    schemas: dict[int, str] = {}
     result: dict[str, list] = {}
 
     def handle(opcode: int, body: bytes) -> None:
-        if opcode == 4:  # channel: id u16, schema id u16, topic, message encoding, metadata
-            (channel_id,) = struct.unpack_from("<H", body, 0)
+        if opcode == 3:  # schema: id u16, name, encoding, data
+            (schema_id,) = struct.unpack_from("<H", body, 0)
+            _, offset = _string(body, 2)
+            _, offset = _string(body, offset)
+            schemas[schema_id] = _string(body, offset)[0].decode(errors="replace")
+        elif opcode == 4:  # channel: id u16, schema id u16, topic, message encoding, metadata
+            channel_id, schema_id = struct.unpack_from("<HH", body, 0)
             topic, _ = _string(body, 4)
             channels[channel_id] = topic.decode()
+            if definitions is not None:
+                definitions[topic.decode()] = schemas.get(schema_id, "")
         elif opcode == 5:  # message: channel u16, sequence u32, log time u64, publish time u64, data
             channel_id, _, log_time, _ = struct.unpack_from("<HIQQ", body, 0)
             result.setdefault(channels.get(channel_id, f"#{channel_id}"), []).append((log_time, body[22:]))
@@ -184,9 +193,10 @@ def decode_ros1_tracked_objects(payload: bytes):
     return stamp, count
 
 
-def decode_ros1_node_state(payload: bytes):
+def decode_ros1_node_state(payload: bytes, cycles: bool = True):
     """hypha_msgs/NodeState -> {node, state, inputs: [{topic, verdict, dropped, rejected, undecodable}], log_lines_dropped}; ROS 1 serialisation (strings with a u32
-    length, no alignment): node, state u8, inputs[] (topic, data_type, md5, verdict u8, age_nanos u64, stagnant u8, dropped u64, rejected u64, undecodable u64),
+    length, no alignment): node, state u8, reason and cycles[] (name, state u8, reason, steps u64, age_nanos u64, due_nanos u64) since Hypha 0.6.0
+    (`cycles` False: a recording of an older one, without the two), inputs[] (topic, data_type, md5, verdict u8, age_nanos u64, stagnant u8, dropped u64, rejected u64, undecodable u64),
     log_lines_dropped u64, log_write_failures u64, checks[] (not read)"""
     i = 0
 
@@ -201,6 +211,15 @@ def decode_ros1_node_state(payload: bytes):
     node = string()
     state = payload[i]
     i += 1
+    if cycles:
+        string()
+        (count,) = struct.unpack_from("<I", payload, i)
+        i += 4
+        for _ in range(count):
+            string()
+            i += 1
+            string()
+            i += 24
     (count,) = struct.unpack_from("<I", payload, i)
     i += 4
     inputs = []
@@ -275,13 +294,14 @@ def _decode_all(messages: dict, kinematic, tracking) -> dict:
 
 
 def read_hypha_outputs(path: Path) -> dict:
-    messages = {topic: [payload for _, payload in rows] for topic, rows in mcap_messages(Path(path)).items()}
+    definitions: dict[str, str] = {}
+    messages = {topic: [payload for _, payload in rows] for topic, rows in mcap_messages(Path(path), definitions).items()}
     result = _decode_all(messages, decode_ros1_odometry, decode_ros1_tracked_objects)
     states = {}
     for topic, rows in messages.items():
         if topic.endswith("/state") and rows and topic.count("/") == 2:
             try:
-                state = decode_ros1_node_state(rows[-1])
+                state = decode_ros1_node_state(rows[-1], cycles="hypha_msgs/NodeCycle" in definitions.get(topic, ""))
             except (struct.error, IndexError):
                 raise BagError(f"the last message of {topic} does not decode as a NodeState") from None
             states[state["node"]] = state

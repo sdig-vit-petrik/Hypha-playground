@@ -1,5 +1,7 @@
 #include "slung_load/load_estimator.h"
 
+#include <hypha/companions/node_state.h>
+
 namespace slung_load {
 
 LoadEstimator::LoadEstimator() : filter_(Vehicle::load(hypha::config().path("vehicle_file")))
@@ -11,7 +13,7 @@ LoadEstimator::LoadEstimator() : filter_(Vehicle::load(hypha::config().path("veh
   this->setTrigger(imu);
 }
 
-void LoadEstimator::step(const hypha::CycleTime&)
+hypha::State LoadEstimator::step(const hypha::CycleTime&)
 {
   for (int i = 0; i < kUavs; ++i) {
     if (odometry[i].fresh()) {
@@ -32,14 +34,13 @@ void LoadEstimator::step(const hypha::CycleTime&)
       filter_.range(i, seconds(sample.header.stamp), sample.range[i]);
     }
   }
-  if (samples_ / 2 == before / 2) {
-    return;
-  }
-  if (const auto state = filter_.formation()) {
+  const auto state = filter_.formation();
+  if (state && samples_ / 2 != before / 2) {
     slung_load_msgs::FormationState message = toMessage(*state, filter_.outside());
     message.header.stamp = hypha::toRosTime(hypha::Time::fromSeconds(filter_.time()));
     formation.send(message);
   }
+  return state ? hypha::companions::stateOf(imu, "IMU") : hypha::waiting("no estimate");
 }
 
 }  // namespace slung_load

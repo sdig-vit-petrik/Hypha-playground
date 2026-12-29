@@ -135,7 +135,7 @@ void ArenaCameraNode::answer(std::function<void()> send)
     this->answers_.push_back(std::move(send));
 }
 
-void ArenaCameraNode::Serve::operator()(const hypha::CycleTime&) const
+hypha::State ArenaCameraNode::Serve::operator()(const hypha::CycleTime&) const
 {
     for (const auto& take : this->node->take_calls_) {
         take();
@@ -148,6 +148,7 @@ void ArenaCameraNode::Serve::operator()(const hypha::CycleTime&) const
     for (const auto& send : answers) {
         send();
     }
+    return this->node->ready() ? hypha::ready() : hypha::waiting("no camera");
 }
 
 void ArenaCameraNode::push(std::unique_ptr<Command> command)

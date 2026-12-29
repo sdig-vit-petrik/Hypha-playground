@@ -243,6 +243,7 @@ int main(int argc, char** argv)
                         controller->updateInactive(state, tracker_command);
                     }
                 });
+                return hypha::ready();
             },
             time);
 

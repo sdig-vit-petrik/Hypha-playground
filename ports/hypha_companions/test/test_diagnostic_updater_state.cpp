@@ -1,8 +1,10 @@
 // The checks of a DiagnosticUpdater in `~/state` (#121): the bridge from the companion to
 // hypha::Check. The rules of a check (its levels, its freshness, the bounds) are decided in
-// hypha_node (node_state.rs, node_checks/tests.rs).
+// hypha_node (node_state.rs, node_checks/tests.rs). No check changes the state of a node: what a
+// supervisor makes of the checks is judged().
 
 #include "hypha/application_node.h"
+#include "hypha/companions/node_state.h"
 #include "hypha/cycle_node.h"
 #include "hypha/diagnostic_functions.h"
 #include "hypha/diagnostic_updater.h"
@@ -32,6 +34,7 @@ using diagnostic_test::Collect;
 using diagnostic_test::Driver;
 using hypha::DiagnosticStatusWrapper;
 using hypha::DiagnosticUpdater;
+using hypha::companions::judged;
 using hypha::Time;
 
 }  // namespace
@@ -76,6 +79,7 @@ struct Device
 TEST(DiagnosticUpdaterState, ACheckThatThrowsSetsNothingOrReportsStaleIsNotReady)
 {
     hypha::Node       node("checks_fault_state");
+    hypha::setState(hypha::ready());
     DiagnosticUpdater updater;
     updater.add("Throws", [](DiagnosticStatusWrapper&) {
         throw std::runtime_error("boom");
@@ -88,7 +92,7 @@ TEST(DiagnosticUpdaterState, ACheckThatThrowsSetsNothingOrReportsStaleIsNotReady
     updater.forceUpdate(at(1.0));
 
     const hypha_msgs::NodeState state = stateNow();
-    EXPECT_EQ(state.state, hypha_msgs::NodeState::DEGRADED);
+    EXPECT_EQ(judged(state), hypha_msgs::NodeState::DEGRADED);
     ASSERT_EQ(state.checks.size(), 3U);
     EXPECT_EQ(state.checks[0].level, hypha_msgs::NodeCheck::ERROR);
     EXPECT_EQ(state.checks[0].message, "Exception in diagnostic task: boom");
@@ -102,6 +106,7 @@ TEST(DiagnosticUpdaterState, ACheckThatThrowsSetsNothingOrReportsStaleIsNotReady
 TEST(DiagnosticUpdaterState, TheSameChecksLeaveOnDiagnosticsWithTheNodeNameAndOnState)
 {
     hypha::Node       node("checks_both");
+    hypha::setState(hypha::ready());
     Collect           sink;
     Device            device;
     DiagnosticUpdater updater{sink};
@@ -114,36 +119,38 @@ TEST(DiagnosticUpdaterState, TheSameChecksLeaveOnDiagnosticsWithTheNodeNameAndOn
     ASSERT_EQ(sink.sent[0].status.size(), 1U);
     EXPECT_EQ(sink.sent[0].status[0].name, "checks_both: Device");
     const hypha_msgs::NodeState state = stateNow();
-    EXPECT_EQ(state.state, hypha_msgs::NodeState::DEGRADED);
+    EXPECT_EQ(judged(state), hypha_msgs::NodeState::DEGRADED);
     ASSERT_EQ(state.checks.size(), 1U);
     EXPECT_EQ(state.checks[0].message, sink.sent[0].status[0].message);
 
     updater.broadcast(DiagnosticStatus::WARN, "starting", at(2.0));
-    EXPECT_EQ(stateNow().state, hypha_msgs::NodeState::INPUTS_USABLE) << "a broadcast is a report";
+    EXPECT_EQ(judged(stateNow()), hypha_msgs::NodeState::READY) << "a broadcast is a report";
     EXPECT_EQ(stateNow().checks.at(0).level, hypha_msgs::NodeCheck::WARN);
 }
 
 TEST(DiagnosticUpdaterState, TheChecksOfAGoneUpdaterAreStale)
 {
     hypha::Node node("checks_removal");
+    hypha::setState(hypha::ready());
     {
         DiagnosticUpdater updater;
         updater.add("A", [](DiagnosticStatusWrapper& status) {
             status.summary(DiagnosticStatus::OK, "a");
         });
         updater.forceUpdate(at(1.0));
-        EXPECT_EQ(stateNow().state, hypha_msgs::NodeState::INPUTS_USABLE);
+        EXPECT_EQ(judged(stateNow()), hypha_msgs::NodeState::READY);
     }
     const hypha_msgs::NodeState state = stateNow();
     ASSERT_EQ(state.checks.size(), 1U);
     EXPECT_EQ(state.checks[0].level, hypha_msgs::NodeCheck::STALE);
-    EXPECT_EQ(state.state, hypha_msgs::NodeState::DEGRADED);
+    EXPECT_EQ(judged(state), hypha_msgs::NodeState::DEGRADED);
 }
 
 // A check name is one per node: tasks of one updater get a number, a second updater is refused.
 TEST(DiagnosticUpdaterState, TasksOfOneNameAreNumberedAndASecondUpdaterIsRefused)
 {
     hypha::Node       node("checks_names");
+    hypha::setState(hypha::ready());
     DiagnosticUpdater first;
     DiagnosticUpdater second;
     const auto        fine = [](DiagnosticStatusWrapper& status) {
@@ -164,6 +171,7 @@ TEST(DiagnosticUpdaterState, TasksOfOneNameAreNumberedAndASecondUpdaterIsRefused
 TEST(DiagnosticUpdaterState, ARefusedReportThrowsAndTheArrayStillLeaves)
 {
     hypha::Node       node("checks_refused");
+    hypha::setState(hypha::ready());
     Collect           sink;
     DiagnosticUpdater updater{sink};
     for (int index = 0; index < 65; ++index) {
@@ -176,13 +184,14 @@ TEST(DiagnosticUpdaterState, ARefusedReportThrowsAndTheArrayStillLeaves)
 
     ASSERT_EQ(sink.sent.size(), 1U);
     EXPECT_EQ(sink.sent[0].status.size(), 65U);
-    EXPECT_EQ(stateNow().state, hypha_msgs::NodeState::WAITING) << "no check of a refused report is set";
+    EXPECT_EQ(judged(stateNow()), hypha_msgs::NodeState::WAITING) << "no check of a refused report is set";
 }
 
 // What a ported driver writes: its step calls update(), and `~/state` carries the result.
 TEST(DiagnosticUpdaterState, ADriverWhoseDeviceIsAbsentIsDegradedOnTheBus)
 {
     hypha::Node node("checks_driver");
+    hypha::setState(hypha::ready());
     Driver      driver;
     driver.connected = false;
     hypha::testing::StepHarness harness{driver};
@@ -192,7 +201,7 @@ TEST(DiagnosticUpdaterState, ADriverWhoseDeviceIsAbsentIsDegradedOnTheBus)
     harness.step(driver, hypha::CycleTime{.now = now});
 
     const hypha_msgs::NodeState state = stateNow();
-    EXPECT_EQ(state.state, hypha_msgs::NodeState::DEGRADED);
+    EXPECT_EQ(judged(state), hypha_msgs::NodeState::DEGRADED);
     const hypha_msgs::NodeCheck* connection = checkNamed(state, "diagnostics/connection");
     ASSERT_NE(connection, nullptr);
     EXPECT_EQ(connection->message, "device absent");
@@ -251,7 +260,7 @@ TEST(DiagnosticUpdaterState, TheDocumentedApplicationExampleReportsTheAbsentCame
     camera.started(node);
 
     const hypha_msgs::NodeState state = stateNow();
-    EXPECT_EQ(state.state, hypha_msgs::NodeState::DEGRADED);
+    EXPECT_EQ(judged(state), hypha_msgs::NodeState::DEGRADED);
     ASSERT_EQ(state.checks.size(), 1U);
     EXPECT_EQ(state.checks[0].name, "diagnostics/device");
     EXPECT_EQ(state.checks[0].description, "Device");

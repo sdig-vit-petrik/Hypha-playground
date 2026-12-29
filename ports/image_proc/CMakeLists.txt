@@ -10,6 +10,7 @@ project(image_proc VERSION 0.1.0 LANGUAGES CXX)
 include(GNUInstallDirs)
 
 find_package(hypha CONFIG REQUIRED)
+include("${CMAKE_CURRENT_SOURCE_DIR}/../hypha_companions/hypha_companions.cmake")
 find_package(OpenCV REQUIRED)  # 4.x of the builder image, or 5.x (calib3d is calib and 3d there): every module
 find_package(GTest REQUIRED)
 
@@ -38,7 +39,7 @@ target_compile_options(image_proc_core PRIVATE -Wall -Wextra -Wpedantic)
 
 # The nodes: the cycles on the images, and the processes.
 add_library(image_proc_nodes STATIC src/rectify_node.cpp src/resize_node.cpp)
-target_link_libraries(image_proc_nodes PUBLIC image_proc_core hypha::sdk)
+target_link_libraries(image_proc_nodes PUBLIC image_proc_core hypha_companions hypha::sdk)
 target_compile_features(image_proc_nodes PUBLIC cxx_std_23)
 target_compile_options(image_proc_nodes PRIVATE -Wall -Wextra -Wpedantic)
 

@@ -79,7 +79,7 @@ public:
   hypha::Output<sensor_msgs::JointState> joint_states{*this, "joint_states"};
   hypha::Output<nav_msgs::Odometry>      ground_truth{*this, "ground_truth", optionalTopic};
 
-  void step(const hypha::CycleTime& time) override;
+  hypha::State step(const hypha::CycleTime& time) override;
 
   const DiffDrive& robot() const
   {

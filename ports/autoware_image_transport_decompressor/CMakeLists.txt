@@ -10,6 +10,7 @@ project(autoware_image_transport_decompressor VERSION 0.1.0 LANGUAGES CXX)
 include(GNUInstallDirs)
 
 find_package(hypha CONFIG REQUIRED)
+include("${CMAKE_CURRENT_SOURCE_DIR}/../hypha_companions/hypha_companions.cmake")
 find_package(OpenCV REQUIRED)  # 4.x of the builder image, or 5.x (calib3d is calib and 3d there): every module
 find_package(GTest REQUIRED)
 
@@ -28,7 +29,7 @@ target_compile_options(image_transport_decompressor PRIVATE -Wall -Wextra -Wpeda
 
 # The node: the cycle on the compressed images, and the process.
 add_library(image_transport_decompressor_node STATIC src/image_transport_decompressor_node.cpp)
-target_link_libraries(image_transport_decompressor_node PUBLIC image_transport_decompressor hypha::sdk)
+target_link_libraries(image_transport_decompressor_node PUBLIC image_transport_decompressor hypha_companions hypha::sdk)
 target_compile_features(image_transport_decompressor_node PUBLIC cxx_std_23)
 target_compile_options(image_transport_decompressor_node PRIVATE -Wall -Wextra -Wpedantic)
 

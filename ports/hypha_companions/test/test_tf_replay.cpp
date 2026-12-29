@@ -32,7 +32,7 @@ class TfReader final : public hypha::CycleNode
     std::optional<double> atSecond;
     std::optional<double> between;
 
-    void step(const hypha::CycleTime&) override
+    hypha::State step(const hypha::CycleTime&) override
     {
         const auto x = [this](int64_t ms) -> std::optional<double> {
             const auto found =
@@ -42,6 +42,7 @@ class TfReader final : public hypha::CycleNode
         this->atFirst = x(20);
         this->atSecond = x(120);
         this->between = x(70);
+        return hypha::ready();
     }
 };
 

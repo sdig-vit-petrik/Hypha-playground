@@ -87,7 +87,7 @@ public:
   request_reply::Server<std_srvs::SetBool>         demo_mode{*this, "demo_mode"};
   request_reply::Server<ur5e_demo_msgs::SetTarget> set_target{*this, "set_target"};
 
-  void step(const hypha::CycleTime& time) override;
+  hypha::State step(const hypha::CycleTime& time) override;
 
   enum class Phase
   {
