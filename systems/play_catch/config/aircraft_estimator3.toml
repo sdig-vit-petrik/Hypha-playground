@@ -1,0 +1,24 @@
+# aircraft_estimator: where aircraft 3 is, from its own sensors.
+#
+#   aircraft_estimator config/aircraft_estimator3.toml
+
+world_file = "world.toml"
+frame = "aircraft3"
+
+[node]
+name = "aircraft_estimator3"
+
+[ports.inputs.imu]
+topic = "/aircraft3/imu"
+silence_ms = 50
+
+[ports.inputs.fix]
+topic = "/aircraft3/fix"
+silence_ms = 200
+
+[ports.outputs.odometry]
+topic = "/aircraft3/odometry"
+
+[log]
+level = "info"
+console = true

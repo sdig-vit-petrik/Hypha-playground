@@ -1,0 +1,106 @@
+# Three aircraft with a net and a kid with a ball under hypha launch: the simulator that drives /clock, an estimator and a controller
+# per aircraft, the tracker of the ball, the planner, and the view. One tmux window each. Start it with launch/launch.sh:
+#
+#   systems/play_catch/launch/launch.sh up --attach
+#   systems/play_catch/launch/launch.sh throw         # the next ball at once; throw wide: where nobody gets to
+#   systems/play_catch/launch/launch.sh down
+#
+# Executables are found on PATH, and PLAY_CATCH_DIR (set by launch.sh) is systems/play_catch, where each unit changes to. The units
+# that follow /clock set HYPHA_USE_SIM_TIME in their own env; the simulator, which drives it, runs on host time. launch.sh sets
+# HYPHA_OPEN_LOOP for all of them: the simulator waits for no node, as a real world would not.
+
+[[units]]
+name = "catch_sim"
+exec = "/bin/sh"
+restart = "no"
+args = ["-c", 'cd "$PLAY_CATCH_DIR" && exec catch_sim config/catch_sim.toml']
+
+[[units]]
+name = "aircraft_estimator1"
+exec = "/bin/sh"
+restart = "on-failure"
+args = ["-c", 'cd "$PLAY_CATCH_DIR" && exec aircraft_estimator config/aircraft_estimator1.toml']
+after = ["catch_sim"]
+[units.env]
+HYPHA_USE_SIM_TIME = "1"
+
+[[units]]
+name = "aircraft_estimator2"
+exec = "/bin/sh"
+restart = "on-failure"
+args = ["-c", 'cd "$PLAY_CATCH_DIR" && exec aircraft_estimator config/aircraft_estimator2.toml']
+after = ["catch_sim"]
+[units.env]
+HYPHA_USE_SIM_TIME = "1"
+
+[[units]]
+name = "aircraft_estimator3"
+exec = "/bin/sh"
+restart = "on-failure"
+args = ["-c", 'cd "$PLAY_CATCH_DIR" && exec aircraft_estimator config/aircraft_estimator3.toml']
+after = ["catch_sim"]
+[units.env]
+HYPHA_USE_SIM_TIME = "1"
+
+[[units]]
+name = "aircraft_controller1"
+exec = "/bin/sh"
+restart = "on-failure"
+args = ["-c", 'cd "$PLAY_CATCH_DIR" && exec aircraft_controller config/aircraft_controller1.toml']
+after = ["aircraft_estimator1"]
+[units.env]
+HYPHA_USE_SIM_TIME = "1"
+
+[[units]]
+name = "aircraft_controller2"
+exec = "/bin/sh"
+restart = "on-failure"
+args = ["-c", 'cd "$PLAY_CATCH_DIR" && exec aircraft_controller config/aircraft_controller2.toml']
+after = ["aircraft_estimator2"]
+[units.env]
+HYPHA_USE_SIM_TIME = "1"
+
+[[units]]
+name = "aircraft_controller3"
+exec = "/bin/sh"
+restart = "on-failure"
+args = ["-c", 'cd "$PLAY_CATCH_DIR" && exec aircraft_controller config/aircraft_controller3.toml']
+after = ["aircraft_estimator3"]
+[units.env]
+HYPHA_USE_SIM_TIME = "1"
+
+[[units]]
+name = "ball_tracker"
+exec = "/bin/sh"
+restart = "on-failure"
+args = ["-c", 'cd "$PLAY_CATCH_DIR" && exec ball_tracker config/ball_tracker.toml']
+after = ["catch_sim"]
+[units.env]
+HYPHA_USE_SIM_TIME = "1"
+
+[[units]]
+name = "catch_planner"
+exec = "/bin/sh"
+restart = "on-failure"
+args = ["-c", 'cd "$PLAY_CATCH_DIR" && exec catch_planner config/catch_planner.toml']
+after = ["ball_tracker"]
+[units.env]
+HYPHA_USE_SIM_TIME = "1"
+
+[[units]]
+name = "catch_view"
+exec = "/bin/sh"
+restart = "on-failure"
+args = ["-c", 'cd "$PLAY_CATCH_DIR" && exec catch_view config/catch_view.toml']
+after = ["catch_sim"]
+[units.env]
+HYPHA_USE_SIM_TIME = "1"
+
+# Foxglove Studio: connect to ws://localhost:8768 and import launch/foxglove_layout.json. 8765 to 8767 are those of other systems. The
+# bridge is no participant of the clock and runs on host time, at a lower priority: under a busy machine the view lags before the
+# flight does.
+[[units]]
+name = "foxglove_bridge"
+exec = "/bin/sh"
+args = ["-c", 'if command -v taskpolicy >/dev/null 2>&1; then exec taskpolicy -c utility hypha foxglove --port 8768; else exec nice -n 5 hypha foxglove --port 8768; fi']
+restart = "on-failure"

@@ -46,18 +46,13 @@ add_library(slung_load_solver STATIC ${solver_sources})
 target_include_directories(slung_load_solver SYSTEM PUBLIC solver)
 target_link_libraries(slung_load_solver PUBLIC acados)
 
-# The algorithms, which know nothing of the bus: only their values come from a TOML file, which Hypha reads.
-add_library(slung_load_core STATIC src/vehicle.cpp src/plan.cpp src/formation_mpc.cpp src/trajectory.cpp src/uav_controller.cpp
-  src/formation_pilot.cpp src/cell_watch.cpp src/uav_filter.cpp src/load_filter.cpp)
-target_include_directories(slung_load_core PUBLIC inc)
-target_link_libraries(slung_load_core PUBLIC hypha::sdk Eigen3::Eigen PRIVATE slung_load_solver)
-target_compile_features(slung_load_core PUBLIC cxx_std_23)
-target_compile_options(slung_load_core PRIVATE -Wall -Wextra -Wpedantic)
+include(aircraft.cmake)
 
-hypha_generate_messages(
-  PACKAGE slung_load_msgs
-  MSG_DIR "${CMAKE_CURRENT_SOURCE_DIR}/msg"
-  DEPENDS std_msgs geometry_msgs)
+# The algorithms, which know nothing of the bus: only their values come from a TOML file, which Hypha reads.
+add_library(slung_load_core STATIC src/plan.cpp src/formation_mpc.cpp src/trajectory.cpp src/uav_controller.cpp
+  src/formation_pilot.cpp src/cell_watch.cpp src/load_filter.cpp)
+target_link_libraries(slung_load_core PUBLIC slung_load_aircraft PRIVATE slung_load_solver)
+target_compile_options(slung_load_core PRIVATE -Wall -Wextra -Wpedantic)
 
 # The world the nodes fly in: MuJoCo, and the cables and rotors on it.
 add_library(slung_load_plant STATIC src/plant.cpp src/sensors.cpp)

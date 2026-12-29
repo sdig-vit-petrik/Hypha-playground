@@ -5,7 +5,7 @@
 
 #include "slung_load/error_state.h"
 #include "slung_load/measurements.h"
-#include "slung_load/uav_controller.h"
+#include "slung_load/rotors.h"
 
 #include <optional>
 
