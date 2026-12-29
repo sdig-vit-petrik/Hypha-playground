@@ -72,6 +72,13 @@ struct Effects
   std::optional<Spell> gust{};  ///< m/s, on top of the wind, on all
   std::optional<Spell> knock{};  ///< N on the first aircraft, at its middle
   std::optional<Lie>   cell{};   ///< of the first aircraft
+  struct Loss
+  {
+    double from{0.0};
+    int    aircraft{0};
+  };
+  std::optional<Loss>  cut{};    ///< the cable of that aircraft breaks
+  std::optional<Loss>  dead{};   ///< its rotors stop
   Harsh                harsh{};
 };
 

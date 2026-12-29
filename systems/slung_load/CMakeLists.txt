@@ -165,6 +165,7 @@ if(SLUNG_LOAD_LAB)
     target_compile_options(${name} PRIVATE -Wall -Wextra)
     target_compile_definitions(${name} PRIVATE
       VEHICLE_FILE="${CMAKE_CURRENT_SOURCE_DIR}/config/vehicle.toml" MODEL_FILE="${CMAKE_CURRENT_SOURCE_DIR}/model/formation.xml"
+      LOOP_WIDE="${CMAKE_CURRENT_SOURCE_DIR}/data/loop_wide_plan.csv" HOVER_WIDE="${CMAKE_CURRENT_SOURCE_DIR}/lab/hover_wide.csv"
       LOOP_PLAN="${CMAKE_CURRENT_SOURCE_DIR}/data/loop_plan.csv" BACK_PLAN="${CMAKE_CURRENT_SOURCE_DIR}/data/back_plan.csv")
   endforeach()
 endif()

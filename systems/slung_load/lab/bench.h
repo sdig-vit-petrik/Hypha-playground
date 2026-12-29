@@ -35,6 +35,13 @@ inline const std::vector<Scenario>& scenarios()
     };
   };
   const auto knock = [](double n) { return [=](Conditions& c) { c.effects.knock = Spell{2.0, 2.3, n * Vec3(-0.6, -0.6, -0.53)}; }; };
+  const auto loss = [](bool cut) {
+    return [=](Conditions& c) {
+      Random              random(c.effects.seed + 5000000);
+      const Effects::Loss what{random.uniform(1.0, 12.0), static_cast<int>(random.uniform(0.0, 3.999))};
+      (cut ? c.effects.cut : c.effects.dead) = what;
+    };
+  };
   const auto real = [](Conditions& c) {
     c.effects.harsh = {.stiffer = 10.0, .substeps = 2, .inflow = 0.39, .rotor_drag = 1.0, .jets = 1.0, .cable_area = 0.01, .spin_down = 0.045,
                        .late = 2, .fix_wander = 0.02, .imu_noise = 3.0, .speed_off = 0.01, .range_off = 0.03};
@@ -57,6 +64,9 @@ inline const std::vector<Scenario>& scenarios()
     {"hover_push10", "hover", [](Conditions& c) { c.effects.push = Spell{2.0, 2.5, Vec3(6, 8, 0)}; }},
     {"loop_cell_zero", "loop", test::lie(5.0, 0, 0)},
     {"loop_cell_plus3", "loop", test::lie(5.0, 1, 3)},
+    // for good, at a moment of the loop that the seed says, to an aircraft that it says. `lost` is judged by the load alone
+    {"loop_cut", "loop", loss(true)},
+    {"loop_dead", "loop", loss(false)},
     // the same in a harsh world: sizes from blade element theory, data sheets and the literature, none of them measured
     {"real_loop", "loop", real},
     {"real_back", "back", real},
@@ -91,6 +101,9 @@ struct Result
 
 inline Plan planOf(const Vehicle& vehicle, const std::string& flight)
 {
+  if (const char* plans = std::getenv("PLANS"); plans != nullptr && std::string(plans) == "wide" && flight != "back") {
+    return Plan::load(flight == "hover" ? HOVER_WIDE : LOOP_WIDE);  // cables 60 degrees from the vertical, not 29
+  }
   return flight == "hover" ? Plan::hover(vehicle, {0, 0, 5}) : Plan::load(flight == "back" ? BACK_PLAN : LOOP_PLAN);
 }
 
@@ -194,7 +207,8 @@ inline Result fly(Law& law, const Vehicle& vehicle, const Plan& plan, const Scen
   result.known = std::sqrt(unknown / static_cast<double>(steps));
   result.score.doubted = onboard.doubted;
   const bool around = scenario.flight == "hover" || std::abs(std::abs(result.score.turn_deg) - (scenario.flight == "loop" ? 360 : 0)) < 60;
-  result.lost = result.lost || result.score.error_end > 0.5 || result.score.separation_min < kTouch || !around;
+  const bool broken = conditions.effects.cut || conditions.effects.dead;
+  result.lost = result.lost || result.score.error_end > (broken ? 1.0 : 0.5) || (!broken && result.score.separation_min < kTouch) || (!broken && !around);
   return result;
 }
 

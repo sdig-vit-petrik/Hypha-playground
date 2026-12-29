@@ -81,8 +81,9 @@ Plant::Cable Plant::cable(int i) const
                      (uav.attitude * uav.rate).cross(hook);
   const double length = along.norm(), stretch = length - lengths_[i];
   const Vec3   direction = along / length;
+  const bool   whole = !effects_.cut || effects_.cut->aircraft != i || time() < effects_.cut->from - 1e-9;
   const double pull = stiffness_ * stretch + vehicle_.cable_damping * speed.dot(direction);
-  return {direction, direction.cross(speed) / length, stretch > 0 ? std::max(0.0, pull) : 0.0};
+  return {direction, direction.cross(speed) / length, whole && stretch > 0 ? std::max(0.0, pull) : 0.0};
 }
 
 void Plant::reset(const State& nominal)
@@ -154,7 +155,10 @@ void Plant::step(const std::array<Rotors, kUavs>& commands)
   while (std::ssize(underway_) > harsh.late + 1) {
     underway_.pop_front();
   }
-  const std::array<Rotors, kUavs> thrusts = underway_.front();
+  std::array<Rotors, kUavs> thrusts = underway_.front();
+  if (effects_.dead && time() >= effects_.dead->from - 1e-9) {
+    thrusts[effects_.dead->aircraft].fill(0.0);
+  }
   if (effects_.wind) {
     const double keep = std::exp(-kStep / effects_.wind_time);
     gust_ = keep * gust_ + effects_.wind_turbulence * std::sqrt(1.0 - keep * keep) * random_.normal3();
