@@ -24,7 +24,7 @@ Gains Gains::load(const std::string& path)
 {
   const hypha::ConfigFile file(path);
   const auto gain = [&](const char* key) { return file.view("gains").required<double>(key, hypha::constraints::positive()); };
-  return {gain("position"), gain("velocity"), gain("tilt"), gain("tilt_rate"), gain("heading"), gain("heading_rate"), gain("pull_time_s")};
+  return {gain("position"), gain("velocity"), gain("tilt"), gain("tilt_rate"), gain("heading"), gain("heading_rate"), gain("pull_time_s"), gain("rotor_time_s")};
 }
 
 Vec3 AircraftController::forceAt(double time) const
@@ -76,7 +76,15 @@ std::optional<Rotors> AircraftController::step(double time, const UavState& stat
                 vehicle_.uav_hook.cross(to_body * pull_);
   const double yaw_most = kYawMost * 4 * vehicle_.rotor_max * vehicle_.yaw_ratio;
   torque.z() = std::clamp(torque.z(), -yaw_most, yaw_most);
-  return slung_load::allocate(vehicle_, force.dot(up), torque);
+  Rotors thrusts = slung_load::allocate(vehicle_, force.dot(up), torque);
+  if (felt) {  // a rotor closes 1/e of a gap in its lag: a gap that is made wider is closed sooner
+    const double wider = std::max(1.0, vehicle_.rotor_lag / gains_.rotor_time);
+    for (size_t r = 0; r < thrusts.size(); ++r) {
+      const double turns = felt->rotor_speeds[r], asked = turns + wider * (vehicle_.speedOf(thrusts[r]) - turns);
+      thrusts[r] = vehicle_.thrustOf(std::clamp(asked, 0.0, vehicle_.rotor_speed_max));
+    }
+  }
+  return thrusts;
 }
 
 }  // namespace play_catch

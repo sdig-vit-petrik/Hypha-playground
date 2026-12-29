@@ -223,8 +223,7 @@ struct Planning
       if (i == silent) {
         continue;
       }
-      UavState state;
-      state.position = placeOf(kSetup, {kSetup.wait + Vec3(0, 0, 0.375), Vec2::Zero(), 0.9}, i);
+      const UavState state{placeOf(kSetup, {kSetup.wait + Vec3(0, 0, 0.375), Vec2::Zero(), 0.9}, i), Vec3::Zero(), Eigen::Quaterniond::Identity(), Vec3::Zero()};
       harness.deliver(node.odometry[i], stamped(slung_load::toMessage(state), time), at(time));
     }
     harness.set(node.ball, {stamped(ball, time)});
@@ -249,7 +248,7 @@ struct Planning
 
 class PlannerOfEachKind : public ::testing::TestWithParam<const char*>
 {};
-INSTANTIATE_TEST_SUITE_P(Planner, PlannerOfEachKind, ::testing::Values("catch_planner.toml", "catch_planner_flow.toml"));
+INSTANTIATE_TEST_SUITE_P(Planner, PlannerOfEachKind, ::testing::Values("catch_planner.toml", "catch_planner_flow.toml", "catch_planner_stroke.toml"));
 
 TEST_P(PlannerOfEachKind, SendsEachAircraftItsPath)
 {
@@ -347,8 +346,7 @@ TEST(Controller, FliesItsPathAndNothingThatIsNone)
   Controller           node;
   StepHarness          harness{node};
   const double         hover = kSetup.aircraft.speedOf(kSetup.aircraft.uav_mass * kSetup.aircraft.gravity / 4);
-  UavState             state;
-  state.position = Vec3(1, 2, 3);
+  UavState             state{Vec3(1, 2, 3), Vec3::Zero(), Eigen::Quaterniond::Identity(), Vec3::Zero()};
   const auto step = [&](double time) {
     harness.set(node.odometry, {stamped(slung_load::toMessage(state), time)});
     harness.deliver(node.imu, stamped(slung_load::toMessage(slung_load::Imu{Vec3::Zero(), {0, 0, 9.81}}), time), at(time));
@@ -395,7 +393,7 @@ TEST(Configs, NothingThatFliesHearsTheTruth)
     }
     flying += topics > 0;
   }
-  EXPECT_EQ(flying, 9);  // the tracker, either planner, and an estimator and a controller for each aircraft
+  EXPECT_EQ(flying, 10);  // the tracker, each of three planners, and an estimator and a controller for each aircraft
 }
 
 // --- the view

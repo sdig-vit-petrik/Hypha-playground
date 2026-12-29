@@ -8,7 +8,8 @@ tilt = 450.0                         # 1/s^2
 tilt_rate = 45.0                     # 1/s
 heading = 10.0                       # 1/s^2
 heading_rate = 6.0                   # 1/s
-pull_time_s = 0.04                   # over which what pulls on the aircraft is smoothed
+pull_time_s = 0.015                   # over which what pulls on the aircraft is smoothed
+rotor_time_s = 0.02
 
 # catch_planner. The net hangs from three hooks on a circle; `radius` is in parts of the circle on which net and strings are
 # straight, so that less lets it hang loose, as a bag.

@@ -1,8 +1,11 @@
 #include "play_catch/planner.h"
 
+#include "play_catch/guide.h"
+
 #include <hypha_log/hypha_log.h>
 
 #include <algorithm>
+#include <cmath>
 #include <optional>
 #include <stdexcept>
 
@@ -17,6 +20,10 @@ constexpr double kLongest = 6.0;   // s
 
 std::variant<CatchPlanner, FlowPlanner> makePlanner(const Setup& setup)
 {
+  if (hypha::config().optional<std::string>("stroke_file")) {
+    return FlowPlanner(setup, FlowTuning::load(hypha::config().path("flow_file")),
+                       FlowPlanner::Drawer(Thrower(setup, hypha::config().path("stroke_file"))));
+  }
   if (!hypha::config().optional<std::string>("network_file")) {
     return CatchPlanner(setup, Tuning::load(hypha::config().path("flight_file")));
   }
@@ -37,6 +44,7 @@ Planner::Planner() : setup_(Setup::load(hypha::config().path("world_file"))), pl
   for (int i = 1; i <= kAircraft; ++i) {
     const std::string aircraft = "aircraft" + std::to_string(i);
     odometry.emplace_back(*this, aircraft + "_odometry");
+    pulls.emplace_back(*this, aircraft + "_pull", hypha::advisory);
     // a knot every 20 ms, of four vectors, and the header
     paths.emplace_back(*this, aircraft + "_path", hypha::maxPayloadDynamic(64 * 1024));
   }
@@ -59,7 +67,12 @@ void Planner::step(const hypha::CycleTime& time)
   const double        now = time.now.seconds();
   std::optional<Vec3> where;
   if (auto* flow = std::get_if<FlowPlanner>(&planner_)) {
-    flow->step({now, tracked->ball, tracked->meet, aircraft});
+    FlowPlanner::Known known{now, tracked->ball, tracked->meet, aircraft};
+    if (std::ranges::all_of(pulls, [](const auto& port) { return port.usable() && std::isfinite(port->vector.x + port->vector.y + port->vector.z); })) {
+      known.pull.emplace();
+      std::ranges::transform(pulls, known.pull->begin(), [](const auto& port) { return Vec3(port->vector.x, port->vector.y, port->vector.z); });
+    }
+    flow->step(known);
     this->say(flow->phase() == FlowPlanner::Phase::kWaiting ? "waiting" : "flowing");
   } else {
     CatchPlanner& planner = std::get<CatchPlanner>(planner_);

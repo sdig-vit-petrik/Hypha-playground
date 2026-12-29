@@ -38,6 +38,15 @@ void Controller::step(const hypha::CycleTime& time)
     std::ranges::copy(counted->speed, felt->rotor_speeds.begin());
   }
   const auto thrusts = controller_.step(slung_load::seconds(measured.header.stamp), state, felt);
+  if (felt) {
+    geometry_msgs::Vector3Stamped pulled;
+    pulled.header.stamp = time.stamp;
+    pulled.header.frame_id = "world";
+    pulled.vector.x = controller_.pull().x();
+    pulled.vector.y = controller_.pull().y();
+    pulled.vector.z = controller_.pull().z();
+    pull.send(pulled);
+  }
   if (!thrusts) {
     return;
   }

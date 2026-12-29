@@ -25,7 +25,9 @@ constexpr double kAside = 0.05;       // m from where it waits: it has only been
 constexpr double kLongestFlight = 3.0;  // s
 constexpr double kPull = 1.3;         // parts of the taut radius: an aircraft that is sent beyond it pulls the net tight, which throws the ball
 constexpr double kThrowStarts = 2.0;  // m from the kid, at most: what begins to fly elsewhere is no throw of its
+constexpr double kCalm = 0.3;         // s, over which the pulls of the empty net are smoothed
 constexpr double kSample = 0.02;      // s
+constexpr double kPeak = 1.875;       // of a way from rest to rest: the fastest that it goes, over the mean
 
 /// The most that an action asks for, and the most that it may change from step to step.
 Pose most()
@@ -73,12 +75,17 @@ FlowTuning FlowTuning::load(const std::string& path)
   const hypha::ConfigFile file(path);
   const auto positive = [&](const char* key) { return file.view("flow").required<double>(key, hypha::constraints::positive()); };
   return {positive("above"), positive("radius"), positive("brake_s"), positive("brake_least_s"), positive("back_s"),
-          positive("kid_least"), positive("longest_s")};
+          positive("sink"), positive("kid_least"), positive("longest_s")};
 }
 
 FlowPlanner::FlowPlanner(const Setup& setup, const FlowTuning& tuning, Pilot pilot)
   : setup_(setup), tuning_(tuning), pilot_(std::move(pilot)), taut_(tautRadius(setup)), course_(0.0, {this->waiting(), {}, {}})
 {}
+
+FlowPlanner::FlowPlanner(const Setup& setup, const FlowTuning& tuning, Drawer drawer) : FlowPlanner(setup, tuning, Pilot())
+{
+  drawer_ = std::move(drawer);
+}
 
 FlowPlanner::FlowPlanner(const Setup& setup, const FlowTuning& tuning, const Network& network)
   : FlowPlanner(setup, tuning, [network, memory = Network::Memory()](const Known&, const Seen& seen, const FlowPlanner&) mutable {
@@ -217,9 +224,25 @@ bool FlowPlanner::flyable(const Motion& motion) const
   return true;
 }
 
-void FlowPlanner::goBack(double time)
+void FlowPlanner::draw(const Known& known)
+{
+  if (const auto course = drawer_(known, *this); course && this->safe(*course)) {
+    course_ = *course;
+  }
+}
+
+void FlowPlanner::goBack(double time, bool stops)
 {
   phase_ = Phase::kWaiting;
+  if (stops) {  // it brakes as it was drawn, and then goes back: slowly, as a net that sinks faster than it falls is blown up into the rotors
+    const Pose far = this->waiting() - course_.at(course_.end()).pose;
+    Course     course = time > course_.end() ? Course(time, course_.at(time)) : course_;
+    course.to({this->waiting(), {}, {}}, std::max(tuning_.back, kPeak * std::abs(far.middle.z()) / tuning_.sink));
+    if (this->safe(course)) {
+      course_ = course;
+    }
+    return;
+  }
   const Motion now = course_.at(time), waiting{this->waiting(), {}, {}};
   constexpr int kTries = 8;
   for (const bool must_fly : {true, false}) {
@@ -242,11 +265,16 @@ void FlowPlanner::goBack(double time)
 
 void FlowPlanner::step(const Known& known)
 {
-  const auto& [time, ball, meet, aircraft] = known;
+  const double                   time = known.time;
+  const BallState&               ball = known.ball;
+  const std::optional<Crossing>& meet = known.meet;
   if (ball.flights < played_) {  // a tracker that has started again counts anew
     played_ = ball.flights - (ball.flying ? 1 : 0);
   }
   if (phase_ == Phase::kWaiting) {
+    for (int i = 0; known.pull && !ball.flying && i < kAircraft; ++i) {
+      calm_[i] += kTick / kCalm * ((*known.pull)[i] - calm_[i]);
+    }
     if (ball.flying && ball.ball.velocity.x() > 0) {
       back_ = ball.ball;
     } else if (back_) {  // it is with the kid, or wherever
@@ -284,9 +312,12 @@ void FlowPlanner::step(const Known& known)
   const bool missed = !landed_ && (!ball.flying || time > meet_->time + kTooLate);
   const bool thrown = left_ && time - *left_ > kThrown && *left_ - *landed_ > kHop;
   const bool kept = landed_ && time - *landed_ > tuning_.longest;
-  if (missed || thrown || kept || !this->follow(time, pilot_(known, this->see(known), *this))) {
+  const bool over = missed || thrown || kept;
+  if (drawer_ && !over) {
+    this->draw(known);
+  } else if (over || !this->follow(time, pilot_(known, this->see(known), *this))) {
     played_ = ball.flights;
-    this->goBack(time);
+    this->goBack(time, drawer_ && !missed);
   }
 }
 

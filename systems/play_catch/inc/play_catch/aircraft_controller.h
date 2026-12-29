@@ -17,6 +17,7 @@ struct Gains
   double tilt, tilt_rate;        ///< 1/s^2, 1/s
   double heading, heading_rate;  ///< 1/s^2, 1/s
   double pull_time;              ///< s
+  double rotor_time;             ///< s: so quickly the rotors are made to follow, by asking more of them than is wanted
 
   /// [gains] of config/flight.toml. @throws hypha::ConfigError
   static Gains load(const std::string& path);

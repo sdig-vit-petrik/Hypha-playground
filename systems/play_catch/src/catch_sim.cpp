@@ -14,7 +14,7 @@ namespace {
 
 namespace constraints = hypha::constraints;
 
-constexpr uint64_t kFastEvery = 2, kPushEvery = 5, kSlowEvery = 20, kShowEvery = 10, kNetEvery = 20;  // steps
+constexpr uint64_t kFastEvery = 1, kPushEvery = 5, kSlowEvery = 20, kShowEvery = 10, kNetEvery = 20;  // steps
 
 Effects readEffects()
 {

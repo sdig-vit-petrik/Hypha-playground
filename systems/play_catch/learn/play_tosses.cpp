@@ -1,9 +1,12 @@
-// play_tosses <classical|teacher|file of a network> <first seed> <seeds> [throws] [strength]: plays a rally for each seed and prints how the throws
-// went. With a strength each rally is in another world than that of the file (worlds.h): 1 is as far off as the training goes.
+// play_tosses <classical|teacher|stroke|file of a network> <first seed> <seeds> [throws] [strength] [threads]: plays a rally for each seed and prints
+// how the throws went. With a strength each rally is in another world than that of the file (worlds.h): 1 is as far off as the training goes.
+// The stroke is that of config/stroke.toml; a file whose name ends in .toml is another one.
 
 #include "files.h"
 #include "toss.h"
 #include "worlds.h"
+
+#include "play_catch/guide.h"
 
 #include <algorithm>
 #include <atomic>
@@ -16,7 +19,7 @@ using namespace play_catch;
 int main(int argc, char** argv)
 {
   if (argc < 4) {
-    std::fprintf(stderr, "usage: play_tosses <classical|teacher|file of a network> <first seed> <seeds> [throws] [strength]\n");
+    std::fprintf(stderr, "usage: play_tosses <classical|teacher|stroke|file> <first seed> <seeds> [throws] [strength] [threads]\n");
     return 2;
   }
   const std::string who = argv[1];
@@ -26,12 +29,14 @@ int main(int argc, char** argv)
   const Files       files(SOURCE_DIR);
   const Setup&      setup = files.setup;
 
-  const bool    learnt = who != "classical" && who != "teacher";
+  const unsigned    workers = argc > 6 ? std::strtoul(argv[6], nullptr, 10) : std::thread::hardware_concurrency() * 4 / 5;
+
+  const bool    drawn = who == "stroke" || who.ends_with(".toml"), learnt = !drawn && who != "classical" && who != "teacher";
   const Network network = learnt ? Network::load(who) : Network({FlowPlanner::kSeen, FlowPlanner::kActions});
   std::vector<std::vector<Toss>> rallies(seeds);
   std::atomic<unsigned>          next{0};
   std::vector<std::thread>       threads;
-  for (unsigned w = 0; w < std::max(1U, std::thread::hardware_concurrency() * 4 / 5); ++w) {
+  for (unsigned w = 0; w < std::max(1U, workers); ++w) {
     threads.emplace_back([&] {
       for (unsigned k = next++; k < seeds; k = next++) {
         const auto play = [&](auto planner) {
@@ -40,6 +45,8 @@ int main(int argc, char** argv)
         };
         if (who == "classical") {
           play(CatchPlanner(setup, files.tuning));
+        } else if (drawn) {
+          play(FlowPlanner(setup, files.flow, FlowPlanner::Drawer(Thrower(setup, who == "stroke" ? SOURCE_DIR "/config/stroke.toml" : who))));
         } else if (learnt) {
           play(FlowPlanner(setup, files.flow, network));
         } else {

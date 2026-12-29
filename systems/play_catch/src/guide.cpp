@@ -1,0 +1,132 @@
+#include "play_catch/guide.h"
+
+#include <hypha/hypha.h>
+
+#include <algorithm>
+#include <cmath>
+
+namespace play_catch {
+
+namespace {
+
+constexpr double kLast = 0.2;     // s before the ball comes: from then on the place stays
+constexpr double kLate = 0.1;     // s before the net has thrown: too late to aim
+constexpr double kPushMost = 1.0;  // m/s, each way
+constexpr double kChance = 0.25;     // m: so far a throw goes astray by chance
+constexpr double kAstrayMost = 0.8;  // m: farther was no throw to learn from
+
+}  // namespace
+
+Guide::Seen Guide::see(const Setup& setup, const FlowPlanner::Known& known, const FlowPlanner& planner, const Crossing& met, const Vec2& push)
+{
+  Seen         seen = Seen::Zero();
+  int          next = 0;
+  const Vec2   ahead = (setup.kid.at - met.place).normalized(), left(-ahead.y(), ahead.x());
+  const auto   put = [&](double value) { seen[next++] = value; };
+  const auto   level = [&](const Vec2& value) { put(value.dot(ahead)), put(value.dot(left)); };
+  const auto   vector = [&](const Vec3& value) { level(value.head<2>()), put(value.z()); };
+  const Motion now = planner.course().at(known.time);
+  level(push);
+  vector(known.ball.ball.position - Vec3(met.place.x(), met.place.y(), setup.wait.z()));
+  vector(known.ball.ball.velocity);
+  put(known.ball.flying);
+  put(planner.landed().value_or(known.time) - met.time);
+  vector(planner.comes());
+  level(setup.wait.head<2>() - met.place);
+  constexpr double kSmall = 1e-3;
+  for (int i = 0; i < kAircraft; ++i) {  // what pulls on an aircraft shows in how far it is off
+    const Vec3 place = placeOf(setup, now.pose, i);
+    vector(known.aircraft[i].position - place);
+    vector(known.aircraft[i].velocity - (placeOf(setup, now.pose + now.velocity * kSmall, i) - place) / kSmall);
+  }
+  const std::array<Vec3, kAircraft> pull = known.pull.value_or(planner.calm());
+  for (int i = 0; i < kAircraft; ++i) {  // where the ball is in the net shows in how the strings pull
+    vector(pull[i]);
+  }
+  for (int i = 0; i < kAircraft; ++i) {
+    vector(planner.calm()[i]);
+  }
+  const std::array far{seen[2], seen[3], seen[4], seen[10], seen[11], seen[12], seen[13], seen[14]};  // the ball, how it came, and from where it is thrown
+  for (size_t a = 0; a < far.size(); ++a) {
+    for (size_t b = a; b < far.size(); ++b) {
+      put(far[a] * far[b]);
+    }
+  }
+  return seen;
+}
+
+std::vector<Guide::Step> Guide::load(const std::string& path)
+{
+  const hypha::ConfigFile file(path);
+  std::vector<Step>       steps;
+  for (const hypha::ConfigView step : file.view("aim").list("steps")) {
+    const auto offset = step.required<std::array<double, 2>>("offset");
+    const auto push = step.required<std::array<double, 4>>("push");
+    Step       one{step.required<double>("at"), {offset[0], offset[1]}, {}, {}};
+    one.push << push[0], push[1], push[2], push[3];
+    one.weights.row(0) = Eigen::Map<const Seen>(step.required<std::array<double, kSeen>>("too_far").data());
+    one.weights.row(1) = Eigen::Map<const Seen>(step.required<std::array<double, kSeen>>("too_left").data());
+    steps.push_back(one);
+  }
+  return steps;
+}
+
+void Guide::begin(const FlowPlanner& planner, const Crossing& met)
+{
+  next_ = 0;
+  if (!planner.miss() || planner.miss() == learnt_) {
+    return;
+  }
+  learnt_ = planner.miss();
+  const Vec2   ahead = (setup_.kid.at - met.place).normalized(), left(-ahead.y(), ahead.x());
+  const double share = unsure_ / (unsure_ + kChance * kChance);
+  habit_ += share * Vec2(learnt_->dot(ahead), learnt_->dot(left)).cwiseMax(-kAstrayMost).cwiseMin(kAstrayMost);  // it was aimed as if the habit had been known
+  unsure_ *= 1 - share;
+}
+
+Vec2 Guide::operator()(double since, const FlowPlanner::Known& known, const FlowPlanner& planner, const Crossing& met, const Vec2& push)
+{
+  Vec2 now = push;
+  for (; known.pull && next_ < steps_.size() && since >= steps_[next_].at; ++next_) {
+    const Step& step = steps_[next_];
+    now -= step.push * (step.offset + step.weights * see(setup_, known, planner, met, now) + habit_);
+  }
+  return now.cwiseMax(-kPushMost).cwiseMin(kPushMost);
+}
+
+std::optional<Course> Thrower::operator()(const FlowPlanner::Known& known, const FlowPlanner& planner)
+{
+  const Motion now = planner.course().at(known.time);
+  const auto   withinLimits = [&](const auto& draw) {  // what brakes gently comes nearer to the kid: as gently as there is room for
+    for (const double brake : {1.0, 0.85, 0.7}) {
+      if (Course course = draw(brake); planner.safe(course)) {
+        return course;
+      }
+    }
+    return draw(0.55);
+  };
+  if (!planner.landed()) {
+    if (planner.meet()->time - known.time < kLast || (met_ && met_->time == planner.meet()->time)) {
+      return std::nullopt;
+    }
+    met_ = planner.meet();
+    push_ = {};
+    if (guide_) {
+      guide_->begin(planner, *met_);
+    }
+    return withinLimits([&](double brake) { return stroke_.towards(known.time, now, met_->time, met_->place, brake); });
+  }
+  const double since = known.time - met_->time;
+  if (since > stroke_.throws() - kLate) {
+    return std::nullopt;
+  }
+  const Vec2 push = pusher_ ? pusher_(since, known, planner, *met_, push_.velocity) : guide_ ? (*guide_)(since, known, planner, *met_, push_.velocity) : push_.velocity;
+  if (push == push_.velocity) {
+    return std::nullopt;
+  }
+  push_.place += Stroke::kSooner * (stroke_.throws() - since) * (push - push_.velocity);
+  push_.velocity = push;
+  return withinLimits([&](double brake) { return stroke_.from(known.time, now, met_->time, met_->place, push_, brake); });
+}
+
+}  // namespace play_catch

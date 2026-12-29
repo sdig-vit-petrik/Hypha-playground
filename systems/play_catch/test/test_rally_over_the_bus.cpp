@@ -122,6 +122,11 @@ TEST_F(RallyOverTheBus, ThreeThrowsInOneMotion)
   this->playThree("catch_planner_flow");
 }
 
+TEST_F(RallyOverTheBus, ThreeStrokes)
+{
+  this->playThree("catch_planner_stroke");
+}
+
 /// The kid throws when it is told to and not before, and nobody waits for anyone.
 TEST_F(RallyOverTheBus, TheButton)
 {

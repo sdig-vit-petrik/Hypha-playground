@@ -46,7 +46,7 @@ public:
   {
     plant.step(thrusts);
     ++steps_;
-    for (int i = 0; i < kAircraft && steps_ % 2 == 0; ++i) {
+    for (int i = 0; i < kAircraft && steps_ % every == 0; ++i) {
       const slung_load::Imu imu = sensors.imu(i);
       if (steps_ % 20 == 0) {
         filters[i].fix(plant.time(), sensors.fix(i));
@@ -61,6 +61,7 @@ public:
     }
   }
 
+  int                                 every{1};  ///< steps of the world between two of the aircraft
   Plant                               plant;
   Sensors                             sensors;
   std::deque<slung_load::UavFilter>   filters;

@@ -32,7 +32,10 @@ inline void tell(CatchPlanner& planner, BallTracker& tracker, const Crew& crew, 
 }
 inline void tell(FlowPlanner& planner, BallTracker& tracker, const Crew& crew, const Setup&)
 {
-  planner.step({crew.plant.time(), tracker.state(), tracker.crossing(planner.meetHeight()), crew.states});
+  FlowPlanner::Known known{crew.plant.time(), tracker.state(), tracker.crossing(planner.meetHeight()), crew.states};
+  known.pull.emplace();
+  std::ranges::transform(crew.controllers, known.pull->begin(), &AircraftController::pull);
+  planner.step(known);
 }
 
 template <class Planner>

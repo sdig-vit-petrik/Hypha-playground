@@ -21,6 +21,7 @@ constexpr double kFarOff = 1.0;     // m: distances that are so far off mean tha
 
 // What is known of a kid's throw before it is measured. It throws towards the net, from where it stands.
 constexpr double kNearKid = 1.5;                 // m
+constexpr double kInHand = 0.6;                  // m above the ground: lower it lies at the kid's feet, and what flies up from there has hopped
 constexpr double kHandOff = 0.1, kThrowOff = 0.6;  // m, m/s
 constexpr double kLost = 3.0, kAnySpeed = 5.0;   // m, m/s: nothing is known
 constexpr double kSwung = 1.5;                   // m
@@ -74,7 +75,8 @@ void BallTracker::push(double time, double size)
 void BallTracker::letGo(double time)
 {
   const Vec3 hand = this->hand();
-  if ((estimate_.x.flight().position - hand).norm() < kNearKid) {
+  const Vec3 from = estimate_.x.flight().position;
+  if ((from - hand).norm() < kNearKid && from.z() > kInHand) {
     const double flight = (setup_.kid.flight[0] + setup_.kid.flight[1]) / 2;
     Vec3         velocity = (setup_.wait - hand) / flight + Vec3(0, 0, setup_.aircraft.gravity * flight / 2);
     for (int k = 0; k < 5; ++k) {
@@ -86,7 +88,7 @@ void BallTracker::letGo(double time)
     this->forget(3, velocity, Vec3::Constant(kThrowOff));
   } else {
     // thrown by the net: while it was swung it went faster than a ball that lies somewhere
-    this->forget(0, estimate_.x.flight().position, Vec3::Constant(kSwung));
+    this->forget(0, from, Vec3::Constant(kSwung));
     this->forget(3, Vec3::Zero(), Vec3::Constant(kAnySpeed));
   }
   flying_ = true;
