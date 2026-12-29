@@ -1,4 +1,5 @@
 #include <hypha/hypha.h>
+#include <hypha/companions/node_state.h>
 
 HYPHA_LOG_MODULE_INIT("image_transport_decompressor")
 
@@ -16,11 +17,12 @@ void ImageTransportDecompressorNode::setup(hypha::Node&)
     this->setTrigger(this->input);
 }
 
-void ImageTransportDecompressorNode::step(const hypha::CycleTime&)
+hypha::State ImageTransportDecompressorNode::step(const hypha::CycleTime&)
 {
     for (const hypha::ViewPtr<CompressedImage>& compressed_image : this->input.samples()) {
         this->onCompressedImage(compressed_image);
     }
+    return hypha::companions::stateOf(this->input, "image");
 }
 
 void ImageTransportDecompressorNode::onCompressedImage(const hypha::ViewPtr<CompressedImage>& compressed_image)

@@ -1,5 +1,6 @@
 #include "safety_watchdog/safety_watchdog.h"
 
+#include <hypha/companions/node_state.h>
 #include <hypha_log/hypha_log.h>
 
 #include <algorithm>
@@ -15,8 +16,8 @@ namespace constraints = hypha::constraints;
 const char* nameOf(uint8_t state)
 {
   switch (state) {
-    case hypha_msgs::NodeState::INPUTS_USABLE:
-      return "INPUTS_USABLE";
+    case hypha_msgs::NodeState::READY:
+      return "READY";
     case hypha_msgs::NodeState::WAITING:
       return "WAITING";
     case hypha_msgs::NodeState::DEGRADED:
@@ -31,11 +32,13 @@ double seconds(hypha::Duration d)
   return static_cast<double>(d.nanos()) * 1e-9;
 }
 
-// The inputs that make a node WAITING or DEGRADED, as its `~/state` judged them: never arrived, stale or
-// stagnant.
-std::vector<std::string> faultyInputs(const std::vector<hypha_msgs::RequiredInput>& inputs)
+// What the node says of itself, and its inputs that never arrived, are stale or are stagnant.
+std::vector<std::string> reasonsOf(const std::string& said, const std::vector<hypha_msgs::RequiredInput>& inputs)
 {
   std::vector<std::string> named;
+  if (!said.empty()) {
+    named.push_back(said);
+  }
   for (const hypha_msgs::RequiredInput& input : inputs) {
     if (input.verdict == hypha_msgs::RequiredInput::NEVER_ARRIVED) {
       named.push_back("input " + input.topic + " never arrived");
@@ -107,7 +110,9 @@ void SafetyWatchdog::ingest(const hypha_msgs::NodeState& state, const hypha::Cyc
   if (inserted) {
     record.first = time.now;
   }
-  record.state = state.state;
+  record.state = hypha::companions::judged(state);
+  // what a node that is ready says (why it is idle) is no reason for a problem
+  record.reason = state.state == hypha_msgs::NodeState::READY ? std::string{} : state.reason;
   record.last = time.now;
   record.checks = state.checks;
   record.inputs = state.inputs;
@@ -153,10 +158,9 @@ std::optional<std::string> SafetyWatchdog::judge(const std::string& node, const 
     return std::format("has been silent for {:.1f} s", silent);
   }
   if (record.state == hypha_msgs::NodeState::DEGRADED) {
-    std::vector<std::string> reasons = faultyInputs(record.inputs);
+    std::vector<std::string> reasons = reasonsOf(record.reason, record.inputs);
     for (const hypha_msgs::NodeCheck& check : record.checks) {
-      // the checks at ERROR or STALE are what makes it so (hypha_msgs/NodeCheck levels of diagnostic_msgs)
-      if (check.level >= diagnostic_msgs::DiagnosticStatus::ERROR) {
+      if (check.level == hypha_msgs::NodeCheck::ERROR || check.level == hypha_msgs::NodeCheck::STALE) {
         reasons.push_back(check.name + ": " + check.message);
         break;
       }
@@ -164,7 +168,7 @@ std::optional<std::string> SafetyWatchdog::judge(const std::string& node, const 
     return stateWith("DEGRADED", reasons);
   }
   if (record.state == hypha_msgs::NodeState::WAITING && lock_on_waiting_) {
-    return stateWith("WAITING", faultyInputs(record.inputs));
+    return stateWith("WAITING", reasonsOf(record.reason, record.inputs));
   }
   return std::nullopt;
 }
@@ -180,7 +184,7 @@ std::vector<std::string> SafetyWatchdog::findProblems(const hypha::CycleTime& ti
   return problems;
 }
 
-void SafetyWatchdog::step(const hypha::CycleTime& time)
+hypha::State SafetyWatchdog::step(const hypha::CycleTime& time)
 {
   if (!started_) {
     started_ = time.now;
@@ -219,6 +223,7 @@ void SafetyWatchdog::step(const hypha::CycleTime& time)
   lock.send(message);
 
   diagnostic_updater_.update(time.now);
+  return hypha::ready();
 }
 
 void SafetyWatchdog::watchedNodesDiagnostics(hypha::DiagnosticStatusWrapper& status)

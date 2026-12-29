@@ -69,7 +69,7 @@ class MultiObjectTrackerNode final : public hypha::CycleNode
     MultiObjectTrackerNode();
 
     void setup(hypha::Node&) override;
-    void step(const hypha::CycleTime& time) override;
+    hypha::State step(const hypha::CycleTime& time) override;
 
     /// The input port of the channel `index` (`detection01` is 0), for a test that delivers to it.
     Arrivals<Detections>& detectionPort(size_t index)

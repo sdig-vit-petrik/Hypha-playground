@@ -51,9 +51,10 @@ class Driver final : public hypha::CycleNode
         });
     }
 
-    void step(const hypha::CycleTime& time) override
+    hypha::State step(const hypha::CycleTime& time) override
     {
         this->updater.update(time.now);
+        return hypha::ready();
     }
 
   private:

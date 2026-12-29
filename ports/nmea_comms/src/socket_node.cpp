@@ -118,6 +118,7 @@ class NmeaSocketNode final : public hypha::ApplicationNode
                     HYPHA_LOG_ERROR("Unable to bind socket. Is port {} in use? Retrying every 1s.", this->port_);
                     previous_success = 0;
                 }
+                hypha::setState(hypha::waiting("port " + std::to_string(this->port_) + " is in use"));
                 std::this_thread::sleep_for(std::chrono::seconds(1));
             }
             else
@@ -134,6 +135,7 @@ class NmeaSocketNode final : public hypha::ApplicationNode
         unsigned int clilen = sizeof(cli_addr);
 
         HYPHA_LOG_INFO("Now listening for connections on port {}.", this->port_);
+        hypha::setState(hypha::ready());
         struct pollfd pollfds[] = { { listener_fd, POLLIN, 0 } };
         while (!this->stopping_)
         {

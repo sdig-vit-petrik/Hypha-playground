@@ -113,6 +113,7 @@ class LivoxLidarPublisher final : public hypha::ApplicationNode
         this->initSdk();
         this->observer_ = LivoxLidarAddPointCloudObserver(onLidarPacket, this);
         SetLivoxLidarInfoChangeCallback(LidarBringUp::LidarInfoChangeCallback, &this->bring_up_);
+        hypha::setState(hypha::waiting("the lidar is not sampling yet"));
         this->worker_ = std::thread(&LivoxLidarPublisher::serve, this);
     }
 
@@ -189,6 +190,7 @@ class LivoxLidarPublisher final : public hypha::ApplicationNode
         std::optional<PointFrame> frame = this->lidar_.CheckTimer();
         if (frame.has_value() && this->bring_up_.IsSampling()) {
             this->publish(*frame);
+            hypha::setState(hypha::ready());
         }
     }
 

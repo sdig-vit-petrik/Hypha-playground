@@ -83,7 +83,7 @@ public:
   hypha::Output<tf2_msgs::TFMessage>       tf;
   hypha::Output<tf2_msgs::TFMessage>       tf_static;
 
-  void step(const hypha::CycleTime& time) override;
+  hypha::State step(const hypha::CycleTime& time) override;
 
   bool usingTfStatic() const
   {

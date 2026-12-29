@@ -70,12 +70,13 @@ class Mapper final : public hypha::CycleNode
     std::vector<Looked> answers;
     int                 steps{0};
 
-    void step(const hypha::CycleTime&) override
+    hypha::State step(const hypha::CycleTime&) override
     {
         this->answers = {
             this->tf.lookupLatest("map", "base"), this->tf.lookupLatest("base", "lidar")
         };
         ++this->steps;
+        return hypha::ready();
     }
 
     bool found(size_t index) const
@@ -158,8 +159,9 @@ TEST(TfHarness, ALookupOutsideAStepThrowsAndSoDoesANonPositiveCache)
 
         hypha::Transforms tf;
 
-        void step(const hypha::CycleTime&) override
+        hypha::State step(const hypha::CycleTime&) override
         {
+            return hypha::ready();
         }
     };
 
@@ -280,7 +282,7 @@ class Planner final : public hypha::CycleNode
     double                                       baseX{0.0};
     int                                          skipped{0};
 
-    void step(const hypha::CycleTime&) override
+    hypha::State step(const hypha::CycleTime&) override
     {
         // The latest time common to the chain.
         const auto found = this->tf.lookupLatest("map", "base_link");
@@ -298,6 +300,7 @@ class Planner final : public hypha::CycleNode
         if (!out.transforms.empty()) {
             this->poses.send(out);
         }
+        return hypha::ready();
     }
 };
 

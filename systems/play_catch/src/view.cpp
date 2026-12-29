@@ -94,7 +94,7 @@ CatchView::CatchView() : setup_(Setup::load(hypha::config().path("world_file")))
   this->setRate(hypha::Hz(kRate));
 }
 
-void CatchView::step(const hypha::CycleTime& time)
+hypha::State CatchView::step(const hypha::CycleTime& time)
 {
   if (!sent_once_) {
     robot_description.send(description_);
@@ -106,6 +106,7 @@ void CatchView::step(const hypha::CycleTime& time)
   }
   this->sendBall(time);
   this->count();
+  return hypha::ready();
 }
 
 void CatchView::sendTransforms(const hypha::CycleTime& time)

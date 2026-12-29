@@ -10,11 +10,12 @@ project(twist_mux VERSION 3.1.3 LANGUAGES CXX)
 include(GNUInstallDirs)
 
 find_package(hypha CONFIG REQUIRED)
+include("${CMAKE_CURRENT_SOURCE_DIR}/../hypha_companions/hypha_companions.cmake")
 find_package(GTest REQUIRED)
 
 add_library(twist_mux_core STATIC src/twist_mux.cpp)
 target_include_directories(twist_mux_core PUBLIC inc)
-target_link_libraries(twist_mux_core PUBLIC hypha::sdk)
+target_link_libraries(twist_mux_core PUBLIC hypha_companions hypha::sdk)
 target_compile_features(twist_mux_core PUBLIC cxx_std_23)
 target_compile_options(twist_mux_core PRIVATE -Wall -Wextra -Wpedantic)
 

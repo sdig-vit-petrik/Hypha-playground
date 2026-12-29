@@ -49,7 +49,7 @@ public:
   hypha::Output<nav_msgs::Path>      prediction{*this, "prediction", hypha::maxPayloadDynamic(16 * 1024)};
   hypha::Output<std_msgs::String>    scoreboard{*this, "scoreboard", hypha::latched};
 
-  void step(const hypha::CycleTime& time) override;
+  hypha::State step(const hypha::CycleTime& time) override;
 
 private:
   void sendTransforms(const hypha::CycleTime& time);

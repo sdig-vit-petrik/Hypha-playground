@@ -28,7 +28,7 @@ public:
   std::deque<hypha::Output<slung_load_msgs::HookTrajectory>> trajectories;
   hypha::Output<std_msgs::Float64>                           step_ms{*this, "step_ms"};
 
-  void step(const hypha::CycleTime& time) override;
+  hypha::State step(const hypha::CycleTime& time) override;
 
 private:
   Vehicle        vehicle_;

@@ -22,6 +22,8 @@
 
 #include "amcl/amcl_node.h"
 
+#include <hypha/companions/node_state.h>
+
 #include <hypha_log/hypha_log.h>
 
 #include <algorithm>
@@ -874,7 +876,7 @@ AmclNode::processPending(const hypha::CycleTime& time)
   }
 }
 
-void
+hypha::State
 AmclNode::step(const hypha::CycleTime& time)
 {
   // the services: each request is answered in the step that reads it
@@ -935,6 +937,8 @@ AmclNode::step(const hypha::CycleTime& time)
   }
 
   diagnostic_updater_.update(time.now);
+  // a localization with no scans is not working
+  return map_ == nullptr ? hypha::waiting("no map yet") : hypha::companions::stateOf(scan, "laser scan");
 }
 
 }  // namespace amcl

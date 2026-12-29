@@ -32,7 +32,7 @@ hypha::CycleTime at(int64_t nanos)
     return time;
 }
 
-NodeState stateOf(const std::string& node, uint8_t state = NodeState::INPUTS_USABLE)
+NodeState stateOf(const std::string& node, uint8_t state = NodeState::READY)
 {
     NodeState message;
     message.node = node;
@@ -181,6 +181,38 @@ TEST_F(SafetyWatchdogStep, ADegradedNodeLocksAtOnceAndNamesTheInputsAndTheCheck)
     ASSERT_FALSE(diagnostics.back().status.empty());
     EXPECT_EQ(diagnostics.back().status[0].level, diagnostic_msgs::DiagnosticStatus::ERROR);
     EXPECT_NE(diagnostics.back().status[0].message.find("alpha is DEGRADED"), std::string::npos);
+}
+
+// Since Hypha 0.6.0 a node may say READY with a stale input or a failed check: the watchdog judges those itself.
+TEST_F(SafetyWatchdogStep, ANodeThatSaysReadyWithAStaleInputOrAFailedCheckLocksToo)
+{
+    NodeState stale = stateOf("alpha");
+    stale.inputs = {inputOf("/scan", hypha_msgs::RequiredInput::STALE)};
+    NodeState     failed = stateOf("alpha");
+    hypha_msgs::NodeCheck check;
+    check.name = "laser";
+    check.level = hypha_msgs::NodeCheck::ERROR;
+    check.message = "no scan";
+    failed.checks.push_back(check);
+    for (const auto& [state, why] : {std::pair{stale, "input /scan stale"}, std::pair{failed, "laser: no scan"}}) {
+        this->build("");
+        this->run(2.0, this->healthy());
+        ASSERT_FALSE(this->node->locked());
+        this->tick({state, stateOf("beta")});
+        EXPECT_TRUE(this->node->locked());
+        ASSERT_EQ(this->node->problems().size(), 1U);
+        EXPECT_EQ(this->node->problems()[0], std::string("alpha is DEGRADED (") + why + ")");
+    }
+}
+
+TEST_F(SafetyWatchdogStep, TheReasonThatTheNodeGivesIsNamed)
+{
+    this->run(2.0, this->healthy());
+    NodeState degraded = stateOf("alpha", NodeState::DEGRADED);
+    degraded.reason = "the fix is lost";
+    this->tick({degraded, stateOf("beta")});
+    EXPECT_TRUE(this->node->locked());
+    EXPECT_EQ(this->node->problems().at(0), "alpha is DEGRADED (the fix is lost)");
 }
 
 TEST_F(SafetyWatchdogStep, TheLockIsReleasedOnlyAfterTheNodeHasBeenHealthyForReleaseAfter)

@@ -158,12 +158,14 @@ class NmeaSerialNode final : public hypha::ApplicationNode
         HYPHA_LOG_INFO("Successfully connected on {}.", this->port_);
         previous_success = 1;
         rx_thread_start(this->sentence_, serial_fd, this->frame_id_, this->fail_, 1000000000 / this->baud_ * 10);
+        hypha::setState(hypha::ready());
         return;
 
 close_serial:
         close(serial_fd);
 
 retry_connection:
+        hypha::setState(hypha::degraded("no connection to " + this->port_));
         if (previous_success)
         {
             HYPHA_LOG_ERROR("Retrying connection every 1 second.");

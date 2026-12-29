@@ -49,7 +49,7 @@ class VoxelGridDownsampleNode final : public hypha::CycleNode
     }
 
     void setup(hypha::Node&) override;
-    void step(const hypha::CycleTime& time) override;
+    hypha::State step(const hypha::CycleTime& time) override;
 
   private:
     /// Filters one cloud and sends the result (upstream's input_callback).

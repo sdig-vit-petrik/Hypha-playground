@@ -58,7 +58,7 @@ class LvxClientReplayNode final : public hypha::CycleNode
     LvxClientReplayNode();
 
     void setup(hypha::Node&) override;
-    void step(const hypha::CycleTime& time) override;
+    hypha::State step(const hypha::CycleTime& time) override;
 
     bool hasLocalCartesian() const { return local_cartesian_.has_value(); }
 

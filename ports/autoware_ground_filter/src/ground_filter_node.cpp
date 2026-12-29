@@ -1,4 +1,5 @@
 #include <hypha/hypha.h>
+#include <hypha/companions/node_state.h>
 
 HYPHA_LOG_MODULE_INIT("ground_filter")
 
@@ -65,11 +66,12 @@ void GroundFilterNode::setup(hypha::Node&)
     this->setTrigger(this->input);
 }
 
-void GroundFilterNode::step(const hypha::CycleTime&)
+hypha::State GroundFilterNode::step(const hypha::CycleTime&)
 {
     for (const PointCloud2ConstPtr& cloud : this->input.samples()) {
         this->inputCallback(cloud);
     }
+    return hypha::companions::stateOf(this->input, "cloud");
 }
 
 void GroundFilterNode::inputCallback(const PointCloud2ConstPtr& cloud)

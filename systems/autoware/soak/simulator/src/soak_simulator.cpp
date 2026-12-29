@@ -238,7 +238,7 @@ void SoakSimulator::setup(hypha::Node&)
     this->setRate(hypha::Hz(1e9 / static_cast<double>(step_ns_)));
 }
 
-void SoakSimulator::step(const hypha::CycleTime& time)
+hypha::State SoakSimulator::step(const hypha::CycleTime& time)
 {
     if (!start_.has_value()) {
         start_ = time.now;
@@ -257,6 +257,7 @@ void SoakSimulator::step(const hypha::CycleTime& time)
         last_cloud_ = number;
         this->sendCloud(time, elapsed_ns);
     }
+    return hypha::ready();
 }
 
 void SoakSimulator::sendStatic(const hypha::CycleTime& time)

@@ -11,7 +11,7 @@ void IsuzuInitializerNode::setup(hypha::Node&)
     this->setTrigger(this->gnss_pose_cov);
 }
 
-void IsuzuInitializerNode::step(const hypha::CycleTime& time)
+hypha::State IsuzuInitializerNode::step(const hypha::CycleTime& time)
 {
     for (const geometry_msgs::PoseWithCovarianceStamped& message : gnss_pose_cov.samples()) {
         if (!initial_pose_sent_) {
@@ -42,6 +42,7 @@ void IsuzuInitializerNode::step(const hypha::CycleTime& time)
         activation_ = activate_ekf.call(request);
         activation_deadline_ = time.now + hypha::Duration::fromSeconds(1.0);
     }
+    return ekf_activated_ ? hypha::ready() : hypha::waiting("the EKF is not activated yet");
 }
 
 }  // namespace autoware_system
