@@ -7,6 +7,6 @@ out=${OUT:-$program.csv}
 part=$(mktemp -d)
 seq "$first" "$last" | xargs -P "$jobs" -I{} sh -c "'$program' '$which' {} {} > '$part/{}.csv'"
 { echo "law,scenario,seed,lost,rms_cm,max_cm,end_cm,known_cm,tension_min,tension_max,slack_ms,apart_m,tilt_deg,saturated_ms,power,jerkiness,p50_us,p999_us,max_us"
-  cat "$part"/*.csv; } > "$out"
+  cat "$part"/*.csv | awk -F, 'NF == 19'; } > "$out"  # acados complains on stdout
 rm -r "$part"
 "${PYTHON:-python3}" "$(dirname "$0")/table.py" "$out"
