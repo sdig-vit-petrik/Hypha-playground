@@ -18,7 +18,8 @@ namespace play_catch {
 class Crew
 {
 public:
-  Crew(const Setup& setup, const Gains& gains, const Effects& effects) : plant(setup, effects), sensors(plant, setup, effects)
+  /// The aircraft take the world for the one of @p setup. It is @p world.
+  Crew(const Setup& setup, const Gains& gains, const Effects& effects, const Setup& world) : plant(world, effects), sensors(plant, world, effects)
   {
     for (int i = 0; i < kAircraft; ++i) {
       filters.emplace_back(setup.aircraft);
@@ -29,6 +30,8 @@ public:
       each.fill(setup.aircraft.uav_mass * setup.aircraft.gravity / 4);
     }
   }
+
+  Crew(const Setup& setup, const Gains& gains, const Effects& effects) : Crew(setup, gains, effects, setup) {}
 
   /// All fly that course, as far as it goes and a second more.
   void fly(const Setup& setup, const Course& course)

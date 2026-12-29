@@ -1,7 +1,9 @@
-// play_tosses <classical|teacher|file of a network> <first seed> <seeds> [throws]: plays a rally for each seed and prints how the throws went.
+// play_tosses <classical|teacher|file of a network> <first seed> <seeds> [throws] [strength]: plays a rally for each seed and prints how the throws
+// went. With a strength each rally is in another world than that of the file (worlds.h): 1 is as far off as the training goes.
 
 #include "files.h"
 #include "toss.h"
+#include "worlds.h"
 
 #include <algorithm>
 #include <atomic>
@@ -14,12 +16,13 @@ using namespace play_catch;
 int main(int argc, char** argv)
 {
   if (argc < 4) {
-    std::fprintf(stderr, "usage: play_tosses <classical|teacher|file of a network> <first seed> <seeds> [throws]\n");
+    std::fprintf(stderr, "usage: play_tosses <classical|teacher|file of a network> <first seed> <seeds> [throws] [strength]\n");
     return 2;
   }
   const std::string who = argv[1];
   const unsigned    first = std::strtoul(argv[2], nullptr, 10), seeds = std::strtoul(argv[3], nullptr, 10);
   const size_t      throws = argc > 4 ? std::strtoul(argv[4], nullptr, 10) : 10;
+  const double      strength = argc > 5 ? std::strtod(argv[5], nullptr) : 0.0;
   const Files       files(SOURCE_DIR);
   const Setup&      setup = files.setup;
 
@@ -32,7 +35,7 @@ int main(int argc, char** argv)
     threads.emplace_back([&] {
       for (unsigned k = next++; k < seeds; k = next++) {
         const auto play = [&](auto planner) {
-          Game game(setup, files.gains, std::move(planner), everything(first + k));
+          Game game(setup, files.gains, std::move(planner), everything(first + k), anotherWorld(setup, first + k, strength));
           rallies[k] = playTosses(setup, game, throws, [](size_t) {});
         };
         if (who == "classical") {

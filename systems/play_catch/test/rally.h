@@ -39,8 +39,11 @@ template <class Planner>
 class Game
 {
 public:
-  Game(const Setup& setup, const Gains& gains, Planner flown_by, const Effects& effects)
-    : crew(setup, gains, effects), kid(setup, effects.seed), tracker(setup), planner(std::move(flown_by)), setup_(setup)
+  Game(const Setup& setup, const Gains& gains, Planner flown_by, const Effects& effects) : Game(setup, gains, std::move(flown_by), effects, setup) {}
+
+  /// What flies takes the world for the one of @p setup. It is @p world, and the kid knows its ball.
+  Game(const Setup& setup, const Gains& gains, Planner flown_by, const Effects& effects, const Setup& world)
+    : crew(setup, gains, effects, world), kid(world, effects.seed), tracker(setup), planner(std::move(flown_by)), setup_(setup)
   {
     crew.plant.reset(Vec3(setup.kid.at.x(), setup.kid.at.y(), setup.kid.hand_height));
   }

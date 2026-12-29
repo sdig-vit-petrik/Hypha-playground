@@ -31,7 +31,7 @@ class FlowPlanner
 public:
   static constexpr double kTick = 0.02;  ///< s, between two steps
   static constexpr int    kActions = 6;  ///< the place of the middle, the two leans, the radius
-  static constexpr int    kSeen = 54;
+  static constexpr int    kSeen = 57;
 
   using Action = std::array<float, kActions>;  ///< the acceleration that is asked for, in parts of the most: -1 to 1
   using Seen = std::array<float, kSeen>;
@@ -111,6 +111,8 @@ private:
   int                     played_{0};
   std::optional<Crossing> meet_;
   Vec3                    comes_{Vec3::Zero()};
+  std::optional<Flight>   back_;           ///< its own throw, as last seen
+  std::optional<Vec2>     miss_;           ///< where the last one passed the kid (missOf)
   std::optional<double>   landed_, left_;  ///< since when the ball is in the net, and since when it flies again
 };
 

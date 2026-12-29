@@ -80,8 +80,8 @@ FlowPlanner::FlowPlanner(const Setup& setup, const FlowTuning& tuning, Pilot pil
 {}
 
 FlowPlanner::FlowPlanner(const Setup& setup, const FlowTuning& tuning, const Network& network)
-  : FlowPlanner(setup, tuning, [network](const Known&, const Seen& seen, const FlowPlanner&) {
-      const std::vector<float> said = network(seen);
+  : FlowPlanner(setup, tuning, [network, memory = Network::Memory()](const Known&, const Seen& seen, const FlowPlanner&) mutable {
+      const std::vector<float> said = network(seen, memory);
       Action                   action;
       std::ranges::copy(said, action.begin());
       return action;
@@ -137,6 +137,8 @@ FlowPlanner::Seen FlowPlanner::see(const Known& known) const
   vector(meet_->place - now.pose.middle.head<2>(), 2.0);
   vector(comes_, 0.2);
   put(2 * meet_->deviation());
+  put(miss_.has_value());
+  vector(miss_.value_or(Vec2::Zero()), 2.0);
   return seen;
 }
 
@@ -244,6 +246,12 @@ void FlowPlanner::step(const Known& known)
     played_ = ball.flights - (ball.flying ? 1 : 0);
   }
   if (phase_ == Phase::kWaiting) {
+    if (ball.flying && ball.ball.velocity.x() > 0) {
+      back_ = ball.ball;
+    } else if (back_) {  // it is with the kid, or wherever
+      miss_ = missOf(setup_, *back_);
+      back_.reset();
+    }
     if (time > course_.end() && (course_.at(time).pose.middle - this->waiting().middle).norm() > kAside) {
       this->goBack(time);
     }
