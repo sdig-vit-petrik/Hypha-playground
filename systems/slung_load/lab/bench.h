@@ -35,6 +35,10 @@ inline const std::vector<Scenario>& scenarios()
     };
   };
   const auto knock = [](double n) { return [=](Conditions& c) { c.effects.knock = Spell{2.0, 2.3, n * Vec3(-0.6, -0.6, -0.53)}; }; };
+  const auto real = [](Conditions& c) {
+    c.effects.harsh = {.stiffer = 10.0, .substeps = 2, .inflow = 0.39, .rotor_drag = 1.0, .jets = 1.0, .cable_area = 0.01, .spin_down = 0.045,
+                       .late = 2, .fix_wander = 0.02, .imu_noise = 3.0, .speed_off = 0.01, .range_off = 0.03};
+  };
   static const std::vector<Scenario> all{
     {"loop"},
     {"back", "back"},
@@ -53,9 +57,27 @@ inline const std::vector<Scenario>& scenarios()
     {"hover_push10", "hover", [](Conditions& c) { c.effects.push = Spell{2.0, 2.5, Vec3(6, 8, 0)}; }},
     {"loop_cell_zero", "loop", test::lie(5.0, 0, 0)},
     {"loop_cell_plus3", "loop", test::lie(5.0, 1, 3)},
+    // the same in a harsh world: sizes from blade element theory, data sheets and the literature, none of them measured
+    {"real_loop", "loop", real},
+    {"real_back", "back", real},
+    {"real_hover", "hover", real},
+    {"real_loop_wind6", "loop", [=](Conditions& c) { real(c), wind(6)(c); }},
+    {"real_loop_mass40", "loop", [=](Conditions& c) { real(c), mass(0.4)(c); }},
+    {"real_hover_lift50", "hover", [=](Conditions& c) { real(c), lift(50)(c); }},
+    // one of its parts at a time
+    {"part_jets", "loop", [](Conditions& c) { c.effects.harsh.jets = 1.0; }},
+    {"part_inflow", "loop", [](Conditions& c) { c.effects.harsh.inflow = 0.39; }},
+    {"part_rotor_drag", "loop", [](Conditions& c) { c.effects.harsh.rotor_drag = 1.0; }},
+    {"part_stiff", "loop", [](Conditions& c) { c.effects.harsh.stiffer = 10.0, c.effects.harsh.substeps = 2; }},
+    {"part_late", "loop", [](Conditions& c) { c.effects.harsh.late = 3; }},
+    {"part_wander", "loop", [](Conditions& c) { c.effects.harsh.fix_wander = 0.02; }},
+    {"part_spin_down", "loop", [](Conditions& c) { c.effects.harsh.spin_down = 0.06; }},
   };
   return all;
 }
+
+/// m, between two aircraft: less, and their rotors can touch. A rotor's axis is 0.25 from the middle and its tip 0.115 farther (formation.xml).
+inline constexpr double kTouch = 0.73;
 
 struct Result
 {
@@ -63,7 +85,7 @@ struct Result
   bool        lost{false};         ///< it did not end where it should, crashed, or came apart
   double      jerkiness{0};        ///< N/ms, the RMS change of a rotor's command from one step to the next
   double      power{0};            ///< mean of the sum of thrust^1.5 over all rotors, relative to hover of the same aircraft and load
-  double      known{0};            ///< m, RMS error of the estimate of the load's place: no law can do much better than this
+  double      known{0};            ///< m, RMS error of the load's estimated place, at the time that the estimate says it is of
   std::vector<double> micros;      ///< us, of each step
 };
 
@@ -127,6 +149,7 @@ inline Result fly(Law& law, const Vehicle& vehicle, const Plan& plan, const Scen
   const long           steps = std::lround((plan.duration() + after) / kDt);
   std::array<Rotors, 4> last{};
   double               changes = 0, powers = 0, unknown = 0;
+  std::deque<std::pair<double, Vec3>> truth;  ///< of the last 0.2 s
   result.micros.reserve(steps);
   for (long k = 0; k < steps; ++k) {
     const double now = static_cast<double>(k) * kDt;
@@ -149,7 +172,12 @@ inline Result fly(Law& law, const Vehicle& vehicle, const Plan& plan, const Scen
     }
     last = thrusts;
     const State x = plant.formation();
-    unknown += (part(given.formation, at::position) - part(x, at::position)).squaredNorm();
+    truth.emplace_back(now, part(x, at::position));
+    if (truth.size() > 200) {
+      truth.pop_front();
+    }
+    const auto then = std::ranges::find_if(truth, [&](const auto& t) { return t.first >= given.formation_time - 1e-6; });
+    unknown += (part(given.formation, at::position) - (then == truth.end() ? truth.front() : *then).second).squaredNorm();
     result.score.add(vehicle, x, uavs, thrusts, part(plan.state(now), at::position), kDt);
     if (watch) {
       watch(now, plant, thrusts, given);
@@ -166,7 +194,7 @@ inline Result fly(Law& law, const Vehicle& vehicle, const Plan& plan, const Scen
   result.known = std::sqrt(unknown / static_cast<double>(steps));
   result.score.doubted = onboard.doubted;
   const bool around = scenario.flight == "hover" || std::abs(std::abs(result.score.turn_deg) - (scenario.flight == "loop" ? 360 : 0)) < 60;
-  result.lost = result.lost || result.score.error_end > 0.5 || result.score.separation_min < 0.55 || !around;
+  result.lost = result.lost || result.score.error_end > 0.5 || result.score.separation_min < kTouch || !around;
   return result;
 }
 

@@ -31,6 +31,13 @@ private:
   std::optional<Lie>           cell_;
   Random                       random_;
   std::array<Vec3, kUavs + 1> gyro_bias_, accelerometer_bias_;
+
+  // what is off only in a harsh world, drawn apart so that all else stays as it was
+  Harsh                      harsh_;
+  Random                     harsh_random_;
+  std::array<Vec3, kUavs>   wander_;
+  std::array<double, kUavs> range_off_;
+  std::array<Rotors, kUavs> speed_part_;
 };
 
 }  // namespace slung_load
