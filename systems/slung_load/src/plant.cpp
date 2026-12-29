@@ -125,8 +125,10 @@ void Plant::reset(const State& nominal)
 
 Vec3 Plant::air(const Vec3& at, int but) const
 {
-  // a round free jet: it keeps its speed for five widths, then widens and slows down; there at once, however far below
-  constexpr double kDisc = 0.35, kWidth = 0.47, kSpread = 0.11;  // m^2, m, of all four rotors
+  // The mean flow below a quadrotor as measured by Bauersfeld et al., "Robotics meets Fluid Dynamics" (RA-L 2024): a turbulent
+  // jet, in lengths of the distance between opposite motors. Fitted from 2.5 lengths on; nearer it is taken as there. It is there at once.
+  constexpr double kDisc = 0.35;  // m^2, of all four rotors
+  constexpr double kDecay = 10.11, kSpread = 0.07668, kOrigin = 5.817, kMerged = 2.5;
   Vec3             all = wind_;
   for (int j = 0; effects_.harsh.jets > 0 && j < kUavs; ++j) {
     if (j == but) {
@@ -142,8 +144,10 @@ Vec3 Plant::air(const Vec3& at, int but) const
     for (double speed : speeds_[j]) {
       thrust += vehicle_.thrustOf(speed);
     }
-    const double start = 2 * std::sqrt(thrust / (2 * vehicle_.air_density * kDisc)), wide = std::max(0.25, kSpread * below);
-    all -= effects_.harsh.jets * start * std::min(1.0, 5 * kWidth / below) * std::exp(-std::numbers::ln2 * aside * aside / (wide * wide)) * up;
+    const double length = 2 * vehicle_.arm, from = std::max(below / length, kMerged) + kOrigin;
+    const double induced = std::sqrt(thrust / (2 * vehicle_.air_density * kDisc));
+    const double out = aside / (length * kSpread * from), profile = 1 + (std::numbers::sqrt2 - 1) * out * out;
+    all -= effects_.harsh.jets * induced * kDecay / from / (profile * profile) * up;
   }
   return all;
 }
