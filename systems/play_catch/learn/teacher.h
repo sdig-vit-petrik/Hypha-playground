@@ -26,9 +26,9 @@ public:
   static constexpr std::array kValues{
     Value{"come_x", 0.05},   Value{"come_z", 0.05},   Value{"come_vx", 0.4},    Value{"come_vz", 0.3},     Value{"come_lean", 0.1},
     Value{"come_radius", 0.03}, Value{"turn_s", 0.04}, Value{"turn_x", 0.1},    Value{"turn_z", 0.08},     Value{"turn_vx", 0.6},
-    Value{"turn_vz", 0.4},   Value{"turn_lean", 0.12}, Value{"turn_radius", 0.05}, Value{"throw_s", 0.05}, Value{"throw_x", 0.1},
+    Value{"turn_vz", 0.4},   Value{"turn_lean", 0.12}, Value{"turn_radius", 0.08}, Value{"throw_s", 0.05}, Value{"throw_x", 0.1},
     Value{"throw_z", 0.08},  Value{"throw_vx", 0.4},  Value{"throw_vz", 0.4},   Value{"throw_ax", 3.0},    Value{"throw_az", 3.0},
-    Value{"throw_lean", 0.1}, Value{"throw_lean_rate", 0.5}, Value{"throw_radius", 0.03}, Value{"throw_radius_rate", 0.4}, Value{"farther", 0.05},
+    Value{"throw_lean", 0.1}, Value{"throw_lean_rate", 0.5}, Value{"throw_radius", 0.06}, Value{"throw_radius_rate", 0.5}, Value{"farther", 0.05},
     Value{"stop_s", 0.12},   Value{"stop_lean", 0.1}, Value{"stop_radius", 0.03}};
   static constexpr size_t kCount = kValues.size();
   using Values = std::array<double, kCount>;

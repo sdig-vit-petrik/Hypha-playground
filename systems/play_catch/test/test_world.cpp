@@ -26,11 +26,12 @@ std::array<Rotors, kAircraft> hover(const Plant& plant, double apart, double out
   for (int i = 0; i < kAircraft; ++i) {
     const UavState s = plant.aircraft(i);
     const Vec3     out = Setup::cornerDirection(i);
-    const Vec3     place = kSetup.wait + (apart * kSetup.net.corner() + kSetup.net.string) * out - v.uav_hook;
+    const Vec3     place = kSetup.wait + (apart * kSetup.net.corner() + kSetup.net.string) * out - kSetup.hookOf(i);
     const Vec3     force = v.uav_mass * (40 * (place - s.position) - 10 * s.velocity + Vec3(0, 0, v.gravity)) + outward * out +
                        Vec3(0, 0, weight_share);
     const Vec3 up = s.attitude * Vec3::UnitZ(), axis = s.attitude.conjugate() * up.cross(force.normalized());
-    const Vec3 torque = v.uav_inertia.cwiseProduct(Vec3(400 * axis - 35 * s.rate));
+    const Vec3 pull = -outward * out - Vec3(0, 0, weight_share);  // it is tied below, so that turns the aircraft, too
+    const Vec3 torque = v.uav_inertia.cwiseProduct(Vec3(400 * axis - 35 * s.rate)) - kSetup.hookOf(i).cross(s.attitude.conjugate() * pull);
     thrusts[i] = slung_load::allocate(v, force.dot(up), torque);
   }
   return thrusts;
@@ -61,7 +62,7 @@ TEST(World, TheNetHangsBetweenTheAircraft)
   Plant plant(kSetup);
   plant.reset(Vec3(kAway, kAway, 0.05));
   const double share = kSetup.net.mass * 9.81 / 3;
-  while (plant.time() < 4.0) {
+  while (plant.time() < 6.0) {
     plant.step(hover(plant, 1.0, 1.0, share));
   }
   double lift = 0;
@@ -76,13 +77,13 @@ TEST(World, TheNetHangsBetweenTheAircraft)
   }
   for (int i = 0; i < kAircraft; ++i) {
     const UavState s = plant.aircraft(i);
-    EXPECT_LE((plant.corner(i) - s.position - s.attitude * kSetup.aircraft.uav_hook).norm(), kSetup.net.string + 0.01);
+    EXPECT_LE((plant.corner(i) - s.position - s.attitude * kSetup.hookOf(i)).norm(), kSetup.net.string + 0.01);
     EXPECT_LT(s.velocity.norm(), 0.05);
   }
   EXPECT_NEAR(lift, kSetup.net.mass * 9.81, 0.03);
   for (const Vec3& point : plant.net()) {
     EXPECT_LT(point.z(), kSetup.wait.z() + 0.05);
-    EXPECT_GT(point.z(), kSetup.wait.z() - 0.35);
+    EXPECT_GT(point.z(), kSetup.wait.z() - 0.45);
   }
   EXPECT_FALSE(plant.touching().aircraft);
 }

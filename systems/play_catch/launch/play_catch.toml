@@ -4,6 +4,7 @@
 #   systems/play_catch/launch/launch.sh up --attach
 #   systems/play_catch/launch/launch.sh throw         # the next ball at once; throw wide: where nobody gets to
 #   systems/play_catch/launch/launch.sh flow          # up, with the network that catches and throws in one motion as the planner
+#   systems/play_catch/launch/launch.sh stroke        # up, with the stroke that is guided while the ball is in the net
 #   systems/play_catch/launch/launch.sh down
 #
 # Executables are found on PATH, and PLAY_CATCH_DIR (set by launch.sh) is systems/play_catch, where each unit changes to. The units

@@ -71,11 +71,12 @@ protected:
     for (const auto& one : scores) {
       caught += one.caught;
       returned += one.returned;
+      std::printf("caught %d, back %d, crash %d, %.2f m from the chest at %.1f m/s\n", one.caught, one.returned, one.crash, one.miss, one.speed);
     }
     std::printf("%s over the bus: %.0f s of the game; %d of 3 caught, %d back; nearest to the kid %.2f m\n", planner.c_str(), time, caught, returned,
                 nearest_to_kid);
     EXPECT_GE(caught, 2);
-    EXPECT_GE(returned, 2);
+    EXPECT_GE(returned, 2) << this->logs();
     EXPECT_GE(nearest_to_kid, 2.5);
     EXPECT_GT(lowest, 0.5);
   }
@@ -120,6 +121,13 @@ TEST_F(RallyOverTheBus, ThreeThrows)
 TEST_F(RallyOverTheBus, ThreeThrowsInOneMotion)
 {
   this->playThree("catch_planner_flow");
+}
+
+TEST_F(RallyOverTheBus, ThreeStrokes)
+{
+  ASSERT_EQ(::setenv("PLAY_CATCH_WORLD", "world_peg.toml", 1), 0);
+  this->playThree("catch_planner_stroke");
+  ASSERT_EQ(::unsetenv("PLAY_CATCH_WORLD"), 0);
 }
 
 /// The kid throws when it is told to and not before, and nobody waits for anyone.

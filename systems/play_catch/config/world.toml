@@ -7,7 +7,7 @@ gravity = 9.81
 [aircraft]
 mass = 0.2
 inertia = [2.5e-4, 2.5e-4, 4.0e-4]   # a guess
-hook = [0.0, 0.0, -0.04]             # where the string is tied, from the centre of mass
+hook = [0.0, 0.0, -0.04]             # where the string is tied, from the centre of mass, x towards the net
 radius = 0.10                        # nothing may come nearer to its middle: a crash
 drag_area = 0.008                    # drag coefficient times area, m^2, a guess
 
@@ -76,3 +76,6 @@ position = 0.03                      # m, of an aircraft's fix. It wanders over 
 position_time_s = 5.0
 velocity = 0.05                      # m/s
 heading_deg = 1.0
+sight_deg = 0.3                      # of the angle above its horizon at which a camera on an aircraft sees another one
+sight_bias_deg = 0.5                 # of each camera: how it is mounted, and how level its aircraft knows itself to be
+sight_late_s = 0.03

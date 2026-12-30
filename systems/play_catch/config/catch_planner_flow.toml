@@ -26,6 +26,24 @@ silence_ms = 100
 topic = "/aircraft3/odometry"
 silence_ms = 100
 
+# What the net pulls each. Older than this, a stroke is not guided.
+[ports.inputs.aircraft1_pull]
+topic = "/aircraft1/pull"
+silence_ms = 20
+
+[ports.inputs.aircraft2_pull]
+topic = "/aircraft2/pull"
+silence_ms = 20
+
+[ports.inputs.aircraft3_pull]
+topic = "/aircraft3/pull"
+silence_ms = 20
+
+# How the aircraft see each other.
+[ports.inputs.sights]
+topic = "/aircraft/sights"
+silence_ms = 100
+
 [ports.outputs.aircraft1_path]
 topic = "/aircraft1/path"
 

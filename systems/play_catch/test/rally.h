@@ -21,7 +21,7 @@ inline constexpr Effects everything(unsigned seed)
 /// What a planner is told every 20 ms.
 inline void tell(CatchPlanner& planner, BallTracker& tracker, const Crew& crew, const Setup& setup)
 {
-  Vec3 hooks = setup.aircraft.uav_hook;
+  Vec3 hooks(0, 0, setup.aircraft.uav_hook.z());
   for (const UavState& state : crew.states) {
     hooks += state.position / kAircraft;
   }
@@ -32,7 +32,10 @@ inline void tell(CatchPlanner& planner, BallTracker& tracker, const Crew& crew, 
 }
 inline void tell(FlowPlanner& planner, BallTracker& tracker, const Crew& crew, const Setup&)
 {
-  planner.step({crew.plant.time(), tracker.state(), tracker.crossing(planner.meetHeight()), crew.states});
+  FlowPlanner::Known known{crew.plant.time(), tracker.state(), tracker.crossing(planner.meetHeight()), crew.states};
+  known.pull.emplace();
+  std::ranges::transform(crew.controllers, known.pull->begin(), &AircraftController::pull);
+  planner.step(known);
 }
 
 template <class Planner>
@@ -59,6 +62,9 @@ public:
       tracker.push(crew.plant.time(), crew.sensors.ballPush());
     }
     if (steps_ % 20 == 0) {
+      if (looks) {
+        crew.look();
+      }
       if (const auto sample = crew.sensors.ranges()) {
         tracker.ranges(sample->time, sample->ranges);
       }
@@ -79,6 +85,7 @@ public:
   Kid         kid;
   BallTracker tracker;
   Planner     planner;
+  bool        looks{false};  ///< the aircraft have cameras for each other
 
 private:
   Setup setup_;

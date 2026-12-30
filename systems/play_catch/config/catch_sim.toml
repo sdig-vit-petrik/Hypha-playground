@@ -79,6 +79,9 @@ topic = "/ball/push"
 [ports.outputs.ball_ranges]
 topic = "/ball/ranges"
 
+[ports.outputs.sights]
+topic = "/aircraft/sights"
+
 # The truth: for the view and for whoever judges the game. No node that flies reads it.
 [ports.outputs.aircraft1_odometry]
 topic = "/truth/aircraft1/odometry"

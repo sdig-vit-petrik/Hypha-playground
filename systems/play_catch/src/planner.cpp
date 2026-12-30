@@ -1,12 +1,16 @@
 #include "play_catch/planner.h"
 
+#include "play_catch/guide.h"
+
 #include <hypha/companions/node_state.h>
 
 #include <hypha_log/hypha_log.h>
 
 #include <algorithm>
+#include <cmath>
 #include <optional>
 #include <stdexcept>
+#include <utility>
 
 HYPHA_LOG_MODULE_INIT("catch_planner")
 
@@ -19,6 +23,10 @@ constexpr double kLongest = 6.0;   // s
 
 std::variant<CatchPlanner, FlowPlanner> makePlanner(const Setup& setup)
 {
+  if (hypha::config().optional<std::string>("stroke_file")) {
+    return FlowPlanner(setup, FlowTuning::load(hypha::config().path("flow_file")),
+                       FlowPlanner::Drawer(Thrower(setup, hypha::config().path("stroke_file"))));
+  }
   if (!hypha::config().optional<std::string>("network_file")) {
     return CatchPlanner(setup, Tuning::load(hypha::config().path("flight_file")));
   }
@@ -34,11 +42,12 @@ std::variant<CatchPlanner, FlowPlanner> makePlanner(const Setup& setup)
 
 }  // namespace
 
-Planner::Planner() : setup_(Setup::load(hypha::config().path("world_file"))), planner_(makePlanner(setup_))
+Planner::Planner() : setup_(Setup::load(worldFile())), planner_(makePlanner(setup_)), cameras_(hypha::config().optional<bool>("cameras").value_or(false))
 {
   for (int i = 1; i <= kAircraft; ++i) {
     const std::string aircraft = "aircraft" + std::to_string(i);
     odometry.emplace_back(*this, aircraft + "_odometry");
+    pulls.emplace_back(*this, aircraft + "_pull", hypha::advisory);
     // a knot every 20 ms, of four vectors, and the header
     paths.emplace_back(*this, aircraft + "_path", hypha::maxPayloadDynamic(64 * 1024));
   }
@@ -63,14 +72,33 @@ hypha::State Planner::step(const hypha::CycleTime& time)
     return hypha::degraded("the ball or an aircraft is not finite");
   }
 
-  const double        now = time.now.seconds();
+  const double now = time.now.seconds();
+  if (cameras_ && sights.fresh()) {
+    heights_.see(now, aircraft, fromMessage(*sights));
+  }
+  for (int i = 0; i < kAircraft; ++i) {
+    aircraft[i].position.z() -= heights_.tooHigh()[i];
+  }
   std::optional<Vec3> where;
   if (auto* flow = std::get_if<FlowPlanner>(&planner_)) {
-    flow->step({now, tracked->ball, tracked->meet, aircraft});
+    FlowPlanner::Known known{now, tracked->ball, tracked->meet, aircraft};
+    if (std::ranges::all_of(pulls, [](const auto& port) { return port.usable() && std::isfinite(port->vector.x + port->vector.y + port->vector.z); })) {
+      known.pull.emplace();
+      std::ranges::transform(pulls, known.pull->begin(), [](const auto& port) { return Vec3(port->vector.x, port->vector.y, port->vector.z); });
+    }
+    flow->step(known);
+    const bool blind = flow->phase() == FlowPlanner::Phase::kFlowing && !known.pull && hypha::config().optional<std::string>("stroke_file");
+    if (blind != std::exchange(blind_, blind)) {
+      std::string which;
+      for (int i = 0; i < kAircraft; ++i) {
+        which += pulls[i].usable() ? "" : " " + std::to_string(i + 1);
+      }
+      HYPHA_LOG_WARN("{}{}", blind ? "The stroke is not guided: nothing is heard of what pulls on aircraft" : "The stroke is guided again", which);
+    }
     this->say(flow->phase() == FlowPlanner::Phase::kWaiting ? "waiting" : "flowing");
   } else {
     CatchPlanner& planner = std::get<CatchPlanner>(planner_);
-    Vec3          hooks = setup_.aircraft.uav_hook;
+    Vec3          hooks(0, 0, setup_.aircraft.uav_hook.z());
     std::ranges::for_each(aircraft, [&](const UavState& state) { hooks += state.position / kAircraft; });
     planner.step(now, tracked->ball, tracked->meet, hooks);
     where = planner.lies();
@@ -79,7 +107,7 @@ hypha::State Planner::step(const hypha::CycleTime& time)
   const Course& course = std::visit([](const auto& planner) -> const Course& { return planner.course(); }, planner_);
   const double  length = std::clamp(course.end() - now, 0.0, kLongest) + kFarther;
   for (int i = 0; i < kAircraft; ++i) {
-    paths[i].send(slung_load::toMessage(pathOf(setup_, course, i, now, length)));
+    paths[i].send(slung_load::toMessage(pathOf(setup_, course, i, now, length, heights_.tooHigh()[i])));
   }
   if (where) {
     geometry_msgs::PointStamped message;

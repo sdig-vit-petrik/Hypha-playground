@@ -9,6 +9,7 @@ cmake -S systems/play_catch -B build/play_catch -DCMAKE_PREFIX_PATH=$PWD/.sdk -D
 cmake --build build/play_catch --parallel     # the first time also MuJoCo
 systems/play_catch/launch/launch.sh up        # the kid plays on and on
 systems/play_catch/launch/launch.sh flow      # the same, but a neural network catches and throws back in one motion
+systems/play_catch/launch/launch.sh stroke    # the same, but it throws in a high arc, and a stroke that is guided takes the place of the network
 systems/play_catch/launch/launch.sh throw     # the next ball at once; `throw wide`: one that nobody gets to
 systems/play_catch/launch/launch.sh down
 ```
@@ -23,8 +24,8 @@ in `config/catch_sim.toml` the kid throws only when it is told to.
 | `catch_sim` | 1 kHz | the world, the kid, `/clock`, the sensors and, under `/truth`, the truth; holds everything still until all three aircraft send speeds |
 | `ball_tracker` | 50 Hz | where the ball is, where and when it will come down, and how sure that is |
 | `catch_planner` | 50 Hz | how the net is held: it waits, catches, lets the ball come to rest, throws, or does it all in one motion; a path for each aircraft |
-| `aircraft_estimator`, three times | 500 Hz | where one aircraft is, by slung_load's filter |
-| `aircraft_controller`, three times | 500 Hz | one aircraft: from its path to the speeds of its rotors |
+| `aircraft_estimator`, three times | 1 kHz | where one aircraft is, by slung_load's filter |
+| `aircraft_controller`, three times | 1 kHz | one aircraft: from its path to the speeds of its rotors, and what the net pulls at it |
 | `catch_view` | 30 Hz | transforms, the model, the net, the ball's trail and its predicted flight, the score, for Foxglove |
 
 What flies never reads `/truth`, the kid or its button; a test keeps it so. The launch runs in the open loop: the simulator keeps
@@ -58,6 +59,33 @@ With `launch.sh flow` the ball does not come to rest: the net gives way under it
 - **It has a memory of 32 numbers**, which it keeps over a rally, and learnt in worlds that were each a little different: the mass and drag of the ball and
   the net, the thrust, the wash, the wind and more. It is not told in which it is.
 - **It learnt from a searched motion and then by trial and error** in the simulator, eleven hours on a laptop: [learn/README.md](learn/README.md).
+
+## A throw that is one
+
+With `launch.sh stroke` the aircraft close in under the ball, go up with it and fly apart: the net snaps tight and throws the ball, which climbs a metre
+more after it has left.
+
+- **The motion is a chain of quintics through three poses** (`config/stroke.toml`), placed by where the ball comes down. It can be drawn anew at any
+  moment, and what is left of it stays the same path. So it can be changed while it is flown.
+- **It is guided as a missile is: by how far it would miss if nobody steered any more.** Six times while the ball is in the net `Guide` foretells where this
+  throw will pass the kid, and has the net go faster or slower, forward and sideways, for it to pass at the chest. It goes by the tracker, by how far each
+  aircraft is off its path, and by how the strings pull: that tells where in the net the ball lies. Both the forecast and what a push does are linear, and
+  were [fitted](learn/README.md) to throws that had been pushed at random. No network is in it.
+- **It learns its habit.** What all throws of a rally have in common, too far or too far to the left, a Kalman filter learns from one to the next, also from a
+  throw that nobody caught.
+- **It feels how much the air slows the ball** before it has thrown it once: the ball's accelerometer measures nothing else while it flies. A ball that the air
+  slows by half as much again would fall some 0.3 m short.
+- **It does not go for what cannot be.** In the first tenths of a second the stations may say that the ball comes down 2.5 m away. The kid throws to within
+  its reach, and that counts for more the less has been seen yet. Before that was so, the aircraft set off for such places and had to tilt by 60 degrees to come
+  back in time; that was most of the contacts.
+- **The strings stay out of the rotors.** An aircraft that tilts towards its own string by more than 31 degrees above it has it in the rotors. The
+  strings' and the rotors' directions follow from the course, so that is known before it is flown: the net goes along with the ball less where it must, and
+  brakes long, though it stops to climb sooner, so that it does not go up beside the ball. On the way back it sinks no faster than 1.3 m/s: at 1.9 a net floats, and comes up into the rotors. A longer
+  string hangs at the same angle, and that the net waits looser was not seen to help.
+- **It is another machine by 2 cm**: for the stroke the string is tied to a peg 6 cm below the middle of the aircraft (`config/world_peg.toml`), for the other planners at 4 cm, where
+  those 31 degrees are 22. At 9 cm the aircraft tipped over: the string's pull at that lever is more than their rotors can hold. The planner that waits until the ball lies still
+  brought only 83 of 100 back with the peg, and came nearer than 2.5 m to the kid 18 times: its swing was searched for without.
+- **What no aircraft can do is not flown**, and the limits towards the kid are those of the network's planner.
 
 ## How well
 
@@ -108,6 +136,29 @@ build/play_catch/play_tosses systems/play_catch/config/flow.weights 1 100 10 1  
   its paths, came to 1.99 m.
 - On a finer net, 14 edges instead of the 12 it learnt with, it plays the same within chance: of 300 throws 296 came back and 28 ended with a touch,
   against 294 and 19.
+
+The guided stroke (`stroke`) throws the ball, which the planners above only tip out of the net: with them it climbs 0.1 to 0.2 m. A thousand throws, seeds 201 to 300, with
+none of which anything was tuned; in brackets where it may lie, 95 % sure:
+
+| | world of the file | other worlds |
+|---|---|---|
+| came back | 964 (952 to 975) | 903 (883 to 922) |
+| something touched an aircraft | 2 (0 to 5) | 4 (1 to 8) |
+| did not touch the net | 0 | 0 |
+| climbed from the net, median | 0.98 m | 0.94 m |
+| time in the net, median | 1.01 s | 1.02 s |
+| nearest to the kid | 2.63 m | 2.61 m |
+
+```bash
+build/play_catch/play_tosses stroke 201 100 10        # with a 1 behind it in other worlds
+```
+
+- **The table before this one was measured when the net was not yet pulled beyond taut.** Since it is, `flow` plays worse, until its network is trained anew: of 300 throws,
+  seeds 101 to 130, 245 came back and 32 ended with a touch. The slow planner (`up`) plays as before: 297 back, no touch.
+- **The slow way still brings the most balls back.** One that climbs a metre is in the air for longer, and goes astray farther.
+- **What is left is mostly chance.** Those that do not come back mostly fall a little short of the kid's arms: they scatter by 0.22 m along the way and 0.17 m across it, in other
+  worlds by 0.28 and 0.19 m. Of that a model that is not linear foresees nothing more. Of a thousand balls 4 are lost in the net, in other worlds 14: they roll
+  out over the hem behind them.
 
 ## What is not real
 

@@ -16,7 +16,7 @@ import torch
 
 SOURCE = pathlib.Path(__file__).resolve().parent.parent
 TRAIN, VALIDATE = 1_000_000, 900_000  # first seeds. 1 to 1000 are for the final measurement, 1000 to 100000 for search_motion
-CAUGHT, BACK, MISS, IN_NET, TOUCHED, KID = range(6)
+CAUGHT, BACK, MISS, IN_NET, TOUCHED, KID, RISE = range(7)
 MAGIC = 0x32574350
 LAST_MISS = 3  # the last inputs say how the last throw went: a network without a memory is not told
 
@@ -128,13 +128,14 @@ def tell(outcome):
     o = outcome[outcome[:, KID] < 9]  # that were thrown
     back = o[:, BACK] > 0
     return (f"{100 * back.mean():5.1f} % back, {100 * (o[:, CAUGHT] > 0).mean():5.1f} % in the net, {100 * o[:, TOUCHED].mean():4.1f} % touched, "
-            f"{np.median(o[back, IN_NET]) if back.any() else 0:.2f} s in the net, miss {np.median(o[:, MISS]):.2f} m, kid {o[:, KID].min():.2f} m")
+            f"{np.median(o[back, IN_NET]) if back.any() else 0:.2f} s in the net, "
+            f"climbs {np.median(o[back, RISE]) if back.any() else 0:.2f} m, miss {np.median(o[:, MISS]):.2f} m, kid {o[:, KID].min():.2f} m")
 
 
 def score(outcome, rates):
     """What a set of weights is kept for."""
     o = outcome[outcome[:, KID] < 9]
-    return float((o[:, BACK] - 0.1 * rates[0] * np.minimum(o[:, IN_NET], 2) - 0.5 * o[:, TOUCHED] - 2 * np.maximum(0, 2.5 - o[:, KID])).mean())
+    return float((o[:, BACK] - 0.1 * rates[0] * np.minimum(o[:, IN_NET], 2) + 0.1 * rates[3] * np.minimum(o[:, RISE], 1) - 0.5 * o[:, TOUCHED] - 2 * np.maximum(0, 2.5 - o[:, KID])).mean())
 
 
 def world_of(games, played):
@@ -287,7 +288,8 @@ def main():
     parser.add_argument("--rate", type=float, default=5e-5)
     parser.add_argument("--change", type=float, default=0.008, help="of the policy in one step of the learning (KL)")
     parser.add_argument("--deviation", type=float, default=0.08)
-    parser.add_argument("--rates", type=float, nargs=3, default=[2.0, 3.0, 0.02], help="the cost of a second in the net, a touch, a changed action")
+    parser.add_argument("--rates", type=float, nargs=4, default=[2.0, 4.0, 0.02, 3.0],
+                        help="the cost of a second in the net, a touch, a changed action; the worth of a metre that the ball climbs from the net")
     arguments = parser.parse_args()
     arguments.out.mkdir(parents=True, exist_ok=True)
     torch.manual_seed(1)

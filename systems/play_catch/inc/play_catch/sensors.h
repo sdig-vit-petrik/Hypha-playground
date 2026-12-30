@@ -4,6 +4,7 @@
 /// Sensors: what the aircraft and the ball can measure of the plant. Without noise they say the truth, but late all the same.
 
 #include "play_catch/ball_tracker.h"
+#include "play_catch/heights.h"
 #include "play_catch/plant.h"
 
 #include "slung_load/measurements.h"
@@ -36,6 +37,8 @@ public:
   double ballPush();
   /// Measures now, and gives what has arrived by now: nothing at first.
   std::optional<TimedRanges> ranges();
+  /// How the aircraft see each other: as ranges(). It draws from a generator of its own, so that whoever does not look has the same game.
+  std::optional<Sights> sights();
 
   static constexpr double kFixEvery = 0.02;
 
@@ -49,6 +52,10 @@ private:
   double                      ball_bias_;
   Ranges                      range_bias_;
   std::deque<TimedRanges>     underway_;
+  double                      sight_noise_;
+  slung_load::Random          sight_random_;
+  std::array<double, kAircraft> sight_bias_;
+  std::deque<Sights>          pictures_;
 };
 
 }  // namespace play_catch

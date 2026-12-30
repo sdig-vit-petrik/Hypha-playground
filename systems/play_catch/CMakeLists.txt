@@ -34,7 +34,7 @@ endfunction()
 
 # What flies. It knows the values of the world's file, and nothing of the world itself.
 play_catch_library(play_catch_core src/setup.cpp src/ball_tracker.cpp src/formation.cpp src/course.cpp src/aircraft_controller.cpp
-  src/catch_planner.cpp src/network.cpp src/flow_planner.cpp)
+  src/catch_planner.cpp src/network.cpp src/flow_planner.cpp src/stroke.cpp src/guide.cpp src/heights.cpp)
 
 # The world: MuJoCo, the kid and the sensors.
 play_catch_library(play_catch_world src/plant.cpp src/kid.cpp src/sensors.cpp)
@@ -70,7 +70,8 @@ function(play_catch_program name)
   target_compile_options(${name} PRIVATE -Wall -Wextra -Wpedantic)
   target_compile_definitions(${name} PRIVATE
     WORLD_FILE="${CMAKE_CURRENT_SOURCE_DIR}/config/world.toml" FLIGHT_FILE="${CMAKE_CURRENT_SOURCE_DIR}/config/flight.toml"
-    FLOW_FILE="${CMAKE_CURRENT_SOURCE_DIR}/config/flow.toml")
+    FLOW_FILE="${CMAKE_CURRENT_SOURCE_DIR}/config/flow.toml" STROKE_FILE="${CMAKE_CURRENT_SOURCE_DIR}/config/stroke.toml"
+    STROKE_WORLD_FILE="${CMAKE_CURRENT_SOURCE_DIR}/config/world_peg.toml")
 endfunction()
 
 function(play_catch_test name)
@@ -84,6 +85,8 @@ play_catch_test(test_ball_tracker)
 play_catch_test(test_aircraft)
 play_catch_test(test_rally)
 play_catch_test(test_flow)
+play_catch_test(test_stroke)
+play_catch_test(test_heights)
 
 play_catch_program(play_rallies)
 
@@ -92,7 +95,7 @@ add_library(play_catch_learn SHARED learn/learn.cpp)
 set_target_properties(play_catch_world play_catch_core slung_load_aircraft slung_load_msgs PROPERTIES POSITION_INDEPENDENT_CODE ON)
 target_link_libraries(play_catch_learn PRIVATE play_catch_world)
 target_compile_options(play_catch_learn PRIVATE -Wall -Wextra -Wpedantic)
-foreach(name IN ITEMS search_motion play_tosses)
+foreach(name IN ITEMS search_motion play_tosses explore_throws)
   add_executable(${name} learn/${name}.cpp)
   target_link_libraries(${name} PRIVATE play_catch_world)
   target_compile_options(${name} PRIVATE -Wall -Wextra -Wpedantic)
@@ -112,6 +115,7 @@ target_compile_definitions(test_rally_over_the_bus PRIVATE
 add_dependencies(test_rally_over_the_bus catch_sim ball_tracker catch_planner aircraft_estimator aircraft_controller)
 hypha_add_test(test_rally_over_the_bus COMMAND test_rally_over_the_bus --gtest_filter=*.ThreeThrows)
 hypha_add_test(test_flow_over_the_bus COMMAND test_rally_over_the_bus --gtest_filter=*.ThreeThrowsInOneMotion)
+hypha_add_test(test_stroke_over_the_bus COMMAND test_rally_over_the_bus --gtest_filter=*.ThreeStrokes)
 hypha_add_test(test_button_over_the_bus COMMAND test_rally_over_the_bus --gtest_filter=*.TheButton)
 
 # scripts/build.sh runs the tests of a system by its label

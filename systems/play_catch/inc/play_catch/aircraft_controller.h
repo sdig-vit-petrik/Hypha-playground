@@ -17,6 +17,7 @@ struct Gains
   double tilt, tilt_rate;        ///< 1/s^2, 1/s
   double heading, heading_rate;  ///< 1/s^2, 1/s
   double pull_time;              ///< s
+  double rotor_time;             ///< s: so quickly the rotors are made to follow, by asking more of them than is wanted
 
   /// [gains] of config/flight.toml. @throws hypha::ConfigError
   static Gains load(const std::string& path);
@@ -32,7 +33,11 @@ struct Felt
 class AircraftController
 {
 public:
-  AircraftController(const Setup& setup, const Gains& gains) : vehicle_(setup.aircraft), gains_(gains) {}
+  /// Of aircraft @p i, which differ only in where they are tied to the net.
+  AircraftController(const Setup& setup, const Gains& gains, int i) : vehicle_(setup.aircraft), gains_(gains)
+  {
+    vehicle_.uav_hook = setup.hookOf(i);
+  }
 
   /// The path from now on, whatever its start; past its end it stands still there.
   void follow(const Path& path)

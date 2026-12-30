@@ -206,7 +206,7 @@ std::array<double, 2> secondThrow(unsigned seed, bool back)
     }
     for (double flown = 0; flown < length; flown += 0.005) {
       ball.fly(kSetup, 0.005);
-      sample(ball.position, 2.0);
+      sample(ball.position, kSetup.ballDrag() * ball.velocity.squaredNorm());
     }
     return Vec2(t.aim.head<2>());
   };
@@ -227,7 +227,7 @@ std::array<double, 2> secondThrow(unsigned seed, bool back)
     }
     while (ball.position.x() < kSetup.kid.at.x()) {
       ball.fly(kSetup, 0.005);
-      sample(ball.position, 2.0);
+      sample(ball.position, kSetup.ballDrag() * ball.velocity.squaredNorm());
     }
   }
   const Vec2 aim = fly(0.5);
@@ -238,6 +238,35 @@ std::array<double, 2> secondThrow(unsigned seed, bool back)
   }
   const double off = (crossing->place - aim).norm();
   return {off, off / crossing->deviation()};
+}
+
+/// A ball that the air slows more than the file says is felt to be so by its accelerometer, and the kid's third throw is foreseen with that.
+TEST(BallTracker, LearnsHowMuchTheAirSlowsTheBall)
+{
+  for (const double factor : {0.6, 1.0, 1.6}) {
+    auto world = kSetup;
+    world.ball.drag_area *= factor;
+    slung_load::Random random(3);
+    BallTracker        tracker(kSetup);
+    double             time = 0;
+    for (int flight = 0; flight < 3; ++flight) {
+      Flight ball{Vec3(5, 0, 1.3), Vec3(-4.9, 0.2, 5.6)};
+      for (int k = 0; k < 600; ++k) {
+        const bool flies = k > 400;
+        if (flies) {
+          ball.fly(world, 0.005);
+        }
+        time += 0.005;
+        tracker.push(time, flies ? world.ballDrag() * ball.velocity.squaredNorm() + 0.1 * random.normal() : 9.81);
+        if (k % 4 == 0) {
+          Ranges ranges;
+          std::ranges::transform(kSetup.stations, ranges.begin(), [&](const Vec3& station) { return (ball.position - station).norm() + 0.1 * random.normal(); });
+          tracker.ranges(time, ranges);
+        }
+      }
+    }
+    EXPECT_NEAR(tracker.state().drag, factor, 0.1 * factor);
+  }
 }
 
 /// When the ball leaves the net it is far from where it lay, and the stations are not to blame for that.

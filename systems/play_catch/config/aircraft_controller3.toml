@@ -4,6 +4,7 @@
 
 world_file = "world.toml"
 flight_file = "flight.toml"
+aircraft = 3                       # of the three: where the net is from it
 
 [node]
 name = "aircraft_controller3"
@@ -27,6 +28,9 @@ silence_ms = 200
 
 [ports.outputs.rotor_speeds]
 topic = "/aircraft3/rotor_speeds"
+
+[ports.outputs.pull]
+topic = "/aircraft3/pull"
 
 [log]
 level = "info"

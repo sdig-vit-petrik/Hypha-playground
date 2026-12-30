@@ -25,3 +25,24 @@ learning, and nothing of it is needed to play: `src/network.cpp` reads the weigh
    fifths of how far off the thrust is, and two fifths of the ball's mass. From fewer games it only learns them by heart. Then the whole goes on as in 3, over games of four throws.
 
 Seeds 1 to 1000 are for measuring and were neither searched nor trained with.
+
+## The guide of the stroke
+
+`config/stroke.toml` was not learnt by a network. Its motion was searched for as the teacher's was, then improved by a fit: of a thousand throws whose values were
+all a little off at random, a linear fit says at once what each of its values does to the miss, its scatter and the climb. The guide is fitted to throws that are
+pushed at random (`explore_throws.cpp`, `fit_guide.py`), first without a guide, then with the one that came of it, and again after every change of the machine or
+of the motion:
+
+```bash
+stroke=systems/play_catch/config/stroke.toml
+build/play_catch/explore_throws $stroke 1 60 12 0 0.12 build/a.bin        # in the world of the file. Without [[aim.steps]] in the file nobody guides
+build/play_catch/explore_throws $stroke 1 60 12 1 0.12 build/b.bin        # and in other worlds
+python systems/play_catch/learn/fit_guide.py $stroke build/a.bin build/b.bin
+build/play_catch/explore_throws $stroke 1 60 7 0 0.12 build/c.bin         # guided by what was fitted
+build/play_catch/explore_throws $stroke 1 60 9 1 0.12 build/d.bin
+python systems/play_catch/learn/fit_guide.py $stroke build/a.bin build/b.bin build/c.bin build/d.bin
+```
+
+What a push does is told by the part of it that was drawn. A guide pushes against the miss that it foresees, so whoever fits its pushes as well finds that they do less than they do.
+
+That is an hour on a laptop. All of it was played with seeds 1 to 60.

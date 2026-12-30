@@ -23,7 +23,7 @@ public:
   {
     for (int i = 0; i < kAircraft; ++i) {
       filters.emplace_back(setup.aircraft);
-      controllers.emplace_back(setup, gains);
+      controllers.emplace_back(setup, gains, i);
     }
     thrusts.fill({});
     for (Rotors& each : thrusts) {
@@ -37,7 +37,15 @@ public:
   void fly(const Setup& setup, const Course& course)
   {
     for (int i = 0; i < kAircraft; ++i) {
-      controllers[i].follow(pathOf(setup, course, i, plant.time(), std::max(0.0, course.end() - plant.time()) + 1.0));
+      controllers[i].follow(pathOf(setup, course, i, plant.time(), std::max(0.0, course.end() - plant.time()) + 1.0, heights.tooHigh()[i]));
+    }
+  }
+
+  /// The aircraft look at each other. From then on states are put right by it, and so is what they fly.
+  void look()
+  {
+    if (const auto sights = sensors.sights()) {
+      heights.see(plant.time(), said, *sights);
     }
   }
 
@@ -46,14 +54,15 @@ public:
   {
     plant.step(thrusts);
     ++steps_;
-    for (int i = 0; i < kAircraft && steps_ % 2 == 0; ++i) {
+    for (int i = 0; i < kAircraft && steps_ % every == 0; ++i) {
       const slung_load::Imu imu = sensors.imu(i);
       if (steps_ % 20 == 0) {
         filters[i].fix(plant.time(), sensors.fix(i));
       }
       filters[i].imu(plant.time(), imu);
       if (const auto state = filters[i].state()) {
-        states[i] = *state;
+        said[i] = states[i] = *state;
+        states[i].position.z() -= heights.tooHigh()[i];
         if (const auto rotors = controllers[i].step(plant.time(), *state, Felt{imu.accelerometer, sensors.rotorSpeeds(i)})) {
           thrusts[i] = *rotors;
         }
@@ -61,11 +70,13 @@ public:
     }
   }
 
+  int                                 every{1};  ///< steps of the world between two of the aircraft
   Plant                               plant;
   Sensors                             sensors;
   std::deque<slung_load::UavFilter>   filters;
   std::deque<AircraftController>      controllers;
-  std::array<UavState, kAircraft>     states{};
+  Heights                             heights;
+  std::array<UavState, kAircraft>     said{}, states{};  ///< by its own fix, and against the others
   std::array<Rotors, kAircraft>       thrusts;
 
 private:

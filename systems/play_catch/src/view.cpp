@@ -85,7 +85,7 @@ std::vector<int> threads(int edges)
   return way;
 }
 
-CatchView::CatchView() : setup_(Setup::load(hypha::config().path("world_file")))
+CatchView::CatchView() : setup_(Setup::load(worldFile()))
 {
   description_.data = contentsOf(hypha::config().path("urdf_file"));
   for (int i = 1; i <= kAircraft; ++i) {
@@ -150,7 +150,7 @@ void CatchView::sendNet(const hypha::CycleTime& time)
     const auto corner = static_cast<size_t>(std::ranges::find(corners, k) - corners.begin());
     if (corner < corners.size() && !tied[corner]) {
       if (const auto state = soundState(aircraft[corner])) {  // up the string and back
-        line.push_back(state->position + state->attitude * setup_.aircraft.uav_hook);
+        line.push_back(state->position + state->attitude * setup_.hookOf(static_cast<int>(corner)));
         line.push_back(point);
       }
       tied[corner] = true;

@@ -9,8 +9,11 @@
 ///   in   counted       slung_load_msgs/RotorSpeeds, as the motors turn: from both, what the net pulls. Without them that is as before.
 ///   in   path          slung_load_msgs/HookTrajectory. When no new one comes it flies the last to its end and stays there.
 ///   out  rotor_speeds  slung_load_msgs/RotorSpeeds; nothing before the first path.
+///   out  pull          geometry_msgs/Vector3Stamped, N, world: what the net pulls, by this aircraft's own account; nothing without imu and counted
 
 #include "play_catch/aircraft_controller.h"
+
+#include <geometry_msgs/Vector3Stamped.h>
 
 #include "slung_load/aircraft_messages.h"
 
@@ -29,6 +32,7 @@ public:
   hypha::Latest<slung_load_msgs::RotorSpeeds>    counted{*this, "counted"};
   hypha::Latest<slung_load_msgs::HookTrajectory> path{*this, "path", hypha::advisory};
   hypha::Output<slung_load_msgs::RotorSpeeds>    rotor_speeds{*this, "rotor_speeds"};
+  hypha::Output<geometry_msgs::Vector3Stamped>   pull{*this, "pull"};
 
   hypha::State step(const hypha::CycleTime& time) override;
 

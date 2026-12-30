@@ -1,0 +1,66 @@
+# catch_planner with the stroke that is aimed while the ball is in the net: it catches and throws in one motion. catch_planner.toml is the
+# classical planner, catch_planner_flow.toml the one with the network.
+#
+#   catch_planner config/catch_planner_stroke.toml
+
+world_file = "world.toml"
+flow_file = "flow.toml"
+stroke_file = "stroke.toml"
+cameras = false                      # with true the aircraft hold the net by how they see each other (heights.h)
+
+[node]
+name = "catch_planner"
+
+[ports.inputs.ball]
+topic = "/ball/state"
+silence_ms = 200
+
+# Older than this, nothing is planned: the aircraft go on along what they have.
+[ports.inputs.aircraft1_odometry]
+topic = "/aircraft1/odometry"
+silence_ms = 100
+
+[ports.inputs.aircraft2_odometry]
+topic = "/aircraft2/odometry"
+silence_ms = 100
+
+[ports.inputs.aircraft3_odometry]
+topic = "/aircraft3/odometry"
+silence_ms = 100
+
+# What the net pulls each. Older than this, a stroke is not guided.
+[ports.inputs.aircraft1_pull]
+topic = "/aircraft1/pull"
+silence_ms = 20
+
+[ports.inputs.aircraft2_pull]
+topic = "/aircraft2/pull"
+silence_ms = 20
+
+[ports.inputs.aircraft3_pull]
+topic = "/aircraft3/pull"
+silence_ms = 20
+
+# How the aircraft see each other.
+[ports.inputs.sights]
+topic = "/aircraft/sights"
+silence_ms = 100
+
+[ports.outputs.aircraft1_path]
+topic = "/aircraft1/path"
+
+[ports.outputs.aircraft2_path]
+topic = "/aircraft2/path"
+
+[ports.outputs.aircraft3_path]
+topic = "/aircraft3/path"
+
+[ports.outputs.lies]
+topic = "/ball/lies"
+
+[ports.outputs.phase]
+topic = "/catch_planner/phase"
+
+[log]
+level = "info"
+console = true

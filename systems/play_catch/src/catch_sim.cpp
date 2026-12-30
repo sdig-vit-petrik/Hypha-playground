@@ -14,7 +14,7 @@ namespace {
 
 namespace constraints = hypha::constraints;
 
-constexpr uint64_t kFastEvery = 2, kPushEvery = 5, kSlowEvery = 20, kShowEvery = 10, kNetEvery = 20;  // steps
+constexpr uint64_t kFastEvery = 1, kPushEvery = 5, kSlowEvery = 20, kShowEvery = 10, kNetEvery = 20;  // steps
 
 Effects readEffects()
 {
@@ -32,7 +32,7 @@ bool openLoop()
 
 }  // namespace
 
-CatchSim::CatchSim() : CatchSim(Setup::load(hypha::config().path("world_file")), readEffects()) {}
+CatchSim::CatchSim() : CatchSim(Setup::load(worldFile()), readEffects()) {}
 
 CatchSim::CatchSim(const Setup& setup, const Effects& effects)
   : setup_(setup), plant_(setup, effects), sensors_(plant_, setup, effects), kid_(setup, effects.seed)
@@ -118,6 +118,11 @@ void CatchSim::measure(const hypha::CycleTime& time)
         std::ranges::copy(sample->ranges, message.range.begin());
         message.header.stamp = hypha::toRosTime(time.now - hypha::Duration::fromSeconds(plant_.time() - sample->time));
         ball_ranges.send(message);
+      }
+      if (const auto pictures = sensors_.sights()) {
+        play_catch_msgs::Sights message = toMessage(*pictures);
+        message.header.stamp = hypha::toRosTime(time.now - hypha::Duration::fromSeconds(plant_.time() - pictures->time));
+        sights.send(message);
       }
     }
   }
