@@ -21,7 +21,27 @@ struct Scenario
   std::string                            flight{"loop"};  ///< loop, back or hover
   std::function<void(test::Conditions&)> happens{[](test::Conditions&) {}};
   double                                 wire{0.005};     ///< s, that what is heard of others is old
+  bool                                   other_vehicle{false};  ///< what flies is not the vehicle of the file (strange())
 };
+
+/// The vehicle that really flies, when nobody who flies it knows it well.
+inline Vehicle strange(Vehicle vehicle, unsigned seed)
+{
+  Random     random(seed + 7000000);
+  const auto off = [&](double part) { return random.uniform(1.0 - part, 1.0 + part); };
+  vehicle.uav_mass *= off(0.03);
+  vehicle.rotor_lag *= off(0.25);
+  vehicle.load_area *= off(0.3), vehicle.uav_area *= off(0.3), vehicle.cable_damping *= off(0.5);
+  for (int k = 0; k < 3; ++k) {
+    vehicle.uav_inertia[k] *= off(0.15), vehicle.load_inertia[k] *= off(0.2), vehicle.uav_hook[k] += random.uniform(-0.01, 0.01);
+    for (Vec3& hook : vehicle.load_hooks) {
+      hook[k] += random.uniform(-0.01, 0.01);
+    }
+  }
+  // no body has more about one axis than about the other two together, and the flat load is at that edge
+  vehicle.load_inertia.z() = std::min(vehicle.load_inertia.z(), vehicle.load_inertia.x() + vehicle.load_inertia.y());
+  return vehicle;
+}
 
 inline const std::vector<Scenario>& scenarios()
 {
@@ -47,6 +67,16 @@ inline const std::vector<Scenario>& scenarios()
   const auto real = [](Conditions& c) {
     c.effects.harsh = {.stiffer = 10.0, .substeps = 2, .inflow = 0.39, .rotor_drag = 1.0, .jets = 1.0, .cable_area = 0.01, .spin_down = 0.045,
                        .late = 2, .fix_wander = 0.02, .imu_noise = 3.0, .speed_off = 0.01, .range_off = 0.03};
+  };
+  // every part of the harsh world between 0.4 and 2.5 times as strong, each by itself
+  const auto wild = [=](Conditions& c) {
+    real(c);
+    Random     random(c.effects.seed + 6000000);
+    const auto times = [&] { return std::exp(random.uniform(-std::log(2.5), std::log(2.5))); };
+    Harsh&     h = c.effects.harsh;
+    h.stiffer *= times(), h.substeps = 4, h.inflow *= times(), h.rotor_drag *= times(), h.jets *= times(), h.cable_area *= times();
+    h.spin_down = 0.03 + 0.015 * times(), h.late = static_cast<int>(random.uniform(0.0, 5.999)), h.fix_wander *= times();
+    h.imu_noise *= times(), h.speed_off *= times(), h.range_off *= times();
   };
   static const std::vector<Scenario> all{
     {"loop"},
@@ -76,6 +106,14 @@ inline const std::vector<Scenario>& scenarios()
     {"real_loop_wind6", "loop", [=](Conditions& c) { real(c), wind(6)(c); }},
     {"real_loop_mass40", "loop", [=](Conditions& c) { real(c), mass(0.4)(c); }},
     {"real_hover_lift50", "hover", [=](Conditions& c) { real(c), lift(50)(c); }},
+    // a world and a vehicle that nobody has tuned for
+    {"wild_world", "loop", wild},
+    {"other_vehicle", "loop", [](Conditions&) {}, 0.005, true},
+    {"other_hover", "hover", [](Conditions&) {}, 0.005, true},
+    {"wild_loop", "loop", wild, 0.005, true},
+    {"wild_hover", "hover", wild, 0.005, true},
+    {"wild_loop_wind6", "loop", [=](Conditions& c) { wild(c), wind(6)(c); }, 0.005, true},
+    {"wild_loop_cut", "loop", [=](Conditions& c) { wild(c), loss(true)(c); }, 0.005, true},
     // one of its parts at a time
     {"part_jets", "loop", [](Conditions& c) { c.effects.harsh.jets = 1.0; }},
     {"part_inflow", "loop", [](Conditions& c) { c.effects.harsh.inflow = 0.39; }},
@@ -136,7 +174,7 @@ inline Result fly(Law& law, const Vehicle& vehicle, const Plan& plan, const Scen
   const double     after = scenario.flight == "hover" ? 10.0 : 3.0;
   test::Conditions conditions{.effects = everyEffect(seed), .sensed = true, .hold = kHold};
   scenario.happens(conditions);
-  Plant plant(vehicle, MODEL_FILE, conditions.effects);
+  Plant plant(scenario.other_vehicle ? strange(vehicle, seed) : vehicle, MODEL_FILE, conditions.effects);
   plant.reset(plan.state(0));
   test::Onboard plain(plant, vehicle, conditions.effects);
   // ESTIMATOR=joint in the environment: the formation comes from lab/joint_filter.h and not from LoadFilter; all else, and every sample, stays the same

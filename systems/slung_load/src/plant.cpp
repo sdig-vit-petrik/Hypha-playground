@@ -114,8 +114,9 @@ void Plant::reset(const State& nominal)
     const Vec3 thrust = Vec3(0, 0, vehicle_.uav_mass * vehicle_.gravity) - hook.pull, up = thrust.normalized();
     const Vec3 longer = (lengths_[i] - vehicle_.cable_length + hook.pull.norm() / stiffness_) * hook.pull.normalized();
     speeds_[i].fill(vehicle_.speedOf(thrust.norm() / 4 / thrust_factor_[i]));
-    place(i + 1, hook.position - longer + vehicle_.lever() * up,
-          Eigen::Quaterniond::FromTwoVectors(Vec3::UnitZ(), up), hook.velocity, Vec3::Zero());
+    const Eigen::Quaterniond turn = Eigen::Quaterniond::FromTwoVectors(Vec3::UnitZ(), up);
+    const Vec3 aside = turn * Vec3(vehicle_.uav_hook.x(), vehicle_.uav_hook.y(), 0.0);  // of the hook from the aircraft's z
+    place(i + 1, hook.position - longer + vehicle_.lever() * up - aside, turn, hook.velocity, Vec3::Zero());
   }
   for (int i = 0; i <= kUavs; ++i) {  // at rest
     specific_force_[i] = body(i).attitude.conjugate() * Vec3(0, 0, vehicle_.gravity);
