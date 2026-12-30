@@ -37,7 +37,8 @@ int main(int argc, char** argv)
   const Vehicle     vehicle = Vehicle::load(VEHICLE_FILE);
   const Plan        plan = planOf(vehicle, "loop");
   const auto        designs = designsFor(vehicle, plan);
-  const Design&     design = which == "whole" ? *designs->whole : *(which.starts_with("cut") ? designs->cut : designs->dead)[which.back() - '0'];
+  const auto&       design =
+    dynamic_cast<const Design&>(which == "whole" ? *designs->whole : *(which.starts_with("cut") ? designs->cut : designs->dead)[which.back() - '0']);
   const Weights     sizes;
   const size_t      n = design.size();
 
@@ -62,16 +63,16 @@ int main(int argc, char** argv)
   double                                   frozen = -1e9, frozen_at = 0;
   for (size_t k = 0; k < n; ++k) {
     // another stiffness, another load; the cables pull as in the plan
-    Unknown               d = design.base();
-    const Eigen::Vector4d planned = design.tensions(design.knot(k).x, d);
+    Unknown               d = design.base(0);
+    const Eigen::Vector4d planned = tensions(design.model(), design.knot(k).x, d);
     d.soft = 1 / stiffness - 1 / kStiffness, d.mass = heavier;
     for (int i = 0; i < 4; ++i) {
       if (design.model().holds(i)) {
-        d.longer[i] += (design.tensions(design.knot(k).x, d)[i] - planned[i]) / stiffness;
+        d.longer[i] += (tensions(design.model(), design.knot(k).x, d)[i] - planned[i]) / stiffness;
       }
     }
     base[k] = d;
-    const Design::Slopes s = design.slopes(design.knot(k), d);
+    const Slopes s = slopes(design.model(), design.knot(k), d);
     const Gain           gain = design.gainAt(static_cast<double>(k) * Design::kStep);
     const Eigen::Matrix<double, kX, kX> back = s.u * gain.x.cast<double>();
     loop[k] = s.x - back;
@@ -169,7 +170,7 @@ int main(int argc, char** argv)
     const double off = sum.head<3>().norm();
     radii[at] = off;
     if (off > radius) radius = off, tube = sum.head<3>(), tube_at = static_cast<double>(at) * Design::kStep, share = {by[0].norm(), by[1].norm(), by[2].norm()};
-    const Eigen::Vector4d planned = design.tensions(design.knot(at).x, design.base());
+    const Eigen::Vector4d planned = tensions(design.model(), design.knot(at).x, design.base(0));
     for (int i = 0; i < 4; ++i) {
       const double lean = 57.3 * std::acos(std::clamp((design.knot(at).x.uav[i].q * Vec3::UnitZ()).z(), -1.0, 1.0)) + 57.3 * sum.segment<2>(3 + 2 * i).norm();
       const double upright = 57.3 * std::acos(std::clamp((design.knot(at).x.uav[i].q * Vec3::UnitZ()).z(), -1.0, 1.0));

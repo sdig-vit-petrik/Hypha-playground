@@ -47,13 +47,14 @@ int main(int argc, char** argv)
   const int      every = argc > 4 ? std::atoi(argv[4]) : 100;
   if (std::string(argv[1]) == "design") {
     const auto designs = designsFor(vehicle, plan);
-    const auto show = [&](const Design& d, const char* name) {
+    const auto show = [&](const Reference& what, const char* name) {
+      const auto& d = dynamic_cast<const Design&>(what);
       std::printf("== %s\n", name);
       double worst = 0, sum = 0, tilt = 0, least = 1e9, most = 0, thrust = 0, gain = 0, near = 1e9;
       for (size_t k = 0; k < d.size(); ++k) {
         const World& x = d.knot(k).x;
         const double t = static_cast<double>(k) * Design::kStep, off = (x.load.p - part(plan.state(t), at::position)).norm();
-        const Eigen::Vector4d pulls = d.tensions(x, d.base());
+        const Eigen::Vector4d pulls = tensions(d.model(), x, d.base(0));
         worst = std::max(worst, off), sum += off * off, gain = std::max<double>(gain, d.gainAt(t).x.cwiseAbs().maxCoeff());
         for (int i = 0; i < 4; ++i) {
           if (d.model().left().hangs && !d.model().holds(i)) continue;
@@ -70,7 +71,7 @@ int main(int argc, char** argv)
       const World& end = d.knot(d.size() - 100).x;
       std::printf("hover at the end: load tilted %.0f deg; cables", 57.3 * std::acos((end.load.q * Vec3::UnitZ()).z()));
       for (int i = 0; i < 4; ++i) {
-        const Pull p = d.model().pull(end.load, end.uav[i], i, d.base());
+        const Pull p = d.model().pull(end.load, end.uav[i], i, d.base(0));
         if (d.model().holds(i)) std::printf(" %.0f deg %.1f N", 57.3 * std::acos(-p.direction.z()), p.tension);
       }
       std::printf("\n");
