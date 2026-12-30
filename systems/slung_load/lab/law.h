@@ -8,6 +8,7 @@
 /// for aircraft i only, and heard[j] for the others.
 
 #include "slung_load/formation_pilot.h"
+#include "slung_load/joint_filter.h"
 #include "slung_load/uav_controller.h"
 
 #include <array>
@@ -22,19 +23,6 @@ struct Aircraft
   Felt                  felt;     ///< its accelerometer and its rotor speeds
 };
 
-/// What an estimator that has everything in one filter knows besides the formation. All of it is learnt from the samples of the sensors, and as old as the formation.
-struct Learnt
-{
-  std::array<UavState, 4> uavs;
-  std::array<double, 4>   tension;       ///< N, of its cable
-  std::array<double, 4>   length;        ///< m, of each cable without a pull
-  double                  give;          ///< m/N, of a cable
-  Vec3                    push;          ///< on the load, that nothing else explains, N, world
-  std::array<Vec3, 4>     uav_push;      ///< on each aircraft, that thrust, cable and the drag of the file do not explain, N, world
-  std::array<double, 4>   strength;      ///< of the rotors, over that of the file
-  double                  deviation;     ///< m, of the load's place, as the filter has it: the RMS of the three axes together
-};
-
 struct Sight
 {
   double                  time;            ///< s
@@ -43,7 +31,7 @@ struct Sight
   State                   formation;       ///< the load's estimator: load and cables
   double                  formation_time;  ///< s, of that estimate
   Outside                 outside;         ///< the load's mass and the wind, as estimated
-  std::optional<Learnt>   learnt{};        ///< nothing if the estimator does not know it (LoadFilter does not)
+  std::optional<Learnt>   learnt{};        ///< of JointFilter; nothing if the estimator does not know it (LoadFilter does not)
 };
 
 using Thrusts = std::array<Rotors, 4>;

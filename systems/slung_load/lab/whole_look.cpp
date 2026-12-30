@@ -6,7 +6,7 @@
 
 using namespace slung_load;
 using namespace slung_load::lab;
-using namespace slung_load::lab::whole;
+using namespace slung_load::whole;
 
 int main(int argc, char** argv)
 {
@@ -26,12 +26,12 @@ int main(int argc, char** argv)
         test::Conditions c{.effects = everyEffect(static_cast<unsigned>(seed))};
         each.happens(c);
         fly(law, vehicle, way, each, static_cast<unsigned>(seed));
-        if (law.lostAt() > 1e8) continue;
+        if (!law.law().left()) continue;
         ++found;
         if (const auto what = c.effects.cut ? c.effects.cut : c.effects.dead) {
-          const Left left = law.design().model().left();
+          const Left left = law.law().design().model().left();
           right += left.without == what->aircraft && left.hangs == c.effects.dead.has_value();
-          sum += law.lostAt() - what->from, most = std::max(most, law.lostAt() - what->from);
+          sum += law.law().lostAt() - what->from, most = std::max(most, law.law().lostAt() - what->from);
         }
       }
       if (loss) std::printf("%-20s found in %d of %d, rightly %d, after %.0f ms, %.0f at most\n", each.name.c_str(), found, seeds, right, 1e3 * sum / found, 1e3 * most);
@@ -88,15 +88,15 @@ int main(int argc, char** argv)
   if (effects.cut) std::printf("cut %.2f of %d\n", effects.cut->from, effects.cut->aircraft);
   if (effects.dead) std::printf("dead %.2f of %d\n", effects.dead->from, effects.dead->aircraft);
   const Result r = fly(law, vehicle, plan, scenario, static_cast<unsigned>(std::atoi(argv[3])), [&](double now, const Plant& plant, const Thrusts&, const Sight&) {
-    if (law.lostAt() != found) { found = law.lostAt(); std::printf("found at %.3f: without %d, hangs %d\n", found, law.design().model().left().without, law.design().model().left().hangs); }
+    if (law.law().lostAt() != found) { found = law.law().lostAt(); std::printf("found at %.3f: without %d, hangs %d\n", found, law.law().design().model().left().without, law.law().design().model().left().hangs); }
     for (int i = 0; i < 4; ++i) for (int j = 0; j < i; ++j) {
       const double apart = (plant.uav(i).position - plant.uav(j).position).norm();
-      if (apart < 0.8) { static double said = -1; if (now > said + 0.05) std::printf("  %.3f: %d and %d are %.2f m apart; planned %.2f\n", now, i, j, apart, (law.design().at(now).x.uav[i].p - law.design().at(now).x.uav[j].p).norm()), said = now; }
+      if (apart < 0.8) { static double said = -1; if (now > said + 0.05) std::printf("  %.3f: %d and %d are %.2f m apart; planned %.2f\n", now, i, j, apart, (law.law().design().at(now).x.uav[i].p - law.law().design().at(now).x.uav[j].p).norm()), said = now; }
     }
     if (count++ % every != 0) return;
     const State s = plant.formation();
-    const Knot  want = law.design().at(now);
-    const Vec3  p = part(plan.state(now), at::position), off = part(s, at::position) - p, by = part(s, at::position) - want.x.load.p, seen = law.guess().x.load.p - part(s, at::position);
+    const Knot  want = law.law().design().at(now);
+    const Vec3  p = part(plan.state(now), at::position), off = part(s, at::position) - p, by = part(s, at::position) - want.x.load.p, seen = law.law().guess().x.load.p - part(s, at::position);
     std::printf("%5.2f off %4.0f %4.0f %4.0f cm, of design %4.0f %4.0f %4.0f, seen %4.1f |T", now, 100 * off.x(), 100 * off.y(), 100 * off.z(), 100 * by.x(), 100 * by.y(), 100 * by.z(), 100 * seen.norm());
     for (int i = 0; i < 4; ++i) std::printf(" %5.1f", s[at::tension(i)]);
     std::printf(" |tilt");
@@ -104,10 +104,10 @@ int main(int argc, char** argv)
     std::printf(" |uav off cm");
     for (int i = 0; i < 4; ++i) std::printf(" %4.0f", 100 * (plant.uav(i).position - want.x.uav[i].p).norm());
     std::printf(" |shove");
-    for (int i = 0; i < 4; ++i) std::printf(" %4.1f", law.guess().d.shove[i].norm());
+    for (int i = 0; i < 4; ++i) std::printf(" %4.1f", law.law().guess().d.shove[i].norm());
     std::printf(" |F");
-    for (int i = 0; i < 4; ++i) std::printf(" %3.0f", law.guess().x.push[i].thrust);
-    std::printf(" |gentle %.2f f %.1f %.1f %.1f\n", law.gentle(), law.guess().d.force.x(), law.guess().d.force.y(), law.guess().d.force.z());
+    for (int i = 0; i < 4; ++i) std::printf(" %3.0f", law.law().guess().x.push[i].thrust);
+    std::printf(" |gentle %.2f f %.1f %.1f %.1f\n", law.law().gentle(), law.law().guess().d.force.x(), law.law().guess().d.force.y(), law.law().guess().d.force.z());
   });
   std::printf("lost %d known %.2f turn %.0f deg apart %.2f m rms %.2f max %.1f end %.1f cm\n", r.lost, 100 * r.known, r.score.turn_deg, r.score.separation_min, 100 * r.score.error_rms, 100 * r.score.error_max, 100 * r.score.error_end);
 }

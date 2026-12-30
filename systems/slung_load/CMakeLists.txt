@@ -50,7 +50,8 @@ include(aircraft.cmake)
 
 # The algorithms, which know nothing of the bus: only their values come from a TOML file, which Hypha reads.
 add_library(slung_load_core STATIC src/plan.cpp src/formation_mpc.cpp src/trajectory.cpp src/uav_controller.cpp
-  src/formation_pilot.cpp src/cell_watch.cpp src/load_filter.cpp)
+  src/formation_pilot.cpp src/cell_watch.cpp src/load_filter.cpp src/joint_filter.cpp src/whole_model.cpp
+  src/whole_design.cpp src/whole_law.cpp)
 target_link_libraries(slung_load_core PUBLIC slung_load_aircraft PRIVATE slung_load_solver)
 target_compile_options(slung_load_core PRIVATE -Wall -Wextra -Wpedantic)
 

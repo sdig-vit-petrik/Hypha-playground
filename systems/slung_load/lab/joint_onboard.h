@@ -4,7 +4,8 @@
 /// test::Onboard with a JointPair beside the LoadFilter, on the very same samples.
 
 #include "../test/flight.h"
-#include "joint_filter.h"
+
+#include "slung_load/joint_filter.h"
 
 #include <ctime>
 

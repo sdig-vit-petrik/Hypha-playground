@@ -17,7 +17,14 @@
 
 using namespace slung_load;
 using namespace slung_load::lab;
-using namespace slung_load::lab::whole;
+using namespace slung_load::whole;
+
+/// Set from outside: WHOLE_name=value.
+static double knob(const char* name, double value)
+{
+  const char* text = std::getenv((std::string("WHOLE_") + name).c_str());
+  return text ? std::atof(text) : value;
+}
 
 using Square = Eigen::Matrix<double, kX, kX>;
 constexpr int kW = 3 + 12 + kX;  // on the load and on each aircraft, N; and the error of the estimate

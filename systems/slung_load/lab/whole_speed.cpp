@@ -1,8 +1,5 @@
 /// How long a step takes, by the processor time of the thread:   ESTIMATOR=joint whole_speed [SCENARIOS] [SEED]
-/// The filter and the law, then the parts of each. A step is 1 ms; the samples come, and the filter runs, in every second one.
-#ifndef JOINT_STAGES
-#define JOINT_STAGES
-#endif
+/// The filter and the law. A step is 1 ms; the samples come, and the filter runs, in every second one.
 #include "bench.h"
 #include "whole.h"
 
@@ -35,8 +32,7 @@ int main(int argc, char** argv)
   for (const Scenario& scenario : scenarios()) {
     if (which.find("," + scenario.name + ",") == std::string::npos) continue;
     const Plan   plan = planOf(vehicle, scenario.flight);
-    whole::Whole law;
-    stages().clear();
+    Whole        law;
     const Result r = fly(law, vehicle, plan, scenario, seed);
     std::printf("%s\n", scenario.name.c_str());
     std::vector<double> filter, both, all;
@@ -45,6 +41,5 @@ int main(int argc, char** argv)
       all.push_back(r.joint_cpu[k] + r.law_cpu[k]);
     }
     show("filter, when it runs", filter), show("law", r.law_cpu), show("both, when the filter runs", both), show("both, every step", all);
-    for (const auto& [name, times] : stages()) show((std::string("  ") + name).c_str(), times);
   }
 }
