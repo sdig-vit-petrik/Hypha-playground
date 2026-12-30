@@ -19,6 +19,7 @@ using namespace slung_load::whole;
 namespace {
 
 constexpr double kPassage = 1.3, kRollTime = 15.0, kRest = 5.0, kHover = 60.0;
+constexpr double kTurbulence = 0.25;  // of the jets
 constexpr double kFor = 0.5;  // m/s, the draft that a formation is chosen for
 
 struct Case
@@ -198,7 +199,7 @@ Flight fly(const Vehicle& vehicle, const Case& what, const std::shared_ptr<const
     effects.harsh.stiffer = 1, effects.harsh.substeps = 1, effects.harsh.fix_wander = 0;
   }
   Plant plant(vehicle, MODEL_FILE, effects,
-              std::make_unique<RoomAir>(vehicle, RoomAirConfig{.load_size = vehicle.load_size, .face_law = law, .draft = draft, .width = what.width, .seed = seed + 100000}));
+              std::make_unique<RoomAir>(vehicle, RoomAirConfig{.load_size = vehicle.load_size, .face_law = law, .draft = draft, .turbulence = kTurbulence, .width = what.width, .seed = seed + 100000}));
   const Knot begin = table->at(0);
   plant.reset(stateOf(vehicle, begin));
   Truth truth(vehicle);

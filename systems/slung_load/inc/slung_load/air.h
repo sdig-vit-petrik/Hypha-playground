@@ -58,6 +58,8 @@ public:
 /// Dynamics" (RA-L 2024): a turbulent jet, in lengths of the distance between opposite motors. Fitted from 2.5 lengths on; nearer it is taken as there. It is
 /// there at once, and goes through whatever is in its way.
 Vec3 jetsAt(const Vehicle& vehicle, const AirScene& scene, const Vec3& at, int but);
+/// The same of one aircraft alone.
+Vec3 jetAt(const Vehicle& vehicle, const AirScene& scene, const Vec3& at, int from);
 
 class PointAir : public Air
 {
@@ -93,6 +95,8 @@ struct RoomAirConfig
   double      jets{1.0};                ///< times what jetsAt() says
   double      draft{0.0};               ///< m/s, RMS of its size, all axes together
   double      draft_time{2.0};          ///< s, over which it is alike
+  double      turbulence{0.0};          ///< of a jet, wherever one blows: RMS of each axis over its mean speed there. A free round jet has about 0.25
+  double      turbulence_time{0.1};     ///< s, over which that is alike: a width of the jet at its speed
   double      common{0.5};              ///< the part of its variance that all bodies feel alike
   double      width{0.0};               ///< m, of a corridor along x about y = 0; 0: no walls
   double      wall_pull{0.1};           ///< most that a wall draws an aircraft with, over its weight
@@ -112,6 +116,8 @@ public:
   Push onAircraft(const AirScene& scene, int uav) const override;
   /// Of the load (-1) or an aircraft.
   Vec3 draft(int body) const;
+  /// What blows at a place on a body: the jets, and how they shake.
+  Vec3 jets(const AirScene& scene, const Vec3& at, int body) const;
 
 private:
   struct Patch
@@ -125,6 +131,7 @@ private:
   Random                           random_;
   std::vector<Patch>               patches_;
   std::array<Vec3, kUavs + 2>      drafts_;  ///< common, load, aircraft; each with a deviation of 1
+  std::array<Vec3, kUavs>          shakes_;  ///< of each jet, the same: one jet knows nothing of the next
 };
 
 }  // namespace slung_load

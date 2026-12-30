@@ -119,6 +119,23 @@ TEST_F(AirTest, TheDraftIsAsStrongAsAskedAndLasts)
   EXPECT_NEAR(later / squares, std::exp(-1.0), 0.05);  // 100 steps of 5 ms are one draft_time
 }
 
+TEST_F(AirTest, AJetShakesWhereItBlowsAndNowhereElse)
+{
+  still.jets = 1.0, still.turbulence = 0.25;
+  scene.uav[0].position = Vec3(0, 0, 2.0);
+  scene.uav[1].position = Vec3(0, 0, -1.0);  // in the jet of the first
+  RoomAir      air(vehicle, still);
+  const double mean = jetsAt(vehicle, scene, scene.uav[1].position, 1).norm();
+  double       squares = 0;
+  constexpr int kSteps = 100000;
+  for (int k = 0; k < kSteps; ++k) {
+    air.step(0.005);
+    squares += std::pow(air.flowAt(scene, 1).y(), 2) / kSteps;
+    ASSERT_LT(air.flowAt(scene, 2).norm(), 1e-3);  // a hundred metres away
+  }
+  EXPECT_NEAR(std::sqrt(squares) / mean, 0.25, 0.01);
+}
+
 TEST_F(AirTest, AWallDrawsAnAircraftThatIsNear)
 {
   still.width = 1.6;
