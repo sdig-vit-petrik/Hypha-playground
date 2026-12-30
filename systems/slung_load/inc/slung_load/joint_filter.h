@@ -21,7 +21,6 @@
 #include <cmath>
 #include <optional>
 
-
 namespace slung_load {
 
 /// What is heard at one time. What is missing was not measured or did not arrive.

@@ -136,7 +136,7 @@ all sixteen rotors do. The loop is `data/loop_free_plan.csv`, in a formation tha
 The simulator, the supervisor, the mission and the view are the same programs with other files (`config/*_whole.toml`).
 
 - **The gains are made before the flight.** Nine for each plan: one for four aircraft, and one for each cable that can break and each aircraft
-  that can die. They take two to three minutes for the two plans, once, and 260 MB in `~/.cache/slung_load`; `launch.sh whole` makes them
+  that can die. They take two to three minutes for the two plans, once, and 290 MB in `~/.cache/slung_load`; `launch.sh whole` makes them
   if they are not there (`whole_designs` does it alone). Another vehicle, plan or weight gets files of its own.
 - **Three go on.** A broken cable is found within about 50 ms, and the other three finish the loop. The supervisor begins no other plan then,
   unless `slack_s` in `config/flight_supervisor_whole.toml` says so.
@@ -146,7 +146,18 @@ The simulator, the supervisor, the mission and the view are the same programs wi
 `harsh = true` in `config/slung_load_sim_whole.toml` makes the world as rough as a real one is thought to be: stiff cables, jets of the
 rotors, late commands, fixes that wander. `[effects.cut]` there breaks a cable, `[effects.dead]` stops the rotors of an aircraft.
 
-NUMBERS
+Seen live on a laptop (macOS, which promises no times), the load off its plan:
+
+| | |
+|---|---|
+| five loops with every effect on | 0.8 to 1.1 cm RMS, 2.5 cm at most (the MPC in its own loop: 3.3 and 9) |
+| the harsh world | 2 to 4 cm RMS, 12 cm at most |
+| the harsh world, and a cable breaks in the loop | 49 cm at most, 3 cm at the end |
+| the controller is killed in the loop | 3.5 cm at most until its end; back 7.5 s later |
+
+There were 990 commands a second, 1 of 100 later than 2.5 ms after the one before it, with samples that were mostly 0 or 1 ms old. A step takes
+0.11 ms of the processor when the filter runs, 0.19 at most, and 0.006 when it does not; `/formation_controller/step_ms` and
+`step_cpu_ms` say it live, where a laptop that has little to do takes twice as long.
 
 It does not go on after a second loss, nor alone after a first one: when the controller dies with a cable broken, the aircraft fly on as if it was
 whole. How it compares with other laws is in `lab/`.
