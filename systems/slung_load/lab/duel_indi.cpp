@@ -1,4 +1,4 @@
-/// INDI_LAW=cascade (what flies without it), sun: Sun et al. (2025) as near as it goes, mpc: the same made as good as we can, geometric, path: the plan alone
+/// INDI_LAW=cascade (what flies without it), sun: Sun et al. (2025) as near as it goes, mpc: the same made as good as we can, sun_before and mpc_before: these two as they were for LoadFilter, geometric, path: the plan alone
 #include "duel.h"
 #include "indi.h"
 

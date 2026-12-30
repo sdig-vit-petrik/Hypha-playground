@@ -18,20 +18,30 @@ class IndiMpc final : public Law
 public:
   /// @param faithful  as in the paper: the whole of the felt force is taken away, the torque is incremental, nothing is learnt from a load cell, and a
   ///                  solve starts from the tensions and the turning of the cables that the last one planned
-  explicit IndiMpc(bool solver = true, bool faithful = false) : solver_(solver), faithful_(faithful) {}
+  /// @param before    as it was before it was made fit for the joint estimate and for stiff cables (sun_before, mpc_before)
+  explicit IndiMpc(bool solver = true, bool faithful = false, bool before = false) : solver_(solver), faithful_(faithful), before_(before) {}
 
   void begin(const Vehicle& vehicle, const Plan& plan, double start) override
   {
     vehicle_ = vehicle, plan_ = plan, start_ = start, k_ = 0;
     pilot_.emplace(*vehicle_);
     IndiGains gains;
+    if (!before_) {
+      // A stiff cable (5 to 10 kN/m) makes of the aircraft's tilt a stiff spring too, up to 58 rad/s where cable and thrust are at right angles: a tight
+      // attitude rings against it. And what the felt pull takes away has to be slower than the tilt (IndiGains::surprise).
+      gains.tilt = knob("KR", 180), gains.tilt_rate = knob("KW", 22), gains.gyro = knob("GYRO", 0.005);
+      gains.surprise = knob("SURP", 0.1), gains.along = knob("ALONG", 1);
+      gains.position = knob("KP", 12), gains.velocity = knob("KV", 6);  // the best of four pairs in the loop
+    } else if (faithful_) {
+      gains.along = 1, gains.position = 12, gains.velocity = 6;
+    }
     if (faithful_) {
-      gains.position = 12, gains.velocity = 6;  // the best of four pairs in the loop
-      gains.along = knob("SUNALONG", 1), gains.learn = knob("LEARNT", 0) > 0, gains.incremental = knob("INCR", 1) > 0;
+      gains.learn = knob("LEARNT", 0) > 0, gains.incremental = knob("INCR", 1) > 0;
     }
     uavs_.assign(4, UavIndi(*vehicle_, gains));
     bodies_.assign(4, WholeBody(*vehicle_));
     solved_.reset();
+    agreed_.fill(-1e9), beside_.fill(Vec3::Zero()), faster_.fill(Vec3::Zero());
     for (int i = 0; i < 4; ++i) {
       paths_[i] = own_[i] = ownPath(*vehicle_, *plan_, start, i);
       bodies_[i].follow(paths_[i]);
@@ -81,7 +91,10 @@ public:
     }
     Thrusts result;
     for (int i = 0; i < 4; ++i) {
-      const Motion want = bodies_[i].at(sight.time);
+      Motion want = bodies_[i].at(sight.time);
+      if (sight.learnt && !before_) {
+        this->agree(sight, i, want);
+      }
       uavs_[i].feel(sight.time, sight.own[i], want.pull.normalized());
       result[i] = uavs_[i].step(want);
     }
@@ -90,7 +103,33 @@ public:
   }
 
 private:
-  bool                                        solver_, faithful_, alone_{false};
+  /// Puts the path of aircraft @p i where the joint estimate has it. An aircraft that holds its place whatever its cable pulls must have the same picture of
+  /// that place as the load and the other three: each cm between them is a pull that nobody planned, and in a stiff cable a large one.
+  void agree(const Sight& sight, int i, Motion& want)
+  {
+    static const bool places = knob("PLACES", 1) > 0, cables = knob("CABLES", 1) > 0;
+    static const double tau = knob("PTAU", 0.1);
+    const Learnt& l = *sight.learnt;
+    if (sight.formation_time > agreed_[i]) {
+      const UavState& said = sight.heard[i].state;  // of the same time, as good as
+      const double    dt = std::clamp(sight.formation_time - agreed_[i], 0.0, tau);
+      agreed_[i] = sight.formation_time;
+      beside_[i] += dt / tau * (l.uavs[i].position - said.position - beside_[i]);
+      faster_[i] += dt / tau * (l.uavs[i].velocity - said.velocity - faster_[i]);
+    }
+    if (places) {
+      want.centre -= beside_[i], want.velocity -= faster_[i];
+    }
+    if (cables) {
+      const double less = 1 / vehicle_->cable_stiffness - l.give;
+      want.centre += less * want.pull - (l.length[i] - vehicle_->cable_length) * want.pull.normalized();
+      want.velocity += less * paths_[i].pullRate(sight.time);
+    }
+  }
+
+  std::array<double, 4> agreed_{};
+  std::array<Vec3, 4>   beside_{}, faster_{};  ///< m, m/s: where the joint estimate has an aircraft, from where that has itself
+  bool                                        solver_, faithful_, before_, alone_{false};
   std::optional<double>                       solved_;  ///< the start of the last sound solution
   std::optional<Vehicle>                      vehicle_;
   std::optional<Plan>                         plan_;
@@ -577,11 +616,14 @@ nearly_.load_mass += kDt * std::clamp((mass - nearly_.load_mass) / 2.0, -0.1, 0.
 
 inline std::unique_ptr<Law> makeIndi(const std::string& name)
 {
-  if (name == "mpc" || name == "path") {
-    return std::make_unique<IndiMpc>(name == "mpc");
+  if (name == "path") {
+    return std::make_unique<IndiMpc>(false, false, true);
   }
-  if (name == "sun") {
-    return std::make_unique<IndiMpc>(true, true);
+  if (name == "mpc" || name == "mpc_before") {
+    return std::make_unique<IndiMpc>(true, false, name != "mpc");
+  }
+  if (name == "sun" || name == "sun_before") {
+    return std::make_unique<IndiMpc>(true, true, name != "sun");
   }
   if (name == "geometric") {
     return std::make_unique<Geometric>();
