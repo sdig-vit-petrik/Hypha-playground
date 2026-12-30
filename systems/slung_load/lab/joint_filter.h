@@ -95,7 +95,7 @@ struct JointTuning
   double uav_force{1.0};                         ///< N, and anew in each sample
   double load_force{1.0};                        ///< N, the same of the load
   double cable_noise{0.0015};                     ///< m, of a taut cable's length
-  double spin_up{2.0};                           ///< rad/s^2, that the torques leave open at each sample
+  double spin_up{30.0};                           ///< rad/s^2, that the torques leave open at each sample: nobody knows to a centimetre where the hooks are
   double blame{40.0}, blame_time{0.1};           ///< the evidence that it takes, and over how long it is gathered; 1e9: nobody is ever blamed
   double tails{2.5};                             ///< deviations, from which on a cell's error or a push may grow fast; 0: never
   bool   turns{true};                            ///< two aircraft are asked for their forces in each step, not four

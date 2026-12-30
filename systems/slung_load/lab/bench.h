@@ -38,8 +38,10 @@ inline Vehicle strange(Vehicle vehicle, unsigned seed)
       hook[k] += random.uniform(-0.01, 0.01);
     }
   }
-  // no body has more about one axis than about the other two together, and the flat load is at that edge
-  vehicle.load_inertia.z() = std::min(vehicle.load_inertia.z(), vehicle.load_inertia.x() + vehicle.load_inertia.y());
+  // no body has more about one axis than about the other two together, and both the flat load and the aircraft are near that edge
+  for (Vec3* inertia : {&vehicle.load_inertia, &vehicle.uav_inertia}) {
+    inertia->z() = std::min(inertia->z(), inertia->x() + inertia->y());
+  }
   return vehicle;
 }
 

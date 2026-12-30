@@ -103,6 +103,8 @@ public:
     Knot want = this->wantedAt(t);
     if (lost_at_ < 1e8) {
       this->keepApart(guess.x, want.x);
+    } else if (near_ > 0) {
+      this->notTouch(guess.x, want.x, design_->at(t + kSoon).x);
     }
     const Gain     gain = design_->gainAt(t, gentle_);
     const Error    shared = this->within(errorOf(guess.x, want.x));
@@ -257,6 +259,28 @@ protected:
     }
   }
 
+  /// With all four they are planned near to each other for a moment, and that is no reason to do anything. But when what they are off by is about to bring two of them so near that
+  /// their rotors could touch, what they are to fly moves apart by that much.
+  static constexpr double kSoon = 0.25;  // s
+  void notTouch(const World& x, World& want, const World& later) const
+  {
+    std::array<Vec3, 4> push;
+    push.fill(Vec3::Zero());
+    for (int i = 0; i < 4; ++i) {
+      for (int j = 0; j < i; ++j) {
+        const Vec3   off = (x.uav[i].p - want.uav[i].p) - (x.uav[j].p - want.uav[j].p), speed = (x.uav[i].v - want.uav[i].v) - (x.uav[j].v - want.uav[j].v);
+        const Vec3   now = x.uav[i].p - x.uav[j].p, then = later.uav[i].p - later.uav[j].p + off + kSoon * speed;
+        const Vec3&  worse = now.norm() < then.norm() ? now : then;
+        const double apart = std::max(worse.norm(), 0.1);
+        const Vec3   by = std::clamp(near_ - apart, 0.0, 0.5) / apart * worse;
+        push[i] += by, push[j] -= by;
+      }
+    }
+    for (int i = 0; i < 4; ++i) {
+      want.uav[i].p += near_push_ * push[i];
+    }
+  }
+
   /// A load that is far off its plan is not brought back faster by pulling harder: its cables are slack or soon will be. What the gain sees of it ends somewhere.
   Error within(Error e) const
   {
@@ -384,6 +408,7 @@ protected:
   double                            load_turn_most_{knob("load_turn_most", 1.0)}, load_rate_most_{knob("load_rate_most", 6.0)};  ///< rad, rad/s
   double                            back_{knob("back", 0.15)};  ///< s
   std::array<double, 4>             slack_{-1e9, -1e9, -1e9, -1e9};
+  double                            near_{knob("near", 0.85)}, near_push_{knob("near_push", 3.0)};  ///< m; how strongly
   double                            apart_{knob("apart", 1.2)};  ///< m
   double                            gentle_{0}, strange_from_{knob("strange_from", 3.0)}, strange_to_{knob("strange_to", 10.0)};  ///< N
   double                            feed_{knob("feed", 1.0)}, own_{knob("own", 1.0)};  ///< switches, to see what a part is worth

@@ -18,7 +18,7 @@ int main(int argc, char** argv)
     for (const Scenario& each : scenarios()) {
       if (std::string(argv[2]) != "all" && ("," + std::string(argv[2]) + ",").find("," + each.name + ",") == std::string::npos) continue;
       const Plan way = planOf(vehicle, each.flight);
-      const bool loss = each.name == "loop_cut" || each.name == "loop_dead";
+      const bool loss = each.name.ends_with("_cut") || each.name.ends_with("_dead");
       int        found = 0, right = 0, seeds = std::atoi(argv[3]);
       double     sum = 0, most = 0;
       for (int seed = 1; seed <= seeds; ++seed) {
@@ -103,7 +103,11 @@ int main(int argc, char** argv)
     for (int i = 0; i < 4; ++i) std::printf(" %3.0f/%3.0f", 57.3 * std::acos((plant.uav(i).attitude * Vec3::UnitZ()).z()), 57.3 * std::acos((want.x.uav[i].q * Vec3::UnitZ()).z()));
     std::printf(" |uav off cm");
     for (int i = 0; i < 4; ++i) std::printf(" %4.0f", 100 * (plant.uav(i).position - want.x.uav[i].p).norm());
+    std::printf(" |shove");
+    for (int i = 0; i < 4; ++i) std::printf(" %4.1f", law.guess().d.shove[i].norm());
+    std::printf(" |F");
+    for (int i = 0; i < 4; ++i) std::printf(" %3.0f", law.guess().x.push[i].thrust);
     std::printf(" |gentle %.2f f %.1f %.1f %.1f\n", law.gentle(), law.guess().d.force.x(), law.guess().d.force.y(), law.guess().d.force.z());
   });
-  std::printf("lost %d turn %.0f deg apart %.2f m rms %.2f max %.1f end %.1f cm\n", r.lost, r.score.turn_deg, r.score.separation_min, 100 * r.score.error_rms, 100 * r.score.error_max, 100 * r.score.error_end);
+  std::printf("lost %d known %.2f turn %.0f deg apart %.2f m rms %.2f max %.1f end %.1f cm\n", r.lost, 100 * r.known, r.score.turn_deg, r.score.separation_min, 100 * r.score.error_rms, 100 * r.score.error_max, 100 * r.score.error_end);
 }
