@@ -1,4 +1,5 @@
 #include <hypha/hypha.h>
+#include <hypha/companions/node_state.h>
 
 HYPHA_LOG_MODULE_INIT("gyro_odometer")
 
@@ -65,7 +66,7 @@ void GyroOdometerNode::publishData(const GyroOdometer::OutputData& data)
     twist_with_covariance.send(data.twist_with_covariance);
 }
 
-void GyroOdometerNode::step(const hypha::CycleTime& time)
+hypha::State GyroOdometerNode::step(const hypha::CycleTime& time)
 {
     // the samples of this step, in the order of their stamps
     hypha::visitArrivalsInOrder(
@@ -105,6 +106,7 @@ void GyroOdometerNode::step(const hypha::CycleTime& time)
         vehicle_twist, imu);
 
     diagnostic_updater_.update(time.now);
+    return hypha::companions::stateOf(vehicle_twist, "vehicle twist", imu, "IMU");
 }
 
 void GyroOdometerNode::statusDiagnostics(hypha::DiagnosticStatusWrapper& status)

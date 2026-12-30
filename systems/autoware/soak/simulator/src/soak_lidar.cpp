@@ -124,10 +124,10 @@ void SoakLidar::setup(hypha::Node&)
     HYPHA_LOG_INFO("{} things, at most {} points a cloud", world_.scene.things().size(), lidar_.maxPoints());
 }
 
-void SoakLidar::step(const hypha::CycleTime& time)
+hypha::State SoakLidar::step(const hypha::CycleTime& time)
 {
     if (!beat_.due(worldTime(time))) {
-        return;
+        return hypha::ready();
     }
     // what the lidar saw then
     const hypha_msgs::RosTime stamp = hypha::toRosTime(time.now - delay_);
@@ -183,6 +183,7 @@ void SoakLidar::step(const hypha::CycleTime& time)
         objects.objects.push_back(object);
     }
     truth_objects.send(objects);
+    return hypha::ready();
 }
 
 }  // namespace soak_simulator

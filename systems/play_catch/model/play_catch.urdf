@@ -1,0 +1,95 @@
+<?xml version="1.0"?>
+<!-- What /robot_description carries, to draw the game with. The aircraft and the ball float: their frames come from /tf (catch_view).
+     The kid and the four stations stand where config/world.toml has them. Nothing computes with this file. -->
+<robot name="play_catch">
+  <material name="ball"><color rgba="0.95 0.45 0.1 1"/></material>
+  <material name="dark"><color rgba="0.15 0.15 0.17 1"/></material>
+  <material name="grey"><color rgba="0.6 0.6 0.65 0.6"/></material>
+  <material name="skin"><color rgba="0.93 0.76 0.62 1"/></material>
+  <material name="shirt"><color rgba="0.85 0.2 0.25 1"/></material>
+  <material name="trousers"><color rgba="0.2 0.3 0.5 1"/></material>
+  <material name="station"><color rgba="0.3 0.35 0.4 1"/></material>
+  <material name="aircraft1"><color rgba="0.16 0.47 0.84 1"/></material>
+  <material name="aircraft1_rotor"><color rgba="0.16 0.47 0.84 0.6"/></material>
+  <material name="aircraft2"><color rgba="0.11 0.69 0.48 1"/></material>
+  <material name="aircraft2_rotor"><color rgba="0.11 0.69 0.48 0.6"/></material>
+  <material name="aircraft3"><color rgba="0.54 0.36 0.82 1"/></material>
+  <material name="aircraft3_rotor"><color rgba="0.54 0.36 0.82 0.6"/></material>
+
+  <link name="world"/>
+
+  <link name="kid">
+    <visual><origin xyz="0 0.07 0.3"/><geometry><cylinder radius="0.055" length="0.6"/></geometry><material name="trousers"/></visual>
+    <visual><origin xyz="0 -0.07 0.3"/><geometry><cylinder radius="0.055" length="0.6"/></geometry><material name="trousers"/></visual>
+    <visual><origin xyz="0 0 0.82"/><geometry><cylinder radius="0.13" length="0.46"/></geometry><material name="shirt"/></visual>
+    <visual><origin xyz="0 0 1.17"/><geometry><sphere radius="0.12"/></geometry><material name="skin"/></visual>
+    <visual><origin xyz="-0.12 0.17 1.08" rpy="0 -0.6 0"/><geometry><cylinder radius="0.035" length="0.42"/></geometry><material name="skin"/></visual>
+    <visual><origin xyz="-0.12 -0.17 1.08" rpy="0 -0.6 0"/><geometry><cylinder radius="0.035" length="0.42"/></geometry><material name="skin"/></visual>
+  </link>
+  <joint name="kid_joint" type="fixed"><parent link="world"/><child link="kid"/><origin xyz="5 0 0"/></joint>
+
+  <link name="station1">
+    <visual><origin xyz="0 0 -0.05"/><geometry><cylinder radius="0.02" length="0.1"/></geometry><material name="station"/></visual>
+    <visual><origin xyz="0 0 0"/><geometry><box size="0.06 0.03 0.08"/></geometry><material name="station"/></visual>
+  </link>
+  <joint name="station1_joint" type="fixed"><parent link="world"/><child link="station1"/><origin xyz="-1 -2.5 0.1"/></joint>
+
+  <link name="station2">
+    <visual><origin xyz="0 0 -0.05"/><geometry><cylinder radius="0.02" length="0.1"/></geometry><material name="station"/></visual>
+    <visual><origin xyz="0 0 0"/><geometry><box size="0.06 0.03 0.08"/></geometry><material name="station"/></visual>
+  </link>
+  <joint name="station2_joint" type="fixed"><parent link="world"/><child link="station2"/><origin xyz="6 -2.5 0.1"/></joint>
+
+  <link name="station3">
+    <visual><origin xyz="0 0 -0.05"/><geometry><cylinder radius="0.02" length="0.1"/></geometry><material name="station"/></visual>
+    <visual><origin xyz="0 0 0"/><geometry><box size="0.06 0.03 0.08"/></geometry><material name="station"/></visual>
+  </link>
+  <joint name="station3_joint" type="fixed"><parent link="world"/><child link="station3"/><origin xyz="-1 2.5 0.1"/></joint>
+
+  <link name="station4">
+    <visual><origin xyz="0 0 -0.05"/><geometry><cylinder radius="0.02" length="0.1"/></geometry><material name="station"/></visual>
+    <visual><origin xyz="0 0 0"/><geometry><box size="0.06 0.03 0.08"/></geometry><material name="station"/></visual>
+  </link>
+  <joint name="station4_joint" type="fixed"><parent link="world"/><child link="station4"/><origin xyz="6 2.5 0.1"/></joint>
+
+  <link name="aircraft1">
+    <visual><origin xyz="0 0 0"/><geometry><box size="0.09 0.045 0.035"/></geometry><material name="aircraft1"/></visual>
+    <visual><origin xyz="0 0 0" rpy="0 1.5707963 0.7853982"/><geometry><cylinder radius="0.005" length="0.14"/></geometry><material name="dark"/></visual>
+    <visual><origin xyz="0 0 0" rpy="0 1.5707963 -0.7853982"/><geometry><cylinder radius="0.005" length="0.14"/></geometry><material name="dark"/></visual>
+    <visual><origin xyz="0.0495 0.0495 0.015"/><geometry><cylinder radius="0.038" length="0.005"/></geometry><material name="aircraft1_rotor"/></visual>
+    <visual><origin xyz="-0.0495 0.0495 0.015"/><geometry><cylinder radius="0.038" length="0.005"/></geometry><material name="grey"/></visual>
+    <visual><origin xyz="-0.0495 -0.0495 0.015"/><geometry><cylinder radius="0.038" length="0.005"/></geometry><material name="grey"/></visual>
+    <visual><origin xyz="0.0495 -0.0495 0.015"/><geometry><cylinder radius="0.038" length="0.005"/></geometry><material name="aircraft1_rotor"/></visual>
+    <visual><origin xyz="0 0 -0.03"/><geometry><cylinder radius="0.003" length="0.03"/></geometry><material name="dark"/></visual>
+  </link>
+  <joint name="aircraft1_joint" type="floating"><parent link="world"/><child link="aircraft1"/></joint>
+
+  <link name="aircraft2">
+    <visual><origin xyz="0 0 0"/><geometry><box size="0.09 0.045 0.035"/></geometry><material name="aircraft2"/></visual>
+    <visual><origin xyz="0 0 0" rpy="0 1.5707963 0.7853982"/><geometry><cylinder radius="0.005" length="0.14"/></geometry><material name="dark"/></visual>
+    <visual><origin xyz="0 0 0" rpy="0 1.5707963 -0.7853982"/><geometry><cylinder radius="0.005" length="0.14"/></geometry><material name="dark"/></visual>
+    <visual><origin xyz="0.0495 0.0495 0.015"/><geometry><cylinder radius="0.038" length="0.005"/></geometry><material name="aircraft2_rotor"/></visual>
+    <visual><origin xyz="-0.0495 0.0495 0.015"/><geometry><cylinder radius="0.038" length="0.005"/></geometry><material name="grey"/></visual>
+    <visual><origin xyz="-0.0495 -0.0495 0.015"/><geometry><cylinder radius="0.038" length="0.005"/></geometry><material name="grey"/></visual>
+    <visual><origin xyz="0.0495 -0.0495 0.015"/><geometry><cylinder radius="0.038" length="0.005"/></geometry><material name="aircraft2_rotor"/></visual>
+    <visual><origin xyz="0 0 -0.03"/><geometry><cylinder radius="0.003" length="0.03"/></geometry><material name="dark"/></visual>
+  </link>
+  <joint name="aircraft2_joint" type="floating"><parent link="world"/><child link="aircraft2"/></joint>
+
+  <link name="aircraft3">
+    <visual><origin xyz="0 0 0"/><geometry><box size="0.09 0.045 0.035"/></geometry><material name="aircraft3"/></visual>
+    <visual><origin xyz="0 0 0" rpy="0 1.5707963 0.7853982"/><geometry><cylinder radius="0.005" length="0.14"/></geometry><material name="dark"/></visual>
+    <visual><origin xyz="0 0 0" rpy="0 1.5707963 -0.7853982"/><geometry><cylinder radius="0.005" length="0.14"/></geometry><material name="dark"/></visual>
+    <visual><origin xyz="0.0495 0.0495 0.015"/><geometry><cylinder radius="0.038" length="0.005"/></geometry><material name="aircraft3_rotor"/></visual>
+    <visual><origin xyz="-0.0495 0.0495 0.015"/><geometry><cylinder radius="0.038" length="0.005"/></geometry><material name="grey"/></visual>
+    <visual><origin xyz="-0.0495 -0.0495 0.015"/><geometry><cylinder radius="0.038" length="0.005"/></geometry><material name="grey"/></visual>
+    <visual><origin xyz="0.0495 -0.0495 0.015"/><geometry><cylinder radius="0.038" length="0.005"/></geometry><material name="aircraft3_rotor"/></visual>
+    <visual><origin xyz="0 0 -0.03"/><geometry><cylinder radius="0.003" length="0.03"/></geometry><material name="dark"/></visual>
+  </link>
+  <joint name="aircraft3_joint" type="floating"><parent link="world"/><child link="aircraft3"/></joint>
+
+  <link name="ball">
+    <visual><origin xyz="0 0 0"/><geometry><sphere radius="0.05"/></geometry><material name="ball"/></visual>
+  </link>
+  <joint name="ball_joint" type="floating"><parent link="world"/><child link="ball"/></joint>
+</robot>

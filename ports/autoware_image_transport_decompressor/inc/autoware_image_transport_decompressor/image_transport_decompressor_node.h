@@ -38,7 +38,7 @@ class ImageTransportDecompressorNode final : public hypha::CycleNode
     }
 
     void setup(hypha::Node&) override;
-    void step(const hypha::CycleTime& time) override;
+    hypha::State step(const hypha::CycleTime& time) override;
 
   private:
     /// Decodes one image and sends it (upstream's onCompressedImage).

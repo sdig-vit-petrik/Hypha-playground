@@ -1,0 +1,33 @@
+# aircraft_controller: flies aircraft 1 along its path. Of the other two it knows nothing.
+#
+#   aircraft_controller config/aircraft_controller1.toml
+
+world_file = "world.toml"
+flight_file = "flight.toml"
+
+[node]
+name = "aircraft_controller1"
+
+[ports.inputs.odometry]
+topic = "/aircraft1/odometry"
+silence_ms = 50
+
+# Older than this, what the net pulls is as it was.
+[ports.inputs.imu]
+topic = "/aircraft1/imu"
+silence_ms = 20
+
+[ports.inputs.counted]
+topic = "/aircraft1/rotors_counted"
+silence_ms = 20
+
+[ports.inputs.path]
+topic = "/aircraft1/path"
+silence_ms = 200
+
+[ports.outputs.rotor_speeds]
+topic = "/aircraft1/rotor_speeds"
+
+[log]
+level = "info"
+console = true

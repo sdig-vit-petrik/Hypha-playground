@@ -26,15 +26,16 @@ class HelloCycle final : public hypha::CycleNode
     {
     }
 
-    void step(const hypha::CycleTime& time) override
+    hypha::State step(const hypha::CycleTime& time) override
     {
         (void)time;
         if (!this->input.usable()) {
-            return;
+            return this->input.stale() ? hypha::degraded("the input is stale") : hypha::waiting("no input yet");
         }
         Float64 message;
         message.data = this->input->data * this->gain_;
         this->output.send(message);
+        return hypha::ready();
     }
 
   private:

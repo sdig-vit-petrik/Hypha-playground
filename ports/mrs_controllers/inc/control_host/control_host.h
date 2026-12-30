@@ -38,7 +38,7 @@ public:
   ControlHost();
 
   void setup(hypha::Node &node) override;
-  void step(const hypha::CycleTime &time) override;
+  hypha::State step(const hypha::CycleTime &time) override;
 
   /// The trigger: one step per sample.
   hypha::Arrivals<mrs_msgs::UavState> uav_state{*this, "uav_state"};

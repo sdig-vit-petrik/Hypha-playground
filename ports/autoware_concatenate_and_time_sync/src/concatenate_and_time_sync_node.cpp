@@ -1,4 +1,5 @@
 #include <hypha/hypha.h>
+#include <hypha/companions/node_state.h>
 
 HYPHA_LOG_MODULE_INIT("concatenate_and_time_sync")
 
@@ -121,7 +122,7 @@ void ConcatenateAndTimeSyncNode::setup(hypha::Node&)
     }
 }
 
-void ConcatenateAndTimeSyncNode::step(const hypha::CycleTime& time)
+hypha::State ConcatenateAndTimeSyncNode::step(const hypha::CycleTime& time)
 {
     step_started_ = std::chrono::steady_clock::now();
     const double now = static_cast<double>(time.now.nanos()) * 1e-9;
@@ -165,6 +166,12 @@ void ConcatenateAndTimeSyncNode::step(const hypha::CycleTime& time)
     } else {
         this->clearDeadline();
     }
+    for (const CloudInput& input : inputs_) {
+        if (!input.port.usable()) {
+            return hypha::companions::stateOf(input.port, input.name);
+        }
+    }
+    return hypha::ready();
 }
 
 void ConcatenateAndTimeSyncNode::cloudCallback(const std::string& topic, const PointCloud2ConstPtr& cloud, double arrival_time)

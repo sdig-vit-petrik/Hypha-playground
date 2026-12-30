@@ -1,4 +1,5 @@
 #include <hypha/hypha.h>
+#include <hypha/companions/node_state.h>
 
 HYPHA_LOG_MODULE_INIT("voxel_grid_downsample_filter")
 
@@ -11,12 +12,13 @@ void VoxelGridDownsampleNode::setup(hypha::Node&)
     this->setTrigger(this->input);
 }
 
-void VoxelGridDownsampleNode::step(const hypha::CycleTime&)
+hypha::State VoxelGridDownsampleNode::step(const hypha::CycleTime&)
 {
     // Each cloud is read where it arrived: the core takes the view as its shared pointer.
     for (const PointCloud2ConstPtr& cloud : this->input.samples()) {
         this->inputCallback(cloud);
     }
+    return hypha::companions::stateOf(this->input, "cloud");
 }
 
 void VoxelGridDownsampleNode::inputCallback(const PointCloud2ConstPtr& cloud)

@@ -72,7 +72,7 @@ class ImuFilterRos final : public hypha::CycleNode
 
     // Each IMU message runs one step: the IMU input is the trigger.
     void setup(hypha::Node& node) override;
-    void step(const hypha::CycleTime& time) override;
+    hypha::State step(const hypha::CycleTime& time) override;
 
   private:
     // **** paramaters

@@ -1,0 +1,68 @@
+# flight_supervisor: whether a plan may begin.
+#
+#   flight_supervisor config/flight_supervisor.toml
+
+include = ["plans.toml"]
+
+vehicle_file = "vehicle.toml"
+
+off_m = 0.6                          # the load, from where it should be
+uncertain_m = 0.3                    # one deviation of the position of an aircraft
+slack_n = 0.5                        # a cable that pulls less, for
+slack_s = 0.2                        # that long, is slack
+wind_m_s = 5.0                       # more, and the loop has no margin: it fails between 6 and 8
+settle_s = 1.0                       # so long nothing must have been wrong
+
+[node]
+name = "flight_supervisor"
+
+[ports.inputs.formation]
+topic = "/formation"
+silence_ms = 200
+
+[ports.inputs.step_ms]
+topic = "/formation_mpc/step_ms"
+silence_ms = 500
+
+[ports.inputs.maneuver]
+topic = "/maneuver"
+silence_ms = 1000
+
+[ports.inputs.uav1_odometry]
+topic = "/uav1/odometry"
+silence_ms = 100
+
+[ports.inputs.uav1_tension]
+topic = "/uav1/pull"
+silence_ms = 100
+
+[ports.inputs.uav2_odometry]
+topic = "/uav2/odometry"
+silence_ms = 100
+
+[ports.inputs.uav2_tension]
+topic = "/uav2/pull"
+silence_ms = 100
+
+[ports.inputs.uav3_odometry]
+topic = "/uav3/odometry"
+silence_ms = 100
+
+[ports.inputs.uav3_tension]
+topic = "/uav3/pull"
+silence_ms = 100
+
+[ports.inputs.uav4_odometry]
+topic = "/uav4/odometry"
+silence_ms = 100
+
+[ports.inputs.uav4_tension]
+topic = "/uav4/pull"
+silence_ms = 100
+
+[ports.outputs.health]
+topic = "/health"
+
+[log]
+level = "info"
+console = true

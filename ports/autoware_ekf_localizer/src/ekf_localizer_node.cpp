@@ -120,7 +120,7 @@ void EkfLocalizerNode::callbackInitialPose(const geometry_msgs::PoseWithCovarian
 }
 
 // timer_callback, after the callbacks of the subscriptions and the service
-void EkfLocalizerNode::step(const hypha::CycleTime& time)
+hypha::State EkfLocalizerNode::step(const hypha::CycleTime& time)
 {
     for (auto& request : trigger_node.requests()) {
         ekf_localizer_->activate((*request).data);
@@ -164,7 +164,7 @@ void EkfLocalizerNode::step(const hypha::CycleTime& time)
         HYPHA_LOG_WARN_THROTTLE(2.0, "The node is not activated. Provide initial pose to pose_initializer");
         // Update diagnostics before early return to ensure current status is latched
         updateDiagnostics(diag_status_array, time);
-        return;
+        return hypha::waiting("not activated: no initial pose from pose_initializer yet");
     }
 
     // Check initial pose status
@@ -172,7 +172,7 @@ void EkfLocalizerNode::step(const hypha::CycleTime& time)
     if (!update_result.is_set_initialpose) {
         HYPHA_LOG_WARN_THROTTLE(2.0, "Initial pose is not set. Provide initial pose to pose_initializer");
         updateDiagnostics(diag_status_array, time);
-        return;
+        return hypha::waiting("no initial pose yet");
     }
 
     if (params_.show_debug_info) {
@@ -225,6 +225,7 @@ void EkfLocalizerNode::step(const hypha::CycleTime& time)
     processing.stamp = time.stamp;
     processing.data = stop_watch_timer_cb_.toc();
     processing_time.send(processing);
+    return hypha::ready();
 }
 
 // publish_estimate_result

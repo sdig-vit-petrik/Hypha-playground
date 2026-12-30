@@ -1,0 +1,99 @@
+<?xml version="1.0"?>
+<!-- What /robot_description carries, to draw the formation: the shapes of formation.xml in primitives (a capsule is a
+     cylinder here), and the cables, which MuJoCo only computes. Every frame comes from /tf (slung_load_view), so the joints
+     float. The masses are not here: nothing computes with this file. -->
+<robot name="slung_load">
+  <material name="gold"><color rgba="0.95 0.75 0.2 1"/></material>
+  <material name="cream"><color rgba="1 1 0.85 1"/></material>
+  <material name="dark"><color rgba="0.15 0.15 0.17 1"/></material>
+  <material name="grey"><color rgba="0.6 0.6 0.65 0.6"/></material>
+  <material name="uav1"><color rgba="0.16 0.47 0.84 1"/></material>
+  <material name="uav1_rotor"><color rgba="0.16 0.47 0.84 0.6"/></material>
+  <material name="uav2"><color rgba="0.92 0.41 0.20 1"/></material>
+  <material name="uav2_rotor"><color rgba="0.92 0.41 0.20 0.6"/></material>
+  <material name="uav3"><color rgba="0.11 0.69 0.48 1"/></material>
+  <material name="uav3_rotor"><color rgba="0.11 0.69 0.48 0.6"/></material>
+  <material name="uav4"><color rgba="0.54 0.36 0.82 1"/></material>
+  <material name="uav4_rotor"><color rgba="0.54 0.36 0.82 0.6"/></material>
+
+  <link name="world"/>
+
+  <link name="load">
+    <visual><origin xyz="0 0 0"/><geometry><box size="0.4 0.4 0.1"/></geometry><material name="gold"/></visual>
+    <visual><origin xyz="0 0 -0.06"/><geometry><cylinder radius="0.09" length="0.04"/></geometry><material name="cream"/></visual>
+  </link>
+
+  <link name="uav1">
+    <visual><origin xyz="0 0 0"/><geometry><box size="0.16 0.1 0.06"/></geometry><material name="uav1"/></visual>
+    <visual><origin xyz="0 0 0" rpy="0 1.5707963 0.7853982"/><geometry><cylinder radius="0.012" length="0.50007"/></geometry><material name="dark"/></visual>
+    <visual><origin xyz="0 0 0" rpy="0 1.5707963 -0.7853982"/><geometry><cylinder radius="0.012" length="0.50007"/></geometry><material name="dark"/></visual>
+    <visual><origin xyz="0.1768 0.1768 0.025"/><geometry><cylinder radius="0.115" length="0.012"/></geometry><material name="uav1_rotor"/></visual>
+    <visual><origin xyz="-0.1768 0.1768 0.025"/><geometry><cylinder radius="0.115" length="0.012"/></geometry><material name="grey"/></visual>
+    <visual><origin xyz="-0.1768 -0.1768 0.025"/><geometry><cylinder radius="0.115" length="0.012"/></geometry><material name="grey"/></visual>
+    <visual><origin xyz="0.1768 -0.1768 0.025"/><geometry><cylinder radius="0.115" length="0.012"/></geometry><material name="uav1_rotor"/></visual>
+    <visual><origin xyz="0 0 -0.075"/><geometry><cylinder radius="0.006" length="0.15"/></geometry><material name="dark"/></visual>
+  </link>
+
+  <link name="uav2">
+    <visual><origin xyz="0 0 0"/><geometry><box size="0.16 0.1 0.06"/></geometry><material name="uav2"/></visual>
+    <visual><origin xyz="0 0 0" rpy="0 1.5707963 0.7853982"/><geometry><cylinder radius="0.012" length="0.50007"/></geometry><material name="dark"/></visual>
+    <visual><origin xyz="0 0 0" rpy="0 1.5707963 -0.7853982"/><geometry><cylinder radius="0.012" length="0.50007"/></geometry><material name="dark"/></visual>
+    <visual><origin xyz="0.1768 0.1768 0.025"/><geometry><cylinder radius="0.115" length="0.012"/></geometry><material name="uav2_rotor"/></visual>
+    <visual><origin xyz="-0.1768 0.1768 0.025"/><geometry><cylinder radius="0.115" length="0.012"/></geometry><material name="grey"/></visual>
+    <visual><origin xyz="-0.1768 -0.1768 0.025"/><geometry><cylinder radius="0.115" length="0.012"/></geometry><material name="grey"/></visual>
+    <visual><origin xyz="0.1768 -0.1768 0.025"/><geometry><cylinder radius="0.115" length="0.012"/></geometry><material name="uav2_rotor"/></visual>
+    <visual><origin xyz="0 0 -0.075"/><geometry><cylinder radius="0.006" length="0.15"/></geometry><material name="dark"/></visual>
+  </link>
+
+  <link name="uav3">
+    <visual><origin xyz="0 0 0"/><geometry><box size="0.16 0.1 0.06"/></geometry><material name="uav3"/></visual>
+    <visual><origin xyz="0 0 0" rpy="0 1.5707963 0.7853982"/><geometry><cylinder radius="0.012" length="0.50007"/></geometry><material name="dark"/></visual>
+    <visual><origin xyz="0 0 0" rpy="0 1.5707963 -0.7853982"/><geometry><cylinder radius="0.012" length="0.50007"/></geometry><material name="dark"/></visual>
+    <visual><origin xyz="0.1768 0.1768 0.025"/><geometry><cylinder radius="0.115" length="0.012"/></geometry><material name="uav3_rotor"/></visual>
+    <visual><origin xyz="-0.1768 0.1768 0.025"/><geometry><cylinder radius="0.115" length="0.012"/></geometry><material name="grey"/></visual>
+    <visual><origin xyz="-0.1768 -0.1768 0.025"/><geometry><cylinder radius="0.115" length="0.012"/></geometry><material name="grey"/></visual>
+    <visual><origin xyz="0.1768 -0.1768 0.025"/><geometry><cylinder radius="0.115" length="0.012"/></geometry><material name="uav3_rotor"/></visual>
+    <visual><origin xyz="0 0 -0.075"/><geometry><cylinder radius="0.006" length="0.15"/></geometry><material name="dark"/></visual>
+  </link>
+
+  <link name="uav4">
+    <visual><origin xyz="0 0 0"/><geometry><box size="0.16 0.1 0.06"/></geometry><material name="uav4"/></visual>
+    <visual><origin xyz="0 0 0" rpy="0 1.5707963 0.7853982"/><geometry><cylinder radius="0.012" length="0.50007"/></geometry><material name="dark"/></visual>
+    <visual><origin xyz="0 0 0" rpy="0 1.5707963 -0.7853982"/><geometry><cylinder radius="0.012" length="0.50007"/></geometry><material name="dark"/></visual>
+    <visual><origin xyz="0.1768 0.1768 0.025"/><geometry><cylinder radius="0.115" length="0.012"/></geometry><material name="uav4_rotor"/></visual>
+    <visual><origin xyz="-0.1768 0.1768 0.025"/><geometry><cylinder radius="0.115" length="0.012"/></geometry><material name="grey"/></visual>
+    <visual><origin xyz="-0.1768 -0.1768 0.025"/><geometry><cylinder radius="0.115" length="0.012"/></geometry><material name="grey"/></visual>
+    <visual><origin xyz="0.1768 -0.1768 0.025"/><geometry><cylinder radius="0.115" length="0.012"/></geometry><material name="uav4_rotor"/></visual>
+    <visual><origin xyz="0 0 -0.075"/><geometry><cylinder radius="0.006" length="0.15"/></geometry><material name="dark"/></visual>
+  </link>
+
+  <!-- from the hook of uav1 along +z, in the aircraft's colour, as its plot -->
+  <link name="cable1">
+    <visual><origin xyz="0 0 1.5"/><geometry><cylinder radius="0.006" length="3.0"/></geometry><material name="uav1"/></visual>
+  </link>
+
+  <!-- from the hook of uav2 along +z, in the aircraft's colour, as its plot -->
+  <link name="cable2">
+    <visual><origin xyz="0 0 1.5"/><geometry><cylinder radius="0.006" length="3.0"/></geometry><material name="uav2"/></visual>
+  </link>
+
+  <!-- from the hook of uav3 along +z, in the aircraft's colour, as its plot -->
+  <link name="cable3">
+    <visual><origin xyz="0 0 1.5"/><geometry><cylinder radius="0.006" length="3.0"/></geometry><material name="uav3"/></visual>
+  </link>
+
+  <!-- from the hook of uav4 along +z, in the aircraft's colour, as its plot -->
+  <link name="cable4">
+    <visual><origin xyz="0 0 1.5"/><geometry><cylinder radius="0.006" length="3.0"/></geometry><material name="uav4"/></visual>
+  </link>
+
+  <joint name="load_joint" type="floating"><parent link="world"/><child link="load"/></joint>
+  <joint name="uav1_joint" type="floating"><parent link="world"/><child link="uav1"/></joint>
+  <joint name="uav2_joint" type="floating"><parent link="world"/><child link="uav2"/></joint>
+  <joint name="uav3_joint" type="floating"><parent link="world"/><child link="uav3"/></joint>
+  <joint name="uav4_joint" type="floating"><parent link="world"/><child link="uav4"/></joint>
+  <joint name="cable1_joint" type="floating"><parent link="world"/><child link="cable1"/></joint>
+  <joint name="cable2_joint" type="floating"><parent link="world"/><child link="cable2"/></joint>
+  <joint name="cable3_joint" type="floating"><parent link="world"/><child link="cable3"/></joint>
+  <joint name="cable4_joint" type="floating"><parent link="world"/><child link="cable4"/></joint>
+</robot>

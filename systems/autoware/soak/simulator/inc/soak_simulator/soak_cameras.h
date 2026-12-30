@@ -49,7 +49,7 @@ class SoakCameras final : public hypha::CycleNode
     Output<tf2_msgs::TFMessage> tf_static{*this, "tf_static", latched, maxPayloadDynamic(4096)};
 
     void setup(hypha::Node&) override;
-    void step(const hypha::CycleTime& time) override;
+    hypha::State step(const hypha::CycleTime& time) override;
 
     const Scene&     scene() const { return world_.scene; }
     std::list<Unit>& cameras() { return cameras_; }

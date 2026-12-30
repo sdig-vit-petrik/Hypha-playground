@@ -37,7 +37,7 @@ class SoakLidar final : public hypha::CycleNode
     Output<autoware_perception_msgs::TrackedObjects> truth_objects{*this, "truth_objects", maxPayloadDynamic(objectsBound())};
 
     void setup(hypha::Node&) override;
-    void step(const hypha::CycleTime& time) override;
+    hypha::State step(const hypha::CycleTime& time) override;
 
     const Scene& scene() const { return world_.scene; }
 

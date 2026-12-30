@@ -153,7 +153,7 @@ public:
     return found == cloud_ports_.end() ? nullptr : found->second.get();
   }
 
-  void step(const hypha::CycleTime& time) override;
+  hypha::State step(const hypha::CycleTime& time) override;
 
   // The state, for the tests.
   bool goalActive() const

@@ -95,7 +95,7 @@ void Aggregator::diagCallback(const diagnostic_msgs::DiagnosticArray& diag_msg)
   }
 }
 
-void Aggregator::step(const hypha::CycleTime& time)
+hypha::State Aggregator::step(const hypha::CycleTime& time)
 {
   for (const diagnostic_msgs::DiagnosticArray& diag_msg : this->diagnostics.samples())
   {
@@ -140,4 +140,5 @@ void Aggregator::step(const hypha::CycleTime& time)
     diag_toplevel_state.level = DiagnosticLevel::Level_Error;
 
   this->diagnostics_toplevel_state.send(diag_toplevel_state);
+  return hypha::ready();
 }

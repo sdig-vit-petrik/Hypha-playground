@@ -1,0 +1,27 @@
+# ball_tracker: where the ball is and where it comes down.
+#
+#   ball_tracker config/ball_tracker.toml
+
+world_file = "world.toml"
+
+[node]
+name = "ball_tracker"
+
+[ports.inputs.push]
+topic = "/ball/push"
+silence_ms = 100
+
+[ports.inputs.ranges]
+topic = "/ball/ranges"
+silence_ms = 200
+
+[ports.inputs.lies]
+topic = "/ball/lies"
+silence_ms = 100
+
+[ports.outputs.state]
+topic = "/ball/state"
+
+[log]
+level = "info"
+console = true

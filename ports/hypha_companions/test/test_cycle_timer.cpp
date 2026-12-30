@@ -198,7 +198,7 @@ class Controller final : public hypha::CycleNode
     std::vector<Record> statusTicks;
     double              integrated{0.0};
 
-    void step(const hypha::CycleTime& time) override
+    hypha::State step(const hypha::CycleTime& time) override
     {
         if (const CycleTimer::Tick tick = this->status.poll(time)) {
             this->statusTicks.emplace_back(millisOf(time.now), tick.periods);
@@ -207,6 +207,7 @@ class Controller final : public hypha::CycleNode
         if (this->reference.usable()) {
             this->command.send({.data = this->reference->data + this->integrated});
         }
+        return hypha::ready();
     }
 };
 
@@ -285,7 +286,7 @@ class Divider final : public hypha::CycleNode
         this->setRate(hypha::Hz(30.0));
     }
 
-    void step(const hypha::CycleTime& time) override
+    hypha::State step(const hypha::CycleTime& time) override
     {
         // The first poll anchors the grid at the first step and gives no tick.
         if (const CycleTimer::Tick tick = this->timer.poll(time)) {
@@ -298,6 +299,7 @@ class Divider final : public hypha::CycleNode
             this->first = time.now;
         }
         this->last = time.now;
+        return hypha::ready();
     }
 };
 

@@ -1,0 +1,52 @@
+# slung_load_view: the transforms, the model and the paths that Foxglove draws (the one argument of the node).
+#
+#   slung_load_view config/slung_load_view.toml
+#
+# The files are named relative to this one.
+
+vehicle_file = "vehicle.toml"             # for where the cable is hooked to an aircraft
+plan_file = "../data/loop_plan.csv"       # the path of the load on /load/plan
+urdf_file = "../model/formation.urdf"     # what /robot_description carries
+
+trail_s = 15.0              # /load/trail: the last so many seconds of the load (the loop takes 13)
+trail_rate_hz = 5.0         # and how often it goes out, while it changes
+
+[node]
+name = "slung_load_view"
+
+# The truth of the simulator. silence_ms = 0: an old pose is still where the thing was last seen.
+[ports.inputs.formation]
+topic = "/truth/formation"
+silence_ms = 0
+
+[ports.inputs.uav1]
+topic = "/truth/uav1/odometry"
+silence_ms = 0
+
+[ports.inputs.uav2]
+topic = "/truth/uav2/odometry"
+silence_ms = 0
+
+[ports.inputs.uav3]
+topic = "/truth/uav3/odometry"
+silence_ms = 0
+
+[ports.inputs.uav4]
+topic = "/truth/uav4/odometry"
+silence_ms = 0
+
+[ports.outputs.tf]
+topic = "/tf"
+
+[ports.outputs.robot_description]
+topic = "/robot_description"
+
+[ports.outputs.trail]
+topic = "/load/trail"
+
+[ports.outputs.plan]
+topic = "/load/plan"
+
+[log]
+level = "info"
+console = true

@@ -1,0 +1,61 @@
+# catch_view: the transforms, the model, the net and the paths that Foxglove draws.
+#
+#   catch_view config/catch_view.toml
+
+world_file = "world.toml"
+urdf_file = "../model/play_catch.urdf"  # what /robot_description carries
+
+[node]
+name = "catch_view"
+
+# The truth of the simulator. silence_ms = 0: an old pose is still where the thing was last seen.
+[ports.inputs.aircraft1]
+topic = "/truth/aircraft1/odometry"
+silence_ms = 0
+
+[ports.inputs.aircraft2]
+topic = "/truth/aircraft2/odometry"
+silence_ms = 0
+
+[ports.inputs.aircraft3]
+topic = "/truth/aircraft3/odometry"
+silence_ms = 0
+
+[ports.inputs.ball]
+topic = "/truth/ball"
+silence_ms = 0
+
+[ports.inputs.net]
+topic = "/truth/net"
+silence_ms = 0
+
+# What the tracker believes.
+[ports.inputs.tracked]
+topic = "/ball/state"
+silence_ms = 200
+
+[ports.inputs.score]
+topic = "/kid/score"
+silence_ms = 0
+
+[ports.outputs.tf]
+topic = "/tf"
+
+[ports.outputs.robot_description]
+topic = "/robot_description"
+
+[ports.outputs.net_lines]
+topic = "/view/net"
+
+[ports.outputs.trail]
+topic = "/view/trail"
+
+[ports.outputs.prediction]
+topic = "/view/prediction"
+
+[ports.outputs.scoreboard]
+topic = "/view/scoreboard"
+
+[log]
+level = "info"
+console = true

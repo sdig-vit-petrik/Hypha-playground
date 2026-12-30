@@ -75,7 +75,7 @@ class EkfLocalizerNode final : public hypha::CycleNode
     EkfLocalizerNode();
 
     void setup(hypha::Node&) override;
-    void step(const hypha::CycleTime& time) override;
+    hypha::State step(const hypha::CycleTime& time) override;
 
   private:
     static autoware::ekf_localizer::HyperParameters readParameters();

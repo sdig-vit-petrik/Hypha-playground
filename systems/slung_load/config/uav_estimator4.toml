@@ -1,0 +1,36 @@
+# uav_estimator of aircraft 4: where it is, from its own sensors.
+#
+#   uav_estimator config/uav_estimator4.toml
+
+vehicle_file = "vehicle.toml"
+frame = "uav4"
+
+[node]
+name = "uav_estimator4"
+
+[ports.inputs.imu]
+topic = "/uav4/imu"
+silence_ms = 50
+
+[ports.inputs.fix]
+topic = "/uav4/fix"
+silence_ms = 200
+
+# The load cell is judged by the accelerometer and the rotors, and passed on as the pull unless it lies.
+[ports.inputs.tension]
+topic = "/uav4/tension"
+silence_ms = 20
+
+[ports.inputs.counted]
+topic = "/uav4/rotors_counted"
+silence_ms = 20
+
+[ports.outputs.pull]
+topic = "/uav4/pull"
+
+[ports.outputs.odometry]
+topic = "/uav4/odometry"
+
+[log]
+level = "info"
+console = true

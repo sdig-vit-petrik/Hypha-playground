@@ -36,7 +36,7 @@ class YoloXNode final : public hypha::CycleNode
     YoloXNode();
 
     void setup(hypha::Node&) override;
-    void step(const hypha::CycleTime& time) override;
+    hypha::State step(const hypha::CycleTime& time) override;
 
   private:
     void onImage(const hypha::ViewPtr<Image>& image_msg);

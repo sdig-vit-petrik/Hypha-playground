@@ -50,7 +50,7 @@ class GyroOdometerNode final : public hypha::CycleNode
     GyroOdometerNode();
 
     void setup(hypha::Node&) override;
-    void step(const hypha::CycleTime& time) override;
+    hypha::State step(const hypha::CycleTime& time) override;
 
     bool imuTransformed() const
     {

@@ -119,7 +119,7 @@ TEST_F(Probe, TheLineSaysWhatWasOnTheBus)
         set.objects[0].classification.resize(1);
         set.objects[0].classification[0].label = autoware_perception_msgs::ObjectClassification::CAR;
         ASSERT_TRUE(objects.publish(set));
-        ASSERT_TRUE(crop.publish(stateOf("crop_box_filter", hypha_msgs::NodeState::INPUTS_USABLE)));
+        ASSERT_TRUE(crop.publish(stateOf("crop_box_filter", hypha_msgs::NodeState::READY)));
         hypha_msgs::NodeState bad = stateOf("ekf_localizer", hypha_msgs::NodeState::DEGRADED);
         bad.inputs.resize(1);
         bad.inputs[0].topic = "/sensing/gnss/pose\"\n";  // a text that would break the line

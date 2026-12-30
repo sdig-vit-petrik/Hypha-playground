@@ -145,7 +145,7 @@ void JointStateListener::publishFixedTransforms(const hypha::CycleTime& time)
   }
 }
 
-void JointStateListener::step(const hypha::CycleTime& time)
+hypha::State JointStateListener::step(const hypha::CycleTime& time)
 {
   // trigger to publish fixed joints
   // if using static transform broadcaster, this will be a oneshot trigger and only run once
@@ -162,6 +162,7 @@ void JointStateListener::step(const hypha::CycleTime& time)
   for (const sensor_msgs::JointState& state : joint_states.samples()) {
     callbackJointState(state, time.now);
   }
+  return hypha::ready();
 }
 
 void JointStateListener::callbackJointState(const sensor_msgs::JointState& state, hypha::Time now)

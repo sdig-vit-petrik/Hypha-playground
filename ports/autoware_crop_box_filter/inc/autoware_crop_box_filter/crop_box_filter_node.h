@@ -50,7 +50,7 @@ class CropBoxFilterNode final : public hypha::CycleNode
     CropBoxFilterNode();
 
     void setup(hypha::Node&) override;
-    void step(const hypha::CycleTime& time) override;
+    hypha::State step(const hypha::CycleTime& time) override;
 
     /// The box and the frames, as read.
     const autoware::crop_box_filter::CropBoxFilterConfig& config() const

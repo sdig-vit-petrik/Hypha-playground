@@ -3,6 +3,7 @@
 #include <autoware_perception_msgs/DetectedObjects.h>
 #include <geometry_msgs/PoseWithCovarianceStamped.h>
 #include <geometry_msgs/TwistWithCovarianceStamped.h>
+#include <hypha/companions/node_state.h>
 #include <hypha_log/hypha_log.h>
 #include <nav_msgs/OccupancyGrid.h>
 #include <sensor_msgs/PointCloud2.h>
@@ -183,6 +184,7 @@ void SoakProbe::setup(hypha::Node& node)
     for (const auto& output : outputs_) {
         output->watch.begin(window_began_);
     }
+    hypha::setState(hypha::ready());
 }
 
 void SoakProbe::onOutput(size_t index, const hypha::RawSample& sample)
@@ -228,10 +230,14 @@ void SoakProbe::onState(size_t index, const hypha_msgs::NodeState::ConstPtr& mes
     }
     node.counters = sum;
     ++node.reports;
-    if (state.state == hypha_msgs::NodeState::INPUTS_USABLE) {
+    const uint8_t judged = hypha::companions::judged(state);
+    if (judged == hypha_msgs::NodeState::READY) {
         return;
     }
-    ++(state.state == hypha_msgs::NodeState::WAITING ? node.waiting : node.degraded);
+    ++(judged == hypha_msgs::NodeState::WAITING ? node.waiting : node.degraded);
+    if (state.state != hypha_msgs::NodeState::READY && !state.reason.empty()) {
+        because(state.reason);
+    }
     for (const hypha_msgs::RequiredInput& input : state.inputs) {
         if (input.verdict != hypha_msgs::RequiredInput::USABLE || input.stagnant) {
             because(std::format("{} {}", input.topic, input.verdict == hypha_msgs::RequiredInput::NEVER_ARRIVED ? "never arrived" : input.verdict == hypha_msgs::RequiredInput::STALE ? "is stale" : "is stagnant"));

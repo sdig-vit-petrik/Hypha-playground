@@ -34,7 +34,7 @@ class DetectedObjectFeatureRemoverNode final : public hypha::CycleNode
     DetectedObjectFeatureRemoverNode();
 
     void setup(hypha::Node&) override;
-    void step(const hypha::CycleTime& time) override;
+    hypha::State step(const hypha::CycleTime& time) override;
 
   private:
     autoware::detected_object_feature_remover::convert::ConvertParams convert_params_;

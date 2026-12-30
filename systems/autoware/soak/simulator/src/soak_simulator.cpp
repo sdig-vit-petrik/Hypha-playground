@@ -81,7 +81,7 @@ void SoakSimulator::setup(hypha::Node&)
     this->setRate(hypha::Hz(1e9 / static_cast<double>(step_ns_)));
 }
 
-void SoakSimulator::step(const hypha::CycleTime& time)
+hypha::State SoakSimulator::step(const hypha::CycleTime& time)
 {
     if (!announced_) {
         announced_ = true;
@@ -179,6 +179,7 @@ void SoakSimulator::step(const hypha::CycleTime& time)
         message.twist.twist.angular.z = turn;
         truth_odometry.send(message);
     }
+    return hypha::ready();
 }
 
 }  // namespace soak_simulator

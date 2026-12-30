@@ -197,7 +197,7 @@ class RosEkf : public hypha::CycleNode
     void setup(hypha::Node &node) override;
 
     //! @brief Takes the samples of every input, then runs one periodic update
-    void step(const hypha::CycleTime &time) override;
+    hypha::State step(const hypha::CycleTime &time) override;
 
     //! @brief Callback method for receiving all acceleration (IMU) messages
     //! @param[in] msg - The ROS IMU message to take in.

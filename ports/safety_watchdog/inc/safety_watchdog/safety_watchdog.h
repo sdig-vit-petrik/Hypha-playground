@@ -13,9 +13,10 @@
 ///   out  /safety_lock    std_msgs/Bool, latched, in every step: true is locked (twist_mux's lock `safety`)
 ///   out  /diagnostics    one task, "Watched nodes": ERROR while locked, with the nodes and why
 ///
-/// A node is a problem when its state is DEGRADED (an input stale or stagnant, or a check at ERROR or
-/// STALE: the rule of `~/state`), or WAITING with `lock_on_waiting`, and the problem names the inputs
-/// and the check that make it so. It is also a problem when it has said nothing for `state_timeout_s`
+/// A node is a problem when it is DEGRADED: it says so, or an input of it is stale or stagnant, or a check
+/// of it is at ERROR or STALE. `state` alone is only the word of the node (AoU-04 of Hypha's safety
+/// manual), so the watchdog judges the inputs and the checks beside it (hypha::companions::judged). With
+/// `lock_on_waiting`, WAITING is a problem too. The problem names what makes it so. It is also a problem when it has said nothing for `state_timeout_s`
 /// (a node publishes `~/state` every second), or is not alive in the registry, or, for a node of
 /// `watch`, has not reported in `startup_grace_s` of the start. The lock is set in the step that
 /// finds a problem and released after `release_after_s` with none (a lock that flaps is no lock).
@@ -61,7 +62,7 @@ public:
     registry_ = std::move(registry);
   }
 
-  void step(const hypha::CycleTime& time) override;
+  hypha::State step(const hypha::CycleTime& time) override;
 
   bool locked() const
   {
@@ -76,7 +77,8 @@ public:
 private:
   struct Seen
   {
-    uint8_t state{hypha_msgs::NodeState::INPUTS_USABLE};
+    uint8_t state{hypha_msgs::NodeState::READY};  ///< as judged, not only as said
+    std::string reason;
     hypha::Time first;
     hypha::Time last;
     std::vector<hypha_msgs::NodeCheck> checks;

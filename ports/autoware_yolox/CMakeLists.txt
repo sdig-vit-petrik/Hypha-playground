@@ -11,6 +11,7 @@ project(autoware_yolox VERSION 0.1.0 LANGUAGES CXX)
 include(GNUInstallDirs)
 
 find_package(hypha CONFIG REQUIRED)
+include("${CMAKE_CURRENT_SOURCE_DIR}/../hypha_companions/hypha_companions.cmake")
 find_package(OpenCV REQUIRED)  # 4.x of the builder image, or 5.x: the dnn module
 find_package(GTest REQUIRED)
 
@@ -40,7 +41,7 @@ target_compile_options(yolox_core PRIVATE -Wall -Wextra -Wpedantic)
 
 # The node: the cycle on the images, and the process.
 add_library(yolox_node STATIC src/yolox_node.cpp)
-target_link_libraries(yolox_node PUBLIC yolox_core hypha::sdk)
+target_link_libraries(yolox_node PUBLIC yolox_core hypha_companions hypha::sdk)
 target_compile_features(yolox_node PUBLIC cxx_std_23)
 target_compile_options(yolox_node PRIVATE -Wall -Wextra -Wpedantic)
 

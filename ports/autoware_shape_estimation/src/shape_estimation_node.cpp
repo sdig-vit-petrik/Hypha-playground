@@ -1,4 +1,5 @@
 #include <hypha/hypha.h>
+#include <hypha/companions/node_state.h>
 
 HYPHA_LOG_MODULE_INIT("shape_estimation")
 
@@ -60,12 +61,13 @@ void ShapeEstimationNode::setup(hypha::Node&)
     this->setTrigger(this->input);
 }
 
-void ShapeEstimationNode::step(const hypha::CycleTime& time)
+hypha::State ShapeEstimationNode::step(const hypha::CycleTime& time)
 {
     for (const Objects& message : input.samples()) {
         callback(message, time);
     }
     diagnostic_updater_.update(time.now);
+    return hypha::companions::stateOf(input, "set of objects");
 }
 
 void ShapeEstimationNode::callback(const Objects& input_msg, const hypha::CycleTime& time)

@@ -1,4 +1,5 @@
 #include <hypha/hypha.h>
+#include <hypha/companions/node_state.h>
 
 HYPHA_LOG_MODULE_INIT("image_proc_rectify")
 
@@ -17,11 +18,12 @@ void RectifyNode::setup(hypha::Node&)
     this->setTrigger(this->image);
 }
 
-void RectifyNode::step(const hypha::CycleTime&)
+hypha::State RectifyNode::step(const hypha::CycleTime&)
 {
     for (const hypha::ViewPtr<Image>& image_msg : this->image.samples()) {
         this->imageCb(image_msg);
     }
+    return hypha::companions::stateOf(this->image, "image", this->camera_info, "camera info");
 }
 
 void RectifyNode::imageCb(const hypha::ViewPtr<Image>& image_msg)

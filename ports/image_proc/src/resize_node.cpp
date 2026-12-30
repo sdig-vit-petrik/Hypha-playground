@@ -1,4 +1,5 @@
 #include <hypha/hypha.h>
+#include <hypha/companions/node_state.h>
 
 HYPHA_LOG_MODULE_INIT("image_proc_resize")
 
@@ -27,11 +28,12 @@ void ResizeNode::setup(hypha::Node&)
     this->setTrigger(this->image);
 }
 
-void ResizeNode::step(const hypha::CycleTime&)
+hypha::State ResizeNode::step(const hypha::CycleTime&)
 {
     for (const hypha::ViewPtr<Image>& image_msg : this->image.samples()) {
         this->imageCb(image_msg);
     }
+    return hypha::companions::stateOf(this->image, "image", this->camera_info, "camera info");
 }
 
 void ResizeNode::imageCb(const hypha::ViewPtr<Image>& image_msg)

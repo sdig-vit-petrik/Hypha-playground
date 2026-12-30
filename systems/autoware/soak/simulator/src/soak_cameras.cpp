@@ -102,7 +102,7 @@ void SoakCameras::setup(hypha::Node&)
     this->setRate(hypha::Hz(1e9 / static_cast<double>(SENSOR_STEP_NS)));
 }
 
-void SoakCameras::step(const hypha::CycleTime& time)
+hypha::State SoakCameras::step(const hypha::CycleTime& time)
 {
     if (!announced_) {
         announced_ = true;
@@ -116,7 +116,7 @@ void SoakCameras::step(const hypha::CycleTime& time)
         tf_static.send(message);
     }
     if (!beat_.due(worldTime(time))) {
-        return;
+        return hypha::ready();
     }
     const hypha_msgs::RosTime stamp = hypha::toRosTime(time.now - hypha::Duration::fromNanos(set_.delay_ns));
     if (!pictures_.has_value()) {
@@ -136,6 +136,7 @@ void SoakCameras::step(const hypha::CycleTime& time)
         unit.camera_info.send(unit.calibration);  // before the picture: the rectification takes the newest one when a picture arrives
         unit.image.send(message_);
     }
+    return hypha::ready();
 }
 
 void SoakCameras::look(int64_t seen_ns)

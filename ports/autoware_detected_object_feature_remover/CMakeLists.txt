@@ -11,6 +11,7 @@ project(autoware_detected_object_feature_remover VERSION 0.1.0 LANGUAGES CXX)
 include(GNUInstallDirs)
 
 find_package(hypha CONFIG REQUIRED)
+include("${CMAKE_CURRENT_SOURCE_DIR}/../hypha_companions/hypha_companions.cmake")
 find_package(PCL REQUIRED COMPONENTS common)
 find_package(OpenCV REQUIRED)  # 4.x of the builder image, or 5.x, which moved convexHull and minEnclosingCircle to its geometry module
 find_package(GTest REQUIRED)
@@ -44,7 +45,7 @@ target_compile_options(remover_core PRIVATE -Wall -Wextra -Wpedantic)
 
 # The node: the cycle, and the process.
 add_library(remover_node STATIC src/feature_remover_node.cpp)
-target_link_libraries(remover_node PUBLIC remover_core hypha::sdk)
+target_link_libraries(remover_node PUBLIC remover_core hypha_companions hypha::sdk)
 target_compile_features(remover_node PUBLIC cxx_std_23)
 target_compile_options(remover_node PRIVATE -Wall -Wextra -Wpedantic)
 

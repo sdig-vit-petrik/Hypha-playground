@@ -69,7 +69,7 @@ class PointcloudBasedOccupancyGridMapNode final : public hypha::CycleNode
     PointcloudBasedOccupancyGridMapNode();
 
     void setup(hypha::Node&) override;
-    void step(const hypha::CycleTime& time) override;
+    hypha::State step(const hypha::CycleTime& time) override;
 
     uint64_t gridsPublished() const { return grids_; }
     uint64_t pairsDropped() const { return dropped_; }

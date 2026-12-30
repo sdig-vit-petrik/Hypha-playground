@@ -19,9 +19,10 @@ cp -a /repo/scripts "$playground/"
 # twist_mux), and a system builds the libraries of several; cp -a keeps the time stamps, so an unchanged file does
 # not rebuild
 cp -a /repo/ports/. "$playground/ports/"
+# and every system for a system: play_catch builds what a single aircraft needs from slung_load
 if [ -d "/repo/systems/$port" ] && [ ! -d "/repo/ports/$port" ]; then
   mkdir -p "$playground/systems"
-  cp -a "/repo/systems/$port" "$playground/systems/"
+  cp -a /repo/systems/. "$playground/systems/"
 fi
 # The upstream clone of a port that builds a vendor library from it, or keeps a file there that its
 # tests read, such as autoware_yolox's model (no git data), at the same relative place as in the

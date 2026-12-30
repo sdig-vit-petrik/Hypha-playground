@@ -53,7 +53,7 @@ class GnssPoserNode final : public hypha::CycleNode
     GnssPoserNode();
 
     void setup(hypha::Node&) override;
-    void step(const hypha::CycleTime& time) override;
+    hypha::State step(const hypha::CycleTime& time) override;
 
   private:
     autoware::gnss_poser::GNSSPoser::Parameters readParameters() const;

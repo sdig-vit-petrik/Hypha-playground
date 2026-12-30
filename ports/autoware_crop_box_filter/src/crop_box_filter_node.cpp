@@ -1,4 +1,5 @@
 #include <hypha/hypha.h>
+#include <hypha/companions/node_state.h>
 
 HYPHA_LOG_MODULE_INIT("crop_box_filter")
 
@@ -71,11 +72,12 @@ bool CropBoxFilterNode::resolveTransforms()
     return this->transformsReady();
 }
 
-void CropBoxFilterNode::step(const hypha::CycleTime& time)
+hypha::State CropBoxFilterNode::step(const hypha::CycleTime& time)
 {
     for (const PointCloud2ConstPtr& cloud : this->input.samples()) {
         this->inputCallback(cloud, time);
     }
+    return hypha::companions::stateOf(this->input, "cloud");
 }
 
 void CropBoxFilterNode::inputCallback(const PointCloud2ConstPtr& cloud, const hypha::CycleTime& time)
