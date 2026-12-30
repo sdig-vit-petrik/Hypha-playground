@@ -15,7 +15,7 @@ using namespace slung_load;
 struct AirTest : ::testing::Test
 {
   Vehicle       vehicle = Vehicle::load(VEHICLE_FILE);
-  RoomAirConfig still{.load_size = Vec3(2.0, 1.5, 0.4), .drag = 1.1, .jets = 0.0};
+  RoomAirConfig still{.shape = LoadShape::box({2.0, 1.5, 0.4}), .drag = 1.1, .jets = 0.0};
   AirScene      scene = [] {
     AirScene all;
     for (int i = 0; i < kUavs; ++i) {

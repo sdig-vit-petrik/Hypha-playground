@@ -22,13 +22,6 @@ Eigen::Matrix3d cross(const Vec3& v)
   return (Eigen::Matrix3d() << 0, -v.z(), v.y(), v.z(), 0, -v.x(), -v.y(), v.x(), 0).finished();
 }
 
-/// From a point, in the frame of a box, to its surface; below zero inside.
-double toBox(const Vec3& point, const Vec3& half)
-{
-  const Vec3 out = point.cwiseAbs() - half;
-  return out.cwiseMax(0.0).norm() + std::min(out.maxCoeff(), 0.0);
-}
-
 /// The pulls that carry the load, by their six free numbers, and by how much each condition is broken.
 class Family
 {
@@ -59,7 +52,6 @@ public:
   {
     constexpr int                kPoints = 14;
     const Pulls                  f = this->pulls(z);
-    const Vec3                   half = ask_.load_size / 2;
     const Eigen::Quaterniond     back = ask_.attitude.conjugate();
     const double                 span = v_.span(), body = span / 2;
     std::array<Vec3, 4>          hook, along, uav;
@@ -78,10 +70,10 @@ public:
       keep((limits_.above - along[i].z()) * 5);
       double close = 0;
       for (int k = 0; k < kPoints; ++k) {
-        close = std::max(close, std::min(limits_.clear + 0.03 * way(k), limits_.clear_most) - toBox(back * (hook[i] + way(k) * along[i]), half));
+        close = std::max(close, std::min(limits_.clear + 0.03 * way(k), limits_.clear_most) - ask_.shape.near(back * (hook[i] + way(k) * along[i]), limits_.clear_most));
       }
       keep(20 * close);
-      keep(5 * (body - toBox(back * uav[i], half)));
+      keep(5 * (body - ask_.shape.near(back * uav[i], body)));
       keep(ask_.width > 0 ? 10 * (body + std::abs(ask_.position.y() + uav[i].y()) - ask_.width / 2) : 0.0);
       keep(ask_.reach > 0 ? 10 * (body + std::abs(uav[i].x()) - ask_.reach) : 0.0);
       for (int j = 0; j < i; ++j) {
@@ -278,8 +270,7 @@ Sway expectedSway(const Vehicle& vehicle, const Hold& hold, const Eigen::Matrix<
     }
   }
   Sway sway{};
-  for (int c = 0; c < 8; ++c) {
-    const Vec3 at = 0.5 * Vec3(c & 1 ? 1 : -1, c & 2 ? 1 : -1, c & 4 ? 1 : -1).cwiseProduct(config.load_size);
+  for (const Vec3& at : config.shape.corners()) {
     Eigen::Matrix<double, 1, kLoad> row = Eigen::Matrix<double, 1, kLoad>::Zero();
     row[1] = 1;
     row.segment<3>(6) = -(x.load.q.toRotationMatrix() * cross(at)).row(1);

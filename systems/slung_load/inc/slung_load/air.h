@@ -5,6 +5,7 @@
 /// there. PointAir feels the wind at the middle of each body. RoomAir is for a large load between walls: the jets of the rotors press on all of its faces, the
 /// aircraft stir up a draft, and a wall draws a rotor near it.
 
+#include "slung_load/load_shape.h"
 #include "slung_load/random.h"
 #include "slung_load/registry.h"
 #include "slung_load/vehicle.h"
@@ -89,7 +90,7 @@ const Registry<FaceLaw>& faceLaws();
 
 struct RoomAirConfig
 {
-  Vec3        load_size{Vec3::Zero()};  ///< m, of the box that the load is
+  LoadShape   shape{};
   double      drag{1.1};                ///< coefficient of a face
   std::string face_law{"whole_wind"};
   double      jets{1.0};                ///< times what jetsAt() says
@@ -107,7 +108,7 @@ struct RoomAirConfig
 class RoomAir : public Air
 {
 public:
-  /// @throws std::invalid_argument for a load without a size, a face law that does not exist, or a part that is not between 0 and 1.
+  /// @throws std::invalid_argument for a load without a shape, a face law that does not exist, or a part that is not between 0 and 1.
   RoomAir(const Vehicle& vehicle, const RoomAirConfig& config);
 
   void step(double dt) override;
@@ -120,16 +121,11 @@ public:
   Vec3 jets(const AirScene& scene, const Vec3& at, int body) const;
 
 private:
-  struct Patch
-  {
-    Vec3   at, normal;  ///< frame of the load
-    double area;
-  };
   Vehicle                          vehicle_;
   RoomAirConfig                    config_;
   std::unique_ptr<FaceLaw>         law_;
   Random                           random_;
-  std::vector<Patch>               patches_;
+  std::vector<LoadShape::Patch>    patches_;
   std::array<Vec3, kUavs + 2>      drafts_;  ///< common, load, aircraft; each with a deviation of 1
   std::array<Vec3, kUavs>          shakes_;  ///< of each jet, the same: one jet knows nothing of the next
 };

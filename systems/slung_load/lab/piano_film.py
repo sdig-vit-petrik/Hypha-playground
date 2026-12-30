@@ -2,11 +2,13 @@
 
     python lab/piano_film.py out.mp4 "caption" flight.txt [--walls 1.3] [--seconds 20] [--still out.png SECOND]
 
-Needs mujoco, numpy, pillow and ffmpeg. The aircraft tie to a wooden frame round the piano: the corners of its box, where a real one has no wood at its tail.
+Needs mujoco, numpy, pillow and ffmpeg. Shape, legs and the places of the cables are those of config/grand.toml, as in the physics.
 """
 import argparse
 import math
 import subprocess
+import tomllib
+from pathlib import Path
 
 import mujoco
 import numpy as np
@@ -15,16 +17,10 @@ from PIL import Image, ImageDraw, ImageFont
 COLOURS = ["0.16 0.47 0.84", "0.92 0.41 0.20", "0.11 0.69 0.48", "0.54 0.36 0.82"]
 
 
-def bezier(a, b, c, d, n=16):
-    t = np.linspace(0, 1, n)[:, None]
-    return (1 - t) ** 3 * np.array(a) + 3 * (1 - t) ** 2 * t * np.array(b) + 3 * (1 - t) * t**2 * np.array(c) + t**3 * np.array(d)
-
-
-def outline():
-    """Seen from above, against the clock: the keyboard is at x = 1, the straight side at y = -0.75, the tail at x = -1."""
-    side = bezier((0.35, 0.75), (-0.15, 0.75), (-0.15, 0.12), (-0.62, 0.10))
-    tail = bezier((-0.62, 0.10), (-1.12, 0.08), (-1.10, -0.75), (-0.62, -0.75))
-    return np.vstack([[(1.0, -0.75), (1.0, 0.75)], side, tail[1:]])
+GRAND = tomllib.loads((Path(__file__).parent.parent / "config" / "grand.toml").read_text())["load"]
+BODY = GRAND["shape"]
+MIDDLE = np.array([-0.174, 0.101])  # of the body's own drawing, seen from its centre of mass
+UP = (BODY["low"] + BODY["high"]) / 2
 
 
 def inset(points, by):
@@ -84,9 +80,8 @@ def rim(outer, inner, low, high):
 
 
 def piano():
-    body = outline()
-    body = body[(body[:, 0] < 0.76)]
-    body = np.vstack([[(0.76, -0.75), (0.76, 0.75)], body])
+    body = np.array([p["at"] for p in BODY["outline"]]) - MIDDLE
+    body = np.vstack([[(0.76, -0.75), (0.76, 0.75)], body[body[:, 0] < 0.76]])
     inner = inset(body, 0.045)
     assets = [mesh("bottom", slab(body, -0.16, -0.10)), mesh("rim", rim(body, inner, -0.12, 0.17)), mesh("plate", slab(inset(body, 0.05), -0.09, 0.05))]
     g = ['<geom type="mesh" mesh="bottom" material="lacquer"/>', '<geom type="mesh" mesh="rim" material="lacquer"/>', '<geom type="mesh" mesh="plate" material="gold"/>']
@@ -112,14 +107,15 @@ def piano():
         if len(xs) >= 2:
             g.append(f'<geom type="capsule" fromto="{min(xs):.3f} {y:.3f} 0.075 0.66 {y:.3f} 0.075" size="0.0022" material="string"/>')
     box(0.60, 0, 0.09, 0.022, 0.64, 0.014, "felt")                       # dampers
-    for x, y, a, b in ((0, -0.75, 1.0, 0.022), (0, 0.75, 1.0, 0.022), (-1.0, 0, 0.022, 0.75), (1.0, 0, 0.022, 0.75)):
-        box(x, y, -0.178, a, b, 0.02, "wood")                            # the frame that the cables are tied to
-    for x in (-0.55, 0.1):
-        box(x, 0, -0.178, 0.03, 0.75, 0.018, "wood")
-    for x in (-1, 1):
-        for y in (-0.75, 0.75):
-            box(x, y, -0.09, 0.024, 0.024, 0.10, "wood")
-            g.append(f'<geom type="sphere" pos="{x} {y} 0" size="0.03" material="steel"/>')
+    for leg in BODY["legs"]:
+        x, y = np.array(leg["at"]) - MIDDLE
+        low = leg["foot"] - UP
+        g.append(f'<geom type="capsule" fromto="{x:.3f} {y:.3f} -0.14 {x:.3f} {y:.3f} {low + 0.05:.3f}" size="{leg["radius"]}" material="lacquer"/>')
+        g.append(f'<geom type="cylinder" fromto="{x:.3f} {y:.3f} -0.24 {x:.3f} {y:.3f} -0.15" size="0.065" material="lacquer"/>')
+        g.append(f'<geom type="sphere" pos="{x:.3f} {y:.3f} {low:.3f}" size="0.032" material="gold"/>')
+    for hook in GRAND["hooks"]:
+        x, y, z = np.array(hook["at"]) - [*MIDDLE, UP]
+        g.append(f'<geom type="sphere" pos="{x:.3f} {y:.3f} {z:.3f}" size="0.035" material="felt"/>')
     return assets, g
 
 
@@ -142,7 +138,7 @@ def world(walls):
 <material name="ivory" rgba="0.97 0.96 0.92 1"/><material name="ebony" rgba="0.04 0.04 0.04 1"/><material name="felt" rgba="0.50 0.06 0.08 1"/><material name="wood" rgba="0.72 0.53 0.32 1"/><material name="steel" rgba="0.7 0.7 0.74 1"/>{"".join(assets)}</asset>
 <default><geom contype="0" conaffinity="0"/></default>
 <worldbody><light pos="2 -4 9" dir="-0.2 0.4 -1" diffuse="0.6 0.6 0.58" directional="true"/><geom type="plane" size="12 12 0.1" material="floor"/>{sides}
-<body name="load" mocap="true">{"".join(grand)}</body>{uavs}</worldbody></mujoco>"""
+<body name="load" mocap="true"><body pos="{MIDDLE[0]} {MIDDLE[1]} {UP}">{"".join(grand)}</body></body>{uavs}</worldbody></mujoco>"""
 
 
 def main():
@@ -161,11 +157,16 @@ def main():
     renderer = mujoco.Renderer(model, 720, 1280)
     camera = mujoco.MjvCamera()
     font = ImageFont.truetype("/System/Library/Fonts/Helvetica.ttc", 24)
-    hooks = np.array([[1, 0.75, 0], [1, -0.75, 0], [-1, -0.75, 0], [-1, 0.75, 0]])
+    hooks = np.array([h["at"] for h in GRAND["hooks"]])
+    half = math.radians(-GRAND["turned_deg"]) / 2  # the flight has the frame of the principal axes
+    back = np.array([math.cos(half), 0, 0, math.sin(half)])
     turn = lambda q, v: (lambda m: (mujoco.mju_quat2Mat(m, q), m.reshape(3, 3) @ v)[1])(np.zeros(9))
     ff = None if a.still else subprocess.Popen(["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", "1280x720", "-r", "25", "-i", "-", "-pix_fmt", "yuv420p", "-crf", "20", a.out], stdin=subprocess.PIPE)
     for row in flight:
-        t, load = row[0], row[1:8]
+        t, load = row[0], row[1:8].copy()
+        whole = np.zeros(4)
+        mujoco.mju_mulQuat(whole, load[3:], back)
+        load[3:] = whole
         data.mocap_pos[0], data.mocap_quat[0] = load[:3], load[3:]
         for i in range(4):
             data.mocap_pos[i + 1], data.mocap_quat[i + 1] = row[8 + 7 * i:11 + 7 * i], row[11 + 7 * i:15 + 7 * i]

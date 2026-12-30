@@ -11,7 +11,7 @@ for case in flat spread compact roll; do
     for law in whole_wind normal_wind; do echo "$case $draft $law"; done
   done
 done | xargs -P "$jobs" -n 3 sh -c '"$program" "$0" "$1" "$2" "$known" "$gain" "$first" "$last" > "$part/$0-$1-$2.csv" 2> "$part/$0-$1-$2.err" || cat "$part/$0-$1-$2.err" >&2'
-{ echo "case,draft,face_law,known,gain,seed,lost,until_s,corner_cm,corner_z_cm,uav_cm,corner_most_cm,uav_most_cm,corner_expected_cm,uav_expected_cm,tension_min,clear_cm,thrust_max"
+{ echo "case,draft,face_law,known,gain,seed,lost,until_s,corner_cm,corner_z_cm,uav_cm,corner_most_cm,uav_most_cm,corner_expected_cm,uav_expected_cm,tension_min,clear_cm,thrust_max,rocking_deg_s,drifting_cm_s"
   cat "$part"/*.csv; } > "$out"
 rm -r "$part"
 "${PYTHON:-python3}" - "$out" <<'P'

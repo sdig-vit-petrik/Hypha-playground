@@ -15,15 +15,19 @@ struct Holding : ::testing::Test
 {
   Vehicle vehicle = Vehicle::load(GRAND_FILE);
   Model   model{vehicle};
+  LoadShape shape = LoadShape::load(GRAND_FILE);
 
-  HoldAsk ask(double roll_deg, double width = 1.3, double reach = 0) const
+  /// On its side between walls 1.5 m apart, else in a hall.
+  HoldAsk ask(double roll_deg, std::optional<double> width = {}, double reach = 0) const
   {
-    return {.attitude = Eigen::Quaterniond(Eigen::AngleAxisd(roll_deg * std::numbers::pi / 180, Vec3::UnitX())), .position = Vec3(0, 0, 2),
-            .load_size = vehicle.load_size, .width = width, .reach = reach};
+    HoldAsk asked{.attitude = Eigen::AngleAxisd(roll_deg * std::numbers::pi / 180, Vec3::UnitX()) * vehicle.load_lies, .position = Vec3(0, 0, 2),
+            .shape = shape, .width = width.value_or(roll_deg > 85 ? 1.5 : 0.0), .reach = reach};
+    asked.position.y() = -shape.reach(asked.attitude, Vec3::UnitY()).mean();
+    return asked;
   }
   RestingAir jets() const
   {
-    const auto room = std::make_shared<RoomAir>(vehicle, RoomAirConfig{.load_size = vehicle.load_size});
+    const auto room = std::make_shared<RoomAir>(vehicle, RoomAirConfig{.shape = shape});
     return [room](const World& x) {
       AirScene   scene;
       const auto moving = [](const Body& b) { return Moving{b.p, b.v, b.q, b.w}; };
@@ -49,7 +53,9 @@ TEST_F(Holding, AtEveryRollItIsHeldBetweenWallsAndNothingMoves)
         EXPECT_LT(rates.uav[i].v.norm(), 1e-6) << roll;
         EXPECT_LT(rates.uav[i].w.head<2>().norm(), 1e-5) << roll;
         EXPECT_GE(hold.pulls.col(i).norm(), 3.95) << roll;
-        EXPECT_LE(std::abs(hold.knot.x.uav[i].p.y()) + vehicle.span() / 2, 0.66) << roll;
+        if (roll > 85) {
+          EXPECT_LE(std::abs(hold.knot.x.uav[i].p.y()) + vehicle.span() / 2, 0.76) << roll;
+        }
         for (int j = 0; j < i; ++j) {
           EXPECT_GE((hold.knot.x.uav[i].p - hold.knot.x.uav[j].p).norm(), vehicle.span() + 0.08) << roll;
         }
@@ -141,7 +147,7 @@ TEST_F(Holding, NoDraftNoSwayAndTwiceTheDraftTwiceTheSway)
   const Hold      hold = holds(vehicle, this->ask(90), 12, 1).front();
   const HoverGain gain = hoverGain(slopes(model, hold.knot, {}), {});
   const auto      sway = [&](double draft) {
-    return expectedSway(vehicle, hold, gain.x, gain.d, {.load_size = vehicle.load_size, .draft = draft}, 1.0, 0.39);
+    return expectedSway(vehicle, hold, gain.x, gain.d, {.shape = shape, .draft = draft}, 1.0, 0.39);
   };
   EXPECT_EQ(sway(0.0).corner, 0.0);
   EXPECT_GT(sway(0.5).corner, 0.0);

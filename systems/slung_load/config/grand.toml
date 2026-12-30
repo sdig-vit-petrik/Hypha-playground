@@ -1,18 +1,46 @@
-# A grand piano, or what four small aircraft can lift of one: a box of 2.0 x 1.5 x 0.4 m and 6 kg, tied at the corners of its rim at half its
-# thickness, so that it can be turned on its side. The aircraft are those of vehicle.toml. SI units; angles in degrees.
+# A grand piano, or what four small aircraft can lift of one: 2.0 m long, 1.5 wide, 0.33 thick, on three legs of 0.62, 6 kg. The aircraft are those of
+# vehicle.toml. SI units; angles in degrees. The piano's x goes from its tail to its keys, z up from its strings; from its centre of mass.
 
 gravity = 9.81
 
 [load]
 mass = 6.0
-size = [2.0, 1.5, 0.4]
-inertia = [1.205, 2.08, 3.125]   # of a box
-# Where the cables are tied, in the load's frame; cable i goes to aircraft i.
+# Uniform wood of 5.4 kg, and 0.2 for each leg. Its principal axes are turned against its long side.
+turned_deg = -23.7
+inertia = [1.068, 2.123, 2.779]
+# Straps at the edge of the body and at the feet of two legs. Of the 715 fours of thirteen such places (lab/piano_hooks) the one that flew best: right end of
+# the keys, tail, left leg in front, leg at the tail. On its side the piano has its curved side up.
 hooks = [
-  { at = [1.0, 0.75, 0.0] },
-  { at = [1.0, -0.75, 0.0] },
-  { at = [-1.0, -0.75, 0.0] },
-  { at = [-1.0, 0.75, 0.0] },
+  { at = [0.826, 0.851, 0.048] },
+  { at = [-1.161, -0.232, 0.048] },
+  { at = [0.546, -0.499, -0.770] },
+  { at = [-0.794, -0.229, -0.770] },
+]
+
+[load.shape]
+low = -0.117
+high = 0.213
+outline = [
+  { at = [0.826, -0.649] },
+  { at = [0.826, 0.851] },
+  { at = [0.176, 0.851] },
+  { at = [-0.037, 0.804] },
+  { at = [-0.193, 0.687] },
+  { at = [-0.32, 0.533] },
+  { at = [-0.445, 0.378] },
+  { at = [-0.594, 0.256] },
+  { at = [-0.794, 0.201] },
+  { at = [-1.001, 0.131] },
+  { at = [-1.123, -0.029] },
+  { at = [-1.161, -0.232] },
+  { at = [-1.118, -0.433] },
+  { at = [-0.995, -0.588] },
+  { at = [-0.794, -0.649] },
+]
+legs = [
+  { at = [0.546, 0.701], foot = -0.738, radius = 0.04 },
+  { at = [0.546, -0.499], foot = -0.738, radius = 0.04 },
+  { at = [-0.794, -0.229], foot = -0.738, radius = 0.04 },
 ]
 
 [uav]

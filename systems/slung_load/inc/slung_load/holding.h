@@ -20,7 +20,7 @@ struct HoldAsk
 {
   Eigen::Quaterniond attitude{Eigen::Quaterniond::Identity()};
   Vec3               position{Vec3::Zero()};
-  Vec3               load_size{Vec3::Zero()};  ///< m, of the box that it is
+  LoadShape          shape{};
   double             width{0.0};               ///< m, of a corridor along x about y = 0, that the aircraft stay within; 0: there is none
   double             reach{0.0};               ///< m, that a tip of a rotor may be from the load along x at most; 0: as far as it likes
   RestingAir         air{};                    ///< none: still

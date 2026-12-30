@@ -72,29 +72,13 @@ const Registry<FaceLaw>& faceLaws()
 RoomAir::RoomAir(const Vehicle& vehicle, const RoomAirConfig& config)
   : vehicle_(vehicle), config_(config), law_(faceLaws().make(config.face_law)), random_(config.seed)
 {
-  if (!(config.load_size.minCoeff() > 0)) {
-    throw std::invalid_argument("RoomAir: the load has no size");
+  if (config.shape.empty()) {
+    throw std::invalid_argument("RoomAir: the load has no shape");
   }
   if (!(config.common >= 0 && config.common <= 1)) {
     throw std::invalid_argument("RoomAir: common is a part, between 0 and 1");
   }
-  constexpr double kPatch = 0.25;  // m, at most: a jet is some 0.3 m wide where it meets the load
-  const Vec3       half = config.load_size / 2;
-  for (int axis = 0; axis < 3; ++axis) {
-    const int u = (axis + 1) % 3, w = (axis + 2) % 3;
-    const int nu = static_cast<int>(std::ceil(config.load_size[u] / kPatch)), nw = static_cast<int>(std::ceil(config.load_size[w] / kPatch));
-    for (const double side : {-1.0, 1.0}) {
-      for (int i = 0; i < nu; ++i) {
-        for (int j = 0; j < nw; ++j) {
-          Patch patch{Vec3::Zero(), side * Vec3::Unit(axis), config.load_size[u] * config.load_size[w] / (nu * nw)};
-          patch.at[axis] = side * half[axis];
-          patch.at[u] = half[u] * ((2 * i + 1.0) / nu - 1);
-          patch.at[w] = half[w] * ((2 * j + 1.0) / nw - 1);
-          patches_.push_back(patch);
-        }
-      }
-    }
-  }
+  patches_ = config.shape.patches();
   std::ranges::generate(drafts_, [&] { return random_.normal3(); });
   std::ranges::generate(shakes_, [&] { return random_.normal3(); });
 }
@@ -132,7 +116,7 @@ Push RoomAir::onLoad(const AirScene& scene) const
   const Moving& load = scene.load;
   const Vec3    spin = load.attitude * load.rate, everywhere = scene.wind + this->draft(-1) - load.velocity;
   Push          sum;
-  for (const Patch& patch : patches_) {
+  for (const LoadShape::Patch& patch : patches_) {
     const Vec3   lever = load.attitude * patch.at, normal = load.attitude * patch.normal;
     const Vec3   wind = everywhere - spin.cross(lever) + this->jets(scene, load.position + lever, -1);
     const double into = -wind.dot(normal);

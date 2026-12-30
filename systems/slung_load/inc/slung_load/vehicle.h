@@ -29,7 +29,7 @@ struct Vehicle
   double              gravity;
   double              load_mass;
   Vec3                load_inertia;
-  Vec3                load_size{Vec3::Zero()};  ///< m, of the box that it is; zero if the file does not say
+  Eigen::Quaterniond  load_lies{Eigen::Quaterniond::Identity()};  ///< its attitude when it lies as the file has it: its frame is that of its principal axes
   std::array<Vec3, 4> load_hooks;  ///< in the frame of the load
   double              uav_mass;
   Vec3                uav_inertia;
