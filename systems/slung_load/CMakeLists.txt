@@ -50,13 +50,13 @@ include(aircraft.cmake)
 
 # The algorithms, which know nothing of the bus: only their values come from a TOML file, which Hypha reads.
 add_library(slung_load_core STATIC src/plan.cpp src/formation_mpc.cpp src/trajectory.cpp src/uav_controller.cpp
-  src/formation_pilot.cpp src/cell_watch.cpp src/load_filter.cpp src/joint_filter.cpp src/whole_model.cpp
-  src/whole_design.cpp src/whole_law.cpp src/tick_gatherer.cpp)
+  src/formation_pilot.cpp src/cell_watch.cpp src/load_filter.cpp src/joint_filter.cpp src/whole_model.cpp src/whole_reference.cpp
+  src/whole_design.cpp src/whole_law.cpp src/air.cpp src/hover_gain.cpp src/holding.cpp src/tick_gatherer.cpp)
 target_link_libraries(slung_load_core PUBLIC slung_load_aircraft PRIVATE slung_load_solver)
 target_compile_options(slung_load_core PRIVATE -Wall -Wextra -Wpedantic)
 
 # The world the nodes fly in: MuJoCo, and the cables and rotors on it.
-add_library(slung_load_plant STATIC src/plant.cpp src/air.cpp src/sensors.cpp)
+add_library(slung_load_plant STATIC src/plant.cpp src/sensors.cpp)
 target_link_libraries(slung_load_plant PUBLIC slung_load_core mujoco)
 target_compile_options(slung_load_plant PRIVATE -Wall -Wextra -Wpedantic)
 
@@ -105,6 +105,7 @@ function(slung_load_flying name)  # a program that flies in one process
   target_compile_options(${name} PRIVATE -Wall -Wextra -Wpedantic)
   target_compile_definitions(${name} PRIVATE
     VEHICLE_FILE="${CMAKE_CURRENT_SOURCE_DIR}/config/vehicle.toml"
+    GRAND_FILE="${CMAKE_CURRENT_SOURCE_DIR}/config/grand.toml"
     MODEL_FILE="${CMAKE_CURRENT_SOURCE_DIR}/model/formation.xml"
     LOOP_PLAN="${CMAKE_CURRENT_SOURCE_DIR}/data/loop_plan.csv"
     BACK_PLAN="${CMAKE_CURRENT_SOURCE_DIR}/data/back_plan.csv"
@@ -125,6 +126,7 @@ slung_load_test(test_uav)
 slung_load_test(test_plant)
 slung_load_test(test_air)
 slung_load_test(test_registry)
+slung_load_test(test_holding)
 slung_load_test(test_flight)
 slung_load_test(test_filters)
 slung_load_test(test_whole)
@@ -181,13 +183,13 @@ set_tests_properties(${tests} PROPERTIES LABELS slung_load)
 # The laws that are compared on the bench of lab/ (lab/README.md); not built by default.
 option(SLUNG_LOAD_LAB "build the laws of lab/" OFF)
 if(SLUNG_LOAD_LAB)
-  file(GLOB duels CONFIGURE_DEPENDS lab/duel_*.cpp)
+  file(GLOB duels CONFIGURE_DEPENDS lab/duel_*.cpp lab/piano_*.cpp)
   foreach(source ${duels})
     get_filename_component(name ${source} NAME_WE)
     add_executable(${name} ${source})
     target_link_libraries(${name} PRIVATE slung_load_plant)
     target_compile_options(${name} PRIVATE -Wall -Wextra)
-    target_compile_definitions(${name} PRIVATE
+    target_compile_definitions(${name} PRIVATE GRAND_FILE="${CMAKE_CURRENT_SOURCE_DIR}/config/grand.toml"
       VEHICLE_FILE="${CMAKE_CURRENT_SOURCE_DIR}/config/vehicle.toml" MODEL_FILE="${CMAKE_CURRENT_SOURCE_DIR}/model/formation.xml"
       LOOP_WIDE="${CMAKE_CURRENT_SOURCE_DIR}/data/loop_wide_plan.csv" HOVER_WIDE="${CMAKE_CURRENT_SOURCE_DIR}/lab/hover_wide.csv"
       LOOP_FREE="${CMAKE_CURRENT_SOURCE_DIR}/data/loop_free_plan.csv" HOVER_FREE="${CMAKE_CURRENT_SOURCE_DIR}/lab/hover_free.csv"

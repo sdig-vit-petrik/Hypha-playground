@@ -1,0 +1,53 @@
+# A grand piano, or what four small aircraft can lift of one: a box of 2.0 x 1.5 x 0.4 m and 6 kg, tied at the corners of its rim at half its
+# thickness, so that it can be turned on its side. The aircraft are those of vehicle.toml. SI units; angles in degrees.
+
+gravity = 9.81
+
+[load]
+mass = 6.0
+size = [2.0, 1.5, 0.4]
+inertia = [1.205, 2.08, 3.125]   # of a box
+# Where the cables are tied, in the load's frame; cable i goes to aircraft i.
+hooks = [
+  { at = [1.0, 0.75, 0.0] },
+  { at = [1.0, -0.75, 0.0] },
+  { at = [-1.0, -0.75, 0.0] },
+  { at = [-1.0, 0.75, 0.0] },
+]
+
+[uav]
+mass = 4.0
+inertia = [0.05, 0.05, 0.09]
+hook = [0.0, 0.0, -0.15]     # the cable's hook, from the centre of mass
+
+[cable]
+length = 2.0
+stiffness = 500.0
+damping = 20.0               # of the stretch, N s/m; only the simulator has it
+
+# Four rotors in an X.
+[rotors]
+arm = 0.25
+radius = 0.167               # of one rotor: 13 inches across, which 27.5 N at 800 rad/s ask for
+thrust_max = 27.5            # of one rotor
+yaw_ratio = 0.016            # yaw torque of a rotor per newton of its thrust, m
+speed_max = 800.0            # rad/s, at which a rotor gives thrust_max; the thrust goes with the square
+lag = 0.03                   # s, the time constant with which the speed follows its command
+
+# What the air does: half the density times the area times the square of the speed against it.
+[air]
+density = 1.225
+load_area = 0.01             # the air on its faces is that of a RoomAir (air.h), and not this
+uav_area = 0.05
+
+# What the sensors add to the truth: the RMS of each axis and sample, and of the biases that stay for a flight.
+[sensors]
+gyro = 0.02                  # rad/s
+gyro_bias = 0.005
+accelerometer = 0.1          # m/s^2
+accelerometer_bias = 0.05
+position = 0.03              # m, of an aircraft's fix
+velocity = 0.05              # m/s
+heading_deg = 1.0
+range = 0.05                 # m, from an aircraft's hook to the load's
+tension = 0.2                # N, of a load cell

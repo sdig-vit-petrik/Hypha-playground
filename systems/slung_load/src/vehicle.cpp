@@ -43,6 +43,12 @@ Vehicle Vehicle::load(const std::string& path)
   v.gravity = positive("", "gravity");
   v.load_mass = positive("load", "mass");
   v.load_inertia = vector(file.view("load"), "inertia");
+  if (const auto size = file.view("load").optional<std::array<double, 3>>("size")) {
+    v.load_size = {(*size)[0], (*size)[1], (*size)[2]};
+    if (!(v.load_size.minCoeff() > 0)) {
+      throw hypha::ConfigError(path + ": [load] size is not that of a box");
+    }
+  }
   const auto hooks = file.view("load").list("hooks");
   if (hooks.size() != v.load_hooks.size()) {
     throw hypha::ConfigError(path + ": [load] hooks names " + std::to_string(hooks.size()) + " hooks, not four");

@@ -79,7 +79,7 @@ public:
   Thrusts step(const Seen& seen, bool watch);
 
   const Guess&  guess() const { return guess_; }
-  const Design& design() const { return *design_; }
+  const Reference& design() const { return *design_; }
   double        gentle() const { return gentle_; }
   const std::optional<Left>& left() const { return left_; }  ///< who is lost, once one is
   double        lostAt() const { return lost_at_; }          ///< s, when that was found
@@ -91,7 +91,7 @@ private:
 
   Pushing pushOf(int i, const Itself& itself) const;
 
-  const Design* designFor(const std::optional<Left>& left) const;
+  const Reference* designFor(const std::optional<Left>& left) const;
 
   Guess look(const Seen& seen);
 
@@ -150,7 +150,7 @@ private:
 
   Vehicle                        vehicle_;
   std::shared_ptr<const Designs> designs_;
-  const Design*                  design_{nullptr};
+  const Reference*                  design_{nullptr};
   double                         start_{0}, last_{-kNever};  ///< s: of the plan, and the last step
   Loss                           loss_;
   std::optional<Left>            left_;

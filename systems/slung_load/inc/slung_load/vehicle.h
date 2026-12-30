@@ -29,6 +29,7 @@ struct Vehicle
   double              gravity;
   double              load_mass;
   Vec3                load_inertia;
+  Vec3                load_size{Vec3::Zero()};  ///< m, of the box that it is; zero if the file does not say
   std::array<Vec3, 4> load_hooks;  ///< in the frame of the load
   double              uav_mass;
   Vec3                uav_inertia;
