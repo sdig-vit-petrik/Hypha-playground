@@ -61,6 +61,7 @@ Vehicle Vehicle::load(const std::string& path)
   v.cable_stiffness = positive("cable", "stiffness");
   v.cable_damping = positive("cable", "damping");
   v.arm = positive("rotors", "arm");
+  v.rotor_radius = positive("rotors", "radius");
   v.rotor_max = positive("rotors", "thrust_max");
   v.yaw_ratio = positive("rotors", "yaw_ratio");
   v.rotor_speed_max = positive("rotors", "speed_max");

@@ -6,7 +6,7 @@
   <default>
     <geom contype="0" conaffinity="0" mass="0"/>
     <default class="arm"><geom type="capsule" size="0.012" rgba="0.15 0.15 0.17 1"/></default>
-    <default class="rotor"><geom type="cylinder" size="0.115 0.006" rgba="0.6 0.6 0.65 0.6"/></default>
+    <default class="rotor"><geom type="cylinder" size="0.167 0.006" rgba="0.6 0.6 0.65 0.6"/></default>
   </default>
   <visual><global offwidth="1920" offheight="1080"/></visual>
   <asset>

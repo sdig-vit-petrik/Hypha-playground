@@ -65,7 +65,7 @@ int main(int argc, char** argv)
         const bool broken = c.effects.cut || c.effects.dead;
         const bool around = scenario->flight == "hover" || std::abs(std::abs(s.turn_deg) - 360 * turns) < 60;
         const bool apart = !(s.error_end <= (broken ? 1.0 : 0.5));
-        const bool touch = !broken && s.separation_min < kTouch;
+        const bool touch = !broken && s.separation_min < vehicle.span();
         const bool lost = apart || touch || (!broken && !around);
         std::printf("%s,%s,%s,%d,%d,%d,%.3f,%.3f,%.3f,%.2f,%.2f,%.0f,%.3f,%.1f,%.0f,%.3f,%.0f\n", std::filesystem::path(path).stem().c_str(), law_name.c_str(),
                     name.c_str(), seed, lost, touch, 100 * s.error_rms, 100 * s.error_max, 100 * s.error_end, s.tension_min, s.tension_max, 1000 * s.slack_max,

@@ -125,9 +125,6 @@ inline const std::vector<Scenario>& scenarios()
   return all;
 }
 
-/// m, between two aircraft: less, and their rotors can touch. A rotor's axis is 0.25 from the middle and its tip 0.115 farther (formation.xml).
-inline constexpr double kTouch = 0.73;
-
 struct Result
 {
   test::Score score;
@@ -273,7 +270,7 @@ inline Result fly(Law& law, const Vehicle& vehicle, const Plan& plan, const Scen
   const bool broken = conditions.effects.cut || conditions.effects.dead;
   // with a cable cut or an aircraft hanging on the load, that rests lower: statics (notes/plan.md) say by 0.8 to 1.4 m if nobody is told
   const bool astray = broken ? result.score.error_end > 2.5 || part(plant.formation(), at::position).z() < 1.0 : result.score.error_end > 0.5 || !around;
-  result.lost = result.lost || astray || result.score.separation_min < kTouch;
+  result.lost = result.lost || astray || result.score.separation_min < vehicle.span();
   return result;
 }
 

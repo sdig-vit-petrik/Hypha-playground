@@ -56,7 +56,7 @@ target_link_libraries(slung_load_core PUBLIC slung_load_aircraft PRIVATE slung_l
 target_compile_options(slung_load_core PRIVATE -Wall -Wextra -Wpedantic)
 
 # The world the nodes fly in: MuJoCo, and the cables and rotors on it.
-add_library(slung_load_plant STATIC src/plant.cpp src/sensors.cpp)
+add_library(slung_load_plant STATIC src/plant.cpp src/air.cpp src/sensors.cpp)
 target_link_libraries(slung_load_plant PUBLIC slung_load_core mujoco)
 target_compile_options(slung_load_plant PRIVATE -Wall -Wextra -Wpedantic)
 
@@ -123,6 +123,8 @@ slung_load_flying(fly_seeds)
 slung_load_test(test_formation_mpc)
 slung_load_test(test_uav)
 slung_load_test(test_plant)
+slung_load_test(test_air)
+slung_load_test(test_registry)
 slung_load_test(test_flight)
 slung_load_test(test_filters)
 slung_load_test(test_whole)

@@ -6,6 +6,7 @@
 #include "slung_load/state.h"
 
 #include <array>
+#include <numbers>
 #include <string>
 
 namespace slung_load {
@@ -33,7 +34,7 @@ struct Vehicle
   Vec3                uav_inertia;
   Vec3                uav_hook;    ///< from the centre of mass, below it
   double              cable_length, cable_stiffness, cable_damping;
-  double              arm, rotor_max, yaw_ratio, rotor_speed_max;
+  double              arm, rotor_radius, rotor_max, yaw_ratio, rotor_speed_max;
   double              rotor_lag;                             ///< s
   double              air_density, load_area, uav_area;
   SensorNoise         noise;
@@ -45,6 +46,16 @@ struct Vehicle
   double lever() const
   {
     return -uav_hook.z();
+  }
+  /// Of all four rotors.
+  double discArea() const
+  {
+    return 4 * std::numbers::pi * rotor_radius * rotor_radius;
+  }
+  /// From the tip of a rotor to that of the opposite one: two aircraft whose middles are nearer can touch.
+  double span() const
+  {
+    return 2 * (arm + rotor_radius);
   }
   double thrustOf(double speed) const
   {

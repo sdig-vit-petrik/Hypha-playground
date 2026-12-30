@@ -265,7 +265,7 @@ inline Outcome flyEvent(Law& law, const Vehicle& vehicle, const Plan& plan, cons
   for (int i = 0; i < 4; ++i) {
     r.cone[i] = std::acos(std::clamp(-end[at::cable(i) + 2], -1.0, 1.0)) * 180 / std::numbers::pi;
   }
-  r.lost = r.lost || r.apart < kTouch;
+  r.lost = r.lost || r.apart < vehicle.span();
   return r;
 }
 

@@ -5,6 +5,7 @@
 /// cable is a spring and a damper that can only pull, and the rotors push along the z of their aircraft. The Effects are what
 /// sets a real flight apart from that; each can be left out.
 
+#include "slung_load/air.h"
 #include "slung_load/random.h"
 #include "slung_load/uav_controller.h"
 
@@ -94,8 +95,9 @@ class Plant
 public:
   static constexpr double kStep = 0.001;
 
+  /// @param air  what the air does while there is drag; none: a PointAir with the jets of @p effects
   /// @throws std::runtime_error for a model that does not load, or has not the bodies load and uav1 to uav4.
-  Plant(const Vehicle& vehicle, const std::string& model_file, const Effects& effects = {});
+  Plant(const Vehicle& vehicle, const std::string& model_file, const Effects& effects = {}, std::unique_ptr<Air> air = nullptr);
 
   /// Places everything as the formation has it, with the tensions in the measure of the load's true mass, each aircraft tilted as its cable asks at rest, its nose along x.
   void reset(const State& formation);
@@ -143,12 +145,12 @@ private:
   };
   Body  body(int index) const;  ///< 0: the load, then the aircraft
   Cable cable(int i) const;
-  /// The wind at a place, and what the aircraft but number @p but (-1: all) blow there.
-  Vec3  air(const Vec3& at, int but) const;
+  AirScene scene() const;
 
   Vehicle                                               vehicle_;
   Effects                                               effects_;
   Random                                                random_;
+  std::unique_ptr<Air>                                  air_;
   double                                                stiffness_, load_mass_;
   std::array<double, kUavs>                             lengths_, thrust_factor_;
   long                                                  steps_{0};
