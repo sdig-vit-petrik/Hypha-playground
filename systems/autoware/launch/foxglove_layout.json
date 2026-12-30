@@ -1586,6 +1586,264 @@
       "lichtblickPanelTitle": "DIAGNOSTICS",
       "foxglovePanelTitle": "DIAGNOSTICS"
     },
+    "3D!soak": {
+      "cameraState": {
+        "perspective": true,
+        "distance": 38,
+        "phi": 62,
+        "thetaOffset": 90,
+        "targetOffset": [
+          10,
+          0,
+          0
+        ],
+        "target": [
+          0,
+          0,
+          0
+        ],
+        "targetOrientation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "fovy": 45,
+        "near": 0.1,
+        "far": 5000
+      },
+      "followTf": "base_link",
+      "followMode": "follow-pose",
+      "scene": {
+        "backgroundColor": "#0a0e14",
+        "labelScaleFactor": 0.9,
+        "transforms": {
+          "showLabel": true,
+          "axisScale": 1.5,
+          "enablePreloading": false
+        }
+      },
+      "transforms": {
+        "frame:map": {
+          "visible": false
+        },
+        "frame:base_link": {
+          "visible": true
+        },
+        "frame:gnss_base_link": {
+          "visible": false
+        },
+        "frame:gnss_ins_link": {
+          "visible": false
+        }
+      },
+      "topics": {
+        "/sensing/lidar/concatenated/pointcloud": {
+          "visible": true,
+          "pointSize": 2.0,
+          "pointShape": "circle",
+          "decayTime": 0,
+          "colorMode": "colormap",
+          "colorField": "z",
+          "colorMap": "turbo",
+          "minValue": -0.5,
+          "maxValue": 4.0,
+          "explicitAlpha": 1
+        },
+        "/perception/obstacle_segmentation/pointcloud": {
+          "visible": false,
+          "pointSize": 3,
+          "pointShape": "circle",
+          "decayTime": 0,
+          "colorMode": "flat",
+          "flatColor": "#00e5ff"
+        },
+        "/perception/occupancy_grid_map/map": {
+          "visible": false,
+          "colorMode": "custom",
+          "minColor": "#00e5ff",
+          "maxColor": "#ff2e88",
+          "unknownColor": "#00000000",
+          "invalidColor": "#00000000",
+          "alpha": 0.22,
+          "frameLocked": false
+        },
+        "/studio_script/car_body": {
+          "visible": true
+        },
+        "/studio_script/ekf_trail": {
+          "visible": true
+        },
+        "/studio_script/tracks/boxes": {
+          "visible": true
+        },
+        "/studio_script/truth/boxes": {
+          "visible": true
+        },
+        "/perception/object_recognition/detection/clustering/debug/clusters": {
+          "visible": false,
+          "pointSize": 4,
+          "pointShape": "circle",
+          "decayTime": 0,
+          "colorMode": "rgb",
+          "colorField": "rgb"
+        }
+      },
+      "layers": {
+        "grid": {
+          "visible": true,
+          "frameLocked": true,
+          "label": "Grid, 5 m",
+          "instanceId": "grid",
+          "layerId": "foxglove.Grid",
+          "frameId": "base_link",
+          "size": 160,
+          "divisions": 32,
+          "lineWidth": 1,
+          "color": "#00e5ff26",
+          "position": [
+            0,
+            0,
+            -0.02
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "order": 1
+        }
+      },
+      "lichtblickPanelTitle": "SOAK \u00b7 the car (base_link) \u00b7 truth green, yellow, magenta \u00b7 tracks cyan",
+      "foxglovePanelTitle": "SOAK \u00b7 the car (base_link) \u00b7 truth green, yellow, magenta \u00b7 tracks cyan"
+    },
+    "3D!soak-above": {
+      "cameraState": {
+        "perspective": false,
+        "distance": 150,
+        "phi": 0,
+        "thetaOffset": 0,
+        "targetOffset": [
+          0,
+          0,
+          0
+        ],
+        "target": [
+          0,
+          0,
+          0
+        ],
+        "targetOrientation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "fovy": 45,
+        "near": 0.1,
+        "far": 5000
+      },
+      "followTf": "base_link",
+      "followMode": "follow-position",
+      "scene": {
+        "backgroundColor": "#0a0e14",
+        "labelScaleFactor": 0.9,
+        "transforms": {
+          "showLabel": false,
+          "axisScale": 0.5,
+          "enablePreloading": false
+        }
+      },
+      "transforms": {
+        "frame:map": {
+          "visible": false
+        },
+        "frame:base_link": {
+          "visible": true
+        },
+        "frame:gnss_base_link": {
+          "visible": false
+        },
+        "frame:gnss_ins_link": {
+          "visible": false
+        }
+      },
+      "topics": {
+        "/studio_script/ekf_trail": {
+          "visible": true
+        },
+        "/studio_script/car_body": {
+          "visible": true
+        },
+        "/studio_script/truth/boxes": {
+          "visible": true
+        },
+        "/studio_script/tracks/boxes": {
+          "visible": false
+        },
+        "/perception/obstacle_segmentation/pointcloud": {
+          "visible": true,
+          "pointSize": 1.5,
+          "pointShape": "circle",
+          "decayTime": 0,
+          "colorMode": "flat",
+          "flatColor": "#8a93a699"
+        }
+      },
+      "layers": {
+        "grid": {
+          "visible": true,
+          "frameLocked": true,
+          "label": "Grid, 5 m",
+          "instanceId": "grid",
+          "layerId": "foxglove.Grid",
+          "frameId": "base_link",
+          "size": 160,
+          "divisions": 32,
+          "lineWidth": 1,
+          "color": "#00e5ff26",
+          "position": [
+            0,
+            0,
+            -0.02
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "order": 1
+        }
+      },
+      "lichtblickPanelTitle": "SOAK \u00b7 from above \u00b7 EKF trail amber",
+      "foxglovePanelTitle": "SOAK \u00b7 from above \u00b7 EKF trail amber"
+    },
+    "Plot!soak-speed": {
+      "paths": [
+        {
+          "value": "/localization/kinematic_state.twist.twist.linear.x",
+          "label": "EKF",
+          "enabled": true,
+          "timestampMethod": "receiveTime",
+          "color": "#ffb000"
+        },
+        {
+          "value": "/soak/truth/odometry.twist.twist.linear.x",
+          "label": "truth",
+          "enabled": true,
+          "timestampMethod": "receiveTime",
+          "color": "#33e666"
+        }
+      ],
+      "showLegend": true,
+      "legendDisplay": "floating",
+      "showXAxisLabels": true,
+      "showYAxisLabels": true,
+      "xAxisVal": "timestamp",
+      "followingViewWidth": 20,
+      "lichtblickPanelTitle": "SPEED m/s",
+      "foxglovePanelTitle": "SPEED m/s"
+    },
     "Tab!main": {
       "activeTabIdx": 0,
       "tabs": [
@@ -1839,6 +2097,20 @@
             "direction": "column",
             "splitPercentage": 26.0
           }
+        },
+        {
+          "title": "Soak",
+          "layout": {
+            "first": "3D!soak",
+            "second": {
+              "first": "3D!soak-above",
+              "second": "Plot!soak-speed",
+              "direction": "column",
+              "splitPercentage": 72.0
+            },
+            "direction": "row",
+            "splitPercentage": 64.0
+          }
         }
       ]
     }
@@ -1847,11 +2119,11 @@
   "userNodes": {
     "car-body": {
       "name": "car_body",
-      "sourceCode": "// The car: a body box locked to base_link, its edges, and an arrow along its heading. A display aid: the crop box's self-filter\n// is 6 x 3 m around base_link, and this body is drawn a little inside it, not to the measured size of the vehicle.\nimport { LineType, SceneUpdate } from \"@foxglove/schemas\";\n\nexport const inputs = [\"/localization/pose_twist_fusion_filter/kinematic_state\"];\nexport const output = \"/studio_script/car_body\";\n\ntype Odometry = { header: { stamp: { sec: number; nsec: number } } };\n\nconst LENGTH = 5.4;\nconst WIDTH = 2.0;\nconst HEIGHT = 2.0;\nconst AMBER = { r: 1.0, g: 0.69, b: 0.0, a: 1 };\nconst CYAN = { r: 0.0, g: 0.9, b: 1.0, a: 1 };\nconst ORIGIN = { position: { x: 0, y: 0, z: 0 }, orientation: { x: 0, y: 0, z: 0, w: 1 } };\n\n// The 12 edges of the body, as point pairs.\nfunction edges(): { x: number; y: number; z: number }[] {\n  const corner = (i: number) => ({\n    x: (i & 1 ? 0.5 : -0.5) * LENGTH,\n    y: (i & 2 ? 0.5 : -0.5) * WIDTH,\n    z: i & 4 ? HEIGHT : 0,\n  });\n  const pairs: [number, number][] = [];\n  for (let i = 0; i < 8; i++) {\n    for (const bit of [1, 2, 4]) {\n      if (!(i & bit)) {\n        pairs.push([i, i | bit]);\n      }\n    }\n  }\n  return pairs.flatMap(([a, b]) => [corner(a), corner(b)]);\n}\n\nexport default function script(event: { message: Odometry }): SceneUpdate {\n  const timestamp = event.message.header.stamp;\n  return {\n    deletions: [],\n    entities: [\n      {\n        timestamp,\n        frame_id: \"base_link\",\n        id: \"car\",\n        lifetime: { sec: 0, nsec: 0 },\n        frame_locked: true,\n        metadata: [],\n        arrows: [\n          {\n            pose: { position: { x: LENGTH / 2 + 0.3, y: 0, z: 0.4 }, orientation: { x: 0, y: 0, z: 0, w: 1 } },\n            shaft_length: 2.2, shaft_diameter: 0.18, head_length: 0.8, head_diameter: 0.6, color: CYAN,\n          },\n        ],\n        cubes: [\n          {\n            pose: { position: { x: 0, y: 0, z: HEIGHT / 2 }, orientation: { x: 0, y: 0, z: 0, w: 1 } },\n            size: { x: LENGTH, y: WIDTH, z: HEIGHT },\n            color: { ...AMBER, a: 0.22 },\n          },\n        ],\n        spheres: [],\n        cylinders: [],\n        lines: [\n          {\n            type: LineType.LINE_LIST, pose: ORIGIN, thickness: 2, scale_invariant: true,\n            points: edges(), color: AMBER, colors: [], indices: [],\n          },\n        ],\n        triangles: [],\n        texts: [],\n        models: [],\n      },\n    ],\n  };\n}\n"
+      "sourceCode": "// The car: a body box locked to base_link, its edges, and an arrow along its heading. A display aid: the crop box's self-filter\n// is 6 x 3 m around base_link, and this body is drawn a little inside it, not to the measured size of the vehicle.\nimport { LineType, SceneUpdate } from \"@foxglove/schemas\";\n\nexport const inputs = [\"/tf\"];\nexport const output = \"/studio_script/car_body\";\n\n// The EKF sends the frame of the car; the GNSS poser sends one of its own on the same topic.\ntype Frames = { transforms: { header: { stamp: { sec: number; nsec: number } }; child_frame_id: string }[] };\n\nconst LENGTH = 5.4;\nconst WIDTH = 2.0;\nconst HEIGHT = 2.0;\nconst AMBER = { r: 1.0, g: 0.69, b: 0.0, a: 1 };\nconst CYAN = { r: 0.0, g: 0.9, b: 1.0, a: 1 };\nconst ORIGIN = { position: { x: 0, y: 0, z: 0 }, orientation: { x: 0, y: 0, z: 0, w: 1 } };\n\n// The 12 edges of the body, as point pairs.\nfunction edges(): { x: number; y: number; z: number }[] {\n  const corner = (i: number) => ({\n    x: (i & 1 ? 0.5 : -0.5) * LENGTH,\n    y: (i & 2 ? 0.5 : -0.5) * WIDTH,\n    z: i & 4 ? HEIGHT : 0,\n  });\n  const pairs: [number, number][] = [];\n  for (let i = 0; i < 8; i++) {\n    for (const bit of [1, 2, 4]) {\n      if (!(i & bit)) {\n        pairs.push([i, i | bit]);\n      }\n    }\n  }\n  return pairs.flatMap(([a, b]) => [corner(a), corner(b)]);\n}\n\nexport default function script(event: { message: Frames }): SceneUpdate {\n  const timestamp = event.message.transforms.find((t) => t.child_frame_id === \"base_link\")?.header.stamp;\n  if (!timestamp) {\n    return { deletions: [], entities: [] };\n  }\n  return {\n    deletions: [],\n    entities: [\n      {\n        timestamp,\n        frame_id: \"base_link\",\n        id: \"car\",\n        lifetime: { sec: 0, nsec: 0 },\n        frame_locked: true,\n        metadata: [],\n        arrows: [\n          {\n            pose: { position: { x: LENGTH / 2 + 0.3, y: 0, z: 0.4 }, orientation: { x: 0, y: 0, z: 0, w: 1 } },\n            shaft_length: 2.2, shaft_diameter: 0.18, head_length: 0.8, head_diameter: 0.6, color: CYAN,\n          },\n        ],\n        cubes: [\n          {\n            pose: { position: { x: 0, y: 0, z: HEIGHT / 2 }, orientation: { x: 0, y: 0, z: 0, w: 1 } },\n            size: { x: LENGTH, y: WIDTH, z: HEIGHT },\n            color: { ...AMBER, a: 0.22 },\n          },\n        ],\n        spheres: [],\n        cylinders: [],\n        lines: [\n          {\n            type: LineType.LINE_LIST, pose: ORIGIN, thickness: 2, scale_invariant: true,\n            points: edges(), color: AMBER, colors: [], indices: [],\n          },\n        ],\n        triangles: [],\n        texts: [],\n        models: [],\n      },\n    ],\n  };\n}\n"
     },
     "ekf-trail": {
       "name": "ekf_trail",
-      "sourceCode": "// The EKF's path: the positions of the car in map, a point every 0.2 m, the last 3000 of them. When the stamp goes back\n// (the bag loops) the trail starts again, so no line is drawn across the map. A message that adds no point answers with an\n// empty update, which leaves the strip as it is (returning nothing would raise the viewer's \"did not produce a message\" alert).\nimport { LineType, SceneUpdate } from \"@foxglove/schemas\";\n\nexport const inputs = [\"/localization/pose_twist_fusion_filter/kinematic_state\"];\nexport const output = \"/studio_script/ekf_trail\";\n\ntype Vec3 = { x: number; y: number; z: number };\ntype Odometry = { header: { stamp: { sec: number; nsec: number } }; pose: { pose: { position: Vec3 } } };\n\nconst MAX_POINTS = 3000;\nconst STEP = 0.2; // [m] the least distance between two points\nconst AMBER = { r: 1.0, g: 0.69, b: 0.0, a: 0.9 };\n\nconst points: Vec3[] = [];\nlet newest = -Infinity;\n\nexport default function script(event: { message: Odometry }): SceneUpdate {\n  const message = event.message;\n  const time = message.header.stamp.sec + message.header.stamp.nsec * 1e-9;\n  const { x, y, z } = message.pose.pose.position;\n  if (time < newest) {\n    points.length = 0;\n  }\n  newest = time;\n  const last = points[points.length - 1];\n  if (last && Math.hypot(x - last.x, y - last.y) < STEP) {\n    return { deletions: [], entities: [] };\n  }\n  points.push({ x, y, z });\n  if (points.length > MAX_POINTS) {\n    points.splice(0, points.length - MAX_POINTS);\n  }\n  return {\n    deletions: [],\n    entities: [\n      {\n        timestamp: message.header.stamp,\n        frame_id: \"map\",\n        id: \"trail\",\n        lifetime: { sec: 0, nsec: 0 },\n        frame_locked: false,\n        metadata: [],\n        arrows: [],\n        cubes: [],\n        spheres: [],\n        cylinders: [],\n        lines: [\n          {\n            type: LineType.LINE_STRIP,\n            pose: { position: { x: 0, y: 0, z: 0 }, orientation: { x: 0, y: 0, z: 0, w: 1 } },\n            thickness: 3, scale_invariant: true, points: [...points], color: AMBER, colors: [], indices: [],\n          },\n        ],\n        triangles: [],\n        texts: [],\n        models: [],\n      },\n    ],\n  };\n}\n"
+      "sourceCode": "// The EKF's path: the positions of base_link in map, from the transforms that it sends, a point every 0.2 m, the last 3000 of them. When the stamp goes back\n// (the bag loops) the trail starts again, so no line is drawn across the map. A message that adds no point answers with an\n// empty update, which leaves the strip as it is (returning nothing would raise the viewer's \"did not produce a message\" alert).\nimport { LineType, SceneUpdate } from \"@foxglove/schemas\";\n\nexport const inputs = [\"/tf\"];\nexport const output = \"/studio_script/ekf_trail\";\n\ntype Vec3 = { x: number; y: number; z: number };\ntype Frames = { transforms: { header: { stamp: { sec: number; nsec: number } }; child_frame_id: string; transform: { translation: Vec3 } }[] };\n\nconst MAX_POINTS = 3000;\nconst STEP = 0.2; // [m] the least distance between two points\nconst AMBER = { r: 1.0, g: 0.69, b: 0.0, a: 0.9 };\n\nconst points: Vec3[] = [];\nlet newest = -Infinity;\n\nexport default function script(event: { message: Frames }): SceneUpdate {\n  const message = event.message.transforms.find((t) => t.child_frame_id === \"base_link\"); // the GNSS poser sends another frame here\n  if (!message) {\n    return { deletions: [], entities: [] };\n  }\n  const time = message.header.stamp.sec + message.header.stamp.nsec * 1e-9;\n  const { x, y, z } = message.transform.translation;\n  if (time < newest) {\n    points.length = 0;\n  }\n  newest = time;\n  const last = points[points.length - 1];\n  if (last && Math.hypot(x - last.x, y - last.y) < STEP) {\n    return { deletions: [], entities: [] };\n  }\n  points.push({ x, y, z });\n  if (points.length > MAX_POINTS) {\n    points.splice(0, points.length - MAX_POINTS);\n  }\n  return {\n    deletions: [],\n    entities: [\n      {\n        timestamp: message.header.stamp,\n        frame_id: \"map\",\n        id: \"trail\",\n        lifetime: { sec: 0, nsec: 0 },\n        frame_locked: false,\n        metadata: [],\n        arrows: [],\n        cubes: [],\n        spheres: [],\n        cylinders: [],\n        lines: [\n          {\n            type: LineType.LINE_STRIP,\n            pose: { position: { x: 0, y: 0, z: 0 }, orientation: { x: 0, y: 0, z: 0, w: 1 } },\n            thickness: 3, scale_invariant: true, points: [...points], color: AMBER, colors: [], indices: [],\n          },\n        ],\n        triangles: [],\n        texts: [],\n        models: [],\n      },\n    ],\n  };\n}\n"
     },
     "gnss-trail": {
       "name": "gnss_trail",
@@ -1892,6 +2164,10 @@
     "tracks-boxes": {
       "name": "tracks_boxes",
       "sourceCode": "// The tracker's tracks (autoware_perception_msgs/TrackedObjects), as Foxglove shows no autoware_perception_msgs: each track is drawn as its\n// shape (a box, a cylinder, or the footprint of a polygon, extruded to the height of the shape), with its id (the first bytes of the\n// uuid) and its speed above it, and an arrow along its velocity, as long as the distance that it goes in one second. The twist of a track\n// is in its own frame (x along the object), so the arrow is the velocity turned by the orientation of the pose. A track that stands\n// (under 0.3 m/s) has no arrow. The colour is the label of the track: the clustering has no classes, so most are UNKNOWN.\nimport { LineType, SceneUpdate } from \"@foxglove/schemas\";\n\nexport const inputs = [\"/perception/object_recognition/tracking/objects\"];\nexport const output = \"/studio_script/tracks/boxes\";\n\ntype Vec3 = { x: number; y: number; z: number };\ntype Quat = { x: number; y: number; z: number; w: number };\ntype Track = {\n  object_id: { uuid: number[] };\n  existence_probability: number;\n  classification: { label: number }[];\n  kinematics: {\n    pose_with_covariance: { pose: { position: Vec3; orientation: Quat } };\n    twist_with_covariance: { twist: { linear: Vec3 } };\n  };\n  shape: { type: number; footprint: { points: Vec3[] }; dimensions: Vec3 };\n};\ntype Tracks = { header: { stamp: { sec: number; nsec: number }; frame_id: string }; objects: Track[] };\n\nconst BOX = 0;\nconst CYLINDER = 1;\nconst COLORS: { [label: number]: { r: number; g: number; b: number; a: number } } = {\n  0: { r: 0.2, g: 0.85, b: 0.9, a: 1 }, // unknown\n  1: { r: 0.3, g: 0.5, b: 1.0, a: 1 }, // car\n  2: { r: 0.6, g: 0.4, b: 1.0, a: 1 }, // truck\n  3: { r: 0.9, g: 0.4, b: 0.9, a: 1 }, // bus\n  7: { r: 1.0, g: 0.6, b: 0.2, a: 1 }, // pedestrian\n};\nconst ARROW = { r: 1.0, g: 0.85, b: 0.2, a: 1 };\nconst STANDS = 0.3; // [m/s] under it a track has no arrow\n\nfunction rotate(q: Quat, p: Vec3): Vec3 {\n  // the point turned by the quaternion\n  const tx = 2 * (q.y * p.z - q.z * p.y);\n  const ty = 2 * (q.z * p.x - q.x * p.z);\n  const tz = 2 * (q.x * p.y - q.y * p.x);\n  return {\n    x: p.x + q.w * tx + (q.y * tz - q.z * ty),\n    y: p.y + q.w * ty + (q.z * tx - q.x * tz),\n    z: p.z + q.w * tz + (q.x * ty - q.y * tx),\n  };\n}\n\nfunction idOf(uuid: number[]): string {\n  return uuid.slice(0, 2).map((b) => b.toString(16).padStart(2, \"0\")).join(\"\");\n}\n\nexport default function script(event: { message: Tracks }): SceneUpdate {\n  const message = event.message;\n  const entities = message.objects.map((track) => {\n    const pose = track.kinematics.pose_with_covariance.pose;\n    const d = track.shape.dimensions;\n    const color = COLORS[track.classification[0]?.label ?? 0] ?? COLORS[0]!;\n    const velocity = rotate(pose.orientation, track.kinematics.twist_with_covariance.twist.linear);\n    const speed = Math.hypot(velocity.x, velocity.y);\n    const id = idOf(track.object_id.uuid);\n    const base = {\n      timestamp: message.header.stamp,\n      frame_id: message.header.frame_id,\n      id,\n      lifetime: { sec: 0, nsec: 0 }, // no expiry: the next message replaces them all\n      frame_locked: false,\n      metadata: [],\n      arrows: [] as any[],\n      cubes: [] as any[],\n      spheres: [],\n      cylinders: [] as any[],\n      lines: [] as any[],\n      triangles: [],\n      texts: [] as any[],\n      models: [],\n    };\n    if (track.shape.type === BOX) {\n      base.cubes.push({ pose, size: { x: d.x, y: d.y, z: d.z }, color: { ...color, a: 0.35 } });\n    } else if (track.shape.type === CYLINDER) {\n      base.cylinders.push({ pose, size: { x: d.x, y: d.x, z: d.z }, bottom_scale: 1, top_scale: 1, color: { ...color, a: 0.35 } });\n    } else {\n      const points = track.shape.footprint.points;\n      if (points.length >= 3) {\n        const world = (p: Vec3, z: number): Vec3 => {\n          const r = rotate(pose.orientation, { x: p.x, y: p.y, z });\n          return { x: r.x + pose.position.x, y: r.y + pose.position.y, z: r.z + pose.position.z };\n        };\n        for (const z of [-d.z / 2, d.z / 2]) {\n          base.lines.push({\n            type: LineType.LINE_LOOP, pose: { position: { x: 0, y: 0, z: 0 }, orientation: { x: 0, y: 0, z: 0, w: 1 } },\n            thickness: 2, scale_invariant: true, points: points.map((p) => world(p, z)), color, colors: [], indices: [],\n          });\n        }\n      }\n    }\n    base.texts.push({\n      pose: { position: { x: pose.position.x, y: pose.position.y, z: pose.position.z + d.z / 2 + 0.5 }, orientation: { x: 0, y: 0, z: 0, w: 1 } },\n      billboard: true, font_size: 14, scale_invariant: true, color: { r: 1, g: 1, b: 1, a: 1 },\n      text: `${id} ${speed.toFixed(1)} m/s`,\n    });\n    if (speed >= STANDS) {\n      const yaw = Math.atan2(velocity.y, velocity.x);\n      base.arrows.push({\n        pose: { position: pose.position, orientation: { x: 0, y: 0, z: Math.sin(yaw / 2), w: Math.cos(yaw / 2) } },\n        shaft_length: speed, shaft_diameter: 0.2, head_length: 0.6, head_diameter: 0.5, color: ARROW,\n      });\n    }\n    return base;\n  });\n  // every update clears the tracks of the one before (type 1: all) and draws these\n  return { deletions: [{ timestamp: message.header.stamp, type: 1, id: \"\" }], entities };\n}\n"
+    },
+    "truth-boxes": {
+      "name": "truth_boxes",
+      "sourceCode": "// The true objects of the soak simulator (soak/README.md): what the lidar sees enough of, each as the edges of its box. The tracks should lie on\n// them. The colour is the class: vehicles green, cyclists yellow, people magenta, the rest (house fronts, trees, posts) grey.\nimport { LineType, SceneUpdate } from \"@foxglove/schemas\";\n\nexport const inputs = [\"/soak/truth/objects\"];\nexport const output = \"/studio_script/truth/boxes\";\n\ntype Vec3 = { x: number; y: number; z: number };\ntype Quat = { x: number; y: number; z: number; w: number };\ntype Thing = {\n  classification: { label: number }[];\n  kinematics: { pose_with_covariance: { pose: { position: Vec3; orientation: Quat } } };\n  shape: { dimensions: Vec3 };\n};\ntype Things = { header: { stamp: { sec: number; nsec: number }; frame_id: string }; objects: Thing[] };\ntype Color = { r: number; g: number; b: number; a: number };\n\nconst GREEN = { r: 0.2, g: 0.9, b: 0.4, a: 1 };\nconst COLORS: { [label: number]: Color } = {\n  0: { r: 0.6, g: 0.6, b: 0.6, a: 0.6 }, // unknown\n  1: GREEN, // car\n  2: GREEN, // truck\n  3: GREEN, // bus\n  6: { r: 1.0, g: 0.9, b: 0.2, a: 1 }, // bicycle\n  7: { r: 1.0, g: 0.3, b: 0.8, a: 1 }, // pedestrian\n};\n\n// The 12 edges of a box around the origin, as point pairs.\nfunction edges(size: Vec3): Vec3[] {\n  const corner = (i: number) => ({ x: (i & 1 ? 0.5 : -0.5) * size.x, y: (i & 2 ? 0.5 : -0.5) * size.y, z: (i & 4 ? 0.5 : -0.5) * size.z });\n  const points: Vec3[] = [];\n  for (let i = 0; i < 8; i++) {\n    for (const bit of [1, 2, 4]) {\n      if (!(i & bit)) {\n        points.push(corner(i), corner(i | bit));\n      }\n    }\n  }\n  return points;\n}\n\nexport default function script(event: { message: Things }): SceneUpdate {\n  const { header, objects } = event.message;\n  const entity = {\n    timestamp: header.stamp,\n    frame_id: header.frame_id,\n    id: \"truth\", // one entity: the next message replaces it\n    lifetime: { sec: 0, nsec: 0 },\n    frame_locked: false,\n    metadata: [],\n    arrows: [],\n    cubes: [],\n    spheres: [],\n    cylinders: [],\n    lines: objects.map((thing) => ({\n      type: LineType.LINE_LIST,\n      pose: thing.kinematics.pose_with_covariance.pose,\n      thickness: 2,\n      scale_invariant: true,\n      points: edges(thing.shape.dimensions),\n      color: COLORS[thing.classification[0]?.label ?? 0] ?? COLORS[0]!,\n      colors: [],\n      indices: [],\n    })),\n    triangles: [],\n    texts: [],\n    models: [],\n  };\n  return { deletions: [], entities: [entity] };\n}\n"
     }
   },
   "playbackConfig": {

@@ -27,6 +27,8 @@ struct Lane
     double offset{0.0};  ///< [m] beside the line of the road, positive on the left of the direction of the road
     int    laps{1};      ///< the times round while the ego vehicle goes once; negative against the direction of the road, 0 parked
     double phase{0.0};   ///< the part of a lap it starts at, 0 to 1
+    int    every{1};     ///< the laps of the ego vehicle in which it makes its own: 1 and 4 is a walk, once round in four laps
+    bool   steady{false};  ///< it does not slow down where the traffic does. Its phase is then a place: a part of the angle of the line
 };
 
 class Route

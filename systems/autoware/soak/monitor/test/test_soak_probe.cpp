@@ -137,7 +137,7 @@ TEST_F(Probe, TheLineSaysWhatWasOnTheBus)
     EXPECT_EQ(std::ranges::count(text, '\n'), 1) << text;
     for (const char* expected : {R"("/localization/kinematic_state":[3,)", R"("/perception/object_recognition/tracking/objects":[1,)",
                                  R"("/perception/obstacle_segmentation/pointcloud":[0,)", R"("crop_box_filter":[1,0,0,0,0,0,0,0])", R"("ekf_localizer":[1,0,1,7,0,0,0,0])",
-                                 R"(/sensing/gnss/pose\"? is stale)", R"("pose":{"n":3,"un":0,"bad":0,"xy":[0.2)", R"("tracks":{"f":1,"un":0,"bad":0,"t":1,"miss":1,"extra":0,"e":null})"}) {
+                                 R"(/sensing/gnss/pose\"? is stale)", R"("pose":{"n":3,"un":0,"bad":0,"xy":[0.2)", R"("tracks":{"f":1,"un":0,"bad":0,"extra":0,"switch":0,"vehicle":[1,1],"bicycle":[0,0],"pedestrian":[0,0],"e":null})"}) {
         EXPECT_NE(text.find(expected), std::string::npos) << expected << " is not in " << text;
     }
 }

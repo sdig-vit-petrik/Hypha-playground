@@ -42,6 +42,7 @@ struct Thing
     double  x, y, yaw;
     uint8_t label{ObjectClassification::CAR};
     double  length{4.0}, width{2.0};
+    uint8_t id{0};
 };
 
 TrackedObjects objects(int64_t stamp, const std::vector<Thing>& things, const char* frame = "map")
@@ -53,6 +54,7 @@ TrackedObjects objects(int64_t stamp, const std::vector<Thing>& things, const ch
         autoware_perception_msgs::TrackedObject object;
         object.classification.resize(1);
         object.classification[0].label = thing.label;
+        object.object_id.uuid[0] = thing.id;
         object.kinematics.pose_with_covariance.pose = odometry(stamp, thing.x, thing.y, thing.yaw).pose.pose;
         object.shape.dimensions.x = thing.length;
         object.shape.dimensions.y = thing.width;
@@ -192,13 +194,54 @@ TEST(TrackCheck, CountsMissedObjectsFalseTracksAndTheError)
                 check.truth(objects(BEGIN, c.truth));
             }
             EXPECT_EQ(check.frames(), 1U);
-            EXPECT_EQ(check.objects(), c.objects);
-            EXPECT_EQ(check.missed(), c.missed);
+            EXPECT_EQ(check.of(TrackCheck::VEHICLE).objects, c.objects);
+            EXPECT_EQ(check.of(TrackCheck::VEHICLE).missed, c.missed);
             EXPECT_EQ(check.extra(), c.extra);
             EXPECT_NEAR(check.error().max(), c.error, 1e-9);
             EXPECT_EQ(check.unchecked(), 0U);
         }
     }
+}
+
+TEST(TrackCheck, EachClassIsCountedApart)
+{
+    TrackCheck check(1.0, 1'000'000);
+    check.truth(objects(BEGIN, {{0, 0, 0, ObjectClassification::BUS}, {20, 0, 0, ObjectClassification::TRUCK}, {40, 0, 0, ObjectClassification::BICYCLE},
+                                {60, 0, 0, ObjectClassification::PEDESTRIAN}, {80, 0, 0, ObjectClassification::PEDESTRIAN}, {99, 0, 0, ObjectClassification::UNKNOWN}}));
+    check.tracks(objects(BEGIN, {{0, 0, 0}, {60, 0, 0}}));
+    const auto expect = [&](TrackCheck::Group group, uint64_t objects, uint64_t missed) {
+        EXPECT_EQ(check.of(group).objects, objects);
+        EXPECT_EQ(check.of(group).missed, missed);
+    };
+    expect(TrackCheck::VEHICLE, 2, 1);
+    expect(TrackCheck::BICYCLE, 1, 1);
+    expect(TrackCheck::PEDESTRIAN, 2, 1);
+    check.next();
+    expect(TrackCheck::PEDESTRIAN, 0, 0);
+}
+
+TEST(TrackCheck, AnObjectThatChangesItsTrackIsCountedForASecond)
+{
+    TrackCheck check(1.0, 1'000'000);
+    const auto car = [](double x, uint8_t id) { return Thing{x, 0, 0, ObjectClassification::CAR, 4.0, 2.0, id}; };
+    const auto frame = [&](int64_t at_ms, const std::vector<Thing>& tracks) {
+        check.truth(objects(BEGIN + at_ms * 1'000'000, {car(0, 1), car(20, 2)}));
+        check.tracks(objects(BEGIN + at_ms * 1'000'000, tracks));
+    };
+    frame(0, {car(0, 11), car(20, 12)});
+    frame(100, {car(0, 11), car(20, 12)});
+    EXPECT_EQ(check.switched(), 0U);
+    frame(200, {car(0, 13), car(20, 12)});  // a new track
+    EXPECT_EQ(check.switched(), 1U);
+    frame(300, {car(0, 12), car(20, 13)});  // the two change places
+    EXPECT_EQ(check.switched(), 3U);
+    frame(400, {car(20, 13)});
+    frame(900, {car(0, 14), car(20, 13)});  // lost for less than a second
+    EXPECT_EQ(check.switched(), 4U);
+    frame(1000, {car(20, 13)});
+    check.next();
+    frame(2000, {car(0, 15), car(20, 13)});  // for longer: it was found again, and is no change
+    EXPECT_EQ(check.switched(), 0U);
 }
 
 TEST(TrackCheck, AFrameWithoutATruthIsUncheckedAndATrackThatIsNotFiniteIsCounted)

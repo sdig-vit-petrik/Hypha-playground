@@ -1,0 +1,8 @@
+# The camera-lidar fusion in the soak run: beside the tracker, which takes the clusters without it. What the detector finds in the drawn pictures must
+# not decide which clusters are tracked.
+include = ["../../config/roi_cluster_fusion.toml"]
+
+# Clouds come at 10 Hz and pictures at 2 Hz, so most clouds have no ROIs. They wait for them until the next cloud, or the one after it: the node looks
+# at the time when a message arrives. With the 0.3 s of the port more groups than max_queue_size would wait, and it would warn all day. ROIs that come
+# later than this are not used.
+msg3d_timeout_sec = 0.1

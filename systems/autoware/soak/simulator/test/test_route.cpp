@@ -17,9 +17,11 @@ using soak_simulator::Route;
 
 constexpr int64_t kSecond = 1'000'000'000;
 constexpr int64_t kLap = 90 * kSecond + 7;  // no divisor of a day
-constexpr int64_t kLapsOf30Days = 30 * 86'400 * kSecond / kLap;
+/// Each lane is where it was after each four laps.
+constexpr int64_t kPeriod = 4 * kLap;
+constexpr int64_t kPeriodsOf30Days = 30 * 86'400 * kSecond / kPeriod;
 
-const Lane kLanes[] = {{0.0, 1, 0.0}, {-3.8, 1, 0.03}, {4.0, -1, 0.45}, {4.0, 2, 0.9}, {-7.5, 0, 0.65}};
+const Lane kLanes[] = {{0.0, 1, 0.0}, {-3.8, 1, 0.03}, {4.0, -1, 0.45}, {4.0, 2, 0.9}, {-7.5, 0, 0.65}, {-7.0, -1, 0.3, 4, true}};
 
 Route::Parameters parameters()
 {
@@ -47,15 +49,15 @@ void expectSame(const Motion& a, const Motion& b)
 
 }  // namespace
 
-TEST(Route, EveryLapIsTheFirstToTheBit)
+TEST(Route, EveryPeriodIsTheFirstToTheBit)
 {
     const Route route(parameters());
     for (const Lane& lane : kLanes) {
-        for (int64_t t = 0; t < kLap; t += 777'777'777) {
+        for (int64_t t = 0; t < kPeriod; t += 1'777'777'777) {
             const Motion first = route.at(t, lane);
-            expectSame(first, route.at(t + kLap, lane));
-            expectSame(first, route.at(t + kLapsOf30Days * kLap, lane));
-            expectSame(first, route.at(t - kLap, lane));  // the clock was set back beyond the start
+            expectSame(first, route.at(t + lane.every * kLap, lane));
+            expectSame(first, route.at(t + kPeriodsOf30Days * kPeriod, lane));
+            expectSame(first, route.at(t - kPeriod, lane));  // the clock was set back beyond the start
         }
     }
 }
@@ -64,8 +66,8 @@ TEST(Route, ALapEndsWhereTheNextBegins)
 {
     const Route route(parameters());
     for (const Lane& lane : kLanes) {
-        const Motion before = route.at(kLap - 1, lane);
-        const Motion after = route.at(kLap, lane);
+        const Motion before = route.at(lane.every * kLap - 1, lane);
+        const Motion after = route.at(lane.every * kLap, lane);
         // one nanosecond apart
         EXPECT_NEAR(before.x, after.x, 1e-7);
         EXPECT_NEAR(before.y, after.y, 1e-7);

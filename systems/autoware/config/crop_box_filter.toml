@@ -2,6 +2,8 @@
 # points (upstream's `negative = true` keeps what is outside).
 include = ["../../../ports/autoware_crop_box_filter/config/autoware_crop_box_filter.toml"]
 
+cloud_max_bytes = 6000000      # a cloud of 345600 points of 16 bytes, which the lidar of the soak run sends (soak/), with room
+
 min_x = -3.0
 max_x = 3.0
 min_y = -1.5

@@ -1,0 +1,10 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>The city of the soak run</title>
+<script type="importmap">{"imports": {"three": "/three/three.module.js"}}</script>
+<script>
+  const post = (path, body) => fetch(path, {method: 'POST', body});
+  onerror = (message, source, line) => post('/failed', `${message} (${source}:${line})`);
+  onunhandledrejection = event => post('/failed', String(event.reason?.stack ?? event.reason));
+</script>
+<script type="module" src="main.js"></script>

@@ -7,6 +7,7 @@
 #include <hypha_log/hypha_log.h>
 #include <nav_msgs/OccupancyGrid.h>
 #include <sensor_msgs/PointCloud2.h>
+#include <tier4_perception_msgs/DetectedObjectsWithFeature.h>
 
 #include <algorithm>
 #include <cerrno>
@@ -54,7 +55,8 @@ hypha::RawType typeNamed(const std::string& name)
 {
     const std::array types{typeOf<nav_msgs::Odometry>(), typeOf<nav_msgs::OccupancyGrid>(), typeOf<sensor_msgs::PointCloud2>(),
                            typeOf<geometry_msgs::PoseWithCovarianceStamped>(), typeOf<geometry_msgs::TwistWithCovarianceStamped>(),
-                           typeOf<autoware_perception_msgs::DetectedObjects>(), typeOf<autoware_perception_msgs::TrackedObjects>()};
+                           typeOf<autoware_perception_msgs::DetectedObjects>(), typeOf<autoware_perception_msgs::TrackedObjects>(),
+                           typeOf<tier4_perception_msgs::DetectedObjectsWithFeature>()};
     std::string known;
     for (const hypha::RawType& type : types) {
         if (type.dataType == name) {
@@ -311,8 +313,12 @@ void SoakProbe::writeLine()
     appendErrors(line_, pose_.horizontal());
     line_ += R"(,"yaw":)";
     appendErrors(line_, pose_.heading());
-    append(line_, R"(,"z":{:.3f}}},"tracks":{{"f":{},"un":{},"bad":{},"t":{},"miss":{},"extra":{},"e":)", pose_.height(), tracks_.frames(), tracks_.unchecked(),
-           tracks_.notFinite(), tracks_.objects(), tracks_.missed(), tracks_.extra());
+    append(line_, R"(,"z":{:.3f}}},"tracks":{{"f":{},"un":{},"bad":{},"extra":{},"switch":{})", pose_.height(), tracks_.frames(), tracks_.unchecked(),
+           tracks_.notFinite(), tracks_.extra(), tracks_.switched());
+    for (const auto& [name, group] : {std::pair{"vehicle", TrackCheck::VEHICLE}, {"bicycle", TrackCheck::BICYCLE}, {"pedestrian", TrackCheck::PEDESTRIAN}}) {
+        append(line_, R"(,"{}":[{},{}])", name, tracks_.of(group).objects, tracks_.of(group).missed);
+    }
+    line_ += R"(,"e":)";
     appendErrors(line_, tracks_.error());
     line_ += "}}\n";
     pose_.next();

@@ -24,6 +24,7 @@ import soak
 
 HERE = Path(__file__).resolve().parent
 LINUX = os.path.exists("/proc/self/smaps_rollup")
+OWN_LIMITS = dict(json.loads(LIMITS.read_text()), processes={})      # for runs with processes of the test: those of single nodes name nodes it has not
 
 
 class Temporary(unittest.TestCase):
@@ -42,9 +43,9 @@ class Parts(Temporary):
 
     def test_the_node_list(self):
         path = self.tmp / "nodes.txt"
-        path.write_text("# a comment\n\na exe_a x/a.toml\nb exe_b x/b.toml  # why\n")
-        self.assertEqual(soak.read_nodes(path), [("a", "exe_a", "x/a.toml"), ("b", "exe_b", "x/b.toml")])
-        for text, reason in (("a exe\n", "not `<name>"), ("a b c d\n", "not `<name>"), ("a/b x y\n", "not `<name>"), ("a x y\na x y\n", "is taken"), ("soak.py x y\n", "is taken"), ("# none\n", "no process")):
+        path.write_text("# a comment\n\na exe_a x/a.toml\nb exe_b x/b.toml ONE=1 TWO_=a=b  # why\n")
+        self.assertEqual(soak.read_nodes(path), [("a", "exe_a", "x/a.toml", {}), ("b", "exe_b", "x/b.toml", {"ONE": "1", "TWO_": "a=b"})])
+        for text, reason in (("a exe\n", "not `<name>"), ("a b c d\n", "not `<name>"), ("a b c =d\n", "not `<name>"), ("a/b x y\n", "not `<name>"), ("a x y\na x y\n", "is taken"), ("soak.py x y\n", "is taken"), ("# none\n", "no process")):
             path.write_text(text)
             with self.assertRaisesRegex(soak.Refused, reason):
                 soak.read_nodes(path)
@@ -52,7 +53,7 @@ class Parts(Temporary):
     def test_the_shipped_files_fit_each_other(self):
         """An output that has limits and is not in the probe's config, or the other way round, would only show at the end of a run"""
         nodes = soak.read_nodes(HERE.parents[1] / "nodes.txt")
-        for _, _, config in nodes:
+        for _, _, config, _ in nodes:
             self.assertTrue((soak.ROOT / config).is_file(), config)
         self.assertEqual(nodes[-1][0], "soak_probe")                 # last: it is the first to be stopped
         limits = judge.read_limits(LIMITS)
@@ -91,21 +92,33 @@ class Parts(Temporary):
         self.assertLessEqual(sum(p.stat().st_size for p in self.tmp.iterdir()), soak.HEAD_BYTES + 2 * soak.TAIL_BYTES)
 
     def test_a_run_is_refused_before_a_process_starts(self):
-        limits = json.loads(LIMITS.read_text())
+        limits = OWN_LIMITS
         (self.tmp / "a.toml").write_text("")
         full = [1] * len(judge.PROCESS_FIELDS)
         no_anon = [None if f == "anon_kb" else 1 for f in judge.PROCESS_FIELDS]
 
-        def prepare(nodes=(("a", "sh", "a.toml"),), out="out", values=full, own_limits=limits):
+        def prepare(nodes=(("a", "sh", "a.toml", {}),), out="out", values=full, own_limits=limits):
             soak.Run(list(nodes), own_limits, self.tmp / out, 60, 1, self.tmp, self.tmp, read_process=lambda _: values).prepare()
         prepare()
         (self.tmp / "used").mkdir()
         (self.tmp / "used" / "x").write_text("")
-        for reason, arguments in (("no executable none", {"nodes": [("a", "none", "a.toml")]}), ("no config", {"nodes": [("a", "sh", "b.toml")]}), ("not empty", {"out": "used"}), ("does not give anon_kb", {"values": no_anon})):
+        for reason, arguments in (("no executable none", {"nodes": [("a", "none", "a.toml", {})]}), ("no config", {"nodes": [("a", "sh", "b.toml", {})]}), ("not empty", {"out": "used"}), ("does not give anon_kb", {"values": no_anon})):
             with self.assertRaisesRegex(soak.Refused, reason):
                 prepare(**arguments)
         with self.assertRaises(judge.BadLimits):
             prepare(own_limits={})
+
+    def test_shared_memory_in_the_swap_is_not_private_memory(self):
+        """Read from a process with 25 MiB of its own that maps 150 MiB of shared memory, in a container that had to swap: `Swap` counts both"""
+        base = self.tmp / "proc" / "7"
+        (base / "fd").mkdir(parents=True)
+        (base / "task").mkdir()
+        (base / "stat").write_text("7 (node) S " + "1 " * 49 + "\n")
+        (base / "smaps_rollup").write_text("Rss: 3072 kB\nAnonymous: 256 kB\nSwap: 78848 kB\n")
+        for status, expected in (("VmRSS: 3072 kB\nVmSwap: 24576 kB\n", 24832), ("VmRSS: 3072 kB\n", None)):
+            (base / "status").write_text(status)
+            values = dict(zip(judge.PROCESS_FIELDS, soak.read_sample_process(7, self.tmp / "proc")))
+            self.assertEqual(values["anon_kb"], expected)
 
     def test_the_host_from_a_proc_of_the_test(self):
         proc, system = self.tmp / "proc", self.tmp / "sys"
@@ -204,8 +217,8 @@ class WholeRun(Temporary):
         nodes = []
         for name, mode in dict(modes, probe={"mode": "probe", "line": template.probe[30]}).items():
             (self.tmp / (name + ".json")).write_text(json.dumps(dict(mode, name=name)))
-            nodes.append((name, str(HERE / "fake_node.py"), name + ".json"))
-        limits = template.limits
+            nodes.append((name, str(HERE / "fake_node.py"), name + ".json", mode.get("env", {})))
+        limits = dict(template.limits, processes={})
         limits["process"].update(max_error_lines=None)
         hub = Hub(self.tmp / "hub", self.PERIOD, wall_jump)
         self.addCleanup(hub.close)
@@ -232,12 +245,14 @@ class WholeRun(Temporary):
         return [(f["kind"], f["check"], f["subject"]) for f in result["failures"]]
 
     def test_healthy_processes_pass(self):
-        result, run = self.start({"a": {"mode": "healthy"}, "b": {"mode": "healthy"}}, 3)
+        result, run = self.start({"a": {"mode": "healthy", "env": {"FAKE_WORD": "alone"}}, "b": {"mode": "healthy"}}, 3)
         self.assertEqual((result["verdict"], result["failures"]), ("PASS", []))
         self.assertEqual(result["data"]["samples"], 181)
         self.assertEqual({n: r["status"] for n, r in result["processes"].items()}, dict.fromkeys(("a", "b", "probe", "soak.py"), "ran to the end"))
         self.assertGreater(result["processes"]["a"]["memory"]["start"], 1.0)
-        self.assertIn("[INFO] [a] started", (run.out / "logs" / "a.head.log").read_text())
+        for name, words in (("a", "started alone"), ("b", "started")):         # the variable of a line reaches its process, and no other
+            self.assertEqual((run.out / "logs" / (name + ".head.log")).read_text(), "[INFO] [%s] %s\n" % (name, words))
+        self.assertEqual([n["env"] for n in json.loads((run.out / "meta.json").read_text())["nodes"]], [{"FAKE_WORD": "alone"}, {}, {}])
 
     def test_a_leak_and_an_early_exit_are_found_and_the_others_run_on(self):
         result, run = self.start({"leaks": {"mode": "leak", "kb": 64}, "exits": {"mode": "exit", "at": 47, "code": 3}, "crashes": {"mode": "exit", "at": 100, "code": -11}, "healthy": {"mode": "healthy"}}, 3)
@@ -281,7 +296,8 @@ class CommandLine(Temporary):
             (self.tmp / (name + ".sh")).write_text(script)
             lines.append("%s sh %s.sh\n" % (name, name))
         (self.tmp / "nodes.txt").write_text("".join(lines))
-        return [sys.executable, str(HERE.parent / "soak.py"), "run", "--nodes", str(self.tmp / "nodes.txt"), "--limits", str(LIMITS), "--out", str(self.tmp / "out"), "--duration", duration,
+        (self.tmp / "limits.json").write_text(json.dumps(OWN_LIMITS))
+        return [sys.executable, str(HERE.parent / "soak.py"), "run", "--nodes", str(self.tmp / "nodes.txt"), "--limits", str(self.tmp / "limits.json"), "--out", str(self.tmp / "out"), "--duration", duration,
                 "--period", period, "--root", str(self.tmp), "--cwd", str(self.tmp)]
 
     def until(self, condition):

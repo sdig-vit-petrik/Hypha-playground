@@ -20,8 +20,6 @@
 
 namespace {
 
-constexpr int64_t kLap = 90 * kSecond;
-
 /// What the simulator sent in one step.
 struct Sent
 {
@@ -36,16 +34,16 @@ struct Drive
 {
     /// A lap in steps of @p interval_ns, each at a cloud. One process has one parameter file at a time, so the simulator is gone before a node of
     /// the stack is made.
-    explicit Drive(int64_t interval_ns)
+    explicit Drive(const std::string& scene, int64_t interval_ns)
     {
-        Rig rig;
-        for (int64_t t = 0; t < kLap; t += interval_ns) {
+        Rig rig(scene);
+        for (int64_t t = 0; t < rig.node.scene().route().lapNs(); t += interval_ns) {
             rig.step(t);
             if (t == 0) {
                 tree = rig.harness.sent(rig.node.tf_static).at(0);
             }
             steps.push_back({t, rig.harness.sent(rig.node.autoware_orientation).at(0), rig.harness.sent(rig.node.fix).at(0),
-                             rig.harness.sent(rig.node.truth_odometry).at(0), rig.harness.sent(rig.node.cloud)});
+                             rig.harness.sent(rig.node.truth_odometry).at(0), rig.lidar.harness.sent(rig.lidar.node.cloud)});
         }
     }
 
@@ -85,11 +83,18 @@ Points pointsOf(const sensor_msgs::PointCloud2& cloud)
     return points;
 }
 
+class Stack : public testing::TestWithParam<const char*>
+{
+};
+
+INSTANTIATE_TEST_SUITE_P(BothScenes, Stack, testing::Values(kOpenRoad, kCity),
+                         [](const auto& info) { return std::string(info.index == 0 ? "OpenRoad" : "City"); });
+
 }  // namespace
 
-TEST(Stack, TheGnssPoserFindsTheTruth)
+TEST_P(Stack, TheGnssPoserFindsTheTruth)
 {
-    const Drive drive(1'300 * kMilli);
+    const Drive drive(GetParam(), 1'300 * kMilli);
 
     const hypha::ConfigContext         configuration(std::string(AUTOWARE_CONFIG) + "/gnss_poser.toml");
     autoware_gnss_poser::GnssPoserNode poser;
@@ -120,9 +125,9 @@ TEST(Stack, TheGnssPoserFindsTheTruth)
     }
 }
 
-TEST(Stack, TheGroundFilterTakesTheCloudAndLeavesWhatStandsOnTheGround)
+TEST_P(Stack, TheGroundFilterTakesTheCloudAndLeavesWhatStandsOnTheGround)
 {
-    const Drive drive(3 * kSecond);
+    const Drive drive(GetParam(), 3 * kSecond);
 
     const hypha::ConfigContext              configuration(std::string(AUTOWARE_CONFIG) + "/ground_filter.toml");
     autoware_ground_filter::GroundFilterNode filter;
@@ -136,7 +141,7 @@ TEST(Stack, TheGroundFilterTakesTheCloudAndLeavesWhatStandsOnTheGround)
         EXPECT_EQ(cloud.data.size(), size_t{cloud.width} * cloud.height * cloud.point_step);
         EXPECT_EQ(cloud.row_step, cloud.width * cloud.point_step);
         EXPECT_GT(cloud.width, 20'000U);
-        EXPECT_LT(hypha::serializedSize(cloud), 4'000'000U);  // cloud_max_bytes of the filters
+        EXPECT_LT(hypha::serializedSize(cloud), 6'000'000U);  // cloud_max_bytes of the filters
 
         const hypha::CycleTime time = timeOf(sent.elapsed_ns);
         harness.deliver(filter.input, std::vector{cloud}, time.now);
@@ -151,7 +156,7 @@ TEST(Stack, TheGroundFilterTakesTheCloudAndLeavesWhatStandsOnTheGround)
         kept_standing += after.standing;
     }
     // Not all: a point less than 10 degrees above the last ground that the filter saw before it is ground to it, as one seen over the roof of a
-    // vehicle in front can be.
+    // vehicle in front can be: 3 % of them on the open road, 10 % in the city.
     EXPECT_GT(standing, 10'000U);
-    EXPECT_GT(kept_standing, standing * 9 / 10);
+    EXPECT_GT(kept_standing, standing * 85 / 100);
 }

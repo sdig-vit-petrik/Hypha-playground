@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstring>
 #include <numbers>
 
 namespace soak_probe {
@@ -171,6 +172,30 @@ void PoseCheck::next()
     unchecked_ = not_finite_ = 0;
 }
 
+namespace {
+
+/// Half of the UUID of a track or an object: random bits enough.
+uint64_t idOf(const autoware_perception_msgs::TrackedObject& object)
+{
+    uint64_t id = 0;
+    static_assert(sizeof(object.object_id.uuid) == 2 * sizeof(id));
+    std::memcpy(&id, &object.object_id.uuid[0], sizeof(id));
+    return id;
+}
+
+TrackCheck::Group groupOf(const autoware_perception_msgs::TrackedObject& object)
+{
+    using Classification = autoware_perception_msgs::ObjectClassification;
+    switch (object.classification.empty() ? Classification::UNKNOWN : object.classification[0].label) {
+        case Classification::UNKNOWN: return TrackCheck::GROUPS;
+        case Classification::BICYCLE: return TrackCheck::BICYCLE;
+        case Classification::PEDESTRIAN: return TrackCheck::PEDESTRIAN;
+        default: return TrackCheck::VEHICLE;
+    }
+}
+
+}  // namespace
+
 TrackCheck::TrackCheck(double margin, int64_t tolerance) : margin_(margin), tolerance_(tolerance) {}
 
 TrackCheck::Frame<TrackCheck::Object>* TrackCheck::find(int64_t stamp)
@@ -193,10 +218,9 @@ void TrackCheck::truth(const autoware_perception_msgs::TrackedObjects& message)
     for (const auto& object : message.objects) {
         const auto&  pose = object.kinematics.pose_with_covariance.pose;
         const double yaw = yawOf(pose.orientation);
-        const bool   required = !object.classification.empty() && object.classification[0].label != autoware_perception_msgs::ObjectClassification::UNKNOWN;
         if (frame.items.size() < MAX_ITEMS) {
             frame.items.push_back({pose.position.x, pose.position.y, std::cos(yaw), std::sin(yaw), object.shape.dimensions.x / 2.0,
-                                   object.shape.dimensions.y / 2.0, required});
+                                   object.shape.dimensions.y / 2.0, groupOf(object), idOf(object)});
         }
     }
     this->settle(frame.stamp);
@@ -235,7 +259,7 @@ void TrackCheck::tracks(const autoware_perception_msgs::TrackedObjects& message)
         if (!std::isfinite(position.x) || !std::isfinite(position.y)) {
             ++not_finite_;
         } else if (waiting.items.size() < MAX_ITEMS) {
-            waiting.items.push_back({position.x, position.y});
+            waiting.items.push_back({position.x, position.y, idOf(object)});
         } else {
             ++extra_;
         }
@@ -261,6 +285,7 @@ void TrackCheck::compare(const Frame<Object>& truth, const Frame<Point>& tracks)
         return;
     }
     ++frames_;
+    std::erase_if(follows_, [&](const Follow& follow) { return std::abs(truth.stamp - follow.stamp) > FOLLOWED; });
     pairs_.clear();
     object_matched_.assign(truth.items.size(), false);
     track_matched_.assign(tracks.items.size(), false);
@@ -271,7 +296,7 @@ void TrackCheck::compare(const Frame<Object>& truth, const Frame<Point>& tracks)
             if (!this->inside(object, tracks.items[t])) {
                 continue;
             }
-            if (object.required) {
+            if (object.group != GROUPS) {
                 pairs_.push_back({std::hypot(tracks.items[t].x - object.x, tracks.items[t].y - object.y), o, t});
             } else {
                 track_explained_[t] = true;
@@ -284,20 +309,37 @@ void TrackCheck::compare(const Frame<Object>& truth, const Frame<Point>& tracks)
             object_matched_[pair.object] = true;
             track_matched_[pair.track] = true;
             error_.add(pair.distance);
+            this->follow(truth.items[pair.object].id, tracks.items[pair.track].id, truth.stamp);
         }
     }
     for (size_t o = 0; o < truth.items.size(); ++o) {
-        objects_ += truth.items[o].required ? 1U : 0U;
-        missed_ += truth.items[o].required && !object_matched_[o] ? 1U : 0U;
+        if (truth.items[o].group != GROUPS) {
+            Count& count = counts_[truth.items[o].group];
+            ++count.objects;
+            count.missed += object_matched_[o] ? 0U : 1U;
+        }
     }
     for (size_t t = 0; t < tracks.items.size(); ++t) {
         extra_ += track_matched_[t] || track_explained_[t] ? 0U : 1U;
     }
 }
 
+void TrackCheck::follow(uint64_t object, uint64_t track, int64_t stamp)
+{
+    const auto last = std::ranges::find(follows_, object, &Follow::object);
+    if (last == follows_.end()) {
+        follows_.push_back({object, track, stamp});
+        return;
+    }
+    switched_ += last->track != track ? 1U : 0U;
+    last->track = track;
+    last->stamp = stamp;
+}
+
 void TrackCheck::next()
 {
-    frames_ = unchecked_ = not_finite_ = objects_ = missed_ = extra_ = 0;
+    counts_ = {};
+    frames_ = unchecked_ = not_finite_ = extra_ = switched_ = 0;
     error_.clear();
 }
 

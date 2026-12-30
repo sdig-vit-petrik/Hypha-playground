@@ -1,0 +1,37 @@
+# soak_lidar, the lidar of the vehicle and the truth of what it sees: the parameter file of the process (its one argument).
+#
+#   build/soak/bin/autoware_soak_lidar systems/autoware/soak/simulator/config/soak_lidar.toml
+
+include = ["city.toml"]        # the scene of soak_simulator.toml
+
+[node]
+name = "soak_lidar"
+
+[log]
+slow_callback_ms = 100       # warn when a cloud takes the time until the next one; the steps of the node are 10 ms and most of them do nothing
+
+# As many rays as a Hesai OT128 has points: 345600 a turn, 3.456 million a second, over 40 degrees. The channels are evenly spread, where those of the
+# real one are closer in the middle. The lidar stands where the ground filter has its virtual lidar (autoware_ground_filter.toml). A cloud has a
+# point for each ray that meets something; channels x azimuth_steps x 16 bytes is the bound of its shared memory, and cloud_max_bytes of
+# systems/autoware/config/crop_box_filter.toml and ground_filter.toml must hold it.
+# For a lighter load, that of the recorded drive (85000 points): 64 channels, 1440 steps, -30 to 2 degrees.
+[lidar]
+rate_hz = 10.0
+x = 1.37                       # in the base frame
+y = 0.0
+z = 2.5
+channels = 128
+azimuth_steps = 2700
+elevation_min_deg = -25.0
+elevation_max_deg = 15.0
+range_min = 0.5
+range_stddev = 0.02
+delay_ms = 170                 # from the stamp of a cloud to when it is sent, as in the recorded drive (165 to 175 ms). Below the period of the
+                               # localization (20 ms) the tracker and the grid map have no pose for the cloud yet, and drop it.
+visible_points = 10            # what has fewer points in the cloud is not in the true objects (the clusters of the stack have 10 or more)
+
+[ports.outputs.cloud]
+topic = "/sensing/lidar/concatenated/pointcloud"
+
+[ports.outputs.truth_objects]
+topic = "/soak/truth/objects"
