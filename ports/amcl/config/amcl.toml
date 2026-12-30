@@ -75,8 +75,7 @@ name = "amcl"
 
 [ports.inputs.scan]
 topic = "/scan"
-# Silent this long, the cycle steps without a scan: the map is asked for again, a scan that waits for its
-# transform is tried again, and the node is DEGRADED (a localization with no scans is not working).
+# Silent this long, the node is DEGRADED: a localization with no scans is not working.
 silence_ms = 1000
 
 [ports.inputs.initialpose]

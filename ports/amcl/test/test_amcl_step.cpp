@@ -400,6 +400,51 @@ TEST_F(AmclStep, AScanWaitsForTheTransformOfItsStampAndIsThenUsed)
     EXPECT_GT(this->tfs.size(), tfs);
 }
 
+TEST_F(AmclStep, AScanThatWaitsAsksForAStepOfItsOwn)
+{
+    this->provideMap();
+    this->drive(0);
+    EXPECT_FALSE(this->harness->deadline().has_value());   // nothing waits: the next scan is soon enough
+
+    this->now += kScanPeriod;
+    const int64_t             scanned = this->now;
+    const hypha_msgs::RosTime stamp = stampOf(scanned);
+    this->harness->deliver(
+        this->node->scan, {amcl_test::scanFrom(this->map, this->route.at(1), kMount, stamp)}, Time::fromNanos(scanned));
+    this->harness->step(*this->node, at(scanned));
+    ASSERT_EQ(this->node->pendingScans(), 1U);
+
+    // the transform comes 23 ms after the scan, as that of the EKF of systems/nav2d
+    const size_t tfs = this->tfs.size();
+    while (this->node->pendingScans() > 0U) {
+        ASSERT_TRUE(this->harness->deadline().has_value());
+        const int64_t next = this->harness->deadline()->nanos();
+        ASSERT_GT(next, this->now);
+        ASSERT_LT(next, scanned + kScanPeriod) << "the scan waits for the next one";
+        if (this->now < scanned + 23 * kMilli && next >= scanned + 23 * kMilli) {
+            hypha::testing::deliver(*this->harness, this->node->transforms,
+                {amcl_test::stamped(amcl_test::odomToBase(this->route.at(1), kOdomInMap), "odom", "base_link", stamp)});
+        }
+        this->idle(next - this->now);
+    }
+    EXPECT_EQ(this->tfs.size(), tfs + 1);
+    EXPECT_LE(this->now, scanned + 30 * kMilli);
+    EXPECT_FALSE(this->harness->deadline().has_value());
+}
+
+TEST_F(AmclStep, TheMapIsAskedForAgainWithoutWaitingForAScan)
+{
+    this->idle();   // the call
+    const int64_t called = this->now;
+    ASSERT_TRUE(this->harness->deadline().has_value());
+    EXPECT_EQ(this->harness->deadline()->nanos(), called + 5000 * kMilli);
+    this->idle(5000 * kMilli);   // given up
+    ASSERT_TRUE(this->harness->deadline().has_value());
+    EXPECT_EQ(this->harness->deadline()->nanos(), this->now + 500 * kMilli);
+    this->idle(500 * kMilli);
+    EXPECT_EQ(request_reply::testing::calls(*this->harness, this->node->static_map).size(), 1U);
+}
+
 TEST_F(AmclStep, ScansThatWaitAreAtMostAHundredAndTheOldestGoFirst)
 {
     this->provideMap();
