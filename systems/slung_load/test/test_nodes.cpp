@@ -400,8 +400,8 @@ TEST(ParameterFiles, WhoeverFliesReadsNoTruthAndNoOtherAircraft)
     }
   }
   // eight of the aircraft and what they share, the vehicle, the plans, the load, the MPC, the supervisor, the mission; and with one controller: four of the aircraft and
-  // what they share, the plans, the controller, the supervisor, the mission
-  EXPECT_EQ(files, 15 + 9);
+  // what they share, the plans, the controller, the supervisor, the mission; and the grand piano, which has no topics
+  EXPECT_EQ(files, 15 + 9 + 1);
 }
 
 // Who takes a cell at its word flies into the ground when it lies.

@@ -305,10 +305,18 @@ private:
   std::array<int, 9>           blamed_{};
 };
 
-/// What a world looks like in which the file and the fixes can be trusted.
-inline JointTuning trusting()
+/// For a load large enough to be a sail, in a room: the jets above it shake it with some newtons, and there is hardly a wind. Tuned for outside, the filter takes such a push
+/// for a storm of 20 m/s, which the aircraft would have to feel as well.
+inline JointTuning indoors()
 {
   JointTuning t;
+  t.wind.setConstant(0.5), t.push = 4.0;
+  return t;
+}
+
+/// What a world looks like in which the file and the fixes can be trusted.
+inline JointTuning trusting(JointTuning t = {})
+{
   t.wander = t.range_off = t.inflow = t.rotor_drag = 0;
   t.push = t.uav_push = t.uav_force = t.load_force = 0.2, t.cell = 0.05;
   return t;
@@ -319,7 +327,7 @@ inline JointTuning trusting()
 class JointPair
 {
 public:
-  explicit JointPair(const Vehicle& vehicle) : doubts_(vehicle), trusts_(vehicle, trusting()) {}
+  explicit JointPair(const Vehicle& vehicle, const JointTuning& tuning = {}) : doubts_(vehicle, tuning), trusts_(vehicle, trusting(tuning)) {}
 
   void step(const Tick& tick);
 

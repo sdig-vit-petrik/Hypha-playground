@@ -17,8 +17,8 @@ struct JointOnboard : test::Onboard
   double                     micros{0};  ///< of the processor, that the filters took in the last step
   std::optional<JointFilter> single;  ///< if it is there it is fed, and not the pair
 
-  JointOnboard(const Plant& plant, const Vehicle& vehicle, const Effects& effects, const std::optional<JointTuning>& alone = {})
-    : test::Onboard(plant, vehicle, effects), joint(vehicle)
+  JointOnboard(const Plant& plant, const Vehicle& vehicle, const Effects& effects, const std::optional<JointTuning>& alone = {}, const JointTuning& tuning = {})
+    : test::Onboard(plant, vehicle, effects), joint(vehicle, tuning)
   {
     if (alone) {
       single.emplace(vehicle, *alone);

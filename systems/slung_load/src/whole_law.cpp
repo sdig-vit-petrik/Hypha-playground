@@ -55,7 +55,7 @@ Thrusts WholeLaw::step(const Seen& seen, bool watch)
   guess_ = guess;
 
   // what the model does not explain, in newtons, says how far it is to be trusted
-  double strange = (guess.d.force - design_->base().force).norm();
+  double strange = (guess.d.force - design_->base(last_ - start_).force).norm();
   for (const Vec3& shove : guess.d.shove) {
     strange = std::max(strange, shove.norm());
   }
@@ -103,7 +103,7 @@ Pushing WholeLaw::pushOf(int i, const Itself& itself) const
   return {all[0], all.tail<3>()};
 }
 
-const Design* WholeLaw::designFor(const std::optional<Left>& left) const
+const Reference* WholeLaw::designFor(const std::optional<Left>& left) const
 {
   if (!left || !designs_->cut[0]) {
     return designs_->whole.get();
@@ -298,7 +298,7 @@ Vec3 WholeLaw::single(int i, const World& mine, const Knot& want, const Unknown&
 Params WholeLaw::known(const Unknown& d, const World& want) const
 {
   Unknown    all = d;
-  const Unknown& base = design_->base();
+  const Unknown& base = design_->base(last_ - start_);
   // what the cables can hold: they do not push, and the aircraft must not chase a force that is soon over
   const double weight = vehicle_.load_mass * vehicle_.gravity - base.force.z();
   all.force -= base.force;

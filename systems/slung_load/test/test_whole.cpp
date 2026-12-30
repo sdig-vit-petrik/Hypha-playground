@@ -1,4 +1,6 @@
 // The controller of the whole machine without a bus: its filter, its designs, and flights in which it hears nothing but the sensors.
+#include "slung_load/holding.h"
+#include "slung_load/hover_gain.h"
 #include "slung_load/plant.h"
 #include "slung_load/sensors.h"
 #include "slung_load/tick_gatherer.h"
@@ -40,14 +42,15 @@ struct Machine
 {
   static constexpr double kHeld = 3.0;  // s
 
-  Vehicle         vehicle = Vehicle::load(VEHICLE_FILE);
+  Vehicle         vehicle;
   Plant           plant;
   Sensors         sensors;
-  JointPair       filter{vehicle};
+  JointPair       filter;
   whole::WholeLaw law{vehicle};
   long            steps{0};
 
-  Machine(const Effects& effects, const State& start) : plant(vehicle, MODEL_FILE, effects), sensors(plant, vehicle, effects)
+  Machine(const Effects& effects, const State& start, const Vehicle& what = Vehicle::load(VEHICLE_FILE), std::unique_ptr<Air> air = nullptr, const JointTuning& tuning = {})
+    : vehicle(what), plant(vehicle, MODEL_FILE, effects, std::move(air)), sensors(plant, vehicle, effects), filter(vehicle, tuning)
   {
     plant.reset(start);
     for (; steps < std::lround(kHeld / Plant::kStep); ++steps) {
@@ -213,6 +216,54 @@ TEST(WholeLaw, ItHoversForAsLongAsItHasTo)
   machine.fly(30.0, [&] { worst = std::max(worst, machine.error(kThere)); });
   EXPECT_LT(worst, 0.05);
   EXPECT_FALSE(machine.law.left());
+}
+
+TEST(WholeLaw, JetsThatShakeAPianoAreNoStormAndDoNotDriveTheAircraftAway)
+{
+  using namespace whole;
+  const Vehicle   vehicle = Vehicle::load(GRAND_FILE);
+  const LoadShape shape = LoadShape::load(GRAND_FILE);
+  // half way round a corner of 2.6 m: near enough to each other that their jets are on the piano
+  HoldAsk ask{.attitude = Eigen::Quaterniond(Eigen::AngleAxisd(-std::numbers::pi / 4, Vec3::UnitZ()) * Eigen::AngleAxisd(std::numbers::pi / 2, Vec3::UnitX()) * vehicle.load_lies),
+              .position = Vec3(0.8, 0.8, 3), .shape = shape, .room = Room::corner(2.6), .keep = 0.15};
+  const RoomAirConfig windy{.shape = shape, .draft = 0.5, .turbulence = 0.25, .seed = 7};
+  const auto          calm = std::make_shared<RoomAir>(vehicle, RoomAirConfig{.shape = shape});
+  ask.air = [calm](const World& x) {
+    const auto moving = [](const Body& b) { return Moving{b.p, b.v, b.q, b.w}; };
+    AirScene   scene;
+    scene.load = moving(x.load);
+    for (int i = 0; i < kUavs; ++i) {
+      scene.uav[i] = moving(x.uav[i]), scene.thrust[i] = x.push[i].thrust;
+    }
+    return calm->onLoad(scene);
+  };
+  const auto all = holds(vehicle, ask, 12, 1);
+  ASSERT_FALSE(all.empty());
+  const Hold& hold = *std::ranges::max_element(all, {}, [](const Hold& each) { return each.air.force.norm(); });
+  Weights     weights = sailWeights();
+  weights.load_p = weights.gentle;
+  const auto  table = std::make_shared<const HoverTable>(vehicle, std::vector{HoverTable::Stop{0, hold.knot, {.force = hold.air.force}}}, weights);
+  State       start = State::Zero();
+  const Body& load = hold.knot.x.load;
+  start.segment<3>(at::position) = load.p, start.segment<4>(at::attitude) << load.q.w(), load.q.vec();
+  for (int i = 0; i < kUavs; ++i) {
+    const Pull line = Model(vehicle).pull(load, hold.knot.x.uav[i], i, {});
+    start.segment<3>(at::cable(i)) = line.direction, start[at::tension(i)] = line.tension;
+  }
+  Machine machine({.rotor_lag = true, .noise = true, .mismatch = true, .seed = 7, .harsh = harshWorld()}, start, vehicle, std::make_unique<RoomAir>(vehicle, windy), indoors());
+  machine.law.fly(std::make_shared<Designs>(Designs{table, {}, {}}), 0);
+  double wind = 0, squares = 0;
+  long   count = 0;
+  machine.fly(20.0, [&] {
+    wind = std::max(wind, machine.filter.outside().wind.norm());
+    for (int i = 0; i < kUavs; ++i) {
+      squares += (machine.plant.uav(i).position - hold.knot.x.uav[i].p).squaredNorm() / kUavs;
+    }
+    ++count;
+  });
+  std::printf("wind %.2f m/s, aircraft off by %.1f cm RMS, air on the piano %.1f N\n", wind, 100 * std::sqrt(squares / static_cast<double>(count)), hold.air.force.norm());
+  EXPECT_LT(wind, 1.0);
+  EXPECT_LT(std::sqrt(squares / static_cast<double>(count)), 0.14);
 }
 
 TEST(WholeLaw, ThreeCarryTheLoadOnWhenACableBreaks)

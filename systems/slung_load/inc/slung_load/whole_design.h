@@ -8,7 +8,7 @@
 /// will do along the rest of the plan, and the gain answers before the error is there.
 
 #include "slung_load/plan.h"
-#include "slung_load/whole_model.h"
+#include "slung_load/whole_reference.h"
 
 #include <array>
 #include <map>
@@ -18,43 +18,12 @@
 
 namespace slung_load::whole {
 
-/// The size of an error that costs one. (Bryson's rule)
-struct Weights
-{
-  double load_p = 0.01, load_v = 0.3, load_tilt = 0.3, load_rate = 2.0;
-  double uav_p = 0.15, uav_v = 0.6, uav_tilt = 0.3, uav_rate = 3.0;
-  double tension = 3.0;  // N, of a cable against the plan: a load is held by where the aircraft are, but how they share it must not drift
-  double thrust = 8.0, torque = 1.0;                // against the reference
-  double thrust_slew = 4.0, torque_slew = 0.7;  // a command against what the rotors give: how fast that changes, times the lag
-  double gentle = 0.05;          // m, the load's place in the second gain, for when less is certain
-  double force_time = 3.0;  // s, that a force on the load is taken to last
-  // of a formation that has lost an aircraft
-  double left_load_p = 0.03, left_uav_p = 0.3, left_force_time = 0.5;
-  double left_uav_free = 1.0;  // m, the same while the motion is sought
-  double left_apart = 1.4;  // m, between two aircraft: more than a plan needs, since they get there in a hurry
-  double left_most = 4.0;  // m/s^2, that the load is asked for at most when an aircraft hangs on it
-  double left_aside = 0.8;  // m, by which an aircraft that is free makes room
-};
-
-struct Knot
-{
-  World    x;
-  Commands u{Commands::Zero()};
-};
-
-struct Gain
-{
-  Eigen::Matrix<float, kU, kX> x;
-  Eigen::Matrix<float, kU, kP> d;
-};
-
-class Design
+class Design : public Reference
 {
 public:
-  static constexpr double kStep = 0.005;
+  static constexpr double kStep = kDesignStep;
   static constexpr double kSettle = 4.0;  // s, of hover after the plan
   static constexpr double kRest = 3.0;    // s, of it that are flown. A motion of three aircraft moves again before its end: nothing there says that it has to stay
-  static constexpr int    kInner = 3;  // steps of the model in one of the design
 
   /// Of the whole formation. It is read from @p folder if it was made before, and else kept there; not if that is empty.
   Design(const Vehicle& vehicle, const Plan& plan, const std::string& folder, const Weights& weights = {});
@@ -66,26 +35,12 @@ public:
 
   size_t         size() const { return knots_.size(); }
   const Knot&    knot(size_t k) const { return knots_[k]; }
-  const Model&   model() const { return model_; }
-  const Unknown& base() const { return base_; }  ///< what it takes for granted
+  const Model&   model() const override { return model_; }
+  const Unknown& base(double /*time*/) const override { return base_; }
 
   /// The reference at any time: between two knots in proportion, and kRest after the plan at rest.
-  Knot at(double time) const;
-  /// @p gentle: from 0, the one that holds the load as tightly as it can, to 1, the one that lets go before it does harm.
-  Gain gainAt(double time, double gentle = 0) const;
-
-  struct Slopes
-  {
-    Eigen::Matrix<double, kX, kX> x;
-    Eigen::Matrix<double, kX, kU> u;
-    Eigen::Matrix<double, kX, kP> d;
-    Eigen::Matrix<double, 4, kX>  pull_x;  ///< of the four tensions
-    Eigen::Matrix<double, 4, kP>  pull_d;
-  };
-  Eigen::Vector4d tensions(const World& x, const Unknown& d) const;
-  Slopes slopes(const Knot& at) const { return this->slopes(at, base_); }
-  /// @p quick: differences to one side; good enough while the motion is sought.
-  Slopes slopes(const Knot& at, const Unknown& base, bool quick = false) const;
+  Knot at(double time) const override;
+  Gain gainAt(double time, double gentle = 0) const override;
 
 private:
   static constexpr int kPasses = 5;
@@ -122,8 +77,6 @@ private:
   using Beyond = Eigen::Matrix<double, kLimits, 1>;
   Beyond beyond(const World& x) const;
 
-  void sizes(Error& q, Commands& r, Commands& slew) const;
-
   /// @p improve: also the change of the commands that would bring the motion nearer to the wish.
   void backward(bool improve);
 
@@ -148,8 +101,8 @@ private:
 /// The designs for one plan: what flies, and what flies when an aircraft is lost.
 struct Designs
 {
-  std::shared_ptr<const Design>                whole;
-  std::array<std::shared_ptr<const Design>, 4> cut, dead;  ///< by the aircraft; none if they were not asked for
+  std::shared_ptr<const Reference>                whole;
+  std::array<std::shared_ptr<const Reference>, 4> cut, dead;  ///< by the aircraft; none if they were not asked for
 };
 
 /// Takes from @p folder what is there and makes the others, on three threads: with @p losses nine designs, that take a minute and 20 MB each.

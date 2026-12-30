@@ -55,7 +55,7 @@ Design::Design(const Vehicle& vehicle, const Plan& plan, const Left& left, const
   knots_ = wanted_;
   wanted_pulls_.resize(knots_.size());
   for (size_t k = 0; k < knots_.size(); ++k) {
-    wanted_pulls_[k].setConstant(this->tensions(wanted_[k].x, base_).sum() / 3 + hangs.norm() / 3);
+    wanted_pulls_[k].setConstant(tensions(model_, wanted_[k].x, base_).sum() / 3 + hangs.norm() / 3);
     if (!left.hangs) {  // the one that is free makes room
       wanted_[k].x.uav[left.without].p += weights.left_aside * (wanted_[k].x.uav[left.without].p - wanted_[k].x.load.p).normalized();
     }
@@ -112,50 +112,6 @@ Gain Design::gainAt(double time, double gentle) const
     return sharp_[k];
   }
   return {(1 - g) * sharp_[k].x + g * gentle_[k].x, (1 - g) * sharp_[k].d + g * gentle_[k].d};
-}
-
-Eigen::Vector4d Design::tensions(const World& x, const Unknown& d) const
-{
-  Eigen::Vector4d t;
-  for (int i = 0; i < 4; ++i) {
-    t[i] = model_.pull(x.load, x.uav[i], i, d, false).tension;
-  }
-  return t;
-}
-
-Design::Slopes Design::slopes(const Knot& at, const Unknown& base, bool quick) const
-{
-  Slopes           s;
-  constexpr double e = 1e-5;
-  const World      after = model_.step(at.x, at.u, base, kStep, kInner, false);
-  const auto       go = [&](const World& x, const Commands& u, const Unknown& d) { return errorOf(model_.step(x, u, d, kStep, kInner, false), after); };
-  if (quick) {
-    const Eigen::Vector4d pulls = this->tensions(at.x, base);
-    for (int j = 0; j < kX; ++j) {
-      const World up = moved(at.x, 1e-6 * Error::Unit(j));
-      s.x.col(j) = go(up, at.u, base) / 1e-6, s.pull_x.col(j) = (this->tensions(up, base) - pulls) / 1e-6;
-    }
-    for (int j = 0; j < kU; ++j) {
-      s.u.col(j) = go(at.x, at.u + 1e-6 * Commands::Unit(j), base) / 1e-6;
-    }
-    s.d.setZero(), s.pull_d.setZero();
-    return s;
-  }
-  for (int j = 0; j < kX; ++j) {
-    const World up = moved(at.x, e * Error::Unit(j)), down = moved(at.x, -e * Error::Unit(j));
-    s.x.col(j) = (go(up, at.u, base) - go(down, at.u, base)) / (2 * e);
-    s.pull_x.col(j) = (this->tensions(up, base) - this->tensions(down, base)) / (2 * e);
-  }
-  for (int j = 0; j < kU; ++j) {
-    s.u.col(j) = (go(at.x, at.u + e * Commands::Unit(j), base) - go(at.x, at.u - e * Commands::Unit(j), base)) / (2 * e);
-  }
-  for (int j = 0; j < kP; ++j) {
-    const double  g = j == 7 ? 1e-7 : 1e-5;
-    const Unknown up = unknownOf(vectorOf(base) + g * Params::Unit(j)), down = unknownOf(vectorOf(base) - g * Params::Unit(j));
-    s.d.col(j) = (go(at.x, at.u, up) - go(at.x, at.u, down)) / (2 * g);
-    s.pull_d.col(j) = (this->tensions(at.x, up) - this->tensions(at.x, down)) / (2 * g);
-  }
-  return s;
 }
 
 void Design::seek(int most)
@@ -281,7 +237,7 @@ void Design::measure()
 {
   missing_ = 0;
   for (size_t k = 0; k + 1 < knots_.size(); ++k) {
-    gaps_[k] = errorOf(model_.step(knots_[k].x, knots_[k].u, base_, kStep, kInner, false), knots_[k + 1].x);
+    gaps_[k] = errorOf(model_.step(knots_[k].x, knots_[k].u, base_, kStep, kInnerSteps, false), knots_[k + 1].x);
     missing_ = std::max(missing_, gaps_[k].cwiseAbs().maxCoeff());
   }
 }
@@ -290,7 +246,7 @@ double Design::costOf(const std::vector<Knot>& knots) const
 {
   Error    q;
   Commands r, slew;
-  this->sizes(q, r, slew);
+  costs(weights_, q, r, slew);
   double sum = 0;
   for (size_t k = 0; k < knots.size(); ++k) {
     const Knot& at = knots[k];
@@ -303,7 +259,7 @@ double Design::costOf(const std::vector<Knot>& knots) const
 
 Eigen::Vector4d Design::uneven(const World& x, size_t k) const
 {
-  Eigen::Vector4d off = this->tensions(x, base_) - (wanted_pulls_.empty() ? this->tensions(wanted_[k].x, base_) : wanted_pulls_[k]);
+  Eigen::Vector4d off = tensions(model_, x, base_) - (wanted_pulls_.empty() ? tensions(model_, wanted_[k].x, base_) : wanted_pulls_[k]);
   if (!model_.holds(0) || !model_.holds(1) || !model_.holds(2) || !model_.holds(3)) {
     off[model_.left().without] = 0;
   }
@@ -343,7 +299,7 @@ bool Design::forward()
       }
       next[k].u = knots_[k].u + part * ahead_[k] - gains_[k].x.cast<double>() * off;
       if (good && k + 1 < knots_.size()) {
-        next[k + 1].x = moved(model_.step(next[k].x, next[k].u, base_, kStep, kInner, false), -(1 - part) * gaps_[k]);
+        next[k + 1].x = moved(model_.step(next[k].x, next[k].u, base_, kStep, kInnerSteps, false), -(1 - part) * gaps_[k]);
       }
     }
     if (!good) {
@@ -365,7 +321,7 @@ Design::Beyond Design::beyond(const World& x) const
   if (model_.left().without < 0) {  // the plan has seen to that
     return b;
   }
-  const Eigen::Vector4d pulls = this->tensions(x, base_);
+  const Eigen::Vector4d pulls = tensions(model_, x, base_);
   for (int i = 0; i < 4; ++i) {
     if (model_.holds(i)) {
       b[3 * i] = std::min(0.0, pulls[i] - 4.0) / 0.5;
@@ -382,20 +338,6 @@ Design::Beyond Design::beyond(const World& x) const
   return b;
 }
 
-void Design::sizes(Error& q, Commands& r, Commands& slew) const
-{
-  const auto sq = [](double size) { return 1 / (size * size); };
-  const Weights& w = weights_;
-  q.head<kLoad>() << Vec3::Constant(sq(w.load_p)), Vec3::Constant(sq(w.load_v)), Vec3::Constant(sq(w.load_tilt)), Vec3::Constant(sq(w.load_rate));
-  for (int i = 0; i < 4; ++i) {
-    q.segment<kUav>(uavAt(i)) << Vec3::Constant(sq(w.uav_p)), Vec3::Constant(sq(w.uav_v)), sq(w.uav_tilt), sq(w.uav_tilt), sq(w.uav_rate),
-      sq(w.uav_rate), 0, 0, 0;
-    r.segment<3>(3 * i) << sq(w.thrust), sq(w.torque), sq(w.torque);
-    slew.segment<3>(3 * i) << sq(w.thrust_slew), sq(w.torque_slew), sq(w.torque_slew);
-    q.segment<3>(uavAt(i) + 10) = slew.segment<3>(3 * i);
-  }
-}
-
 void Design::backward(bool improve)
 {
   using Square = Eigen::Matrix<double, kX, kX>;
@@ -404,7 +346,7 @@ void Design::backward(bool improve)
   const Weights& w = weights_;
   Error    q;
   Commands r, slew;
-  this->sizes(q, r, slew);
+  costs(weights_, q, r, slew);
   Params keep = Params::Ones();
   keep.segment<3>(4).setConstant(std::exp(-kStep / w.force_time));
 
@@ -467,7 +409,7 @@ void Design::backward(bool improve)
     ahead_[k] = improve ? Commands(-feed.col(kP)) : Commands(Commands::Zero());
   };
   const size_t last = knots_.size() - 1;
-  const Slopes end = slopes(knots_[last], base_, improve);
+  const Slopes end = slopes(model_, knots_[last], base_, improve);
   for (int k = 0; k < 1600; ++k) {  // hovering there for ever
     const Eigen::Matrix<float, kU, kX> before = gains_[last].x;
     one(last, end);
@@ -477,7 +419,7 @@ void Design::backward(bool improve)
   }
   end_p_ = p;
   for (size_t k = last; k-- > 0;) {
-    one(k, slopes(knots_[k], base_, improve));
+    one(k, slopes(model_, knots_[k], base_, improve));
   }
   if (improve && free_start_) {  // the start that would cost least
     start_ = -(p + 1e-3 * Square::Identity()).ldlt().solve(n.col(kP));
@@ -553,7 +495,8 @@ void Design::write(const std::string& file) const
 std::shared_ptr<const Designs> makeDesigns(const Vehicle& vehicle, const Plan& plan, const std::string& folder, bool losses)
 {
   auto designs = std::make_shared<Designs>();
-  designs->whole = std::make_shared<const Design>(vehicle, plan, folder);
+  const auto whole = std::make_shared<const Design>(vehicle, plan, folder);
+  designs->whole = whole;
   if (!losses) {
     return designs;
   }
@@ -562,7 +505,7 @@ std::shared_ptr<const Designs> makeDesigns(const Vehicle& vehicle, const Plan& p
   for (int n = 0; n < 3; ++n) {
     workers.emplace_back([&] {
       for (int k = next++; k < 8; k = next++) {
-        (k < 4 ? designs->cut : designs->dead)[k % 4] = std::make_shared<const Design>(vehicle, plan, Left{k % 4, k >= 4}, *designs->whole, folder);
+        (k < 4 ? designs->cut : designs->dead)[k % 4] = std::make_shared<const Design>(vehicle, plan, Left{k % 4, k >= 4}, *whole, folder);
       }
     });
   }

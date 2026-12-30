@@ -1,0 +1,81 @@
+# A grand piano, or what four small aircraft can lift of one: 2.0 m long, 1.5 wide, 0.33 thick, on three legs of 0.62, 6 kg. The aircraft are those of
+# vehicle.toml. SI units; angles in degrees. The piano's x goes from its tail to its keys, z up from its strings; from its centre of mass.
+
+gravity = 9.81
+
+[load]
+mass = 6.0
+# Uniform wood of 5.4 kg, and 0.2 for each leg. Its principal axes are turned against its long side.
+turned_deg = -23.7
+inertia = [1.068, 2.123, 2.779]
+# Straps at the edge of the body and at the feet of two legs. Of the 715 fours of thirteen such places (lab/piano_hooks) the one that flew best: right end of
+# the keys, tail, left leg in front, leg at the tail. On its side the piano has its curved side up.
+hooks = [
+  { at = [0.826, 0.851, 0.048] },
+  { at = [-1.161, -0.232, 0.048] },
+  { at = [0.546, -0.499, -0.770] },
+  { at = [-0.794, -0.229, -0.770] },
+]
+
+[load.shape]
+low = -0.117
+high = 0.213
+outline = [
+  { at = [0.826, -0.649] },
+  { at = [0.826, 0.851] },
+  { at = [0.176, 0.851] },
+  { at = [-0.037, 0.804] },
+  { at = [-0.193, 0.687] },
+  { at = [-0.32, 0.533] },
+  { at = [-0.445, 0.378] },
+  { at = [-0.594, 0.256] },
+  { at = [-0.794, 0.201] },
+  { at = [-1.001, 0.131] },
+  { at = [-1.123, -0.029] },
+  { at = [-1.161, -0.232] },
+  { at = [-1.118, -0.433] },
+  { at = [-0.995, -0.588] },
+  { at = [-0.794, -0.649] },
+]
+legs = [
+  { at = [0.546, 0.701], foot = -0.738, radius = 0.04 },
+  { at = [0.546, -0.499], foot = -0.738, radius = 0.04 },
+  { at = [-0.794, -0.229], foot = -0.738, radius = 0.04 },
+]
+
+[uav]
+mass = 4.0
+inertia = [0.05, 0.05, 0.09]
+hook = [0.0, 0.0, -0.15]     # the cable's hook, from the centre of mass
+
+[cable]
+length = 2.0
+stiffness = 500.0
+damping = 20.0               # of the stretch, N s/m; only the simulator has it
+
+# Four rotors in an X.
+[rotors]
+arm = 0.25
+radius = 0.167               # of one rotor: 13 inches across, which 27.5 N at 800 rad/s ask for
+thrust_max = 27.5            # of one rotor
+yaw_ratio = 0.016            # yaw torque of a rotor per newton of its thrust, m
+speed_max = 800.0            # rad/s, at which a rotor gives thrust_max; the thrust goes with the square
+lag = 0.03                   # s, the time constant with which the speed follows its command
+
+# What the air does: half the density times the area times the square of the speed against it.
+[air]
+density = 1.225
+load_area = 0.01             # the air on its faces is that of a RoomAir (air.h), and not this
+uav_area = 0.05
+
+# What the sensors add to the truth: the RMS of each axis and sample, and of the biases that stay for a flight.
+[sensors]
+gyro = 0.02                  # rad/s
+gyro_bias = 0.005
+accelerometer = 0.1          # m/s^2
+accelerometer_bias = 0.05
+position = 0.03              # m, of an aircraft's fix
+velocity = 0.05              # m/s
+heading_deg = 1.0
+range = 0.05                 # m, from an aircraft's hook to the load's
+tension = 0.2                # N, of a load cell

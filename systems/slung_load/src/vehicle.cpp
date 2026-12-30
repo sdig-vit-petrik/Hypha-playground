@@ -43,13 +43,14 @@ Vehicle Vehicle::load(const std::string& path)
   v.gravity = positive("", "gravity");
   v.load_mass = positive("load", "mass");
   v.load_inertia = vector(file.view("load"), "inertia");
+  v.load_lies = Eigen::AngleAxisd(file.view("load").optional<double>("turned_deg").value_or(0.0) * std::numbers::pi / 180, Vec3::UnitZ());
   const auto hooks = file.view("load").list("hooks");
   if (hooks.size() != v.load_hooks.size()) {
     throw hypha::ConfigError(path + ": [load] hooks names " + std::to_string(hooks.size()) + " hooks, not four");
   }
   size_t next = 0;
   for (const hypha::ConfigView hook : hooks) {
-    v.load_hooks[next++] = vector(hook, "at");
+    v.load_hooks[next++] = v.load_lies.conjugate() * vector(hook, "at");
   }
   v.uav_mass = positive("uav", "mass");
   v.uav_inertia = vector(file.view("uav"), "inertia");
@@ -61,6 +62,7 @@ Vehicle Vehicle::load(const std::string& path)
   v.cable_stiffness = positive("cable", "stiffness");
   v.cable_damping = positive("cable", "damping");
   v.arm = positive("rotors", "arm");
+  v.rotor_radius = positive("rotors", "radius");
   v.rotor_max = positive("rotors", "thrust_max");
   v.yaw_ratio = positive("rotors", "yaw_ratio");
   v.rotor_speed_max = positive("rotors", "speed_max");

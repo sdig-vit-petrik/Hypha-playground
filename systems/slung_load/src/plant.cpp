@@ -6,11 +6,13 @@
 #include <cmath>
 #include <numbers>
 #include <stdexcept>
+#include <utility>
 
 namespace slung_load {
 
-Plant::Plant(const Vehicle& vehicle, const std::string& model_file, const Effects& effects)
-  : vehicle_(vehicle), effects_(effects), random_(effects.seed), stiffness_(vehicle.cable_stiffness), load_mass_(vehicle.load_mass)
+Plant::Plant(const Vehicle& vehicle, const std::string& model_file, const Effects& effects, std::unique_ptr<Air> air)
+  : vehicle_(vehicle), effects_(effects), random_(effects.seed),
+    air_(air ? std::move(air) : std::make_unique<PointAir>(vehicle, effects.harsh.jets)), stiffness_(vehicle.cable_stiffness), load_mass_(vehicle.load_mass)
 {
   lengths_.fill(vehicle.cable_length);
   thrust_factor_.fill(1.0);
@@ -123,33 +125,20 @@ void Plant::reset(const State& nominal)
   mj_forward(model_.get(), data_.get());
 }
 
-Vec3 Plant::air(const Vec3& at, int but) const
+AirScene Plant::scene() const
 {
-  // The mean flow below a quadrotor as measured by Bauersfeld et al., "Robotics meets Fluid Dynamics" (RA-L 2024): a turbulent
-  // jet, in lengths of the distance between opposite motors. Fitted from 2.5 lengths on; nearer it is taken as there. It is there at once.
-  constexpr double kDisc = 0.35;  // m^2, of all four rotors
-  constexpr double kDecay = 10.11, kSpread = 0.07668, kOrigin = 5.817, kMerged = 2.5;
-  Vec3             all = wind_;
-  for (int j = 0; effects_.harsh.jets > 0 && j < kUavs; ++j) {
-    if (j == but) {
-      continue;
+  const auto moving = [this](int index) {
+    const Body b = body(index);
+    return Moving{b.position, b.velocity, b.attitude, b.rate};
+  };
+  AirScene scene{.load = moving(0), .wind = wind_};
+  for (int i = 0; i < kUavs; ++i) {
+    scene.uav[i] = moving(i + 1);
+    for (const double speed : speeds_[i]) {
+      scene.thrust[i] += vehicle_.thrustOf(speed);
     }
-    const Body   other = body(j + 1);
-    const Vec3   up = other.attitude * Vec3::UnitZ(), off = at - other.position;
-    const double below = -off.dot(up), aside = (off + below * up).norm();
-    if (below < 0.1) {
-      continue;
-    }
-    double thrust = 0;
-    for (double speed : speeds_[j]) {
-      thrust += vehicle_.thrustOf(speed);
-    }
-    const double length = 2 * vehicle_.arm, from = std::max(below / length, kMerged) + kOrigin;
-    const double induced = std::sqrt(thrust / (2 * vehicle_.air_density * kDisc));
-    const double out = aside / (length * kSpread * from), profile = 1 + (std::numbers::sqrt2 - 1) * out * out;
-    all -= effects_.harsh.jets * induced * kDecay / from / (profile * profile) * up;
   }
-  return all;
+  return scene;
 }
 
 void Plant::step(const std::array<Rotors, kUavs>& commands)
@@ -170,6 +159,7 @@ void Plant::step(const std::array<Rotors, kUavs>& commands)
   const double now = time(), hover = vehicle_.speedOf(vehicle_.uav_mass * vehicle_.gravity / 4);
   ++steps_;
   wind_ = wind_mean_ + gust_ + (lasts(effects_.gust, now) ? effects_.gust->what : Vec3(Vec3::Zero()));
+  air_->step(kStep);
   for (int part_of_step = 0; part_of_step < harsh.substeps; ++part_of_step) {
     mju_zero(data_->xfrc_applied, 6 * model_->nbody);
     std::array<Vec3, kUavs + 1> force_on;
@@ -182,15 +172,17 @@ void Plant::step(const std::array<Rotors, kUavs>& commands)
     };
     force_on.fill(Vec3::Zero());
     const Body load = body(0);
+    AirScene   around = this->scene();
     if (effects_.drag) {
-      apply(0, load, vehicle_.drag(vehicle_.load_area, load.velocity, this->air(load.position, -1)), Vec3::Zero());
+      const Push push = air_->onLoad(around);
+      apply(0, load, push.force, push.torque);
     }
     if (lasts(effects_.push, now)) {
       apply(0, load, effects_.push->what, Vec3::Zero());
     }
     for (int i = 0; i < kUavs; ++i) {
       const Body uav = body(i + 1);
-      const Vec3 blows = this->air(uav.position, i), up = uav.attitude * Vec3::UnitZ(), against = blows - uav.velocity;
+      const Vec3 blows = air_->flowAt(around, i), up = uav.attitude * Vec3::UnitZ(), against = blows - uav.velocity;
       Rotors     given;
       for (size_t r = 0; r < 4; ++r) {
         const double wanted = vehicle_.speedOf(thrusts[i][r]);
@@ -203,6 +195,13 @@ void Plant::step(const std::array<Rotors, kUavs>& commands)
       }
       if (effects_.drag) {
         apply(i + 1, uav, vehicle_.drag(vehicle_.uav_area, uav.velocity, blows) + harsh.rotor_drag * (against - against.dot(up) * up), Vec3::Zero());
+        const Push push = air_->onAircraft(around, i);
+        apply(i + 1, uav, push.force, push.torque);
+      }
+      // the jets of the next one feel what these rotors have just come to
+      around.thrust[i] = 0;
+      for (const double speed : speeds_[i]) {
+        around.thrust[i] += vehicle_.thrustOf(speed);
       }
       if (i == 0 && lasts(effects_.knock, now)) {
         apply(i + 1, uav, effects_.knock->what, Vec3::Zero());

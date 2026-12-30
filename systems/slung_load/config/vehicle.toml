@@ -28,6 +28,7 @@ damping = 20.0               # of the stretch, N s/m; only the simulator has it
 # Four rotors in an X.
 [rotors]
 arm = 0.25
+radius = 0.167               # of one rotor: 13 inches across, which 27.5 N at 800 rad/s ask for
 thrust_max = 27.5            # of one rotor
 yaw_ratio = 0.016            # yaw torque of a rotor per newton of its thrust, m
 speed_max = 800.0            # rad/s, at which a rotor gives thrust_max; the thrust goes with the square

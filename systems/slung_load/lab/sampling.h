@@ -322,7 +322,7 @@ public:
         const F other = (a.p - s.p - V3<F>::of(c.wish->a[i].c - c.wish->p)).norm();
         now += other * other / (other + 0.5f) * static_cast<float>(shape);
         for (int j = i + 1; j < 4; ++j) {
-          const F close = most(zero, 0.88f - (a.p - s.a[j].p).norm());  // the plan itself comes to 0.9, and rotors touch at 0.73
+          const F close = most(zero, 0.88f - (a.p - s.a[j].p).norm());  // the plan itself comes to 0.9, and rotors touch at 0.83
           now += close * close * 200.0f;
         }
       }
