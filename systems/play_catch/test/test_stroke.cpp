@@ -116,6 +116,46 @@ TEST(Stroke, CatchesAndThrowsBack)
   EXPECT_LE(touched, 3);
 }
 
+/// Nobody caught it: it came down far behind the kid and hopped on. How far it missed is still known, and the next throw is aimed by it.
+TEST(Stroke, AThrowThatNobodyCaughtTeachesHowFarItMissed)
+{
+  FlowPlanner        planner(kSetup, kFlow, FlowPlanner::Drawer([](const FlowPlanner::Known&, const FlowPlanner&) { return std::optional<Course>(); }));
+  FlowPlanner::Known known;
+  for (int i = 0; i < kAircraft; ++i) {
+    known.aircraft[i].position = placeOf(kSetup, planner.waiting(), i);
+  }
+  const auto go = [&](Flight ball, bool flies, double length) {
+    known.ball.flights += flies;
+    known.ball.flying = flies;
+    for (const double from = known.time; known.time < from + length - 1e-9 && ball.position.z() > 0;) {
+      known.time += 0.02;
+      if (flies) {
+        ball.fly(kSetup, 0.02);
+      }
+      known.ball.time = known.time;
+      known.ball.ball = ball;
+      planner.step(known);
+    }
+    return ball;
+  };
+  const Vec3 pocket = kSetup.wait - Vec3(0, 0, 0.2), chest = kSetup.kid.chest() + Vec3(0.7, 0, 0);
+  known.meet = Crossing{1.0, Vec2::Zero(), 0.01 * Eigen::Matrix2d::Identity()};
+  go({Vec3(5, 0, 1.3), Vec3::Zero()}, false, 0.1);
+  go({Vec3(5, 0, 1.3), Vec3(-4.9, 0, 5.6)}, true, 0.9);
+  known.meet.reset();
+  go({pocket, Vec3::Zero()}, false, 0.6);
+  Vec3 velocity(5, 0, 4);  // such that it comes down there
+  for (int k = 0; k < 20; ++k) {
+    velocity.x() += chest.x() - fall(kSetup, {pocket, velocity}, chest.z())->x();
+  }
+  const Flight down = go({pocket, velocity}, true, 3.0);
+  go({down.position + Vec3(0, 0, 0.2), Vec3(1.5, 0, 2)}, true, 0.3);  // it hops
+  go({Vec3(7, 0, 0.05), Vec3::Zero()}, false, 0.2);
+  ASSERT_TRUE(planner.miss());
+  EXPECT_NEAR(planner.miss()->x(), 0.7, 0.2);
+  EXPECT_NEAR(planner.miss()->y(), 0.0, 0.05);
+}
+
 /// The kid missed it: it bounces at the kid's feet, and that is no throw to go for.
 TEST(BallTracker, ABallThatHopsOnTheGroundHasNotBeenThrown)
 {

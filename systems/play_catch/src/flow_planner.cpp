@@ -295,8 +295,10 @@ void FlowPlanner::step(const Known& known)
     for (int i = 0; known.pull && !ball.flying && i < kAircraft; ++i) {
       calm_[i] += kTick / kCalm * ((*known.pull)[i] - calm_[i]);
     }
-    if (ball.flying && ball.ball.velocity.x() > 0) {
-      back_ = ball.ball;
+    if (ball.flying && ball.flights == played_ && ball.ball.velocity.x() > 0) {  // its own throw, and not how the ball hops afterwards
+      if (!back_ || ball.ball.position.z() > setup_.kid.chest_height) {  // what flew over the kid and came down far behind it has missed it here
+        back_ = ball.ball;
+      }
     } else if (back_) {  // it is with the kid, or wherever
       miss_ = missOf(setup_, *back_);
       back_.reset();

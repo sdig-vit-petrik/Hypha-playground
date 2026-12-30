@@ -303,9 +303,9 @@ TEST(Flow, IsToldHowItsLastThrowWent)
   }
   EXPECT_EQ(last, (std::array<float, 3>{0, 0, 0}));
   told.flights = 2;
-  for (int k = 0; k < 40; ++k) {  // the last that is seen of it is 0.3 m to the left of the chest
+  for (int k = 0; k < 40; ++k) {  // the last that is seen of it before it is lower than the chest is 0.3 m to the left of that
     FlowPlanner::Known known = told.known(true);
-    known.ball.ball = {kSetup.kid.chest() + Vec3(0.08 * (k - 39), 0.3, 0), Vec3(4, 0, -3)};
+    known.ball.ball = {kSetup.kid.chest() + Vec3(0.08 * (k - 39), 0.3, 0.001), Vec3(4, 0, -3)};
     told.planner.step(known);
     told.time += FlowPlanner::kTick;
   }
