@@ -90,7 +90,7 @@ Motion Course::at(double time) const
           (a0 + (c3 * 6 + (c4 * 12 + c5 * (20 * s)) * s) * s) * (1 / (h * h))};
 }
 
-Path pathOf(const Setup& setup, const Course& course, int i, double from, double length)
+Path pathOf(const Setup& setup, const Course& course, int i, double from, double length, double too_high)
 {
   constexpr double kStep = 0.02, kSmall = 0.002;
   // from a little before: who follows it takes slopes on both sides of now
@@ -99,7 +99,7 @@ Path pathOf(const Setup& setup, const Course& course, int i, double from, double
     const Motion now = course.at(path.start + k * kStep);
     const auto   place = [&](double t) { return placeOf(setup, now.pose + now.velocity * t + now.acceleration * (t * t / 2), i); };
     const Vec3   here = place(0), before = place(-kSmall), after = place(kSmall);
-    path.knots.push_back({here, (after - before) / (2 * kSmall), (after - 2 * here + before) / (kSmall * kSmall), Vec3::Zero()});
+    path.knots.push_back({here + Vec3(0, 0, too_high), (after - before) / (2 * kSmall), (after - 2 * here + before) / (kSmall * kSmall), Vec3::Zero()});
   }
   return path;
 }

@@ -12,6 +12,7 @@
 ///   out  aircraft1_counted ..  slung_load_msgs/RotorSpeeds, as the motors turn. Every 2 ms.
 ///   out  aircraft1_fix ..      slung_load_msgs/Fix. Every 20 ms.
 ///   out  ball_push             play_catch_msgs/BallPush. Every 5 ms.
+///   out  sights                play_catch_msgs/Sights: how the aircraft see each other, every 20 ms and late.
 ///   out  ball_ranges           slung_load_msgs/Ranges: from the four stations to the ball, every 20 ms and late.
 /// The truth, for whoever looks on:
 ///   out  aircraft1_odometry .. nav_msgs/Odometry: the centre of mass, the linear velocity in the world. Every 10 ms.
@@ -50,6 +51,7 @@ public:
   std::deque<hypha::Output<nav_msgs::Odometry>>           odometry;
   hypha::Output<play_catch_msgs::BallPush>                ball_push{*this, "ball_push"};
   hypha::Output<slung_load_msgs::Ranges>                  ball_ranges{*this, "ball_ranges"};
+  hypha::Output<play_catch_msgs::Sights>                  sights{*this, "sights"};
   hypha::Output<nav_msgs::Odometry>                       ball{*this, "ball"};
   hypha::Output<play_catch_msgs::Net>                     net{*this, "net", hypha::maxPayloadDynamic(8192)};
   hypha::Output<play_catch_msgs::Score>                   score{*this, "score"};

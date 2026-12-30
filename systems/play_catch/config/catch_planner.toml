@@ -38,6 +38,11 @@ silence_ms = 20
 topic = "/aircraft3/pull"
 silence_ms = 20
 
+# How the aircraft see each other.
+[ports.inputs.sights]
+topic = "/aircraft/sights"
+silence_ms = 100
+
 [ports.outputs.aircraft1_path]
 topic = "/aircraft1/path"
 

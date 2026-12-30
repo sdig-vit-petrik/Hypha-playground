@@ -6,6 +6,7 @@
 world_file = "world.toml"
 flow_file = "flow.toml"
 stroke_file = "stroke.toml"
+cameras = false                      # with true the aircraft hold the net by how they see each other (heights.h)
 
 [node]
 name = "catch_planner"
@@ -39,6 +40,11 @@ silence_ms = 20
 [ports.inputs.aircraft3_pull]
 topic = "/aircraft3/pull"
 silence_ms = 20
+
+# How the aircraft see each other.
+[ports.inputs.sights]
+topic = "/aircraft/sights"
+silence_ms = 100
 
 [ports.outputs.aircraft1_path]
 topic = "/aircraft1/path"

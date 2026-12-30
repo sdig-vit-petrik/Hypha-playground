@@ -118,6 +118,11 @@ void CatchSim::measure(const hypha::CycleTime& time)
         message.header.stamp = hypha::toRosTime(time.now - hypha::Duration::fromSeconds(plant_.time() - sample->time));
         ball_ranges.send(message);
       }
+      if (const auto pictures = sensors_.sights()) {
+        play_catch_msgs::Sights message = toMessage(*pictures);
+        message.header.stamp = hypha::toRosTime(time.now - hypha::Duration::fromSeconds(plant_.time() - pictures->time));
+        sights.send(message);
+      }
     }
   }
   for (int i = 0; i < kAircraft && steps_ % kFastEvery == 0; ++i) {

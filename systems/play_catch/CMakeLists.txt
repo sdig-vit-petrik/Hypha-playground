@@ -34,7 +34,7 @@ endfunction()
 
 # What flies. It knows the values of the world's file, and nothing of the world itself.
 play_catch_library(play_catch_core src/setup.cpp src/ball_tracker.cpp src/formation.cpp src/course.cpp src/aircraft_controller.cpp
-  src/catch_planner.cpp src/network.cpp src/flow_planner.cpp src/stroke.cpp src/guide.cpp)
+  src/catch_planner.cpp src/network.cpp src/flow_planner.cpp src/stroke.cpp src/guide.cpp src/heights.cpp)
 
 # The world: MuJoCo, the kid and the sensors.
 play_catch_library(play_catch_world src/plant.cpp src/kid.cpp src/sensors.cpp)
@@ -86,6 +86,7 @@ play_catch_test(test_aircraft)
 play_catch_test(test_rally)
 play_catch_test(test_flow)
 play_catch_test(test_stroke)
+play_catch_test(test_heights)
 
 play_catch_program(play_rallies)
 

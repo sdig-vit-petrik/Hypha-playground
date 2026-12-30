@@ -66,7 +66,8 @@ private:
   std::vector<Leg> legs_;
 };
 
-/// The path of aircraft @p i on that course, from a little before the time @p from until @p length seconds after it.
-Path pathOf(const Setup& setup, const Course& course, int i, double from, double length);
+/// The path of aircraft @p i on that course, from a little before the time @p from until @p length seconds after it, by the
+/// account of that aircraft, which says that it is @p too_high.
+Path pathOf(const Setup& setup, const Course& course, int i, double from, double length, double too_high = 0.0);
 
 }  // namespace play_catch

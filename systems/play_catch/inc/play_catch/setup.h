@@ -61,8 +61,9 @@ struct Setup
   std::array<Vec3, kStations> stations;
   double                      late;
   double                      range_noise, range_bias, position_time;
+  double                      sight_noise, sight_bias, sight_late;  ///< of the cameras that see the other aircraft (heights.h), rad, rad, s
 
-  /// @throws hypha::ConfigError for a file or a value that is missing or wrong.
+  /// A file with `like` is the one that it names but for the hook. @throws hypha::ConfigError for a file or a value that is missing or wrong.
   static Setup load(const std::string& path);
 
   /// Half the density times the area, over the mass: the ball loses that times the square of its speed.

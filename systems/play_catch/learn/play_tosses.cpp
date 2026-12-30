@@ -1,6 +1,6 @@
-// play_tosses <classical|teacher|stroke|file of a network> <first seed> <seeds> [throws] [strength] [threads]: plays a rally for each seed and prints
+// play_tosses <classical|teacher|stroke|file of a network> <first seed> <seeds> [throws] [strength] [threads] [cameras]: plays a rally for each seed and prints
 // how the throws went. With a strength each rally is in another world than that of the file (worlds.h): 1 is as far off as the training goes.
-// The stroke is that of config/stroke.toml; a file whose name ends in .toml is another one.
+// With anything for `cameras` the aircraft see each other (heights.h). The stroke is that of config/stroke.toml; a file whose name ends in .toml is another one.
 
 #include "files.h"
 #include "toss.h"
@@ -19,7 +19,7 @@ using namespace play_catch;
 int main(int argc, char** argv)
 {
   if (argc < 4) {
-    std::fprintf(stderr, "usage: play_tosses <classical|teacher|stroke|file> <first seed> <seeds> [throws] [strength] [threads]\n");
+    std::fprintf(stderr, "usage: play_tosses <classical|teacher|stroke|file> <first seed> <seeds> [throws] [strength] [threads] [cameras]\n");
     return 2;
   }
   const std::string who = argv[1];
@@ -41,6 +41,7 @@ int main(int argc, char** argv)
       for (unsigned k = next++; k < seeds; k = next++) {
         const auto play = [&](auto planner) {
           Game game(setup, files.gains, std::move(planner), everything(first + k), anotherWorld(setup, first + k, strength));
+          game.looks = argc > 7;
           rallies[k] = playTosses(setup, game, throws, [](size_t) {});
         };
         if (who == "classical") {

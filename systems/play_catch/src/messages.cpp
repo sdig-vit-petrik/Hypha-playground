@@ -1,8 +1,28 @@
 #include "play_catch/messages.h"
 
+#include <algorithm>
 #include <cmath>
 
 namespace play_catch {
+
+play_catch_msgs::Sights toMessage(const Sights& sights)
+{
+  play_catch_msgs::Sights message;
+  message.header.stamp = hypha::toRosTime(hypha::Time::fromSeconds(sights.time));
+  for (int i = 0; i < kAircraft; ++i) {
+    std::ranges::copy(sights.up[i], message.up.begin() + i * kAircraft);
+  }
+  return message;
+}
+
+Sights fromMessage(const play_catch_msgs::Sights& message)
+{
+  Sights sights{slung_load::seconds(message.header.stamp), {}};
+  for (int i = 0; i < kAircraft; ++i) {
+    std::copy_n(message.up.begin() + i * kAircraft, kAircraft, sights.up[i].begin());
+  }
+  return sights;
+}
 
 play_catch_msgs::BallState toMessage(const BallState& ball, const std::optional<Crossing>& meet)
 {

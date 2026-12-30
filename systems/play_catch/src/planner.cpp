@@ -39,7 +39,7 @@ std::variant<CatchPlanner, FlowPlanner> makePlanner(const Setup& setup)
 
 }  // namespace
 
-Planner::Planner() : setup_(Setup::load(worldFile())), planner_(makePlanner(setup_))
+Planner::Planner() : setup_(Setup::load(worldFile())), planner_(makePlanner(setup_)), cameras_(hypha::config().optional<bool>("cameras").value_or(false))
 {
   for (int i = 1; i <= kAircraft; ++i) {
     const std::string aircraft = "aircraft" + std::to_string(i);
@@ -64,7 +64,13 @@ void Planner::step(const hypha::CycleTime& time)
     return;
   }
 
-  const double        now = time.now.seconds();
+  const double now = time.now.seconds();
+  if (cameras_ && sights.fresh()) {
+    heights_.see(now, aircraft, fromMessage(*sights));
+  }
+  for (int i = 0; i < kAircraft; ++i) {
+    aircraft[i].position.z() -= heights_.tooHigh()[i];
+  }
   std::optional<Vec3> where;
   if (auto* flow = std::get_if<FlowPlanner>(&planner_)) {
     FlowPlanner::Known known{now, tracked->ball, tracked->meet, aircraft};
@@ -85,7 +91,7 @@ void Planner::step(const hypha::CycleTime& time)
   const Course& course = std::visit([](const auto& planner) -> const Course& { return planner.course(); }, planner_);
   const double  length = std::clamp(course.end() - now, 0.0, kLongest) + kFarther;
   for (int i = 0; i < kAircraft; ++i) {
-    paths[i].send(slung_load::toMessage(pathOf(setup_, course, i, now, length)));
+    paths[i].send(slung_load::toMessage(pathOf(setup_, course, i, now, length, heights_.tooHigh()[i])));
   }
   if (where) {
     geometry_msgs::PointStamped message;

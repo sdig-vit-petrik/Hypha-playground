@@ -101,6 +101,9 @@ Setup Setup::load(const std::string& path)
   setup.range_noise = positive("sensors", "range");
   setup.range_bias = positive("sensors", "range_bias");
   setup.position_time = positive("sensors", "position_time_s");
+  setup.sight_noise = positive("sensors", "sight_deg") * std::numbers::pi / 180;
+  setup.sight_bias = positive("sensors", "sight_bias_deg") * std::numbers::pi / 180;
+  setup.sight_late = positive("sensors", "sight_late_s");
   return setup;
 }
 

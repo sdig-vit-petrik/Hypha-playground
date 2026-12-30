@@ -62,6 +62,9 @@ public:
       tracker.push(crew.plant.time(), crew.sensors.ballPush());
     }
     if (steps_ % 20 == 0) {
+      if (looks) {
+        crew.look();
+      }
       if (const auto sample = crew.sensors.ranges()) {
         tracker.ranges(sample->time, sample->ranges);
       }
@@ -82,6 +85,7 @@ public:
   Kid         kid;
   BallTracker tracker;
   Planner     planner;
+  bool        looks{false};  ///< the aircraft have cameras for each other
 
 private:
   Setup setup_;

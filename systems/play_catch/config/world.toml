@@ -76,3 +76,6 @@ position = 0.03                      # m, of an aircraft's fix. It wanders over 
 position_time_s = 5.0
 velocity = 0.05                      # m/s
 heading_deg = 1.0
+sight_deg = 0.3                      # of the angle above its horizon at which a camera on an aircraft sees another one
+sight_bias_deg = 0.5                 # of each camera: how it is mounted, and how level its aircraft knows itself to be
+sight_late_s = 0.03

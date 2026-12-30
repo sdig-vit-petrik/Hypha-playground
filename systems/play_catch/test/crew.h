@@ -37,7 +37,15 @@ public:
   void fly(const Setup& setup, const Course& course)
   {
     for (int i = 0; i < kAircraft; ++i) {
-      controllers[i].follow(pathOf(setup, course, i, plant.time(), std::max(0.0, course.end() - plant.time()) + 1.0));
+      controllers[i].follow(pathOf(setup, course, i, plant.time(), std::max(0.0, course.end() - plant.time()) + 1.0, heights.tooHigh()[i]));
+    }
+  }
+
+  /// The aircraft look at each other. From then on states are put right by it, and so is what they fly.
+  void look()
+  {
+    if (const auto sights = sensors.sights()) {
+      heights.see(plant.time(), said, *sights);
     }
   }
 
@@ -53,7 +61,8 @@ public:
       }
       filters[i].imu(plant.time(), imu);
       if (const auto state = filters[i].state()) {
-        states[i] = *state;
+        said[i] = states[i] = *state;
+        states[i].position.z() -= heights.tooHigh()[i];
         if (const auto rotors = controllers[i].step(plant.time(), *state, Felt{imu.accelerometer, sensors.rotorSpeeds(i)})) {
           thrusts[i] = *rotors;
         }
@@ -66,7 +75,8 @@ public:
   Sensors                             sensors;
   std::deque<slung_load::UavFilter>   filters;
   std::deque<AircraftController>      controllers;
-  std::array<UavState, kAircraft>     states{};
+  Heights                             heights;
+  std::array<UavState, kAircraft>     said{}, states{};  ///< by its own fix, and against the others
   std::array<Rotors, kAircraft>       thrusts;
 
 private:
