@@ -1,5 +1,6 @@
 #include "move_base/move_base_node.h"
 
+#include <hypha/companions/node_state.h>
 #include <hypha/message_stamp.h>
 #include <hypha_log/hypha_log.h>
 
@@ -854,7 +855,7 @@ hypha::State MoveBaseNode::step(const hypha::CycleTime& time)
   cmd_out_.reset();
   status_out_.clear();
 
-  if (odom.has()) {
+  if (odom.usable()) {
     base_odom_ = *odom;
   }
 
@@ -918,7 +919,7 @@ hypha::State MoveBaseNode::step(const hypha::CycleTime& time)
   }
 
   publishStatus(time);
-  return hypha::ready();
+  return hypha::companions::stateOf(odom, "odometry");
 }
 
 void MoveBaseNode::publishStatus(const hypha::CycleTime& time)

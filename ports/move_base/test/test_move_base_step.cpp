@@ -113,7 +113,9 @@ class MoveBaseStep : public ::testing::Test
         hypha::testing::deliver(*this->harness, this->node->transforms,
             {move_base_test::stamped(move_base_test::planar(move_base_test::kOdomInMap), "map", "odom", stamp),
              move_base_test::stamped(move_base_test::odomToBase(this->robot.pose), "odom", "base_link", stamp)});
-        this->harness->deliver(this->node->odom, this->robot.odometry(stamp), Time::fromNanos(this->now));
+        if (this->odometryRuns) {
+            this->harness->deliver(this->node->odom, this->robot.odometry(stamp), Time::fromNanos(this->now));
+        }
         if (withScan && this->ticks % 2 == 0) {  // a 10 Hz laser
             this->harness->deliver(
                 *this->node->laserPort("scan"), {move_base_test::scanFrom(this->truth, this->robot.pose, stamp)}, Time::fromNanos(this->now));
@@ -231,6 +233,7 @@ class MoveBaseStep : public ::testing::Test
     int64_t                                           now{kStart};
     int                                               ticks{0};
     bool                                              mapDelivered{false};
+    bool                                              odometryRuns{true};
     std::optional<geometry_msgs::PoseStamped>         pendingGoal;
     bool                                              pendingCancel{false};
     geometry_msgs::Twist                              lastCommand;
@@ -479,6 +482,29 @@ TEST_F(MoveBaseStep, AScanThatStopsStopsTheRobot)
     // and it goes on when the laser does
     this->run(60);
     EXPECT_GT(this->robot.travelled, stopped_at + 0.1);
+}
+
+TEST_F(MoveBaseStep, AnOdometryThatStopsDegradesTheNodeWhichDrivesOn)
+{
+    this->warmUp();
+    this->pendingGoal = goalAt(move_base_test::kGoal);
+    this->run(60);
+    ASSERT_TRUE(this->node->goalActive());
+    ASSERT_EQ(this->harness->state().level(), hypha::State::Level::Ready);
+
+    // past the silence_ms of 1000 of the shipped file: the planner keeps the velocity it last knew
+    this->odometryRuns = false;
+    this->run(22);
+    EXPECT_EQ(this->harness->state().level(), hypha::State::Level::Degraded);
+    EXPECT_EQ(this->harness->state().reason(), "the odometry is stale");
+    EXPECT_TRUE(this->node->goalActive());
+    const double travelled = this->robot.travelled;
+    this->run(3);
+    EXPECT_GT(this->robot.travelled, travelled);
+
+    this->odometryRuns = true;
+    this->tick();
+    EXPECT_EQ(this->harness->state().level(), hypha::State::Level::Ready);
 }
 
 TEST_F(MoveBaseStep, MarksWhatTheLaserSeesInTheLocalCostmapOnly)
