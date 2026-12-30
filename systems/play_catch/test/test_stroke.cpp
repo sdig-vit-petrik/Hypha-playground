@@ -9,8 +9,11 @@
 #include <gtest/gtest.h>
 
 #include <algorithm>
+#include <array>
 #include <cmath>
+#include <cstddef>
 #include <future>
+#include <memory>
 
 namespace {
 
@@ -27,6 +30,18 @@ double apart(const Pose& a, const Pose& b)
 }
 
 const Motion kWaiting{{kSetup.wait + Vec3(0, 0, 0.375), Vec2::Zero(), 0.9 * tautRadius(kSetup)}, {}, {}};
+
+/// Eigen's vectors are not made zero by {}. What was in the memory went into the aim, and on some machines all throws of a game went wide.
+TEST(FlowPlanner, BeginsWithoutAPullWhateverWasInItsMemory)
+{
+  alignas(FlowPlanner) std::array<std::byte, sizeof(FlowPlanner)> memory;
+  memory.fill(std::byte{0x40});
+  auto* const planner = std::construct_at(reinterpret_cast<FlowPlanner*>(memory.data()), kSetup, kFlow, FlowPlanner::Drawer());
+  for (const Vec3& calm : planner->calm()) {
+    EXPECT_EQ(calm, Vec3::Zero());
+  }
+  std::destroy_at(planner);
+}
 
 /// So it may be drawn anew at any moment and nothing jumps.
 TEST(Stroke, DrawnAgainFromAPointOnItIsTheSame)
@@ -46,7 +61,7 @@ TEST(Stroke, DrawnAgainFromAPointOnItIsTheSame)
 TEST(Stroke, APushMakesTheNetGoSoMuchFaster)
 {
   const Stroke stroke(kSetup, kValues);
-  const Course one = stroke.from(0.0, kWaiting, 0.9, Vec2::Zero(), {}), other = stroke.from(0.0, kWaiting, 0.9, Vec2::Zero(), {{0.2, 0.1}, {}});
+  const Course one = stroke.from(0.0, kWaiting, 0.9, Vec2::Zero(), {}), other = stroke.from(0.0, kWaiting, 0.9, Vec2::Zero(), {.velocity = Vec2(0.2, 0.1)});
   const double throws = 0.9 + stroke.throws();
   const Vec3   more = other.at(throws).velocity.middle - one.at(throws).velocity.middle;
   EXPECT_NEAR(more.x(), 0.2, 1e-6);

@@ -129,7 +129,7 @@ private:
   Course                  course_;
   Phase                   phase_{Phase::kWaiting};
   int                     played_{0};
-  std::array<Vec3, kAircraft> calm_{};
+  std::array<Vec3, kAircraft> calm_{Vec3::Zero(), Vec3::Zero(), Vec3::Zero()};
   std::optional<Crossing> meet_;
   Vec3                    comes_{Vec3::Zero()};
   std::optional<Flight>   back_;           ///< its own throw, as last seen

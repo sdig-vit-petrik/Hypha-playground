@@ -51,6 +51,7 @@ private:
   bool                                    cameras_;
   Heights                                 heights_;
   std::string                             said_;
+  bool                                    blind_{false};  ///< a stroke is flown without the pulls that guide it
 };
 
 }  // namespace play_catch

@@ -10,6 +10,7 @@
 #include <cmath>
 #include <optional>
 #include <stdexcept>
+#include <utility>
 
 HYPHA_LOG_MODULE_INIT("catch_planner")
 
@@ -86,6 +87,14 @@ hypha::State Planner::step(const hypha::CycleTime& time)
       std::ranges::transform(pulls, known.pull->begin(), [](const auto& port) { return Vec3(port->vector.x, port->vector.y, port->vector.z); });
     }
     flow->step(known);
+    const bool blind = flow->phase() == FlowPlanner::Phase::kFlowing && !known.pull && hypha::config().optional<std::string>("stroke_file");
+    if (blind != std::exchange(blind_, blind)) {
+      std::string which;
+      for (int i = 0; i < kAircraft; ++i) {
+        which += pulls[i].usable() ? "" : " " + std::to_string(i + 1);
+      }
+      HYPHA_LOG_WARN("{}{}", blind ? "The stroke is not guided: nothing is heard of what pulls on aircraft" : "The stroke is guided again", which);
+    }
     this->say(flow->phase() == FlowPlanner::Phase::kWaiting ? "waiting" : "flowing");
   } else {
     CatchPlanner& planner = std::get<CatchPlanner>(planner_);
