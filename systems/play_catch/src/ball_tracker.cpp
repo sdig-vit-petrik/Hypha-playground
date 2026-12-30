@@ -26,6 +26,12 @@ constexpr double kHandOff = 0.1, kThrowOff = 0.6;  // m, m/s
 constexpr double kLost = 3.0, kAnySpeed = 5.0;   // m, m/s: nothing is known
 constexpr double kSwung = 1.5;                   // m
 
+// How hard the air pushes a ball in flight tells how much it slows it.
+constexpr double kKnown = 0.4;                  // s after it was let go: then it is known well enough how fast it is
+constexpr double kNoWash = 1.2;                 // m from the middle of the waiting net, towards the kid: from there on no rotor blows at it
+constexpr double kBelieved = 20.0;              // m^2/s^4: so much the file counts. In a flight some 300 are gathered
+constexpr double kDragLeast = 0.4, kDragMost = 2.5;
+
 }  // namespace
 
 double Crossing::deviation() const
@@ -33,7 +39,7 @@ double Crossing::deviation() const
   return std::sqrt(covariance.selfadjointView<Eigen::Lower>().eigenvalues().maxCoeff());
 }
 
-BallTracker::BallTracker(const Setup& setup) : setup_(setup)
+BallTracker::BallTracker(const Setup& setup) : setup_(setup), drag_area_(setup.ball.drag_area), felt_(kBelieved), foreseen_(kBelieved)
 {
   estimate_.p.setZero();
   estimate_.p.diagonal().tail<kStations>().setConstant(setup.range_bias * setup.range_bias);
@@ -55,6 +61,9 @@ void BallTracker::push(double time, double size)
     return;
   }
   heard_ = time;
+  if (flying_ && size < kFree && time > since_ + kKnown) {
+    this->feel(size);
+  }
   if ((size < kFree) == flying_) {
     alike_ = 0;
     return;
@@ -70,6 +79,18 @@ void BallTracker::push(double time, double size)
       this->letGo(first_);
     }
   }
+}
+
+void BallTracker::feel(double push)
+{
+  const Flight ball = estimate_.x.flight();
+  if (ball.position.x() < setup_.wait.x() + kNoWash) {
+    return;
+  }
+  const double foreseen = 0.5 * setup_.aircraft.air_density * drag_area_ / setup_.ball.mass * ball.velocity.squaredNorm();
+  felt_ += push * foreseen;
+  foreseen_ += foreseen * foreseen;
+  setup_.ball.drag_area = drag_area_ * std::clamp(felt_ / foreseen_, kDragLeast, kDragMost);
 }
 
 void BallTracker::letGo(double time)
@@ -178,7 +199,7 @@ void BallTracker::lies(const Vec3& where, double deviation)
 BallState BallTracker::state() const
 {
   return {flying_, flights_, since_, time_.value_or(0.0), estimate_.x.flight(),
-          std::sqrt(estimate_.p.diagonal().head<3>().maxCoeff())};
+          std::sqrt(estimate_.p.diagonal().head<3>().maxCoeff()), setup_.ball.drag_area / drag_area_};
 }
 
 std::optional<Crossing> BallTracker::crossing(double height) const

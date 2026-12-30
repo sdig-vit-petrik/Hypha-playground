@@ -5,7 +5,7 @@
 /// pushed. A ball in the air is pushed by the air only: so it says itself when it was let go and when it has landed.
 ///
 /// The stations' distances are off by something that stays. It is estimated along with the ball, and what a flight has
-/// taught is kept for the next one.
+/// taught is kept for the next one. So is how much the air slows the ball, which its accelerometer feels while it flies.
 
 #include "play_catch/setup.h"
 
@@ -35,6 +35,7 @@ struct BallState
   double time{0.0};      ///< of the estimate
   Flight ball{Vec3::Zero(), Vec3::Zero()};
   double deviation{0.0};  ///< of its place, the largest of the three axes, m
+  double drag{1.0};       ///< how much more the air slows it than the file of the world says, as a factor
 };
 
 class BallTracker
@@ -78,6 +79,8 @@ public:
   }
 
 private:
+  /// It flies and feels only the air.
+  void feel(double push);
   Vec3 hand() const
   {
     return {setup_.kid.at.x(), setup_.kid.at.y(), setup_.kid.hand_height};
@@ -96,6 +99,8 @@ private:
   int                              alike_{0};               ///< pushes in a row that say that it is now the other way
   double                           first_{0.0};             ///< the time of the first of them
   bool                             told_{false};            ///< where it lies
+  double                           drag_area_;              ///< that of the file; setup_ has what has been learnt
+  double                           felt_, foreseen_;        ///< m^2/s^4: sums over the samples, of push times foreseen push, and of its square
 };
 
 }  // namespace play_catch

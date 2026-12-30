@@ -14,6 +14,7 @@ play_catch_msgs::BallState toMessage(const BallState& ball, const std::optional<
   slung_load::toMessage(ball.ball.position, message.position);
   slung_load::toMessage(ball.ball.velocity, message.velocity);
   message.deviation = ball.deviation;
+  message.drag = ball.drag;
   message.meets = meet.has_value();
   if (meet) {
     message.meet_time = hypha::toRosTime(hypha::Time::fromSeconds(meet->time));
@@ -31,7 +32,8 @@ std::optional<TrackedBall> fromMessage(const play_catch_msgs::BallState& message
   out.ball.time = slung_load::seconds(message.header.stamp);
   out.ball.ball = {slung_load::fromMessage(message.position), slung_load::fromMessage(message.velocity)};
   out.ball.deviation = message.deviation;
-  if (!out.ball.ball.position.allFinite() || !out.ball.ball.velocity.allFinite() || !std::isfinite(message.deviation)) {
+  out.ball.drag = message.drag;
+  if (!out.ball.ball.position.allFinite() || !out.ball.ball.velocity.allFinite() || !std::isfinite(message.deviation) || !std::isfinite(message.drag)) {
     return std::nullopt;
   }
   if (message.meets) {
