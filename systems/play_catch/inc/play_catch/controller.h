@@ -34,7 +34,7 @@ public:
   hypha::Output<slung_load_msgs::RotorSpeeds>    rotor_speeds{*this, "rotor_speeds"};
   hypha::Output<geometry_msgs::Vector3Stamped>   pull{*this, "pull"};
 
-  void step(const hypha::CycleTime& time) override;
+  hypha::State step(const hypha::CycleTime& time) override;
 
 private:
   Setup              setup_;

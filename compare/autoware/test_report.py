@@ -53,26 +53,30 @@ def lz4_frame_raw(data):
     return b"\x04\x22\x4d\x18" + bytes([0x60, 0x70, 0x00]) + struct.pack("<I", len(data) | 0x80000000) + data + struct.pack("<I", 0)
 
 
-def ros1_node_state(node, inputs, log_dropped=0):
-    """hypha_msgs/NodeState: node, state, inputs[] (topic, data_type, md5, verdict, age_nanos, stagnant, dropped, rejected, undecodable), log counters, checks[]"""
-    out = mstring(node) + bytes([0]) + struct.pack("<I", len(inputs))
+def ros1_node_state(node, inputs, log_dropped=0, cycles=True):
+    """hypha_msgs/NodeState: node, state, reason and cycles[] (name, state, reason, steps, age_nanos, due_nanos; since Hypha 0.6.0), inputs[] (topic, data_type, md5, verdict, age_nanos, stagnant, dropped, rejected, undecodable), log counters, checks[]"""
+    out = mstring(node) + bytes([0])
+    if cycles:
+        out += mstring("idle") + struct.pack("<I", 1) + mstring("main") + bytes([0]) + mstring("idle") + struct.pack("<QQQ", 7, 8, 9)
+    out += struct.pack("<I", len(inputs))
     for topic, dropped in inputs:
         out += mstring(topic) + mstring("pkg/T") + mstring("d9d213e8c146065ec958333c617eb1a6") + bytes([0]) + struct.pack("<QBQQQ", 5, 0, dropped, 0, 0)
     return out + struct.pack("<QQ", log_dropped, 0) + struct.pack("<I", 0)
 
 
-def write_mcap(path, tracking, kinematic, compress=True, states=()):
+def write_mcap(path, tracking, kinematic, compress=True, states=(), cycles=True):
     """tracking: [(stamp_ns, n)], kinematic: [(stamp_ns, x, y)], states: [(node, [(topic, dropped)])] one NodeState message each (the last is what counts)"""
     out = b"\x89MCAP0\r\n" + record(1, mstring("") + mstring(""))
     out += record(3, struct.pack("<H", 1) + mstring("nav_msgs/Odometry") + mstring("ros1msg") + struct.pack("<I", 0))
     out += record(3, struct.pack("<H", 2) + mstring("autoware_perception_msgs/TrackedObjects") + mstring("ros1msg") + struct.pack("<I", 0))
+    out += record(3, struct.pack("<H", 3) + mstring("hypha_msgs/NodeState") + mstring("ros1msg") + mstring("string node\nuint8 state\n" + ("hypha_msgs/NodeCycle[] cycles\n" if cycles else "")))
     out += record(4, struct.pack("<HH", 1, 1) + mstring(bags.KINEMATIC) + mstring("ros1") + struct.pack("<I", 0))
     out += record(4, struct.pack("<HH", 2, 2) + mstring(bags.TRACKING) + mstring("ros1") + struct.pack("<I", 0))
     inner = b""
     for k, (node, inputs) in enumerate(states):
-        out += record(4, struct.pack("<HH", 10 + k, 0) + mstring(f"/{node}/state") + mstring("ros1") + struct.pack("<I", 0))
+        out += record(4, struct.pack("<HH", 10 + k, 3) + mstring(f"/{node}/state") + mstring("ros1") + struct.pack("<I", 0))
         for j in range(2):  # an earlier message with more drops than the last would be a decreasing counter; the last one is the one read
-            inner += record(5, struct.pack("<HIQQ", 10 + k, j, 5 + j, 5 + j) + ros1_node_state(node, inputs))
+            inner += record(5, struct.pack("<HIQQ", 10 + k, j, 5 + j, 5 + j) + ros1_node_state(node, inputs, cycles=cycles))
     for i, (stamp, x, y) in enumerate(kinematic):
         inner += record(5, struct.pack("<HIQQ", 1, i, stamp, stamp) + ros1_odometry(stamp, x, y))
     for i, (stamp, n) in enumerate(tracking):
@@ -959,8 +963,16 @@ class FinalFixTests(unittest.TestCase):
         self.assertEqual(state["node"], "gnss_poser")
         self.assertEqual([(i["topic"], i["dropped"]) for i in state["inputs"]], [("/a", 3), ("/b", 0)])
         self.assertEqual(state["log_lines_dropped"], 2)
-        with self.assertRaises(IndexError):
+        with self.assertRaises((IndexError, struct.error)):  # what read_hypha_outputs takes for a message that does not decode
             bags.decode_ros1_node_state(ros1_node_state("n", [("/a", 1)])[:20])
+
+    def test_the_states_of_a_recording_older_than_hypha_0_6_are_read_too(self):
+        for cycles in (True, False):
+            with self.subTest(cycles=cycles), tempfile.TemporaryDirectory() as directory:
+                path = Path(directory) / "outputs.mcap"
+                write_mcap(path, [(1, 2)], [(1, 0.0, 0.0)], states=[("ekf", [("/a", 3)])], cycles=cycles)
+                (state,) = bags.read_hypha_outputs(path)["states"].values()
+                self.assertEqual((state["node"], state["inputs"][0]["topic"], state["inputs"][0]["dropped"]), ("ekf", "/a", 3))
 
     def test_vm_gate_timeout_flags_the_run_and_the_table_shows_the_vm_load(self):
         s = Series(self)

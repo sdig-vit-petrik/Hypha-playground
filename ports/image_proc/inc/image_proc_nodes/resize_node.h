@@ -37,7 +37,7 @@ class ResizeNode final : public hypha::CycleNode
     ResizeNode();
 
     void setup(hypha::Node&) override;
-    void step(const hypha::CycleTime& time) override;
+    hypha::State step(const hypha::CycleTime& time) override;
 
   private:
     void imageCb(const hypha::ViewPtr<Image>& image_msg);

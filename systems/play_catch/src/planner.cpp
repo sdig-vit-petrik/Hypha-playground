@@ -2,6 +2,8 @@
 
 #include "play_catch/guide.h"
 
+#include <hypha/companions/node_state.h>
+
 #include <hypha_log/hypha_log.h>
 
 #include <algorithm>
@@ -51,17 +53,22 @@ Planner::Planner() : setup_(Setup::load(worldFile())), planner_(makePlanner(setu
   this->setTrigger(ball);
 }
 
-void Planner::step(const hypha::CycleTime& time)
+hypha::State Planner::step(const hypha::CycleTime& time)
 {
-  if (ball.samples().empty() || !std::ranges::all_of(odometry, [](const auto& port) { return port.usable(); })) {
-    return;
+  for (const auto& port : odometry) {
+    if (!port.usable()) {
+      return hypha::companions::stateOf(port, "odometry of an aircraft");
+    }
+  }
+  if (ball.samples().empty()) {
+    return hypha::companions::stateOf(ball, "ball");
   }
   const auto                      tracked = fromMessage(ball.samples().back());
   std::array<UavState, kAircraft> aircraft;
   std::ranges::transform(odometry, aircraft.begin(), [](const auto& port) { return slung_load::fromMessage(*port); });
   if (!tracked || !std::ranges::all_of(aircraft, [](const UavState& state) { return state.position.allFinite() && state.velocity.allFinite(); })) {
     HYPHA_LOG_WARN("Refused a ball or an aircraft that is not finite");
-    return;
+    return hypha::degraded("the ball or an aircraft is not finite");
   }
 
   const double now = time.now.seconds();
@@ -100,6 +107,7 @@ void Planner::step(const hypha::CycleTime& time)
     slung_load::toMessage(*where, message.point);
     lies.send(message);
   }
+  return hypha::ready();
 }
 
 void Planner::say(const char* now)

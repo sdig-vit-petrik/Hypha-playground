@@ -37,7 +37,7 @@ public:
   std::deque<hypha::Latest<geometry_msgs::WrenchStamped>>  tension;
   hypha::Output<slung_load_msgs::Health>                   health{*this, "health"};
 
-  void step(const hypha::CycleTime& time) override;
+  hypha::State step(const hypha::CycleTime& time) override;
 
 private:
   std::string wrong(double now);

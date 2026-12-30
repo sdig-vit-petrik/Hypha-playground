@@ -36,7 +36,7 @@ public:
   hypha::Latest<slung_load_msgs::Maneuver>       maneuver{*this, "maneuver", hypha::advisory};
   hypha::Output<slung_load_msgs::RotorSpeeds>    rotor_speeds{*this, "rotor_speeds"};
 
-  void step(const hypha::CycleTime& time) override;
+  hypha::State step(const hypha::CycleTime& time) override;
 
 private:
   Vehicle       vehicle_;

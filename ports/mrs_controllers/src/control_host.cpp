@@ -1,5 +1,7 @@
 #include <control_host/control_host.h>
 
+#include <hypha/companions/node_state.h>
+
 #include <hypha_log/hypha_log.h>
 
 #include <mrs_uav_controllers/failsafe_controller.h>
@@ -151,7 +153,7 @@ void ControlHost::setup(hypha::Node &) {
   this->setTrigger(uav_state);
 }
 
-void ControlHost::step(const hypha::CycleTime &time) {
+hypha::State ControlHost::step(const hypha::CycleTime &time) {
 
   if (hw_api_orientation.fresh()) {
     hw_api_orientation_ = hw_api_orientation.lastKnown();
@@ -180,6 +182,7 @@ void ControlHost::step(const hypha::CycleTime &time) {
   }
 
   publishStatus(time);
+  return hypha::companions::stateOf(uav_state, "uav_state");
 }
 
 void ControlHost::answer(const std::string &command, const Result &result) {

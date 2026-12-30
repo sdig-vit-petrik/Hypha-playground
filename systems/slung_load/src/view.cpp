@@ -103,7 +103,7 @@ SlungLoadView::SlungLoadView()
   this->setRate(hypha::Hz(kRate));
 }
 
-void SlungLoadView::step(const hypha::CycleTime& time)
+hypha::State SlungLoadView::step(const hypha::CycleTime& time)
 {
   if (!sent_once_) {
     plan_path_.header.stamp = time.stamp;
@@ -114,6 +114,7 @@ void SlungLoadView::step(const hypha::CycleTime& time)
   }
   this->sendTransforms(time);
   this->sendTrail(time);
+  return hypha::ready();
 }
 
 void SlungLoadView::sendTransforms(const hypha::CycleTime& time)

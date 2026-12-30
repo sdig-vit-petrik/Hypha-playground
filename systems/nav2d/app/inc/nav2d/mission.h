@@ -43,7 +43,7 @@ public:
   hypha::Output<std_msgs::Bool>                   done{*this, "done", hypha::latched};
   hypha::Output<std_msgs::Bool>                   failed{*this, "failed", hypha::latched};
 
-  void step(const hypha::CycleTime& time) override;
+  hypha::State step(const hypha::CycleTime& time) override;
 
   size_t goalsReached() const
   {

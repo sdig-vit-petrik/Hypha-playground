@@ -23,6 +23,8 @@
  */
 
 #include "imu_filter_madgwick/imu_filter_ros.h"
+
+#include <hypha/companions/node_state.h>
 #include "imu_filter_madgwick/stateless_orientation.h"
 #include "geometry_msgs/TransformStamped.h"
 #include "geometry_msgs/PoseStamped.h"
@@ -130,7 +132,7 @@ void ImuFilterRos::setup(hypha::Node&)
     this->setTrigger(this->imu_raw);
 }
 
-void ImuFilterRos::step(const hypha::CycleTime&)
+hypha::State ImuFilterRos::step(const hypha::CycleTime&)
 {
     if (!this->mag.enabled())
     {
@@ -144,7 +146,7 @@ void ImuFilterRos::step(const hypha::CycleTime&)
             }
             this->imuCallback(imu_msg_raw, *time);
         }
-        return;
+        return hypha::companions::stateOf(this->imu_raw, "IMU");
     }
 
     // Each IMU message is paired with the magnetometer message of this step that is nearest in
@@ -181,6 +183,7 @@ void ImuFilterRos::step(const hypha::CycleTime&)
         }
         this->imuMagCallback(imu_msg_raw, *pair, *time);
     }
+    return hypha::companions::stateOf(this->imu_raw, "IMU", this->mag, "magnetometer");
 }
 
 void ImuFilterRos::imuCallback(const ImuMsg& imu_msg_raw, hypha::Time time)

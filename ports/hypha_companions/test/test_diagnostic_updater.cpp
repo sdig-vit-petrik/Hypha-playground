@@ -442,9 +442,10 @@ class Unnamed final : public hypha::CycleNode
         });
     }
 
-    void step(const hypha::CycleTime& time) override
+    hypha::State step(const hypha::CycleTime& time) override
     {
         this->updater.update(time.now);
+        return hypha::ready();
     }
 };
 
@@ -526,9 +527,10 @@ class DocDriver final : public hypha::CycleNode
         updater.add("Connection", this, &DocDriver::diagnoseConnection);
     }
 
-    void step(const hypha::CycleTime&) override
+    hypha::State step(const hypha::CycleTime&) override
     {
         updater.update();
+        return hypha::ready();
     }
 
     void diagnoseConnection(hypha::DiagnosticStatusWrapper& status)

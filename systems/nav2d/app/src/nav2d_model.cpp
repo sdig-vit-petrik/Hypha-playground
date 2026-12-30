@@ -29,13 +29,14 @@ public:
 
   hypha::Output<std_msgs::String> robot_description{*this, "robot_description", hypha::latched, hypha::maxPayloadDynamic(256 * 1024)};
 
-  void step(const hypha::CycleTime&) override
+  hypha::State step(const hypha::CycleTime&) override
   {
     if (!sent_) {
       robot_description.send(model_);
       sent_ = true;
       HYPHA_LOG_INFO("Published the model: {} bytes", model_.data.size());
     }
+    return hypha::ready();
   }
 
 private:

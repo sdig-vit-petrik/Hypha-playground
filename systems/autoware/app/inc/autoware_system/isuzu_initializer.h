@@ -28,7 +28,7 @@ class IsuzuInitializerNode final : public hypha::CycleNode
     request_reply::Client<std_srvs::SetBool>           activate_ekf{*this, "activate_ekf"};
 
     void setup(hypha::Node&) override;
-    void step(const hypha::CycleTime& time) override;
+    hypha::State step(const hypha::CycleTime& time) override;
 
     bool initialPoseSent() const { return initial_pose_sent_; }
 

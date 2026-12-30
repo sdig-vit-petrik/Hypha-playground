@@ -116,7 +116,7 @@ public:
    *
    * Runs at the rate of [cycle] rate_hz.
    */
-  void step(const hypha::CycleTime& time) override;
+  hypha::State step(const hypha::CycleTime& time) override;
 
 public:
   /*!

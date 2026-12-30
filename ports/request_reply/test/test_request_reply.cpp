@@ -33,7 +33,7 @@ class Switch : public hypha::CycleNode
     bool                           on = false;
     int                            runs = 0;
 
-    void step(const hypha::CycleTime&) override
+    hypha::State step(const hypha::CycleTime&) override
     {
         for (auto& request : this->enable.requests()) {
             this->on = request->data;
@@ -43,6 +43,7 @@ class Switch : public hypha::CycleNode
             response.message = this->on ? "on" : "off";
             request.reply(response);
         }
+        return hypha::ready();
     }
 };
 
@@ -53,17 +54,18 @@ struct Caller
     std::optional<uint64_t>*        id;
     std::optional<Reply>*           answer;
 
-    void operator()(const hypha::CycleTime&) const
+    hypha::State operator()(const hypha::CycleTime&) const
     {
         if (!this->id->has_value()) {
             SetBool::Request request;
             request.data = true;
             *this->id = this->client->call(request);
-            return;
+            return hypha::ready();
         }
         if (auto reply = this->client->reply(**this->id)) {
             *this->answer = std::move(reply);
         }
+        return hypha::ready();
     }
 };
 
@@ -230,15 +232,15 @@ TEST(RequestReplyClient, RemembersTheLastAnsweredIdsOnly)
     std::vector<uint64_t>           sent;
     int64_t                         at = 1000;
     const auto callAndAnswer = [&] {
-        harness.step([&](const hypha::CycleTime&) { sent.push_back(client.call({})); }, stepAt(at++));
+        harness.step([&](const hypha::CycleTime&) { sent.push_back(client.call({})); return hypha::ready(); }, stepAt(at++));
         harness.set(client.input, {replyOf(sent.back(), "ok")});
-        harness.step([&](const hypha::CycleTime&) { ASSERT_TRUE(client.reply(sent.back()).has_value()); }, stepAt(at++));
+        harness.step([&](const hypha::CycleTime&) { EXPECT_TRUE(client.reply(sent.back()).has_value()); return hypha::ready(); }, stepAt(at++));
     };
     for (size_t call = 0; call <= request_reply::kRememberedIds; ++call) {
         callAndAnswer();
     }
     harness.set(client.input, {replyOf(sent.front(), "late"), replyOf(sent.back(), "late")});
-    harness.step([&](const hypha::CycleTime&) { static_cast<void>(client.reply(0)); }, stepAt(at++));
+    harness.step([&](const hypha::CycleTime&) { static_cast<void>(client.reply(0)); return hypha::ready(); }, stepAt(at++));
     EXPECT_EQ(client.duplicates(), 1U);   // only the last one is still remembered
 }
 

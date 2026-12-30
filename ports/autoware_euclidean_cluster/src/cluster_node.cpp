@@ -1,4 +1,5 @@
 #include <hypha/hypha.h>
+#include <hypha/companions/node_state.h>
 
 HYPHA_LOG_MODULE_INIT("euclidean_cluster")
 
@@ -95,12 +96,13 @@ void ClusterNode<Clustering>::setup(hypha::Node&)
 }
 
 template <typename Clustering>
-void ClusterNode<Clustering>::step(const hypha::CycleTime& time)
+hypha::State ClusterNode<Clustering>::step(const hypha::CycleTime& time)
 {
     for (const autoware::euclidean_cluster::PointCloud2ConstPtr& cloud : this->input.samples()) {
         this->onPointCloud(cloud, time);
     }
     diagnostic_updater_.update(time.now);
+    return hypha::companions::stateOf(this->input, "cloud");
 }
 
 // onPointCloud

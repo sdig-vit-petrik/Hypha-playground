@@ -1,5 +1,7 @@
 #include <tracker_host/tracker_host.h>
 
+#include <hypha/companions/node_state.h>
+
 #include <hypha_log/hypha_log.h>
 
 #include <mrs_uav_managers/null_tracker.h>
@@ -97,7 +99,7 @@ void TrackerHost::setup(hypha::Node &) {
   this->setTrigger(uav_state);
 }
 
-void TrackerHost::step(const hypha::CycleTime &time) {
+hypha::State TrackerHost::step(const hypha::CycleTime &time) {
 
   for (const std_msgs::String &sample : switch_tracker.samples()) {
     answer("switch_tracker", switchTracker(sample.data));
@@ -124,6 +126,7 @@ void TrackerHost::step(const hypha::CycleTime &time) {
   }
 
   publishStatus(time);
+  return hypha::companions::stateOf(uav_state, "uav_state");
 }
 
 void TrackerHost::answer(const std::string &command, const mrs_uav_managers::Result &result) {

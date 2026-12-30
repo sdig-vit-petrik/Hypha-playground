@@ -88,7 +88,7 @@ void Mission::begin(double now)
   HYPHA_LOG_INFO("The plan '{}' starts in {} s", step.plan, lead_s_);
 }
 
-void Mission::step(const hypha::CycleTime& time)
+hypha::State Mission::step(const hypha::CycleTime& time)
 {
   const double now = time.now.seconds();
   if (!current_) {
@@ -121,6 +121,7 @@ void Mission::step(const hypha::CycleTime& time)
   }
   order_.header.stamp = time.stamp;
   maneuver.send(order_);
+  return hypha::ready();
 }
 
 }  // namespace slung_load

@@ -59,7 +59,7 @@ public:
   hypha::Output<std_msgs::Float64>                          least_tension{*this, "least_tension"};
   hypha::Output<std_msgs::Bool>                             airborne{*this, "airborne", hypha::latched};
 
-  void step(const hypha::CycleTime& time) override;
+  hypha::State step(const hypha::CycleTime& time) override;
 
   const Plant& plant() const
   {

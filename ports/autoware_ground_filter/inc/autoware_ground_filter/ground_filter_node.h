@@ -38,7 +38,7 @@ class GroundFilterNode final : public hypha::CycleNode
     GroundFilterNode();
 
     void setup(hypha::Node&) override;
-    void step(const hypha::CycleTime& time) override;
+    hypha::State step(const hypha::CycleTime& time) override;
 
     const autoware::ground_filter::GroundFilterParameter& parameters() const
     {

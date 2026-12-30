@@ -76,7 +76,7 @@ void CatchSim::move(const std::array<Rotors, kAircraft>& thrusts)
   kid_.judge(plant_);
 }
 
-void CatchSim::step(const hypha::CycleTime& time)
+hypha::State CatchSim::step(const hypha::CycleTime& time)
 {
   if (!flies_ && std::ranges::all_of(rotors, [](const auto& port) { return port.usable(); })) {
     flies_ = true;
@@ -98,6 +98,7 @@ void CatchSim::step(const hypha::CycleTime& time)
   this->measure(time);
   this->show(time);
   ++steps_;
+  return hypha::ready();
 }
 
 void CatchSim::measure(const hypha::CycleTime& time)

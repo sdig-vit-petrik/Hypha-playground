@@ -85,7 +85,7 @@ class ClusterNode final : public hypha::CycleNode
     ClusterNode();
 
     void setup(hypha::Node&) override;
-    void step(const hypha::CycleTime& time) override;
+    hypha::State step(const hypha::CycleTime& time) override;
 
     uint64_t cloudsProcessed() const { return clouds_; }
     uint64_t emptyClouds() const { return empty_clouds_; }

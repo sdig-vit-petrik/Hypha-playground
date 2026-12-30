@@ -35,7 +35,7 @@ public:
   std::deque<hypha::Latest<geometry_msgs::WrenchStamped>>  tension;
   hypha::Output<slung_load_msgs::FormationState>           formation{*this, "formation"};
 
-  void step(const hypha::CycleTime& time) override;
+  hypha::State step(const hypha::CycleTime& time) override;
 
 private:
   LoadFilter filter_;

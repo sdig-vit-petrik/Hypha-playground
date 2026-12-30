@@ -11,6 +11,7 @@ project(autoware_ground_filter VERSION 0.1.0 LANGUAGES CXX)
 include(GNUInstallDirs)
 
 find_package(hypha CONFIG REQUIRED)
+include("${CMAKE_CURRENT_SOURCE_DIR}/../hypha_companions/hypha_companions.cmake")
 find_package(Eigen3 REQUIRED NO_MODULE)
 find_package(Boost REQUIRED)            # PCL's point types use boost::mpl
 find_package(PCL REQUIRED COMPONENTS common)
@@ -39,7 +40,7 @@ target_compile_options(ground_filter_core PRIVATE -Wall -Wextra -Wpedantic)
 
 # The node: the cycle on the input clouds, and the process.
 add_library(ground_filter_node STATIC src/ground_filter_node.cpp)
-target_link_libraries(ground_filter_node PUBLIC ground_filter_core hypha::sdk)
+target_link_libraries(ground_filter_node PUBLIC ground_filter_core hypha_companions hypha::sdk)
 target_compile_features(ground_filter_node PUBLIC cxx_std_23)
 target_compile_options(ground_filter_node PRIVATE -Wall -Wextra -Wpedantic)
 

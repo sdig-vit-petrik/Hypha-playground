@@ -116,7 +116,7 @@ public:
   request_reply::Server<nav_msgs::SetMap>        set_map{*this, "set_map"};
   request_reply::Client<map_server_msgs::GetMap> static_map{*this, "static_map"};
 
-  void step(const hypha::CycleTime& time) override;
+  hypha::State step(const hypha::CycleTime& time) override;
 
   /// The state of the filter, for the tests and the diagnostics.
   bool hasMap() const

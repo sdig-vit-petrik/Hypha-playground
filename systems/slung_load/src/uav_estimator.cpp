@@ -1,5 +1,7 @@
 #include "slung_load/uav_estimator.h"
 
+#include <hypha/companions/node_state.h>
+
 #include <hypha_log/hypha_log.h>
 
 #include <algorithm>
@@ -17,7 +19,7 @@ UavEstimator::UavEstimator(const Vehicle& vehicle)
   this->setTrigger(imu);
 }
 
-void UavEstimator::step(const hypha::CycleTime&)
+hypha::State UavEstimator::step(const hypha::CycleTime&)
 {
   const double before = filter_.time();
   for (const sensor_msgs::Imu& sample : imu.samples()) {
@@ -54,6 +56,7 @@ void UavEstimator::step(const hypha::CycleTime&)
     }
     odometry.send(message);
   }
+  return filter_.state() ? hypha::companions::stateOf(imu, "IMU") : hypha::waiting("no estimate yet");
 }
 
 }  // namespace slung_load

@@ -1,4 +1,5 @@
 #include <hypha/hypha.h>
+#include <hypha/companions/node_state.h>
 
 HYPHA_LOG_MODULE_INIT("pointcloud_based_occupancy_grid_map")
 
@@ -143,7 +144,7 @@ void PointcloudBasedOccupancyGridMapNode::setup(hypha::Node&)
     this->setTrigger(this->obstacle_pointcloud);
 }
 
-void PointcloudBasedOccupancyGridMapNode::step(const hypha::CycleTime& time)
+hypha::State PointcloudBasedOccupancyGridMapNode::step(const hypha::CycleTime& time)
 {
     // obstaclePointcloudCallback and rawPointcloudCallback: the cloud is kept, and when the two of a stamp are there, the grid is made.
     // The clouds of this step are taken in the order of their stamps, the raw cloud of a stamp before the obstacle cloud that is made of it
@@ -164,6 +165,7 @@ void PointcloudBasedOccupancyGridMapNode::step(const hypha::CycleTime& time)
         },
         raw_pointcloud, obstacle_pointcloud);
     diagnostic_updater_.update(time.now);
+    return hypha::companions::stateOf(raw_pointcloud, "raw cloud", obstacle_pointcloud, "obstacle cloud");
 }
 
 // utils::transformPointcloudAsync: the transform of the cloud at its stamp, then the points turned by it

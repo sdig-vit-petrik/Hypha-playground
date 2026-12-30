@@ -1,5 +1,7 @@
 #include "play_catch/controller.h"
 
+#include <hypha/companions/node_state.h>
+
 #include <hypha_log/hypha_log.h>
 
 #include <algorithm>
@@ -15,7 +17,7 @@ Controller::Controller()
   this->setTrigger(odometry);
 }
 
-void Controller::step(const hypha::CycleTime& time)
+hypha::State Controller::step(const hypha::CycleTime& time)
 {
   if (path.fresh()) {
     if (const auto next = slung_load::fromMessage(*path)) {
@@ -25,13 +27,13 @@ void Controller::step(const hypha::CycleTime& time)
     }
   }
   if (odometry.samples().empty()) {
-    return;
+    return hypha::companions::stateOf(odometry, "odometry");
   }
   const nav_msgs::Odometry& measured = odometry.samples().back();
   const UavState            state = slung_load::fromMessage(measured);
   if (!state.position.allFinite() || !state.velocity.allFinite() || !state.attitude.coeffs().allFinite() || !state.rate.allFinite()) {
     HYPHA_LOG_WARN("Refused an odometry that is not finite");
-    return;
+    return hypha::degraded("the odometry is not finite");
   }
   std::optional<Felt> felt;
   if (imu.usable() && counted.usable()) {
@@ -49,7 +51,7 @@ void Controller::step(const hypha::CycleTime& time)
     pull.send(pulled);
   }
   if (!thrusts) {
-    return;
+    return hypha::waiting("no path yet");
   }
   slung_load_msgs::RotorSpeeds message;
   message.header.stamp = time.stamp;
@@ -57,6 +59,7 @@ void Controller::step(const hypha::CycleTime& time)
     message.speed[r] = setup_.aircraft.speedOf((*thrusts)[r]);
   }
   rotor_speeds.send(message);
+  return hypha::ready();
 }
 
 }  // namespace play_catch

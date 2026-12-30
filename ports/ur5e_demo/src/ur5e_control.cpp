@@ -1,5 +1,7 @@
 #include "ur5e_demo/ur5e_control.h"
 
+#include <hypha/companions/node_state.h>
+
 #include <hypha_log/hypha_log.h>
 
 #include <algorithm>
@@ -166,7 +168,7 @@ void Ur5eControl::visitNext(const hypha::CycleTime& time)
   dwell_until_ = time.now + hypha::Duration::fromSeconds(1.0);
 }
 
-void Ur5eControl::step(const hypha::CycleTime& time)
+hypha::State Ur5eControl::step(const hypha::CycleTime& time)
 {
   const auto began = std::chrono::steady_clock::now();
 
@@ -262,6 +264,7 @@ void Ur5eControl::step(const hypha::CycleTime& time)
   step_total_us_ += micros;
   ++steps_;
   diagnostic_updater_.update(time.now);
+  return hypha::companions::stateOf(joint_states, "joint state");
 }
 
 std::string Ur5eControl::goTo(const geometry_msgs::PoseStamped& message, const hypha::CycleTime& time)

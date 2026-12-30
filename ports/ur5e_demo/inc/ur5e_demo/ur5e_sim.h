@@ -51,7 +51,7 @@ public:
   hypha::Output<geometry_msgs::PoseStamped> tcp_pose{*this, "tcp_pose", optionalTopic};
   hypha::Output<std_msgs::String>           robot_description;
 
-  void step(const hypha::CycleTime& time) override;
+  hypha::State step(const hypha::CycleTime& time) override;
 
   /// The joints of the model, in the order of its qpos: the names of /joint_states.
   const std::vector<std::string>& jointNames() const

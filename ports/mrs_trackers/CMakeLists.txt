@@ -11,6 +11,7 @@ project(mrs_trackers VERSION 0.1.0 LANGUAGES CXX)
 include(GNUInstallDirs)
 
 find_package(hypha CONFIG REQUIRED)
+include("${CMAKE_CURRENT_SOURCE_DIR}/../hypha_companions/hypha_companions.cmake")
 find_package(Eigen3 3.3 REQUIRED NO_MODULE)
 find_package(GTest REQUIRED)
 
@@ -43,7 +44,7 @@ target_compile_options(mrs_trackers PRIVATE -Wall -Wextra -Wpedantic)
 
 # The host: a triggered cycle node that owns the trackers.
 add_library(tracker_host_lib STATIC src/tracker_host.cpp)
-target_link_libraries(tracker_host_lib PUBLIC mrs_trackers tracker_host_msgs)
+target_link_libraries(tracker_host_lib PUBLIC mrs_trackers tracker_host_msgs hypha_companions)
 target_compile_options(tracker_host_lib PRIVATE -Wall -Wextra -Wpedantic)
 
 hypha_add_node(tracker_host src/tracker_host_main.cpp)

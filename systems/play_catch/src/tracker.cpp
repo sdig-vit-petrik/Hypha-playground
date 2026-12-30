@@ -1,5 +1,7 @@
 #include "play_catch/tracker.h"
 
+#include <hypha/companions/node_state.h>
+
 #include "play_catch/catch_planner.h"
 
 #include <algorithm>
@@ -17,7 +19,7 @@ Tracker::Tracker() : setup_(Setup::load(worldFile())), tracker_(setup_)
   this->setTrigger(push);
 }
 
-void Tracker::step(const hypha::CycleTime&)
+hypha::State Tracker::step(const hypha::CycleTime&)
 {
   bool due = false;
   for (const play_catch_msgs::BallPush& sample : push.samples()) {
@@ -35,6 +37,7 @@ void Tracker::step(const hypha::CycleTime&)
   if (due) {
     state.send(toMessage(tracker_.state(), tracker_.crossing(setup_.wait.z())));
   }
+  return hypha::companions::stateOf(push, "push of the ball", ranges, "range to the ball");
 }
 
 }  // namespace play_catch

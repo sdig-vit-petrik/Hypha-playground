@@ -411,12 +411,13 @@ class Listener final : public hypha::CycleNode
 
     hypha::Transforms tf{*this};
 
-    void step(const hypha::CycleTime&) override
+    hypha::State step(const hypha::CycleTime&) override
     {
         this->answers.clear();
         for (const auto& [target, source] : this->asks) {
             this->answers.push_back(this->tf.lookupLatest(target, source));
         }
+        return hypha::ready();
     }
 
     std::vector<std::pair<std::string, std::string>> asks;

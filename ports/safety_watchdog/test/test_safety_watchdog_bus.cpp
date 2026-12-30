@@ -116,7 +116,7 @@ class SafetyWatchdogBus : public ::testing::Test
                     ASSERT_TRUE(this->alpha->publish(this->stateOf("alpha", this->alphaState)));
                 }
                 if (this->betaSays) {
-                    ASSERT_TRUE(this->beta->publish(this->stateOf("beta", NodeState::INPUTS_USABLE)));
+                    ASSERT_TRUE(this->beta->publish(this->stateOf("beta", NodeState::READY)));
                 }
                 geometry_msgs::Twist twist;
                 twist.linear.x = 0.2;
@@ -146,7 +146,7 @@ class SafetyWatchdogBus : public ::testing::Test
     std::optional<bool>                                         lockValue;
     bool                                                        alphaSays{true};
     bool                                                        betaSays{true};
-    uint8_t                                                     alphaState{NodeState::INPUTS_USABLE};
+    uint8_t                                                     alphaState{NodeState::READY};
 };
 
 }  // namespace
@@ -163,7 +163,7 @@ TEST_F(SafetyWatchdogBus, TwistMuxForwardsTheVelocityWhileTheWatchedNodesAreHeal
     // inputs are in the node state), usable while the watchdog sends it
     const auto state = hypha::nodeState();
     ASSERT_TRUE(state.has_value());
-    EXPECT_EQ(state->state, NodeState::INPUTS_USABLE);
+    EXPECT_EQ(state->state, NodeState::READY);
     EXPECT_EQ(verdictOf(*state, "/safety_lock"), hypha_msgs::RequiredInput::USABLE);
 
     // the watchdog process on the bus: alive, it reads the state of each watched node and sends the lock (the
@@ -194,7 +194,7 @@ TEST_F(SafetyWatchdogBus, ADegradedNodeStopsTheVelocityUntilItIsHealthyAgain)
     EXPECT_TRUE(*this->lockValue);
     EXPECT_FALSE(this->flows(milliseconds(500)));
 
-    this->alphaState = NodeState::INPUTS_USABLE;
+    this->alphaState = NodeState::READY;
     this->run(milliseconds(3000));  // release_after_s of the test file is 0.5 s
     EXPECT_FALSE(*this->lockValue);
     EXPECT_TRUE(this->flows(milliseconds(400)));

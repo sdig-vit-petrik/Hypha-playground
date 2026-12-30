@@ -111,10 +111,11 @@ class MapServer
     {
       MapServer* server;
 
-      void operator()(const hypha::CycleTime&) const
+      hypha::State operator()(const hypha::CycleTime&) const
       {
         for (auto& request : server->get_map_service_.requests()) server->onGetMapRequest(request);
         for (auto& request : server->change_map_service_.requests()) server->onChangeMapRequest(request);
+        return hypha::ready();
       }
     };
 

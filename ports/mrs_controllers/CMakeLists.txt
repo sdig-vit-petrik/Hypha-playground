@@ -11,6 +11,7 @@ project(mrs_controllers VERSION 0.1.0 LANGUAGES CXX)
 include(GNUInstallDirs)
 
 find_package(hypha CONFIG REQUIRED)
+include("${CMAKE_CURRENT_SOURCE_DIR}/../hypha_companions/hypha_companions.cmake")
 find_package(Eigen3 3.3 REQUIRED NO_MODULE)
 find_package(GTest REQUIRED)
 
@@ -45,7 +46,7 @@ target_compile_options(mrs_controllers PRIVATE -Wall -Wextra -Wpedantic)
 
 # The host: a triggered cycle node that owns the controllers.
 add_library(control_host_lib STATIC src/control_host.cpp)
-target_link_libraries(control_host_lib PUBLIC mrs_controllers control_host_msgs)
+target_link_libraries(control_host_lib PUBLIC mrs_controllers control_host_msgs hypha_companions)
 target_compile_options(control_host_lib PRIVATE -Wall -Wextra -Wpedantic)
 
 hypha_add_node(control_host src/control_host_main.cpp)

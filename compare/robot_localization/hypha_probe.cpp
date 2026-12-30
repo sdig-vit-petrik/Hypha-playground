@@ -390,7 +390,7 @@ class Driver final : public hypha::CycleNode
         this->setClockDriver(driver);
     }
 
-    void step(const hypha::CycleTime& time) override
+    hypha::State step(const hypha::CycleTime& time) override
     {
         if (!this->started_) {
             std::ofstream(this->startedPath_).close();
@@ -427,6 +427,7 @@ class Driver final : public hypha::CycleNode
             writeSent(this->events_, this->sent_);
             hypha::requestStop();
         }
+        return hypha::ready();
     }
 
   private:

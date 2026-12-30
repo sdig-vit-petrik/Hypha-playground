@@ -56,7 +56,7 @@ public:
   hypha::Output<play_catch_msgs::Net>                     net{*this, "net", hypha::maxPayloadDynamic(8192)};
   hypha::Output<play_catch_msgs::Score>                   score{*this, "score"};
 
-  void step(const hypha::CycleTime& time) override;
+  hypha::State step(const hypha::CycleTime& time) override;
 
   const Plant& plant() const
   {

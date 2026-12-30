@@ -30,6 +30,9 @@ SDK's installed headers. Licence: Apache-2.0, Hypha's.
   `hypha::CycleTimer` in `<hypha/cycle_timer.h>`, and `<hypha/hypha.h>` includes it. `test/test_cycle_timer.cpp` is
   Hypha's `test/test_cycle_timer.cpp`, with `hypha::advanceSimTime` for its `test_types.h` helper.
 
+- `include/hypha/companions/node_state.h`: not from Hypha. `stateOf`, the state of a step that needs its inputs, and `judged`,
+  what a supervisor makes of a `NodeState`: Hypha 0.6.0 no longer makes the state from the inputs and the checks (#964).
+
 `handover.h` and `tf/transform_buffer.h` log through `hypha/detail/report.h` of the SDK, an installed header but no
 public API: a change there breaks them.
 

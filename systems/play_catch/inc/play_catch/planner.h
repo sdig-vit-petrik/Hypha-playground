@@ -40,7 +40,7 @@ public:
   hypha::Output<geometry_msgs::PointStamped>                 lies{*this, "lies"};
   hypha::Output<std_msgs::String>                            phase{*this, "phase", hypha::latched};
 
-  void step(const hypha::CycleTime& time) override;
+  hypha::State step(const hypha::CycleTime& time) override;
 
 private:
   /// Sends the phase if it is a new one.
