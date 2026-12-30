@@ -155,6 +155,19 @@ and `/tf_static` of `isuzu-localization.mcap` (all-sensors bag 4 of the Isuzu da
 [`soak/`](soak/README.md) runs the localization and the perception, cameras included, without a bag, on a simulated drive that has no end, and judges the
 run: for a week on a target.
 
+## Diagnostics over HTTP (SOVD)
+
+The launch of the Isuzu bag runs `hypha_sovd`, the diagnostics server of Hypha: the nodes of the stack as apps, their data and the memory of their
+faults, at `http://127.0.0.1:8769/api/v1` (`SOVD_PORT`). The faults are kept in `build/sovd-state` (`SOVD_STATE_DIR`) over a restart of the stack;
+`curl -X DELETE http://127.0.0.1:8769/api/v1/faults` clears them. On the slice the perception nodes store `STATE` faults: it holds clouds and images in
+its first 0.5 s only.
+
+A node that is dead, or silent for 3 s of `/clock`, is `NODE_DEAD`. A stopped `/clock` makes no node silent: it only stops a replay. So a node that hangs
+in the lockstep, and stops `/clock` with it, is no fault: the player names it and ends the replay after 5 s.
+
+`systems/autoware/test/sovd_check.sh` checks this on the running stack in about a minute: it stops and kills the EKF and the server, and follows the
+faults. It is not one of the tests of `./test.sh` or of CI, since it needs tmux and the whole stack.
+
 ## The grid map in Foxglove
 
 `/perception/occupancy_grid_map/map` is a `nav_msgs/OccupancyGrid` in `map`, centred on the vehicle at the cells of its resolution, and the 3D panel of
