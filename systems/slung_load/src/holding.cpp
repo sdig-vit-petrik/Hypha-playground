@@ -247,12 +247,15 @@ Sway expectedSway(const Vehicle& vehicle, const Hold& hold, const Eigen::Matrix<
   // drafts -> forces on the load and on each aircraft, and the torque on the load
   Eigen::MatrixXd    force = Eigen::MatrixXd::Zero(kForces, kDrafts), torque = Eigen::MatrixXd::Zero(3, kDrafts);
   const double       size = config.draft / std::sqrt(3.0), shared = size * std::sqrt(config.common), own = size * std::sqrt(1 - config.common);
-  constexpr double   kSmall = 0.05;  // m/s
+  // A face feels the square of what blows into it, and nothing of a small wind along it. Asked for at this many deviations, a square has the RMS that it has, and what is in
+  // proportion stays as it is
+  constexpr double kPart = std::numbers::sqrt3;
+  const double     small = std::max(kPart * size, 0.05);  // m/s
   for (int j = 0; j < 3; ++j) {
     AirScene up = scene, down = scene;
-    up.wind = kSmall * Vec3::Unit(j), down.wind = -up.wind;
+    up.wind = small * Vec3::Unit(j), down.wind = -up.wind;
     const Push a = room.onLoad(up), b = room.onLoad(down);
-    const Vec3 f = (a.force - b.force) / (2 * kSmall), t = (a.torque - b.torque) / (2 * kSmall);
+    const Vec3 f = (a.force - b.force) / (2 * small), t = (a.torque - b.torque) / (2 * small);
     force.col(j).head<3>() = shared * f, force.col(3 + j).head<3>() = own * f;
     torque.col(j) = shared * t, torque.col(3 + j) = own * t;
     for (int i = 0; i < 4; ++i) {
@@ -262,7 +265,6 @@ Sway expectedSway(const Vehicle& vehicle, const Hold& hold, const Eigen::Matrix<
   }
   // the jets, as they shake: on the load by what its faces say, on an aircraft by what it says of a flow
   const RoomAir::Shakes calm_jets{Vec3::Zero(), Vec3::Zero(), Vec3::Zero(), Vec3::Zero()};
-  constexpr double      kPart = 0.2;  // of a deviation: a face feels the square
   for (int jet = 0; config.turbulence > 0 && jet < 4; ++jet) {
     for (int j = 0; j < 3; ++j) {
       RoomAir::Shakes up = calm_jets, down = calm_jets;
