@@ -137,27 +137,28 @@ build/play_catch/play_tosses systems/play_catch/config/flow.weights 1 100 10 1  
 - On a finer net, 14 edges instead of the 12 it learnt with, it plays the same within chance: of 300 throws 296 came back and 28 ended with a touch,
   against 294 and 19.
 
-The guided stroke (`stroke`) throws the ball, which the planners above only tip out of the net: with them it climbs 0.1 to 0.2 m. A thousand throws, seeds 101 to 200, with
+The guided stroke (`stroke`) throws the ball, which the planners above only tip out of the net: with them it climbs 0.1 to 0.2 m. A thousand throws, seeds 201 to 300, with
 none of which anything was tuned; in brackets where it may lie, 95 % sure:
 
 | | world of the file | other worlds |
 |---|---|---|
-| came back | 959 (934 to 978) | 867 (828 to 901) |
-| something touched an aircraft | 18 (11 to 26) | 60 (43 to 79) |
-| did not touch the net | 0 | 2 |
-| climbed from the net, median | 1.05 m | 0.98 m |
+| came back | 964 (952 to 975) | 903 (883 to 922) |
+| something touched an aircraft | 2 (0 to 5) | 4 (1 to 8) |
+| did not touch the net | 0 | 0 |
+| climbed from the net, median | 0.98 m | 0.94 m |
 | time in the net, median | 1.01 s | 1.02 s |
-| nearest to the kid | 2.63 m | 2.60 m |
+| nearest to the kid | 2.63 m | 2.61 m |
 
 ```bash
-build/play_catch/play_tosses stroke 101 100 10        # with a 1 behind it in other worlds
+build/play_catch/play_tosses stroke 201 100 10        # with a 1 behind it in other worlds
 ```
 
 - **The table before this one was measured when the net was not yet pulled beyond taut.** Since it is, `flow` plays worse, until its network is trained anew: of 300 throws,
   seeds 101 to 130, 245 came back and 32 ended with a touch. The slow planner (`up`) plays as before: 297 back, no touch.
 - **The slow way still brings the most balls back.** One that climbs a metre is in the air for longer, and goes astray farther.
-- **What is left is mostly chance.** Those that do not come back mostly pass the kid a little beyond its arms: they scatter by 0.23 m along the way and 0.16 m across it.
-- **In other worlds** a push does not do what was fitted, and only the searched motion brought fewer back there.
+- **What is left is mostly chance.** Those that do not come back mostly fall a little short of the kid's arms: they scatter by 0.22 m along the way and 0.17 m across it, in other
+  worlds by 0.28 and 0.19 m. Of that a model that is not linear foresees nothing more. Of a thousand balls 4 are lost in the net, in other worlds 14: they roll
+  out over the hem behind them.
 
 ## What is not real
 
