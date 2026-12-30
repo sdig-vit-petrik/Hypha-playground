@@ -39,6 +39,32 @@ std::optional<Lie> readLie()
              table.required<double>("offset_newtons")};
 }
 
+/// Of an aircraft, counted from 1, and for good.
+std::optional<Effects::Loss> readLoss(const char* name)
+{
+  const hypha::ConfigView table = hypha::config(name);
+  const auto              aircraft = table.optional<int64_t>("aircraft", constraints::range(1, kUavs));
+  if (!aircraft) {
+    return std::nullopt;
+  }
+  return Effects::Loss{table.required<double>("from_s", constraints::nonNegative()), static_cast<int>(*aircraft) - 1};
+}
+
+/// How everything hangs at first: as a plan begins, or on cables of 29 degrees.
+State readStart(const Vehicle& vehicle)
+{
+  if (hypha::config().optional<std::string>("start_plan")) {
+    hypha::config().ignore("load_start", "the plan says where the load is");
+    try {
+      return Plan::load(hypha::config().path("start_plan")).state(0);
+    } catch (const std::runtime_error& error) {
+      throw hypha::ConfigError(error.what());
+    }
+  }
+  const auto start = hypha::config().required<std::array<double, 3>>("load_start");
+  return Plan::hover(vehicle, {start[0], start[1], start[2]}).state(0);
+}
+
 Plant makePlant(const Vehicle& vehicle, const Effects& effects)
 {
   try {
@@ -69,6 +95,11 @@ Effects readEffects()
   effects.gust = readSpell("effects.gust", "meters_per_s");
   effects.knock = readSpell("effects.knock", "newtons");
   effects.cell = readLie();
+  effects.cut = readLoss("effects.cut");
+  effects.dead = readLoss("effects.dead");
+  if (table.optional<bool>("harsh", false)) {
+    effects.harsh = harshWorld();
+  }
   return effects;
 }
 
@@ -87,8 +118,7 @@ SlungLoadSim::SlungLoadSim()
     fix.emplace_back(*this, uav + "_fix");
     odometry.emplace_back(*this, uav + "_odometry");
   }
-  const auto start = hypha::config().required<std::array<double, 3>>("load_start");
-  plant_.reset(Plan::hover(vehicle_, {start[0], start[1], start[2]}).state(0));
+  plant_.reset(readStart(vehicle_));
 
   const hypha::ConfigView   clock = hypha::config("clock");
   hypha::ClockDriverOptions driver;
@@ -131,6 +161,11 @@ hypha::State SlungLoadSim::step(const hypha::CycleTime& time)
   if (steps_ % kFormationEvery == 0) {
     slung_load_msgs::FormationState message = toMessage(plant_.formation(), {plant_.loadMass(), plant_.wind()});
     message.header.stamp = time.stamp;
+    for (int i = 0; i < kUavs; ++i) {
+      if (!plant_.whole(i)) {
+        toMessage(Vec3(-Vec3::UnitZ()), message.cable_direction[i]);  // what is left of it hangs from its aircraft
+      }
+    }
     formation.send(message);
     std_msgs::Float64 least;
     least.data = least_;

@@ -8,6 +8,7 @@ vehicle is not quite the one in the parameter file.
 cmake -S systems/slung_load -B build/slung_load -DCMAKE_PREFIX_PATH=$PWD/.sdk -DCMAKE_BUILD_TYPE=Release
 cmake --build build/slung_load --parallel     # the first time also MuJoCo and acados
 systems/slung_load/launch/launch.sh up        # hover, the loop, hover, back, and again
+systems/slung_load/launch/launch.sh whole     # the same with one controller of the whole machine, see below
 systems/slung_load/launch/launch.sh down
 ```
 
@@ -122,12 +123,52 @@ formation, and each aircraft flies alone. A knock on an aircraft looks like that
 - an estimator or a controller of an aircraft that crashes: it flies on neither;
 - what the aircraft say more than 20 ms late: from 30 ms on a cable may go slack, and at 50 ms the loop may be lost.
 
+## One controller of the whole machine
+
+`launch.sh whole` flies without the MPC and the estimators. One node hears every sample of every sensor and says 1000 times a second what
+all sixteen rotors do. The loop is `data/loop_free_plan.csv`, in a formation that no angle was given for, and 2 s shorter.
+
+| Node | Rate | Does |
+|---|---|---|
+| `formation_controller` | 1 kHz | one filter over the aircraft, the load, the cables and the air, 500 times a second, and one gain over all of them, looked up along the plan |
+| `uav_onboard`, four times | 1 kHz | passes on what its rotors are told; says where the aircraft is; without a command for 20 ms it flies its own part of the plan, as `uav_controller` does |
+
+The simulator, the supervisor, the mission and the view are the same programs with other files (`config/*_whole.toml`).
+
+- **The gains are made before the flight.** Nine for each plan: one for four aircraft, and one for each cable that can break and each aircraft
+  that can die. They take two to three minutes for the two plans, once, and 290 MB in `~/.cache/slung_load`; `launch.sh whole` makes them
+  if they are not there (`whole_designs` does it alone). Another vehicle, plan or weight gets files of its own.
+- **Three go on.** A broken cable is found within about 50 ms, and the other three finish the loop. The supervisor begins no other plan then,
+  unless `slack_s` in `config/flight_supervisor_whole.toml` says so.
+- **What it knows is moved on to now** with the model and the same gain, so some milliseconds between a sample and a rotor do no harm.
+- **When it dies** the aircraft finish the plan by themselves. When it is back it waits until all has hung still for 3 s, and takes over.
+
+`harsh = true` in `config/slung_load_sim_whole.toml` makes the world as rough as a real one is thought to be: stiff cables, jets of the
+rotors, late commands, fixes that wander. `[effects.cut]` there breaks a cable, `[effects.dead]` stops the rotors of an aircraft.
+
+Seen live on a laptop (macOS, which promises no times), the load off its plan:
+
+| | |
+|---|---|
+| five loops with every effect on | 0.8 to 1.1 cm RMS, 2.5 cm at most (the MPC in its own loop: 3.3 and 9) |
+| the harsh world | 2 to 4 cm RMS, 12 cm at most |
+| the harsh world, and a cable breaks in the loop | 49 cm at most, 3 cm at the end |
+| the controller is killed in the loop | 3.5 cm at most until its end; back 7.5 s later |
+
+There were 990 commands a second, 1 of 100 later than 2.5 ms after the one before it, with samples that were mostly 0 or 1 ms old. A step takes
+0.11 ms of the processor when the filter runs, 0.19 at most, and 0.006 when it does not; `/formation_controller/step_ms` and
+`step_cpu_ms` say it live, where a laptop that has little to do takes twice as long.
+
+It does not go on after a second loss, nor alone after a first one: when the controller dies with a cable broken, the aircraft fly on as if it was
+whole. How it compares with other laws is in `lab/`.
+
 ## The files
 
 | | |
 |---|---|
 | `config/vehicle.toml` | every physical value and limit |
 | `data/` | the plans: states and inputs every 0.05 s (`loop_guess.csv` is where the planner of the loop starts) |
+| `lab/` | the bench on which control laws are compared; not built by default |
 | `solver/` | the MPC as C that acados generated; not edited by hand |
 | `tools/` | the model, the planner, the MPC and their tests, in Python; nothing that is built or flown needs them |
 
@@ -138,6 +179,7 @@ eval "$(./setup.sh)"
 python -m slung_load.plan check              # can rotors fly the loop, and is it one
 python -m slung_load.closed_loop loop        # the MPC flies it, with a load 5 % too heavy
 python -m slung_load.plan loop               # find the loop again, about 5 minutes
+python -m slung_load.plan back_free          # the way back from the end of loop_free_plan.csv
 python -m slung_load.export                  # write solver/ again, after a change to the MPC or the vehicle
 python -m slung_load.flight flight.mcap      # was a recorded flight good (its docstring has the topics)
 pytest

@@ -133,14 +133,21 @@
       "followingViewWidth": 20
     },
     "Plot!solve": {
-      "title": "MPC solve time (ms)",
+      "title": "Time of a step (ms)",
       "paths": [
         {
           "value": "/formation_mpc/step_ms.data",
           "enabled": true,
           "timestampMethod": "receiveTime",
-          "label": "solve",
+          "label": "MPC",
           "color": "#d97706"
+        },
+        {
+          "value": "/formation_controller/step_ms.data",
+          "enabled": true,
+          "timestampMethod": "receiveTime",
+          "label": "one controller",
+          "color": "#2978d6"
         }
       ],
       "showLegend": true,

@@ -2,6 +2,9 @@
 
 #include <hypha_log/hypha_log.h>
 
+#include <algorithm>
+#include <utility>
+
 HYPHA_LOG_MODULE_INIT("orders")
 
 namespace slung_load {
@@ -19,13 +22,40 @@ Vec3 loadOf(const Plan& plan, double time)
 
 }  // namespace
 
-bool Orders::hear(const slung_load_msgs::Maneuver& order, double now, const std::optional<Vec3>& load)
+bool Orders::asPlanned(slung_load_msgs::Maneuver& order, double now) const
 {
+  const Vec3 hover = fromMessage(order.hover);
+  const auto begins = [&](const Plan& plan) { return (loadOf(plan, 0) - hover).norm() < kSame; };
+  order.start = {};
+  if (plan_) {
+    if (now < start_ && begins(*plan_)) {
+      order.plan = name_;
+      return start_ < kNever;  // it is taken back
+    }
+    if ((loadOf(*plan_, plan_->duration()) - hover).norm() < kSame) {
+      return false;  // it hovers there once the plan is flown
+    }
+  }
+  const auto next = std::ranges::find_if(plans_, [&](const auto& plan) { return begins(plan.second); });
+  if (next != plans_.end()) {
+    order.plan = next->first;
+  }
+  return true;  // without a plan it is refused
+}
+
+bool Orders::hear(const slung_load_msgs::Maneuver& heard, double now, const std::optional<Vec3>& load)
+{
+  slung_load_msgs::Maneuver order = heard;
+  const bool                before = hover_ == Hover::as_planned && order.plan.empty() && fromMessage(order.hover).allFinite();
+  if (before && !this->asPlanned(order, now)) {
+    refused_ = false;
+    return false;
+  }
   const Vec3   hover = fromMessage(order.hover);
-  const double start = seconds(order.start);
+  const double start = before ? kNever : seconds(order.start);
   const auto   known = plans_.find(order.plan);
   const bool   is_hover = order.plan.empty();
-  if (is_hover ? !hover.allFinite() : known == plans_.end() || !(start < now + kAhead)) {
+  if (is_hover ? before || !hover.allFinite() : known == plans_.end() || !(before || start < now + kAhead)) {
     if (!std::exchange(refused_, true)) {
       HYPHA_LOG_ERROR("Refused an order: '{}' is no plan, starts on another day, or hovers nowhere", order.plan);
     }

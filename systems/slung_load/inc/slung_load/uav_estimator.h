@@ -23,7 +23,7 @@
 
 namespace slung_load {
 
-class UavEstimator final : public hypha::CycleNode
+class UavEstimator : public hypha::CycleNode
 {
 public:
   /// @throws hypha::ConfigError for a file or a value that is wrong
@@ -38,9 +38,18 @@ public:
 
   hypha::State step(const hypha::CycleTime& time) override;
 
-private:
+protected:
   explicit UavEstimator(const Vehicle& vehicle);
+  const UavFilter& filter() const
+  {
+    return filter_;
+  }
+  bool believed() const  ///< the load cell
+  {
+    return believed_;
+  }
 
+private:
   UavFilter   filter_;
   CellWatch   watch_;
   bool        believed_{true};

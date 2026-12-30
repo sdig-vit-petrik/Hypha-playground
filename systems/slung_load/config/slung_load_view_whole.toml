@@ -1,0 +1,5 @@
+# slung_load_view with the loop of plans_free.toml.
+
+include = ["slung_load_view.toml"]
+
+plan_file = "../data/loop_free_plan.csv"

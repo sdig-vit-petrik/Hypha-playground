@@ -1,6 +1,6 @@
 // The whole flight as it is deployed: the simulator, the estimators, four controllers, the MPC and the mission, each its own process, on
-// the bus in the lockstep of /clock, as fast as they go. Once more with a crash, when nobody waits for anyone. This process only watches the truth and judges the turn, the tension
-// and the error of the load.
+// the bus in the lockstep of /clock, as fast as they go. Once more with a crash, when nobody waits for anyone. And both with the one controller of the whole machine in the
+// place of the MPC, a cable that breaks in its loop. This process only watches the truth and judges the turn, the tension and the error of the load.
 
 #include <hypha/hypha.h>
 
@@ -20,6 +20,8 @@
 #include <chrono>
 #include <cmath>
 #include <cstdlib>
+#include <fstream>
+#include <iterator>
 #include <map>
 #include <numbers>
 #include <optional>
@@ -47,17 +49,64 @@ struct Truth
   double                                             least_tension{1e9};  ///< of every step from the first on
 };
 
-/// The loop, and if @p killed is a time, from then on after its start without the MPC.
-void flyTheLoop(std::optional<double> killed)
+struct Program
+{
+  std::string name;
+  const char* binary;
+};
+
+/// What flies, by what files it reads and who decides in it.
+struct Stack
+{
+  std::string          suffix, plan, decides;
+  std::vector<Program> programs;  ///< beside the world, the supervisor and the mission; each with the file of its name
+};
+
+Stack withMpc()
+{
+  Stack stack{"", "loop_plan.csv", "formation_mpc", {{"load_estimator", LOAD_ESTIMATOR_BINARY}}};
+  for (int i = 1; i <= kUavs; ++i) {
+    stack.programs.push_back({"uav_estimator" + std::to_string(i), UAV_ESTIMATOR_BINARY});
+    stack.programs.push_back({"uav" + std::to_string(i), UAV_BINARY});
+  }
+  stack.programs.push_back({"formation_mpc", MPC_BINARY});
+  return stack;
+}
+
+Stack underOne()
+{
+  Stack stack{"_whole", "loop_free_plan.csv", "formation_controller", {}};
+  for (int i = 1; i <= kUavs; ++i) {
+    stack.programs.push_back({"uav_onboard" + std::to_string(i), UAV_ONBOARD_BINARY});
+  }
+  stack.programs.push_back({"formation_controller", FORMATION_CONTROLLER_BINARY});
+  return stack;
+}
+
+/// What a flight has to keep to: m, of the load from its plan.
+struct Bounds
+{
+  double rms, worst, end;
+  bool   taut{true};
+  double turn{5};  ///< degrees, off a whole one: that of the free plan is 366, and an aircraft that is off its place counts
+};
+
+/// The loop. If @p killed is a time, from then on after its start without the one that decides; if @p cut is one, from then on after the start of the flight without cable 2.
+void flyTheLoop(const Stack& stack, const Bounds& bounds, std::optional<double> killed, std::optional<double> cut = {})
 {
   deployment::ownBus("slung_load_test");
-  Deployment files("slung_load_flight", SOURCE_DIR, {"model", "data"});
-  Processes  processes;
+  Deployment        files("slung_load_flight", SOURCE_DIR, {"model", "data"});
+  Processes         processes;
+  const std::string sim = "slung_load_sim" + stack.suffix + ".toml", mission = "slung_load_mission" + stack.suffix + ".toml";
   // as fast as the participants allow
   files.replace("slung_load_sim.toml", "real_time_factor", "# Who", "");
   files.replace("slung_load_mission.toml", "repeat", "\n", "repeat = false\n");
   files.replace("slung_load_mission.toml", "[[steps]]", "[ports.",
                 "[[steps]]\nhover_s = 1.0\n\n[[steps]]\nplan = \"loop\"\n\n[[steps]]\nhover_s = 1.0\n\n");
+  std::ofstream(files.config("plans_free.toml")) << "[[plans]]\nname = \"loop\"\nfile = \"../data/loop_free_plan.csv\"\n";  // the designs for another take minutes
+  if (cut) {
+    std::ofstream(files.config(sim), std::ios::app) << "\n[effects.cut]\naircraft = 2\nfrom_s = " << *cut << "\n";
+  }
   if (killed) {
     // the lockstep would wait for the one that is gone: nobody is waited for, at half the speed, for the slowest machine
     processes.open_loop = true;
@@ -90,16 +139,12 @@ void flyTheLoop(std::optional<double> killed)
     return processes.start(name, binary, files.config(config), files.log(name), sim_time);
   };
   const auto began = std::chrono::steady_clock::now();
-  ASSERT_TRUE(start("slung_load_sim", SIM_BINARY, "slung_load_sim.toml", false));
-  ASSERT_TRUE(start("load_estimator", LOAD_ESTIMATOR_BINARY, "load_estimator.toml", true));
-  for (int i = 1; i <= kUavs; ++i) {
-    const std::string name = "uav" + std::to_string(i), estimator = "uav_estimator" + std::to_string(i);
-    ASSERT_TRUE(start(estimator, UAV_ESTIMATOR_BINARY, estimator + ".toml", true));
-    ASSERT_TRUE(start(name, UAV_BINARY, name + ".toml", true));
+  ASSERT_TRUE(start("slung_load_sim", SIM_BINARY, sim, false));
+  for (const Program& program : stack.programs) {
+    ASSERT_TRUE(start(program.name, program.binary, program.name + ".toml", true));
   }
-  ASSERT_TRUE(start("formation_mpc", MPC_BINARY, "formation_mpc.toml", true));
-  ASSERT_TRUE(start("flight_supervisor", SUPERVISOR_BINARY, "flight_supervisor.toml", true));
-  ASSERT_TRUE(start("slung_load_mission", MISSION_BINARY, "slung_load_mission.toml", true));
+  ASSERT_TRUE(start("flight_supervisor", SUPERVISOR_BINARY, "flight_supervisor" + stack.suffix + ".toml", true));
+  ASSERT_TRUE(start("slung_load_mission", MISSION_BINARY, mission, true));
 
   std::string ended;
   while (hypha::ok() && !truth.done && ended.empty() && std::chrono::steady_clock::now() - began < std::chrono::seconds(400)) {
@@ -107,24 +152,26 @@ void flyTheLoop(std::optional<double> killed)
     ended = processes.ended();
     if (killed && !truth.formation.empty() && truth.plan == "loop" &&
         truth.formation.rbegin()->first > truth.plan_start + static_cast<int64_t>(1e9 * *killed)) {
-      processes.kill("formation_mpc");
+      processes.kill(stack.decides);
       killed.reset();
     }
   }
   const double host = std::chrono::duration<double>(std::chrono::steady_clock::now() - began).count();
   const auto   logs = [&] {
     std::string out;
-    for (const char* name : {"slung_load_sim", "uav_estimator1", "load_estimator", "uav1", "formation_mpc", "flight_supervisor", "slung_load_mission"}) {
+    std::vector<std::string> names{"slung_load_sim", "flight_supervisor", "slung_load_mission"};
+    std::ranges::transform(stack.programs, std::back_inserter(names), &Program::name);
+    for (const std::string& name : names) {
       const std::string text = Deployment::read(files.log(name));
-      out += std::string("--- ") + name + " ---\n" + text.substr(text.size() > 3000 ? text.size() - 3000 : 0);
+      out += "--- " + name + " ---\n" + text.substr(text.size() > 3000 ? text.size() - 3000 : 0);
     }
     return out;
   };
   ASSERT_TRUE(truth.done) << (ended.empty() ? "not done in 400 s" : ended + " ended") << "\n" << logs();
   ASSERT_EQ(truth.plan, "loop") << logs();
 
-  const Plan loop = Plan::load(std::string(SOURCE_DIR) + "/data/loop_plan.csv");
-  double     squares = 0, worst = 0, turn = 0, angle = 0;
+  const Plan loop = Plan::load(std::string(SOURCE_DIR) + "/data/" + stack.plan);
+  double     squares = 0, worst = 0, last = 0, turn = 0, angle = 0;
   long       errors = 0, angles = 0;
   for (const auto& [stamp, state] : truth.formation) {
     if (stamp < truth.plan_start) {
@@ -135,6 +182,7 @@ void flyTheLoop(std::optional<double> killed)
     const double error = (position - part(loop.state(1e-9 * (stamp - truth.plan_start)), at::position)).norm();
     squares += error * error;
     worst = std::max(worst, error);
+    last = error;
     ++errors;
 
     Vec3 middle = Vec3::Zero();
@@ -157,20 +205,21 @@ void flyTheLoop(std::optional<double> killed)
   ASSERT_GT(errors, 0);
   const double rms = std::sqrt(squares / static_cast<double>(errors));
   const double flown = 1e-9 * static_cast<double>(truth.formation.rbegin()->first - truth.plan_start);
-  std::printf("flight over the bus: %.1f s of host time; load %.1f cm RMS, %.1f cm at most; tension at least %.2f N; turn "
+  std::printf("flight over the bus: %.1f s of host time; load %.1f cm RMS, %.1f cm at most, %.1f cm at the end; tension at least %.2f N; turn "
               "%.1f deg; %ld samples of the formation from the start of the loop, %llu lost in all\n",
-              host, 100 * rms, 100 * worst, truth.least_tension, turn, errors,
+              host, 100 * rms, 100 * worst, 100 * last, truth.least_tension, turn, errors,
               static_cast<unsigned long long>(formation.missingSequences()));
 
-  EXPECT_FALSE(killed) << "the MPC lived to the end";
+  EXPECT_FALSE(killed) << stack.decides << " lived to the end";
   // what is judged was seen
   EXPECT_GT(flown, loop.duration());
   EXPECT_GT(static_cast<double>(errors), 0.9 * flown / 0.005);
   EXPECT_GT(static_cast<double>(angles), 0.9 * flown / 0.01);
-  EXPECT_NEAR(turn, 360, 5);
-  EXPECT_GT(truth.least_tension, 0.0);
-  EXPECT_LE(rms, 0.20);
-  EXPECT_LE(worst, 0.50);
+  EXPECT_NEAR(turn, 360, bounds.turn);
+  EXPECT_EQ(truth.least_tension > 0.0, bounds.taut);
+  EXPECT_LE(rms, bounds.rms);
+  EXPECT_LE(worst, bounds.worst);
+  EXPECT_LE(last, bounds.end);
   if (::testing::Test::HasFailure()) {
     std::printf("%s", logs().c_str());
   }
@@ -178,12 +227,23 @@ void flyTheLoop(std::optional<double> killed)
 
 TEST(FlightOverTheBus, TheLoop)
 {
-  flyTheLoop(std::nullopt);
+  flyTheLoop(withMpc(), {0.20, 0.50, 0.50}, std::nullopt);
 }
 
 TEST(FlightOverTheBus, TheLoopWithoutAnMpcFromTheTopOn)
 {
-  flyTheLoop(5.5);
+  flyTheLoop(withMpc(), {0.20, 0.50, 0.50}, 5.5);
+}
+
+TEST(FlightOverTheBus, TheLoopUnderOneControllerWhileACableBreaks)
+{
+  flyTheLoop(underOne(), {0.20, 0.80, 0.05, false, 25}, std::nullopt, 9.0);
+}
+
+// Each aircraft then flies its own part of the plan.
+TEST(FlightOverTheBus, TheLoopWithoutItsOneControllerFromTheTopOn)
+{
+  flyTheLoop(underOne(), {0.20, 0.50, 0.10, true, 25}, 5.0);
 }
 
 }  // namespace

@@ -10,6 +10,7 @@
 
 #include <mujoco/mujoco.h>
 
+#include <deque>
 #include <memory>
 #include <optional>
 #include <string>
@@ -35,6 +36,30 @@ struct Lie
   double factor{1.0}, offset{0.0};  ///< offset in N
 };
 
+/// What a real flight has beside. As it stands here none of it is there.
+struct Harsh
+{
+  double stiffer{1.0};     ///< the cables, times
+  int    substeps{1};      ///< of the world in one step: stiff cables need more than one
+  double inflow{0.0};      ///< N per m/s, that a rotor loses at hover speed when it flies along its axis
+  double rotor_drag{0.0};  ///< N per m/s, of the rotors of an aircraft in their plane
+  double jets{0.0};        ///< times the air that an aircraft blows down, on the others and on the load
+  double cable_area{0.0};  ///< m^2, drag coefficient times area of a cable; half of its drag is felt at each end
+  double spin_down{0.0};   ///< s, the lag of a rotor that slows down; 0: as when it speeds up
+  int    late{0};          ///< ms from a command to the rotors
+  double fix_wander{0.0};  ///< m, RMS of each axis of an error of the position fixes that changes over 20 s
+  double imu_noise{1.0};   ///< of the aircraft, times
+  double speed_off{0.0};   ///< RMS part by which a counted rotor speed is off, for a flight
+  double range_off{0.0};   ///< m, RMS, of each range, for a flight
+};
+
+/// A real flight as far as it can be guessed: sizes from blade element theory, data sheets and the literature, none of them measured here.
+inline Harsh harshWorld()
+{
+  return {.stiffer = 10.0, .substeps = 2, .inflow = 0.39, .rotor_drag = 1.0, .jets = 1.0, .cable_area = 0.01, .spin_down = 0.045,
+          .late = 2, .fix_wander = 0.02, .imu_noise = 3.0, .speed_off = 0.01, .range_off = 0.03};
+}
+
 struct Effects
 {
   bool     rotor_lag{false};
@@ -54,6 +79,14 @@ struct Effects
   std::optional<Spell> gust{};  ///< m/s, on top of the wind, on all
   std::optional<Spell> knock{};  ///< N on the first aircraft, at its middle
   std::optional<Lie>   cell{};   ///< of the first aircraft
+  struct Loss
+  {
+    double from{0.0};
+    int    aircraft{0};
+  };
+  std::optional<Loss>  cut{};    ///< the cable of that aircraft breaks
+  std::optional<Loss>  dead{};   ///< its rotors stop
+  Harsh                harsh{};
 };
 
 class Plant
@@ -67,7 +100,7 @@ public:
   /// Places everything as the formation has it, with the tensions in the measure of the load's true mass, each aircraft tilted as its cable asks at rest, its nose along x.
   void reset(const State& formation);
   /// One step of 1 ms. The thrusts are commands: what they would be at once with the rotors of the file.
-  void step(const std::array<Rotors, kUavs>& thrusts);
+  void step(const std::array<Rotors, kUavs>& commands);
 
   /// The truth, as the model of the MPC has it. The angular accelerations of the cables are left at zero.
   State    formation() const;
@@ -78,6 +111,7 @@ public:
   Rotors   rotorSpeeds(int i) const;
   /// Of the load (0) or an aircraft (1 to 4) in the last step: all forces but gravity over the mass, in its own frame.
   Vec3     specificForce(int body) const;
+  bool     whole(int i) const;   ///< the cable of that aircraft is not broken
 
   // What was drawn, for scoring.
   double loadMass() const
@@ -109,6 +143,8 @@ private:
   };
   Body  body(int index) const;  ///< 0: the load, then the aircraft
   Cable cable(int i) const;
+  /// The wind at a place, and what the aircraft but number @p but (-1: all) blow there.
+  Vec3  air(const Vec3& at, int but) const;
 
   Vehicle                                               vehicle_;
   Effects                                               effects_;
@@ -118,6 +154,7 @@ private:
   long                                                  steps_{0};
   Vec3                                                  wind_mean_{Vec3::Zero()}, gust_{Vec3::Zero()}, wind_{Vec3::Zero()};
   std::array<Rotors, kUavs>                             speeds_{};
+  std::deque<std::array<Rotors, kUavs>>                 underway_;  ///< commands that have not come to the rotors
   std::array<Vec3, kUavs + 1>                           specific_force_;
   std::unique_ptr<mjModel, decltype(&mj_deleteModel)> model_{nullptr, mj_deleteModel};
   std::unique_ptr<mjData, decltype(&mj_deleteData)>   data_{nullptr, mj_deleteData};

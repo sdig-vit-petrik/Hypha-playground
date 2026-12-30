@@ -1,0 +1,86 @@
+# The same formation under one controller of the whole machine, 1000 times a second: the simulator that drives /clock, formation_controller, what each aircraft
+# has on board, the supervisor, the mission, and the view. launch/launch.sh whole starts it. All that slung_load.toml says of the units holds here too.
+
+[[units]]
+name = "slung_load_sim"
+exec = "/bin/sh"
+restart = "no"
+args = ["-c", 'cd "$SLUNG_LOAD_DIR" && exec slung_load_sim config/slung_load_sim_whole.toml']
+
+[[units]]
+name = "uav_onboard1"
+exec = "/bin/sh"
+restart = "on-failure"
+args = ["-c", 'cd "$SLUNG_LOAD_DIR" && exec uav_onboard config/uav_onboard1.toml']
+after = ["slung_load_sim"]
+[units.env]
+HYPHA_USE_SIM_TIME = "1"
+
+[[units]]
+name = "uav_onboard2"
+exec = "/bin/sh"
+restart = "on-failure"
+args = ["-c", 'cd "$SLUNG_LOAD_DIR" && exec uav_onboard config/uav_onboard2.toml']
+after = ["slung_load_sim"]
+[units.env]
+HYPHA_USE_SIM_TIME = "1"
+
+[[units]]
+name = "uav_onboard3"
+exec = "/bin/sh"
+restart = "on-failure"
+args = ["-c", 'cd "$SLUNG_LOAD_DIR" && exec uav_onboard config/uav_onboard3.toml']
+after = ["slung_load_sim"]
+[units.env]
+HYPHA_USE_SIM_TIME = "1"
+
+[[units]]
+name = "uav_onboard4"
+exec = "/bin/sh"
+restart = "on-failure"
+args = ["-c", 'cd "$SLUNG_LOAD_DIR" && exec uav_onboard config/uav_onboard4.toml']
+after = ["slung_load_sim"]
+[units.env]
+HYPHA_USE_SIM_TIME = "1"
+
+[[units]]
+name = "formation_controller"
+exec = "/bin/sh"
+restart = "on-failure"
+args = ["-c", 'cd "$SLUNG_LOAD_DIR" && exec formation_controller config/formation_controller.toml']
+after = ["slung_load_sim"]
+[units.env]
+HYPHA_USE_SIM_TIME = "1"
+
+[[units]]
+name = "flight_supervisor"
+exec = "/bin/sh"
+restart = "on-failure"
+args = ["-c", 'cd "$SLUNG_LOAD_DIR" && exec flight_supervisor config/flight_supervisor_whole.toml']
+after = ["slung_load_sim"]
+[units.env]
+HYPHA_USE_SIM_TIME = "1"
+
+[[units]]
+name = "slung_load_view"
+exec = "/bin/sh"
+restart = "on-failure"
+args = ["-c", 'cd "$SLUNG_LOAD_DIR" && exec slung_load_view config/slung_load_view_whole.toml']
+after = ["slung_load_sim"]
+[units.env]
+HYPHA_USE_SIM_TIME = "1"
+
+[[units]]
+name = "foxglove_bridge"
+exec = "/bin/sh"
+args = ["-c", 'if command -v taskpolicy >/dev/null 2>&1; then exec taskpolicy -c utility hypha foxglove --port 8767; else exec nice -n 5 hypha foxglove --port 8767; fi']
+restart = "on-failure"
+
+[[units]]
+name = "slung_load_mission"
+exec = "/bin/sh"
+restart = "no"
+args = ["-c", 'cd "$SLUNG_LOAD_DIR" && exec slung_load_mission config/slung_load_mission_whole.toml']
+after = ["uav_onboard1", "uav_onboard2", "uav_onboard3", "uav_onboard4", "formation_controller", "flight_supervisor"]
+[units.env]
+HYPHA_USE_SIM_TIME = "1"

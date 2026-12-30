@@ -1,0 +1,23 @@
+# slung_load_sim below formation_controller: the same world, but all hangs at first as the loop of plans_free.toml begins.
+#
+#   slung_load_sim config/slung_load_sim_whole.toml
+
+include = ["slung_load_sim.toml"]
+
+start_plan = "../data/loop_free_plan.csv"
+
+[clock]
+participants = ["formation_controller", "uav_onboard1", "uav_onboard2", "uav_onboard3", "uav_onboard4", "flight_supervisor",
+                "slung_load_mission"]
+
+[effects]
+harsh = false                        # true: a world as rough as a real one is thought to be (harshWorld in plant.h)
+
+# What the other three go on without: a cable that breaks, or an aircraft whose rotors stop, for good, from_s after the start of the
+# flight. The first loop is from about 6 to 17 s. Take the # away to have it.
+# [effects.cut]
+# aircraft = 2
+# from_s = 11.0
+# [effects.dead]
+# aircraft = 2
+# from_s = 4.0

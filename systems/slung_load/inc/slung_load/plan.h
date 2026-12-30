@@ -18,6 +18,8 @@ public:
   static Plan load(const std::string& path);
   /// At rest there for ever, level, each cable leaning outwards by 29 degrees: how every plan starts and ends.
   static Plan hover(const Vehicle& vehicle, const Vec3& load);
+  /// At rest there for ever as @p state has it.
+  static Plan still(const State& state, double duration = 1.0);
 
   double duration() const
   {

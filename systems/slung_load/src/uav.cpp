@@ -11,15 +11,11 @@ HYPHA_LOG_MODULE_INIT("uav_controller")
 
 namespace slung_load {
 
-namespace {
-
 UavGains readGains()
 {
   const auto gain = [](const char* key) { return hypha::config("gains").required<double>(key, hypha::constraints::positive()); };
   return {gain("position"), gain("velocity"), gain("tilt"), gain("tilt_rate"), gain("heading"), gain("heading_rate")};
 }
-
-}  // namespace
 
 Uav::Uav() : vehicle_(Vehicle::load(hypha::config().path("vehicle_file"))), controller_(vehicle_, readGains()), orders_(vehicle_),
              number_(static_cast<int>(hypha::config().required<int64_t>("aircraft", hypha::constraints::range(1, kUavs))) - 1)
