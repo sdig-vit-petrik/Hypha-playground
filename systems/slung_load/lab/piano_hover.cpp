@@ -1,6 +1,7 @@
 // A grand piano at rest and on its way from flat to its side, in MuJoCo, in the wind that the aircraft make themselves.
 //   piano_hover CASE DRAFT FACE_LAW KNOWN GAIN FIRST_SEED LAST_SEED
 // CASE: flat (hall), spread, compact (on its side, corridor of PASSAGE, 1.5 m), roll (hall, flat to its side and back in 15 s each).
+// corner: half way round one of SIZE m; room: in a square of SIZE m; both at YAW degrees.
 // KNOWN: truth (its forces 0.3 s late), or joint (JointFilter on all sensors, in the harsh world). GAIN: sharp, mixed (as the law likes), gentle.
 #include "joint_onboard.h"
 #include "piano_places.h"
@@ -41,6 +42,7 @@ struct Case
 {
   std::vector<HoverTable::Stop> stops;
   double                        width{0}, duration{kHover};
+  std::optional<Room>           room{};
   Sway                          expected{};
 };
 
@@ -62,17 +64,20 @@ Sway swayOf(const Vehicle& vehicle, const Hold& hold, double draft, const std::s
 {
   const Harsh     harsh = harshWorld();
   const HoverGain gain = hoverGain(slopes(Model(vehicle), hold.knot, {.force = hold.air.force}), weights);
-  return expectedSway(vehicle, hold, gain.x, gain.d, {.shape = shape(), .face_law = law, .draft = draft}, harsh.rotor_drag, harsh.inflow);
+  return expectedSway(vehicle, hold, gain.x, gain.d, {.shape = shape(), .face_law = law, .draft = draft, .turbulence = knob("TURBULENCE", 0.25)}, harsh.rotor_drag, harsh.inflow);
 }
 
-/// m, that is left between the walls when all stray by four deviations; without walls as if they were a metre away.
-double toSpare(const Vehicle& vehicle, const Hold& hold, const Sway& sway, double width)
+/// m, that is left to the walls when all stray by four deviations; without walls as if they were a metre away.
+double toSpare(const Vehicle& vehicle, const Hold& hold, const Sway& sway, const std::optional<Room>& room, bool along)
 {
-  const Eigen::Vector2d reach = shape().reach(hold.knot.x.load.q, Vec3::UnitY());
-  double least = (width > 0 ? width / 2 : 1.0) - (reach[1] - reach[0]) / 2 - 4 * sway.corner;
+  const Body& load = hold.knot.x.load;
+  const auto  gap = [&](const Vec3& at) { return room ? room->gap(at) : 1.0; };
+  double      least = 1e9;
+  for (const Vec3& corner : shape().corners()) {
+    least = std::min(least, gap(load.p + load.q * corner) - 4 * (along ? sway.corner : sway.corner_any));
+  }
   for (int i = 0; i < 4; ++i) {
-    const double off = width > 0 ? std::abs(hold.knot.x.uav[i].p.y()) : 0.0;
-    least = std::min(least, (width > 0 ? width / 2 : 1.0) - vehicle.span() / 2 - off - 4 * sway.aircraft[i]);
+    least = std::min(least, gap(hold.knot.x.uav[i].p) - vehicle.span() / 2 - 4 * (along ? sway.aircraft[i] : sway.aircraft_any[i]));
   }
   return least;
 }
@@ -84,22 +89,44 @@ Case prepare(const Vehicle& vehicle, const std::string& name, double draft, cons
   HoldAsk    ask{.attitude = attitude(name == "flat" ? 0 : side), .position = Vec3(0, 0, 3), .shape = shape(), .air = jets(vehicle, law)};
   Case       made;
   if (name == "spread" || name == "compact") {
-    ask.width = made.width = knob("PASSAGE", 1.5);
+    made.width = knob("PASSAGE", 1.5);
     ask.reach = name == "compact" ? 1.5 + vehicle.span() / 2 : 0.0;
     ask.position.y() = -shape().reach(ask.attitude, Vec3::UnitY()).mean();  // in the middle between the walls
   }
+  if (made.width > 0) {
+    made.room = Room::passage(made.width);
+  }
   std::vector<Hold> all;
+  const double      size = knob("SIZE", 2.0);
+  if (name == "corner" || name == "room") {  // half way round, or somewhere on a turn; as a whole wherever there is most room
+    made.room = name == "corner" ? Room::corner(size) : Room::square(size);
+    ask.attitude = Eigen::Quaterniond(Eigen::AngleAxisd(knob("YAW", -45) * std::numbers::pi / 180, Vec3::UnitZ()) * ask.attitude);
+    double best = -1e9;
+    for (double x = -1; x < size; x += 0.02) {
+      for (double y = -1; y < size; y += 0.02) {
+        double least = 1e9;
+        for (const Vec3& corner : shape().corners()) {
+          least = std::min(least, made.room->gap(Vec3(x, y, 0) + ask.attitude * corner));
+        }
+        if (least > best) {
+          best = least, ask.position.head<2>() << x, y;
+        }
+      }
+    }
+    std::fprintf(stderr, "the piano by itself has %.0f cm on all sides\n", 100 * best);
+  }
+  ask.room = made.room;
   for (const double margin : {0.0, 0.05, 0.10, 0.15, 0.20}) {  // m, that they keep from the walls
-    ask.width = made.width > 0 ? made.width - 2 * margin : 0.0;
-    std::ranges::move(holds(vehicle, ask, made.width > 0 ? 40 : 60, 1), std::back_inserter(all));
-    if (made.width == 0) {
+    ask.keep = margin;
+    std::ranges::move(holds(vehicle, ask, made.room ? 40 : 60, 1), std::back_inserter(all));
+    if (!made.room) {
       break;
     }
   }
   std::vector<std::pair<double, size_t>> order;
   for (size_t k = 0; k < all.size(); ++k) {
     try {
-      order.emplace_back(-toSpare(vehicle, all[k], swayOf(vehicle, all[k], kFor, law, weights), made.width), k);
+      order.emplace_back(-toSpare(vehicle, all[k], swayOf(vehicle, all[k], kFor, law, weights), made.room, made.width > 0), k);
     } catch (const std::runtime_error&) {
     }
   }
@@ -112,6 +139,7 @@ Case prepare(const Vehicle& vehicle, const std::string& name, double draft, cons
     const Hold& best = all[order[0].second];
     made.stops = {stop(0, best)};
     made.expected = swayOf(vehicle, best, draft, law, weights);
+    std::fprintf(stderr, "%zu formations; the best has %.0f cm to spare beside four deviations at %.1f m/s\n", all.size(), -100 * order[0].first, kFor);
     return made;
   }
   // from its side down to flat, a little at a time; the first of the best that gets there without a jump
@@ -286,7 +314,7 @@ Flight fly(const Vehicle& vehicle, const Case& what, const std::shared_ptr<const
     drifts += counts ? (part(x, at::velocity) - want.x.load.v).squaredNorm() : 0.0;
     for (size_t c = 0; c < corners.size(); ++c) {
       const Vec3 at = corners[c], off = p + q * at - want.x.load.p - want.x.load.q * at;
-      if (what.width > 0 && std::abs((p + q * at).y()) > what.width / 2) {
+      if (what.room && what.room->gap(p + q * at) < 0) {
         f.lost = "piano";
       }
       if (counts) {
@@ -313,7 +341,7 @@ Flight fly(const Vehicle& vehicle, const Case& what, const std::shared_ptr<const
           f.lost = "aircraft";
         }
       }
-      if (what.width > 0 && std::abs(u.position.y()) + vehicle.span() / 2 > what.width / 2) {
+      if (what.room && what.room->gap(u.position) < vehicle.span() / 2) {
         f.lost = "wall";
       }
     }
@@ -343,7 +371,7 @@ Flight fly(const Vehicle& vehicle, const Case& what, const std::shared_ptr<const
 int main(int argc, char** argv)
 {
   if (argc != 8) {
-    std::cerr << "usage: piano_hover flat|spread|compact|roll DRAFT whole_wind|normal_wind truth|joint sharp|mixed|gentle FIRST LAST\n";
+    std::cerr << "usage: piano_hover flat|spread|compact|roll|corner|room DRAFT whole_wind|normal_wind truth|joint sharp|mixed|gentle FIRST LAST\n";
     return 2;
   }
   const std::string name = argv[1], law = argv[3], known = argv[4], kind = argv[5];

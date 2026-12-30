@@ -43,7 +43,7 @@ int main(int argc, char** argv)
       std::string text = side > 0 ? "curved_up," : "straight_up,";
       for (int i = 0; i < 4; ++i) text += (i ? "+" : "") + places[sets[k][i]].name;
       double worst = 1e9;
-      HoldAsk quick{.attitude = Eigen::AngleAxisd(side * M_PI / 180, Vec3::UnitX()) * v.load_lies, .shape = shape, .width = width};
+      HoldAsk quick{.attitude = Eigen::AngleAxisd(side * M_PI / 180, Vec3::UnitX()) * v.load_lies, .shape = shape, .room = Room::passage(width)};
       quick.position.y() = -shape.reach(quick.attitude, Vec3::UnitY()).mean();
       if (holds(v, quick, 12, 1).empty()) continue;  // without jets already
       struct Pose { double roll, wide, reach; bool must; };
@@ -53,7 +53,7 @@ int main(int argc, char** argv)
         ask.position = Vec3(0, wide > 0 ? -body.mean() : 0.0, 3);
         double best = -9, corner = 0, uav = 0;
         for (const double margin : wide > 0 ? std::vector{0.0, 0.1} : std::vector{0.0}) {
-          ask.width = wide > 0 ? wide - 2 * margin : 0.0;
+          if (wide > 0) ask.room = Room::passage(wide), ask.keep = margin;
           for (const Hold& hold : holds(v, ask, starts, 1)) {
             try {
               Weights weights;

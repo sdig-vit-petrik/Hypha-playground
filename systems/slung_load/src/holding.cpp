@@ -3,6 +3,7 @@
 #include "slung_load/hover_gain.h"
 
 #include <Eigen/Cholesky>
+#include <Eigen/Eigenvalues>
 #include <Eigen/SVD>
 
 #include <algorithm>
@@ -74,7 +75,8 @@ public:
       }
       keep(20 * close);
       keep(5 * (body - ask_.shape.near(back * uav[i], body)));
-      keep(ask_.width > 0 ? 10 * (body + std::abs(ask_.position.y() + uav[i].y()) - ask_.width / 2) : 0.0);
+      keep(ask_.room ? 10 * (body + ask_.keep - ask_.room->gap(ask_.position + uav[i])) : 0.0);
+      keep(ask_.room ? 10 * (kCable - ask_.room->gap(ask_.position + hook[i] + v_.cable_length / 2 * along[i])) : 0.0);
       keep(ask_.reach > 0 ? 10 * (body + std::abs(uav[i].x()) - ask_.reach) : 0.0);
       for (int j = 0; j < i; ++j) {
         const Vec3 off = uav[i] - uav[j];
@@ -130,7 +132,8 @@ public:
   }
 
 private:
-  static constexpr int kCount = 4 * 8 + 6 * 3;
+  static constexpr int    kCount = 4 * 9 + 6 * 3;
+  static constexpr double kCable = 0.03;  // m, from its middle to a wall
 
   Vehicle                      v_;
   HoldAsk                      ask_;
@@ -212,8 +215,8 @@ std::vector<Hold> holds(const Vehicle& vehicle, const HoldAsk& ask, int starts, 
 Sway expectedSway(const Vehicle& vehicle, const Hold& hold, const Eigen::Matrix<double, kU, kX>& gain, const Eigen::Matrix<double, kU, kP>& feed,
                   const RoomAirConfig& config, double rotor_drag, double inflow)
 {
-  // errors, drafts (common, load, aircraft; each of a deviation of one), and what the law thinks that they push with
-  constexpr int    kDrafts = 3 * 6, kForces = 3 * 5, kAll = kX + kDrafts + kForces;
+  // errors, drafts (common, load, aircraft) and the shakes of the jets, each of a deviation of one, and what the law thinks that they push with
+  constexpr int    kSlow = 3 * 6, kDrafts = kSlow + 3 * 4, kForces = 3 * 5, kAll = kX + kDrafts + kForces;
   constexpr double kLate = 0.3;  // s
   using All = Eigen::MatrixXd;
   const World&  x = hold.knot.x;
@@ -244,6 +247,22 @@ Sway expectedSway(const Vehicle& vehicle, const Hold& hold, const Eigen::Matrix<
       force.col(j).segment<3>(3 + 3 * i) = shared * g, force.col(6 + 3 * i + j).segment<3>(3 + 3 * i) = own * g;
     }
   }
+  // the jets, as they shake: on the load by what its faces say, on an aircraft by what it says of a flow
+  const RoomAir::Shakes calm_jets{Vec3::Zero(), Vec3::Zero(), Vec3::Zero(), Vec3::Zero()};
+  constexpr double      kPart = 0.2;  // of a deviation: a face feels the square
+  for (int jet = 0; config.turbulence > 0 && jet < 4; ++jet) {
+    for (int j = 0; j < 3; ++j) {
+      RoomAir::Shakes up = calm_jets, down = calm_jets;
+      up[jet] = kPart * Vec3::Unit(j), down[jet] = -up[jet];
+      const Push a = room.onLoad(scene, up), b = room.onLoad(scene, down);
+      const int  col = kSlow + 3 * jet + j;
+      force.col(col).head<3>() = (a.force - b.force) / (2 * kPart), torque.col(col) = (a.torque - b.torque) / (2 * kPart);
+      for (int i = 0; i < 4; ++i) {
+        const Vec3 axis = x.uav[i].q * Vec3::UnitZ(), flow = (room.flowAt(scene, i, up) - room.flowAt(scene, i, down)) / (2 * kPart);
+        force.col(col).segment<3>(3 + 3 * i) = rotor_drag * (flow - flow.dot(axis) * axis) + 4 * inflow * flow.dot(axis) * axis;
+      }
+    }
+  }
   const auto params = [](int f) { return f < 3 ? 4 + f : 12 + f - 3; };  // where Params keeps them
   Eigen::MatrixXd pushed(kX, kForces), fed(kU, kForces);
   for (int f = 0; f < kForces; ++f) {
@@ -254,13 +273,14 @@ Sway expectedSway(const Vehicle& vehicle, const Hold& hold, const Eigen::Matrix<
   a.block(0, kX, kX, kDrafts) = pushed * force;
   a.block(9, kX, 3, kDrafts) += kDesignStep * vehicle.load_inertia.cwiseInverse().asDiagonal() * (x.load.q.conjugate().toRotationMatrix() * torque);
   a.block(0, kX + kDrafts, kX, kForces) = -s.u * fed;
-  const double keep = std::exp(-kDesignStep / config.draft_time), hear = kDesignStep / kLate;
-  a.block(kX, kX, kDrafts, kDrafts).setIdentity();
-  a.block(kX, kX, kDrafts, kDrafts) *= keep;
+  const double    hear = kDesignStep / kLate;
+  Eigen::VectorXd keep(kDrafts);
+  keep << Eigen::VectorXd::Constant(kSlow, std::exp(-kDesignStep / config.draft_time)), Eigen::VectorXd::Constant(kDrafts - kSlow, std::exp(-kDesignStep / config.turbulence_time));
+  a.block(kX, kX, kDrafts, kDrafts) = keep.asDiagonal();
   a.block(kX + kDrafts, kX, kForces, kDrafts) = hear * force;
   a.bottomRightCorner(kForces, kForces) = (1 - hear) * All::Identity(kForces, kForces);
   All p = All::Zero(kAll, kAll);
-  p.block(kX, kX, kDrafts, kDrafts).diagonal().setConstant(1 - keep * keep);
+  p.block(kX, kX, kDrafts, kDrafts).diagonal() = 1 - keep.array().square();
   for (int k = 0; k < 40; ++k) {  // the sum of all that has come in, twice as long each time
     const All more = a * p * a.transpose();
     p += more;
@@ -269,15 +289,18 @@ Sway expectedSway(const Vehicle& vehicle, const Hold& hold, const Eigen::Matrix<
       break;
     }
   }
-  Sway sway{};
+  Sway       sway{};
+  const auto any = [](const Eigen::Matrix2d& spread) { return std::sqrt(std::max(0.0, spread.selfadjointView<Eigen::Lower>().eigenvalues().maxCoeff())); };
   for (const Vec3& at : config.shape.corners()) {
-    Eigen::Matrix<double, 1, kLoad> row = Eigen::Matrix<double, 1, kLoad>::Zero();
-    row[1] = 1;
-    row.segment<3>(6) = -(x.load.q.toRotationMatrix() * cross(at)).row(1);
-    sway.corner = std::max(sway.corner, std::sqrt(row.dot(row * p.topLeftCorner(kLoad, kLoad))));
+    Eigen::Matrix<double, 2, kLoad> row = Eigen::Matrix<double, 2, kLoad>::Zero();
+    row(0, 0) = row(1, 1) = 1;
+    row.middleCols<3>(6) = -(x.load.q.toRotationMatrix() * cross(at)).topRows<2>();
+    const Eigen::Matrix2d spread = row * p.topLeftCorner(kLoad, kLoad) * row.transpose();
+    sway.corner = std::max(sway.corner, std::sqrt(spread(1, 1))), sway.corner_any = std::max(sway.corner_any, any(spread));
   }
   for (int i = 0; i < 4; ++i) {
-    sway.aircraft[i] = std::sqrt(p(uavAt(i) + 1, uavAt(i) + 1));
+    const Eigen::Matrix2d spread = p.block(uavAt(i), uavAt(i), 2, 2);
+    sway.aircraft[i] = std::sqrt(spread(1, 1)), sway.aircraft_any[i] = any(spread);
   }
   return sway;
 }

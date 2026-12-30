@@ -5,6 +5,7 @@
 /// carry a load are not one but a family of six numbers; what is sought is one of them that breaks no condition.
 
 #include "slung_load/air.h"
+#include "slung_load/room.h"
 #include "slung_load/whole_reference.h"
 
 #include <functional>
@@ -21,7 +22,8 @@ struct HoldAsk
   Eigen::Quaterniond attitude{Eigen::Quaterniond::Identity()};
   Vec3               position{Vec3::Zero()};
   LoadShape          shape{};
-  double             width{0.0};               ///< m, of a corridor along x about y = 0, that the aircraft stay within; 0: there is none
+  std::optional<Room> room{};                 ///< that aircraft and cables stay in; none: a hall. Whether the load itself fits is for whoever asks
+  double             keep{0.0};                ///< m, that a tip of a rotor stays from its walls
   double             reach{0.0};               ///< m, that a tip of a rotor may be from the load along x at most; 0: as far as it likes
   RestingAir         air{};                    ///< none: still
 };
@@ -57,6 +59,8 @@ struct Sway
 {
   double                corner;    ///< m, RMS along y, of the corner of the load that strays most
   std::array<double, 4> aircraft;  ///< m, RMS along y
+  double                corner_any;    ///< the same in the direction of the plane in which each strays most
+  std::array<double, 4> aircraft_any;
 };
 /// @p draft and @p config: as of a RoomAir. The gain knows the forces 0.3 s late.
 Sway expectedSway(const Vehicle& vehicle, const Hold& hold, const Eigen::Matrix<double, kU, kX>& gain, const Eigen::Matrix<double, kU, kP>& feed,

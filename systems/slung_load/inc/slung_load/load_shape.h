@@ -11,6 +11,9 @@
 
 namespace slung_load {
 
+/// From a point to an outline in the plane; below zero inside.
+double besideOutline(const std::vector<Eigen::Vector2d>& outline, const Eigen::Vector2d& point);
+
 class LoadShape
 {
 public:
@@ -50,9 +53,6 @@ public:
   const std::vector<Leg>&             legs() const { return legs_; }
 
 private:
-  /// In the plane of the outline; below zero inside.
-  double beside(const Eigen::Vector2d& point) const;
-
   std::vector<Eigen::Vector2d> outline_;
   double                       low_{0}, high_{0};
   std::vector<Leg>             legs_;

@@ -115,10 +115,14 @@ public:
   Push onLoad(const AirScene& scene) const override;
   Vec3 flowAt(const AirScene& scene, int uav) const override;
   Push onAircraft(const AirScene& scene, int uav) const override;
+  using Shakes = std::array<Vec3, kUavs>;
+  /// The same with these shakes of the four jets, each with a deviation of 1, in the place of its own; so that a sway can be foretold.
+  Push onLoad(const AirScene& scene, const Shakes& shakes) const;
+  Vec3 flowAt(const AirScene& scene, int uav, const Shakes& shakes) const;
   /// Of the load (-1) or an aircraft.
   Vec3 draft(int body) const;
   /// What blows at a place on a body: the jets, and how they shake.
-  Vec3 jets(const AirScene& scene, const Vec3& at, int body) const;
+  Vec3 jets(const AirScene& scene, const Vec3& at, int body, const Shakes& shakes) const;
 
 private:
   Vehicle                          vehicle_;
@@ -127,7 +131,7 @@ private:
   Random                           random_;
   std::vector<LoadShape::Patch>    patches_;
   std::array<Vec3, kUavs + 2>      drafts_;  ///< common, load, aircraft; each with a deviation of 1
-  std::array<Vec3, kUavs>          shakes_;  ///< of each jet, the same: one jet knows nothing of the next
+  Shakes                           shakes_;  ///< of each jet, the same: one jet knows nothing of the next
 };
 
 }  // namespace slung_load

@@ -95,12 +95,12 @@ LoadShape LoadShape::load(const std::string& path)
   }
 }
 
-double LoadShape::beside(const Vec2& point) const
+double besideOutline(const std::vector<Vec2>& outline, const Vec2& point)
 {
   double least = 1e18;
   bool   inside = false;
-  for (size_t i = 0; i < outline_.size(); ++i) {
-    const Vec2 & a = outline_[i], &b = outline_[(i + 1) % outline_.size()], side = b - a;
+  for (size_t i = 0; i < outline.size(); ++i) {
+    const Vec2 & a = outline[i], &b = outline[(i + 1) % outline.size()], side = b - a;
     const double part = std::clamp((point - a).dot(side) / side.squaredNorm(), 0.0, 1.0);
     least = std::min(least, (point - a - part * side).squaredNorm());
     if ((a.y() > point.y()) != (b.y() > point.y()) && point.x() < a.x() + (point.y() - a.y()) / side.y() * side.x()) {
@@ -112,7 +112,7 @@ double LoadShape::beside(const Vec2& point) const
 
 double LoadShape::distance(const Vec3& point) const
 {
-  const double aside = this->beside(point.head<2>()), above = std::max(low_ - point.z(), point.z() - high_);
+  const double aside = besideOutline(outline_, point.head<2>()), above = std::max(low_ - point.z(), point.z() - high_);
   double       least = std::hypot(std::max(aside, 0.0), std::max(above, 0.0)) + std::min(std::max(aside, above), 0.0);
   for (const Leg& leg : legs_) {
     const Vec3   along = leg.to - leg.from;
@@ -136,7 +136,7 @@ std::vector<LoadShape::Patch> LoadShape::patches() const
   for (int i = 0; i < nx; ++i) {
     for (int j = 0; j < ny; ++j) {
       const Vec2 at = least + Vec2((i + 0.5) / nx * size.x(), (j + 0.5) / ny * size.y());
-      if (this->beside(at) < 0) {
+      if (besideOutline(outline_, at) < 0) {
         tiles.push_back(at);
       }
     }

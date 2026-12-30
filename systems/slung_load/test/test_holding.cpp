@@ -21,7 +21,10 @@ struct Holding : ::testing::Test
   HoldAsk ask(double roll_deg, std::optional<double> width = {}, double reach = 0) const
   {
     HoldAsk asked{.attitude = Eigen::AngleAxisd(roll_deg * std::numbers::pi / 180, Vec3::UnitX()) * vehicle.load_lies, .position = Vec3(0, 0, 2),
-            .shape = shape, .width = width.value_or(roll_deg > 85 ? 1.5 : 0.0), .reach = reach};
+            .shape = shape, .reach = reach};
+    if (width || roll_deg > 85) {
+      asked.room = Room::passage(width.value_or(1.5));
+    }
     asked.position.y() = -shape.reach(asked.attitude, Vec3::UnitY()).mean();
     return asked;
   }
@@ -130,8 +133,8 @@ TEST_F(Holding, DoublingFindsWhatManyStepsBackDo)
 
 TEST_F(Holding, ATableGoesFromStopToStopAndRefusesThoseOutOfOrder)
 {
-  const Hold a = holds(vehicle, this->ask(90), 12, 1).front();
-  const auto b = holdNear(vehicle, this->ask(88), a.pulls);
+  const Hold a = holds(vehicle, this->ask(80), 12, 1).front();
+  const auto b = holdNear(vehicle, this->ask(78), a.pulls);
   ASSERT_TRUE(b);
   const HoverTable table(vehicle, {{0.0, a.knot}, {1.0, b->knot}});
   EXPECT_LT(errorOf(table.at(-1.0).x, a.knot.x).norm(), 1e-9);
@@ -153,6 +156,21 @@ TEST_F(Holding, NoDraftNoSwayAndTwiceTheDraftTwiceTheSway)
   EXPECT_GT(sway(0.5).corner, 0.0);
   EXPECT_NEAR(sway(1.0).corner / sway(0.5).corner, 2.0, 1e-6);
   EXPECT_NEAR(sway(1.0).aircraft[2] / sway(0.5).aircraft[2], 2.0, 1e-6);
+  const Sway shaken = expectedSway(vehicle, hold, gain.x, gain.d, {.shape = shape, .turbulence = 0.25}, 1.0, 0.39);
+  EXPECT_GT(shaken.corner, 0.0);  // the jets shake it without any draft
+  EXPECT_GE(shaken.corner_any, shaken.corner);
+}
+
+TEST(RoomTest, WallsAreWhereTheyAre)
+{
+  EXPECT_NEAR(Room::passage(1.5).gap({3, 0.5, 1}), 0.25, 1e-12);
+  EXPECT_NEAR(Room::passage(1.5).gap({3, -0.85, 1}), -0.1, 1e-12);
+  const Room corner = Room::corner(2.0);
+  EXPECT_NEAR(corner.gap({1, 1, 0}), 1.0, 1e-12);           // as far from the outer walls,
+  EXPECT_NEAR(corner.gap({0.3, 0.4, 0}), 0.5, 1e-12);       // and here from the inner edge
+  EXPECT_NEAR(corner.gap({-3, 0.2, 0}), 0.2, 1e-12);
+  EXPECT_LT(corner.gap({-1, -1, 0}), 0.0);
+  EXPECT_NEAR(Room::square(4.0).gap({1.5, 0, 0}), 0.5, 1e-12);
 }
 
 }  // namespace

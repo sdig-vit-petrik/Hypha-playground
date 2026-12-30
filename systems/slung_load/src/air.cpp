@@ -94,13 +94,13 @@ void RoomAir::step(double dt)
   on(drafts_, config_.draft_time), on(shakes_, config_.turbulence_time);
 }
 
-Vec3 RoomAir::jets(const AirScene& scene, const Vec3& at, int body) const
+Vec3 RoomAir::jets(const AirScene& scene, const Vec3& at, int body, const Shakes& shakes) const
 {
   Vec3 all = Vec3::Zero();
   for (int j = 0; j < kUavs; ++j) {
     if (j != body) {
       const Vec3 mean = config_.jets * jetAt(vehicle_, scene, at, j);
-      all += mean + config_.turbulence * mean.norm() * shakes_[j];
+      all += mean + config_.turbulence * mean.norm() * shakes[j];
     }
   }
   return all;
@@ -113,12 +113,17 @@ Vec3 RoomAir::draft(int body) const
 
 Push RoomAir::onLoad(const AirScene& scene) const
 {
+  return this->onLoad(scene, shakes_);
+}
+
+Push RoomAir::onLoad(const AirScene& scene, const Shakes& shakes) const
+{
   const Moving& load = scene.load;
   const Vec3    spin = load.attitude * load.rate, everywhere = scene.wind + this->draft(-1) - load.velocity;
   Push          sum;
   for (const LoadShape::Patch& patch : patches_) {
     const Vec3   lever = load.attitude * patch.at, normal = load.attitude * patch.normal;
-    const Vec3   wind = everywhere - spin.cross(lever) + this->jets(scene, load.position + lever, -1);
+    const Vec3   wind = everywhere - spin.cross(lever) + this->jets(scene, load.position + lever, -1, shakes);
     const double into = -wind.dot(normal);
     if (into <= 0) {  // the lee: its suction is part of the coefficient of the other side
       continue;
@@ -132,7 +137,12 @@ Push RoomAir::onLoad(const AirScene& scene) const
 
 Vec3 RoomAir::flowAt(const AirScene& scene, int uav) const
 {
-  return scene.wind + this->draft(uav) + this->jets(scene, scene.uav[uav].position, uav);
+  return this->flowAt(scene, uav, shakes_);
+}
+
+Vec3 RoomAir::flowAt(const AirScene& scene, int uav, const Shakes& shakes) const
+{
+  return scene.wind + this->draft(uav) + this->jets(scene, scene.uav[uav].position, uav, shakes);
 }
 
 Push RoomAir::onAircraft(const AirScene& scene, int uav) const
