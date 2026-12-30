@@ -238,6 +238,15 @@ exec = "/bin/sh"
 args = ["-c", 'if command -v taskpolicy >/dev/null 2>&1; then exec taskpolicy -c utility hypha foxglove --port 8768; else exec nice -n 5 hypha foxglove --port 8768; fi']
 restart = "on-failure"
 
+# The SOVD diagnostics server of the domain (hypha_sovd, Hypha #822): the fault memory of the stack, read over HTTP at
+# http://127.0.0.1:${SOVD_PORT:-8769}/api/v1 (the ros2_medkit web UI shows it). It runs on host time, as the bridge does, and keeps its
+# memory in SOVD_STATE_DIR (default build/sovd-state of the repository), so it survives a restart. test/sovd_check.sh drives it.
+[[units]]
+name = "sovd"
+exec = "/bin/sh"
+restart = "on-failure"
+args = ["-c", 'dir="${SOVD_STATE_DIR:-$AUTOWARE_DIR/../../build/sovd-state}"; mkdir -p "$dir" && exec hypha_sovd --state-dir "$dir" --address "127.0.0.1:${SOVD_PORT:-8769}"']
+
 # The player sends /clock, on host time. When the bag ends the player exits and the stack stops where it was; with ISUZU_LOOP (launch.sh
 # sets it) it starts again: nothing rewinds in place, so every node on /clock builds its node again in its process at the loop.
 [[units]]
