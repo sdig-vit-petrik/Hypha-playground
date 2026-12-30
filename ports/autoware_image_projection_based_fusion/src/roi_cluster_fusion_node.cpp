@@ -1,4 +1,5 @@
 #include <hypha/hypha.h>
+#include <hypha/companions/node_state.h>
 
 HYPHA_LOG_MODULE_INIT("roi_cluster_fusion")
 
@@ -126,7 +127,7 @@ void RoiClusterFusionNode::setup(hypha::Node&)
     }
 }
 
-void RoiClusterFusionNode::step(const hypha::CycleTime& time)
+hypha::State RoiClusterFusionNode::step(const hypha::CycleTime& time)
 {
     const double now = static_cast<double>(time.now.nanos()) * 1e-9;
 
@@ -169,6 +170,7 @@ void RoiClusterFusionNode::step(const hypha::CycleTime& time)
             camera.buffer.pop_front();
         }
     }
+    return hypha::companions::stateOf(this->clusters, "set of clusters");
 }
 
 bool RoiClusterFusionNode::ready(Group& group, double now)

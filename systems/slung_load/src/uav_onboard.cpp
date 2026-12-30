@@ -2,6 +2,8 @@
 
 #include "slung_load/uav.h"
 
+#include <hypha/companions/node_state.h>
+
 #include <hypha_log/hypha_log.h>
 
 #include <algorithm>
@@ -22,7 +24,7 @@ UavOnboard::UavOnboard(const Vehicle& vehicle)
   this->setTrigger(command);
 }
 
-void UavOnboard::step(const hypha::CycleTime& time)
+hypha::State UavOnboard::step(const hypha::CycleTime& time)
 {
   const double now = time.now.seconds();
   for (const slung_load_msgs::RotorSpeeds& said : command.samples()) {
@@ -32,9 +34,9 @@ void UavOnboard::step(const hypha::CycleTime& time)
     }
   }
   if (imu.samples().empty()) {
-    return;
+    return hypha::companions::stateOf(imu, "IMU");
   }
-  UavEstimator::step(time);
+  const hypha::State estimate = UavEstimator::step(time);
   if (maneuver.usable() && orders_.hear(*maneuver, now)) {
     controller_.emplace(vehicle_, gains_);
     controller_->follow(ownPath(vehicle_, *orders_.plan(), orders_.start(), number_));
@@ -45,7 +47,7 @@ void UavOnboard::step(const hypha::CycleTime& time)
     HYPHA_LOG_WARN("{}", alone ? "No commands: flying the plan alone" : "Commands again");
   }
   if (!alone || !thrusts) {
-    return;
+    return estimate;
   }
   slung_load_msgs::RotorSpeeds message;
   message.header.stamp = time.stamp;
@@ -53,6 +55,7 @@ void UavOnboard::step(const hypha::CycleTime& time)
     message.speed[r] = vehicle_.speedOf((*thrusts)[r]);
   }
   rotor_speeds.send(message);
+  return hypha::degraded("no commands: flying the plan alone");
 }
 
 std::optional<Rotors> UavOnboard::alone(double now)

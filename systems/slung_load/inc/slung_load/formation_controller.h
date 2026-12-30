@@ -60,12 +60,12 @@ public:
   hypha::Output<std_msgs::Float64>                          step_ms{*this, "step_ms"};
   hypha::Output<std_msgs::Float64>                          step_cpu_ms{*this, "step_cpu_ms"};
 
-  void step(const hypha::CycleTime& time) override;
+  hypha::State step(const hypha::CycleTime& time) override;
 
 private:
   void hear(double now);
   void obey(double now, const Vec3& load);
-  void decide(double now);
+  hypha::State decide(double now);
 
   Vehicle                                                       vehicle_;
   Orders                                                        orders_;

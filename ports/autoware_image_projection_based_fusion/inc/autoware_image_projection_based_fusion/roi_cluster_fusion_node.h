@@ -82,7 +82,7 @@ class RoiClusterFusionNode final : public hypha::CycleNode
     RoiClusterFusionNode();
 
     void setup(hypha::Node&) override;
-    void step(const hypha::CycleTime& time) override;
+    hypha::State step(const hypha::CycleTime& time) override;
 
     std::list<Camera>& cameras() { return cameras_; }
 

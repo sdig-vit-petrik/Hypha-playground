@@ -66,7 +66,7 @@ class ConcatenateAndTimeSyncNode final : public hypha::CycleNode
     ConcatenateAndTimeSyncNode();
 
     void setup(hypha::Node&) override;
-    void step(const hypha::CycleTime& time) override;
+    hypha::State step(const hypha::CycleTime& time) override;
 
     hypha::Output<PointCloud2> output;
     hypha::Output<autoware_sensing_msgs::ConcatenatedPointCloudInfo> output_info{*this, "output_info"};

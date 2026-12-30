@@ -127,6 +127,7 @@ class HesaiDriverNode final : public hypha::ApplicationNode
         if (!this->sdk_.Init(this->driver_param_)) {
             throw hypha::ConfigError("hypha: Driver Initialize Error....");
         }
+        hypha::setState(hypha::waiting("no packet of the lidar yet"));
         this->worker_ = std::thread(&HesaiDriverNode::serve, this);
     }
 
@@ -230,6 +231,9 @@ class HesaiDriverNode final : public hypha::ApplicationNode
         if (failed && !this->handover_.stopped()) {
             this->failRun("the driver did not initialise; the SDK log says why");
             return;
+        }
+        if (!failed) {
+            hypha::setState(hypha::ready());
         }
         for (;;) {
             const std::optional<Handover::Item> message =

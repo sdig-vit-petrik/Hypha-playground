@@ -143,7 +143,7 @@ Ur5eSim::~Ur5eSim()
   }
 }
 
-void Ur5eSim::step(const hypha::CycleTime& time)
+hypha::State Ur5eSim::step(const hypha::CycleTime& time)
 {
   // the targets: the servos follow the last ones they had
   if (joint_command.usable()) {
@@ -190,6 +190,7 @@ void Ur5eSim::step(const hypha::CycleTime& time)
     description_sent_ = true;
     robot_description.send(descriptionMessage(description_));
   }
+  return hypha::ready();
 }
 
 }  // namespace ur5e_demo

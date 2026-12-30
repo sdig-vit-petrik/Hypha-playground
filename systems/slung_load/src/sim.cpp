@@ -135,7 +135,7 @@ SlungLoadSim::SlungLoadSim()
   this->setClockDriver(driver);
 }
 
-void SlungLoadSim::step(const hypha::CycleTime& time)
+hypha::State SlungLoadSim::step(const hypha::CycleTime& time)
 {
   if (!airborne_ && std::ranges::all_of(rotors, [](const auto& port) { return port.usable(); })) {
     airborne_ = true;
@@ -180,6 +180,7 @@ void SlungLoadSim::step(const hypha::CycleTime& time)
   }
   this->measure(time.stamp);
   ++steps_;
+  return hypha::ready();
 }
 
 void SlungLoadSim::measure(const hypha_msgs::RosTime& stamp)

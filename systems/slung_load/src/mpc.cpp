@@ -1,5 +1,7 @@
 #include "slung_load/mpc.h"
 
+#include <hypha/companions/node_state.h>
+
 #include <hypha_log/hypha_log.h>
 
 #include <algorithm>
@@ -18,17 +20,17 @@ Mpc::Mpc() : vehicle_(Vehicle::load(hypha::config().path("vehicle_file"))), pilo
   this->setRate(hypha::Hz(1.0 / FormationMpc::kStep));
 }
 
-void Mpc::step(const hypha::CycleTime& time)
+hypha::State Mpc::step(const hypha::CycleTime& time)
 {
   const auto begin = std::chrono::steady_clock::now();
   if (!formation.usable()) {
-    return;
+    return hypha::companions::stateOf(formation, "formation");
   }
   if (maneuver.usable()) {
     orders_.hear(*maneuver, time.now.seconds(), fromMessage(formation->pose.position));
   }
   if (!orders_.plan()) {
-    return;
+    return hypha::waiting("no plan yet");
   }
   const double now = time.now.seconds(), stamp = std::min(now, seconds(formation->header.stamp));
   const auto   paths = pilot_.step(now, stamp, fromMessage(*formation), *orders_.plan(), orders_.start(), outsideOf(*formation));
@@ -38,11 +40,12 @@ void Mpc::step(const hypha::CycleTime& time)
     }
   } else {
     HYPHA_LOG_WARN("No solution (status {}): the aircraft go on along the last", pilot_.solution().status);
-    return;
+    return hypha::degraded("no solution: the aircraft go on along the last");
   }
   std_msgs::Float64 message;
   message.data = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - begin).count();
   step_ms.send(message);
+  return hypha::ready();
 }
 
 }  // namespace slung_load

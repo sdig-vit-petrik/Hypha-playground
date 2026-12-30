@@ -20,6 +20,7 @@
  */
 
 #include <twist_mux/twist_mux.h>
+#include <hypha/companions/node_state.h>
 #include <hypha_log/hypha_log.h>
 
 #include <algorithm>
@@ -72,7 +73,7 @@ int64_t TwistMux::priorityOf(const std::string& name)
       .required<int64_t>("priority", hypha::constraints::range(0, 255));
 }
 
-void TwistMux::step(const hypha::CycleTime&)
+hypha::State TwistMux::step(const hypha::CycleTime&)
 {
   // The velocity input that fired holds its one sample; every other input holds none.
   for (const VelocityInput& velocity : this->velocity_inputs_)
@@ -82,6 +83,15 @@ void TwistMux::step(const hypha::CycleTime&)
       this->velocityCallback(velocity, msg);
     }
   }
+  // a lock that has expired is locked: no velocity of a lower priority passes until it is back
+  for (const LockInput& lock : this->lock_inputs_)
+  {
+    if (lock.expires && !lock.port.usable())
+    {
+      return hypha::companions::stateOf(lock.port, "lock " + lock.name);
+    }
+  }
+  return hypha::ready();
 }
 
 void TwistMux::velocityCallback(const VelocityInput& velocity, const geometry_msgs::Twist& msg)

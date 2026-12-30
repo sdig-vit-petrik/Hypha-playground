@@ -11,6 +11,7 @@ project(applanix_driver VERSION 0.1.0 LANGUAGES CXX)
 include(GNUInstallDirs)
 
 find_package(hypha CONFIG REQUIRED)
+include("${CMAKE_CURRENT_SOURCE_DIR}/../hypha_companions/hypha_companions.cmake")
 find_package(GTest REQUIRED)
 find_path(GeographicLib_INCLUDE_DIR GeographicLib/Config.h PATH_SUFFIXES GeographicLib)
 find_library(GeographicLib_LIBRARIES NAMES GeographicLib Geographic)
@@ -48,7 +49,7 @@ target_compile_features(applanix_core PUBLIC cxx_std_23)
 
 # The node: the cycle on the recorded GSOF records, and the process.
 add_library(applanix_replay_node STATIC src/lvx_client_replay_node.cpp)
-target_link_libraries(applanix_replay_node PUBLIC applanix_core hypha::sdk)
+target_link_libraries(applanix_replay_node PUBLIC applanix_core hypha_companions hypha::sdk)
 target_compile_features(applanix_replay_node PUBLIC cxx_std_23)
 target_compile_options(applanix_replay_node PRIVATE -Wall -Wextra -Wpedantic)
 

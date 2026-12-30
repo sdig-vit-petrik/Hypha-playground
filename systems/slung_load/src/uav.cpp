@@ -1,5 +1,7 @@
 #include "slung_load/uav.h"
 
+#include <hypha/companions/node_state.h>
+
 #include <hypha_log/hypha_log.h>
 
 #include <algorithm>
@@ -21,7 +23,7 @@ Uav::Uav() : vehicle_(Vehicle::load(hypha::config().path("vehicle_file"))), cont
   this->setTrigger(odometry);
 }
 
-void Uav::step(const hypha::CycleTime& time)
+hypha::State Uav::step(const hypha::CycleTime& time)
 {
   if (trajectory.fresh()) {
     if (const auto path = fromMessage(*trajectory)) {
@@ -34,13 +36,13 @@ void Uav::step(const hypha::CycleTime& time)
     controller_.own(ownPath(vehicle_, *orders_.plan(), orders_.start(), number_));
   }
   if (odometry.samples().empty()) {
-    return;
+    return hypha::companions::stateOf(odometry, "odometry");
   }
   const nav_msgs::Odometry& measured = odometry.samples().back();
   const UavState            state = fromMessage(measured);
   if (!state.position.allFinite() || !state.velocity.allFinite() || !state.attitude.coeffs().allFinite() || !state.rate.allFinite()) {
     HYPHA_LOG_WARN("Refused an odometry that is not finite");
-    return;
+    return hypha::degraded("the odometry is not finite");
   }
   const bool cell = tension.usable() && std::isfinite(tension->wrench.force.z);
   const auto pull = cell ? std::optional(tension->wrench.force.z) : std::nullopt;
@@ -55,7 +57,7 @@ void Uav::step(const hypha::CycleTime& time)
     HYPHA_LOG_WARN("{}", alone_ ? "No trajectories: flying the plan alone" : "Trajectories again");
   }
   if (!thrusts) {
-    return;
+    return hypha::waiting("no path yet");
   }
   slung_load_msgs::RotorSpeeds message;
   message.header.stamp = time.stamp;
@@ -63,6 +65,7 @@ void Uav::step(const hypha::CycleTime& time)
     message.speed[r] = vehicle_.speedOf((*thrusts)[r]);
   }
   rotor_speeds.send(message);
+  return alone_ ? hypha::degraded("no trajectories: flying the plan alone") : hypha::ready();
 }
 
 }  // namespace slung_load

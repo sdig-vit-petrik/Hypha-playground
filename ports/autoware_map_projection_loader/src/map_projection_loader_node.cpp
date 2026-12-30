@@ -38,12 +38,13 @@ void MapProjectionLoaderNode::setup(hypha::Node&)
     this->setRate(hypha::Hz(1.0));
 }
 
-void MapProjectionLoaderNode::step(const hypha::CycleTime&)
+hypha::State MapProjectionLoaderNode::step(const hypha::CycleTime&)
 {
     if (!sent_) {
         map_projector_info.send(info_);
         sent_ = true;
     }
+    return hypha::ready();
 }
 
 }  // namespace autoware_map_projection_loader

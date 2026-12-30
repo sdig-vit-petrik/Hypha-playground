@@ -11,6 +11,13 @@ namespace nav2d {
 
 namespace constraints = hypha::constraints;
 
+namespace {
+hypha::State ended(bool failed)
+{
+  return failed ? hypha::degraded("the mission failed") : hypha::ready("idle: the mission is complete");
+}
+}  // namespace
+
 Mission::Mission()
 {
   const hypha::ConfigView p = hypha::config();
@@ -78,7 +85,7 @@ bool Mission::isCurrent(const move_base_msgs::MoveBaseStatus& s) const
   return std::hypot(s.goal.pose.position.x - g.x, s.goal.pose.position.y - g.y) < 1e-6;
 }
 
-void Mission::step(const hypha::CycleTime& time)
+hypha::State Mission::step(const hypha::CycleTime& time)
 {
   if (!started_) {
     started_ = time.now;
@@ -87,7 +94,7 @@ void Mission::step(const hypha::CycleTime& time)
     failed.send(no);
   }
   if (done_ || failed_) {
-    return;
+    return ended(failed_);
   }
   const double elapsed = static_cast<double>((time.now - *started_).nanos()) * 1e-9;
 
@@ -122,13 +129,13 @@ void Mission::step(const hypha::CycleTime& time)
     last_sent_.reset();
     goal_started_.reset();
     started_ = time.now - hypha::Duration::fromSeconds(start_delay_s_);  // the delay of the start is for the start
-    return;
+    return hypha::ready();
   }
   if (loop_ && goal_started_ && static_cast<double>((time.now - *goal_started_).nanos()) * 1e-9 > goal_timeout_s_) {
     HYPHA_LOG_WARN("Goal {} not reached in {:.0f} s; on to the next", reached_ + 1, goal_timeout_s_);
     ++skipped_;
     nextGoal(time);
-    return;
+    return hypha::ready();
   }
   if (reached_ == goals_.size()) {
     HYPHA_LOG_INFO("Mission complete: {} goals in {:.1f} s", goals_.size(), elapsed);
@@ -153,7 +160,9 @@ void Mission::step(const hypha::CycleTime& time)
     std_msgs::Bool yes;
     yes.data = true;
     (done_ ? done : failed).send(yes);
+    return ended(failed_);
   }
+  return hypha::ready();
 }
 
 }  // namespace nav2d

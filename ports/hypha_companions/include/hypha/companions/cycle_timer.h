@@ -21,11 +21,12 @@ namespace hypha::companions {
 ///
 ///     hypha::companions::CycleTimer status{hypha::Hz(10.0)};   // a member, in a 100 Hz cycle
 ///
-///     void step(const hypha::CycleTime& time) override {
+///     hypha::State step(const hypha::CycleTime& time) override {
 ///         if (this->status.poll(time)) {
 ///             publishStatus();                              // first: ROS ran a due timer
 ///         }                                                 // before the next callback
 ///         ...                                               // then read the ports
+///         return hypha::ready();
 ///     }
 ///
 /// It is a value on the step's time, so it ticks the same on host time, under simulated

@@ -1,5 +1,7 @@
 #include "play_catch/estimator.h"
 
+#include <hypha/companions/node_state.h>
+
 namespace play_catch {
 
 using slung_load::seconds;
@@ -11,7 +13,7 @@ Estimator::Estimator()
   this->setTrigger(imu);
 }
 
-void Estimator::step(const hypha::CycleTime&)
+hypha::State Estimator::step(const hypha::CycleTime&)
 {
   const double before = filter_.time();
   // the fix first, as it was measured before the sample that wakes this node was sent
@@ -27,6 +29,7 @@ void Estimator::step(const hypha::CycleTime&)
     message.child_frame_id = frame_;
     odometry.send(message);
   }
+  return filter_.state() ? hypha::companions::stateOf(imu, "IMU") : hypha::waiting("no estimate yet");
 }
 
 }  // namespace play_catch

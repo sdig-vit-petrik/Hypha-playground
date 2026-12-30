@@ -70,7 +70,7 @@ std::string Supervisor::wrong(double now)
   return {};
 }
 
-void Supervisor::step(const hypha::CycleTime& time)
+hypha::State Supervisor::step(const hypha::CycleTime& time)
 {
   const double now = time.now.seconds();
   if (maneuver.usable() && formation.usable()) {
@@ -93,6 +93,7 @@ void Supervisor::step(const hypha::CycleTime& time)
     HYPHA_LOG_INFO("{}", message.ready ? "Ready" : "Not ready: " + said_);
   }
   health.send(message);
+  return hypha::ready();
 }
 
 }  // namespace slung_load

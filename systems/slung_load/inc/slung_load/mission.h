@@ -32,7 +32,7 @@ public:
   hypha::Output<slung_load_msgs::Maneuver> maneuver{*this, "maneuver"};
   hypha::Output<std_msgs::Bool>            done{*this, "done", hypha::latched};
 
-  void step(const hypha::CycleTime& time) override;
+  hypha::State step(const hypha::CycleTime& time) override;
 
 private:
   struct Step

@@ -110,12 +110,12 @@ void FormationController::obey(double now, const Vec3& load)
   }
 }
 
-void FormationController::decide(double now)
+hypha::State FormationController::decide(double now)
 {
   const auto state = filter_.formation();
   if (!state) {
     since_.reset();
-    return;
+    return hypha::waiting("no estimate yet");
   }
   since_ = since_.value_or(now);
   const bool blind = now - filter_.time() > kBlind;
@@ -123,11 +123,11 @@ void FormationController::decide(double now)
     HYPHA_LOG_WARN("{}", blind ? "Nothing is heard any more: the aircraft fly by themselves" : "The sensors are heard again");
   }
   if (blind) {
-    return;
+    return hypha::degraded("nothing is heard any more: the aircraft fly by themselves");
   }
   this->obey(now, part(*state, at::position));
   if (!orders_.plan() || now < *since_ + settle_s_) {
-    return;
+    return hypha::waiting(orders_.plan() ? "the estimate settles" : "no plan yet");
   }
   if (!begun_ && now >= orders_.start()) {
     law_.fly(courses_.at(orders_.name()).plan, orders_.start(), law_.left() ? kOnto : 0.0);
@@ -146,7 +146,7 @@ void FormationController::decide(double now)
     if (!std::exchange(wild_, true)) {
       HYPHA_LOG_ERROR("The law gives no number: the aircraft fly by themselves");
     }
-    return;
+    return hypha::degraded("the law gives no number: the aircraft fly by themselves");
   }
   wild_ = false;
   for (int i = 0; i < kUavs; ++i) {
@@ -157,21 +157,23 @@ void FormationController::decide(double now)
     }
     commands[i].send(message);
   }
+  return lost_ ? hypha::degraded("three aircraft carry the load") : hypha::ready();
 }
 
-void FormationController::step(const hypha::CycleTime& time)
+hypha::State FormationController::step(const hypha::CycleTime& time)
 {
   const auto   begin = std::chrono::steady_clock::now();
   const double processor = processorMs(), now = time.now.seconds();
   // one step between two samples; the one that a sample is due for waits half a period longer, for the sample to come first
   this->setDeadline(time.now + hypha::Duration::fromSeconds((load_imu.samples().empty() ? 1.5 : 1.0) * whole::WholeLaw::kPeriod));
   this->hear(now);
-  this->decide(now);
+  const hypha::State state = this->decide(now);
   std_msgs::Float64 message;
   message.data = processorMs() - processor;
   step_cpu_ms.send(message);
   message.data = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - begin).count();
   step_ms.send(message);
+  return state;
 }
 
 }  // namespace slung_load

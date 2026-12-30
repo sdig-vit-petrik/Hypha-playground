@@ -79,7 +79,7 @@ class ArenaCameraNode final : public hypha::ApplicationNode
     struct Serve
     {
         ArenaCameraNode* node;
-        void operator()(const hypha::CycleTime&) const;
+        hypha::State operator()(const hypha::CycleTime&) const;
     };
     // Answers the requests that wait, on the worker.
     void answerCommands(ArenaDevice& device);

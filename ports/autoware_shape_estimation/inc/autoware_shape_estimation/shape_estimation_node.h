@@ -46,7 +46,7 @@ class ShapeEstimationNode final : public hypha::CycleNode
     ShapeEstimationNode();
 
     void setup(hypha::Node&) override;
-    void step(const hypha::CycleTime& time) override;
+    hypha::State step(const hypha::CycleTime& time) override;
 
     uint64_t objectsEstimated() const { return estimated_; }
     uint64_t objectsFailed() const { return failed_; }

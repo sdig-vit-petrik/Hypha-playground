@@ -58,7 +58,7 @@ class Planner final : public hypha::CycleNode
     hypha::Output<geometry_msgs::Twist>    cmd_vel{*this, "cmd_vel"};
     hypha::Output<nav_msgs::OccupancyGrid> map{*this, "map", hypha::latched};
 
-    void step(const hypha::CycleTime& time) override
+    hypha::State step(const hypha::CycleTime& time) override
     {
         this->steps.push_back(time.now.nanos());
         if (!this->mapSent) {
@@ -77,6 +77,7 @@ class Planner final : public hypha::CycleNode
         geometry_msgs::Twist command;
         command.linear.x = this->x < 1.0 ? 0.5 : 0.0;
         this->cmd_vel.send(command);
+        return hypha::ready();
     }
 
     bool                                 mapSent{false};

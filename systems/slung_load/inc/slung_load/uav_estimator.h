@@ -36,7 +36,7 @@ public:
   hypha::Output<nav_msgs::Odometry>           odometry{*this, "odometry"};
   hypha::Output<geometry_msgs::WrenchStamped> pull{*this, "pull"};
 
-  void step(const hypha::CycleTime& time) override;
+  hypha::State step(const hypha::CycleTime& time) override;
 
 protected:
   explicit UavEstimator(const Vehicle& vehicle);

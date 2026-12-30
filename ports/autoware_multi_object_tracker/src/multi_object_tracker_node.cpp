@@ -1,4 +1,5 @@
 #include <hypha/hypha.h>
+#include <hypha/companions/node_state.h>
 
 HYPHA_LOG_MODULE_INIT("multi_object_tracker")
 
@@ -272,7 +273,7 @@ void MultiObjectTrackerNode::setup(hypha::Node&)
     }
 }
 
-void MultiObjectTrackerNode::step(const hypha::CycleTime& time)
+hypha::State MultiObjectTrackerNode::step(const hypha::CycleTime& time)
 {
     clock_->set(rosTime(time.now));
 
@@ -312,6 +313,12 @@ void MultiObjectTrackerNode::step(const hypha::CycleTime& time)
     }
 
     diagnostic_updater_.update(time.now);
+    for (const auto& channel : detections_) {
+        if (!channel->usable()) {
+            return hypha::companions::stateOf(*channel, "set of detections of a channel");
+        }
+    }
+    return hypha::ready();
 }
 
 void MultiObjectTrackerNode::onMeasurement(size_t channel, const Detections& message)

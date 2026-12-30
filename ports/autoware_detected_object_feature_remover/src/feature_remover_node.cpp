@@ -1,4 +1,5 @@
 #include <hypha/hypha.h>
+#include <hypha/companions/node_state.h>
 
 HYPHA_LOG_MODULE_INIT("detected_object_feature_remover")
 
@@ -17,13 +18,14 @@ void DetectedObjectFeatureRemoverNode::setup(hypha::Node&)
     this->setTrigger(this->input);
 }
 
-void DetectedObjectFeatureRemoverNode::step(const hypha::CycleTime&)
+hypha::State DetectedObjectFeatureRemoverNode::step(const hypha::CycleTime&)
 {
     for (const ObjectsWithFeature& message : input.samples()) {
         Objects objects;
         autoware::detected_object_feature_remover::convert::convertToDetectedObjects(message, objects, convert_params_);
         output.send(objects);
     }
+    return hypha::companions::stateOf(input, "set of objects");
 }
 
 }  // namespace autoware_detected_object_feature_remover

@@ -177,7 +177,7 @@ Nav2dSim::Nav2dSim()
   this->setClockDriver(driver);
 }
 
-void Nav2dSim::step(const hypha::CycleTime& time)
+hypha::State Nav2dSim::step(const hypha::CycleTime& time)
 {
   // the timers are polled in every step, first
   const bool odom_due = odom_rate_.due(time);
@@ -216,6 +216,7 @@ void Nav2dSim::step(const hypha::CycleTime& time)
   if (scan_due) {
     publishScan(time);
   }
+  return hypha::ready();
 }
 
 void Nav2dSim::publishOdometry(const hypha::CycleTime& time)
