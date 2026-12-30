@@ -8,6 +8,7 @@
 #include "law.h"
 
 #include <chrono>
+#include <ctime>
 #include <functional>
 #include <memory>
 #include <string>
@@ -65,7 +66,7 @@ inline const std::vector<Scenario>& scenarios()
     {"hover_push10", "hover", [](Conditions& c) { c.effects.push = Spell{2.0, 2.5, Vec3(6, 8, 0)}; }},
     {"loop_cell_zero", "loop", test::lie(5.0, 0, 0)},
     {"loop_cell_plus3", "loop", test::lie(5.0, 1, 3)},
-    // for good, at a moment of the loop that the seed says, to an aircraft that it says. `lost` is judged by the load alone
+    // for good, at a moment of the loop that the seed says, to an aircraft that it says
     {"loop_cut", "loop", loss(true)},
     {"loop_dead", "loop", loss(false)},
     // the same in a harsh world: sizes from blade element theory, data sheets and the literature, none of them measured
@@ -98,12 +99,25 @@ struct Result
   double      power{0};            ///< mean of the sum of thrust^1.5 over all rotors, relative to hover of the same aircraft and load
   double      known{0};            ///< m, RMS error of the load's estimated place, at the time that the estimate says it is of
   std::vector<double> micros;      ///< us, of each step
+  std::vector<double> law_cpu, joint_cpu;  ///< us of the processor on the law and, with ESTIMATOR=joint, on its filter: what others do on the machine is not in it
 };
+
+/// us that this thread has had the processor.
+inline double processorTime()
+{
+  timespec t{};
+  clock_gettime(CLOCK_THREAD_CPUTIME_ID, &t);
+  return 1e6 * static_cast<double>(t.tv_sec) + 1e-3 * static_cast<double>(t.tv_nsec);
+}
 
 inline Plan planOf(const Vehicle& vehicle, const std::string& flight)
 {
-  if (const char* plans = std::getenv("PLANS"); plans != nullptr && std::string(plans) == "wide" && flight != "back") {
+  const std::string plans = std::getenv("PLANS") != nullptr ? std::getenv("PLANS") : "";
+  if (plans == "wide" && flight != "back") {
     return Plan::load(flight == "hover" ? HOVER_WIDE : LOOP_WIDE);  // cables 60 degrees from the vertical, not 29
+  }
+  if (plans == "free" && flight != "back") {
+    return Plan::load(flight == "hover" ? HOVER_FREE : LOOP_FREE);  // no angle is given: the formation is what power against deviation makes of it
   }
   return flight == "hover" ? Plan::hover(vehicle, {0, 0, 5}) : Plan::load(flight == "back" ? BACK_PLAN : LOOP_PLAN);
 }
@@ -147,7 +161,7 @@ inline Result fly(Law& law, const Vehicle& vehicle, const Plan& plan, const Scen
       }
     }
     if (const auto formation = joint ? joint->joint.formation() : std::nullopt) {
-      sight.formation = *formation, sight.formation_time = joint->joint.time(), sight.outside = joint->joint.outside();
+      sight.formation = *formation, sight.formation_time = joint->joint.time(), sight.outside = joint->joint.outside(), sight.learnt = joint->joint.learnt();
     } else if (const auto formation = joint ? std::nullopt : onboard.load.formation()) {
       sight.formation = *formation, sight.formation_time = onboard.load.time(), sight.outside = onboard.load.outside();
     }
@@ -157,7 +171,7 @@ inline Result fly(Law& law, const Vehicle& vehicle, const Plan& plan, const Scen
     }
     Sight given = sight;
     given.heard = wire.front().own;
-    given.formation = wire.front().formation, given.formation_time = wire.front().formation_time, given.outside = wire.front().outside;
+    given.formation = wire.front().formation, given.formation_time = wire.front().formation_time, given.outside = wire.front().outside, given.learnt = wire.front().learnt;
     return given;
   };
 
@@ -176,9 +190,12 @@ inline Result fly(Law& law, const Vehicle& vehicle, const Plan& plan, const Scen
   for (long k = 0; k < steps; ++k) {
     const double now = static_cast<double>(k) * kDt;
     const Sight  given = look(now);
+    const double cpu = processorTime();
     const auto   begin = std::chrono::steady_clock::now();
     Thrusts      thrusts = law.step(given);
     result.micros.push_back(std::chrono::duration<double, std::micro>(std::chrono::steady_clock::now() - begin).count());
+    result.law_cpu.push_back(processorTime() - cpu);
+    result.joint_cpu.push_back(joint ? joint->micros : 0.0);
     std::array<UavState, 4> uavs;
     for (int i = 0; i < 4; ++i) {
       uavs[i] = plant.uav(i);
@@ -217,7 +234,9 @@ inline Result fly(Law& law, const Vehicle& vehicle, const Plan& plan, const Scen
   result.score.doubted = onboard.doubted;
   const bool around = scenario.flight == "hover" || std::abs(std::abs(result.score.turn_deg) - (scenario.flight == "loop" ? 360 : 0)) < 60;
   const bool broken = conditions.effects.cut || conditions.effects.dead;
-  result.lost = result.lost || result.score.error_end > (broken ? 1.0 : 0.5) || (!broken && result.score.separation_min < kTouch) || (!broken && !around);
+  // with a cable cut or an aircraft hanging on the load, that rests lower: statics (notes/plan.md) say by 0.8 to 1.4 m if nobody is told
+  const bool astray = broken ? result.score.error_end > 2.5 || part(plant.formation(), at::position).z() < 1.0 : result.score.error_end > 0.5 || !around;
+  result.lost = result.lost || astray || result.score.separation_min < kTouch;
   return result;
 }
 

@@ -12,5 +12,5 @@ libs="$b/libslung_load_plant.a $b/libslung_load_core.a $b/libslung_load_aircraft
   $b/_deps/acados-build/external/hpipm/libhpipm.a $b/_deps/acados-build/external/blasfeo/libblasfeo.a $b/lib/libmujoco.4.0.1.dylib"
 flags=$(sed -n 's/^CXX_DEFINES = //p; s/^CXX_INCLUDES = //p; s/^CXX_FLAGS = //p' "$b/CMakeFiles/duel_baseline.dir/flags.make")
 cd "$here"
-eval "clang++ $(echo $flags) -DLOOP_WIDE='\"$here/data/loop_wide_plan.csv\"' -DHOVER_WIDE='\"$here/lab/hover_wide.csv\"' -march=native $(printf '%q ' "$@") -o '$root/build/lab/$name' $(echo $libs) -Wl,-w,-rpath,'$root/.sdk/lib',-rpath,'$b/lib'"
+eval "clang++ $(echo $flags) -DLOOP_WIDE='\"$here/data/loop_wide_plan.csv\"' -DHOVER_WIDE='\"$here/lab/hover_wide.csv\"' -DLOOP_FREE='\"$here/data/loop_free_plan.csv\"' -DHOVER_FREE='\"$here/lab/hover_free.csv\"' -march=native $(printf '%q ' "$@") -o '$root/build/lab/$name' $(echo $libs) -Wl,-w,-rpath,'$root/.sdk/lib',-rpath,'$b/lib'"
 echo "$root/build/lab/$name"

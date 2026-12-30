@@ -17,6 +17,8 @@
 #include "slung_load/measurements.h"
 #include "slung_load/uav_controller.h"
 
+#include "law.h"
+
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -24,7 +26,42 @@
 #include <optional>
 #include <utility>
 
+#ifdef JOINT_STAGES
+#include <ctime>
+#include <map>
+#include <string>
+#include <vector>
+#endif
+
 namespace slung_load::lab {
+
+#ifdef JOINT_STAGES
+/// For whole_speed only: the processor time of each stage, us.
+inline std::map<std::string, std::vector<double>>& stages()
+{
+  static std::map<std::string, std::vector<double>> all;
+  return all;
+}
+class Stage
+{
+public:
+  explicit Stage(const char* name) : name_(name), from_(now()) {}
+  ~Stage() { stages()[name_].push_back(now() - from_); }
+
+private:
+  static double now()
+  {
+    timespec t{};
+    clock_gettime(CLOCK_THREAD_CPUTIME_ID, &t);
+    return 1e6 * static_cast<double>(t.tv_sec) + 1e-3 * static_cast<double>(t.tv_nsec);
+  }
+  const char* name_;
+  double      from_;
+};
+#define JOINT_STAGE(name) const Stage stage(name)
+#else
+#define JOINT_STAGE(name)
+#endif
 
 /// What is heard at one time. What is missing was not measured or did not arrive.
 struct Tick
@@ -122,10 +159,22 @@ public:
       started_ = this->start(tick);
       return;
     }
-    this->predict(dt);
-    this->forces(dt);
-    this->fixes(tick);
-    this->cables(tick);
+    {
+      JOINT_STAGE("filter: a step on");
+      this->predict(dt);
+    }
+    {
+      JOINT_STAGE("filter: forces");
+      this->forces(dt);
+    }
+    {
+      JOINT_STAGE("filter: a fix");
+      this->fixes(tick);
+    }
+    {
+      JOINT_STAGE("filter: lengths, ranges");
+      this->cables(tick);
+    }
     if (steps_ % 10 == 5) {
       this->even();
     }
@@ -168,6 +217,21 @@ public:
   }
   /// How often each was found wrong: four cells, the load, four aircraft.
   const std::array<int, 9>& blamed() const { return blamed_; }
+
+  Learnt learnt() const
+  {
+    Learnt l;
+    for (int i = 0; i < 4; ++i) {
+      const Body& u = x_.uav[i];
+      const Vec3  against = x_.wind - u.velocity;
+      const Eigen::Matrix3d turn = u.attitude.toRotationMatrix();
+      const Vec3  along(x_.rotor_drag, x_.rotor_drag, x_.inflow * heard_[i].spin);
+      l.uavs[i] = {u.position, u.velocity, u.attitude, u.rate};
+      l.uav_push[i] = turn * (x_.uav_push[i] + along.cwiseProduct(turn.transpose() * against));
+    }
+    l.tension = x_.tension, l.length = x_.length, l.strength = x_.thrust, l.give = x_.give, l.push = x_.push, l.deviation = this->deviation();
+    return l;
+  }
 
   std::optional<State> formation() const
   {
@@ -366,6 +430,7 @@ private:
     Body& l = x_.load;
     l.position = middle - Vec3(0, 0, below);
     l.attitude = turnBy(Vec3(0, 0, std::atan2(sine, cosine))) * Eigen::Quaterniond::FromTwoVectors(load_sample_.accelerometer, Vec3::UnitZ());
+    this->hang();
     Vec3 held = Vec3::Zero();
     for (int i = 0; i < 4; ++i) {
       held += x_.tension[i] * this->line(i).along;
@@ -381,6 +446,40 @@ private:
     waiting_ = {};
     acceleration_.fill(Vec3::Zero());
     return true;
+  }
+
+  /// That guess is right for a formation that is alike on all sides. For any other: where cables of these lengths, with the pulls that the cells say, hold a load at rest.
+  void hang()
+  {
+    using Misses = Eigen::Matrix<double, 11, 1>;
+    using Pose = Eigen::Matrix<double, 6, 1>;
+    Body&                    l = x_.load;
+    const Eigen::Quaterniond level = l.attitude;
+    const auto               miss = [&] {
+      Misses m;
+      Vec3   force = Vec3::Zero(), torque = Vec3::Zero();
+      for (int i = 0; i < 4; ++i) {
+        const Line a = this->line(i);
+        m[i] = (a.length - x_.length[i] - tuning_.give_mean * x_.tension[i]) / 0.01;
+        force += x_.tension[i] * a.along, torque += a.load_lever.cross(x_.tension[i] * a.along);
+      }
+      const Vec3 off = l.attitude * Vec3::UnitZ() - level * Vec3::UnitZ();
+      m.segment<2>(4) = force.head<2>() / 0.5, m.segment<3>(6) = torque / 0.1, m.tail<2>() = off.head<2>() / 0.02;
+      return m;
+    };
+    const auto go = [&](const Pose& by) { l.position += by.head<3>(), l.attitude = (turnBy(by.tail<3>()) * l.attitude).normalized(); };
+    for (int pass = 0; pass < 10; ++pass) {
+      const Body                   here = l;
+      const Misses                 m = miss();
+      Eigen::Matrix<double, 11, 6> slope;
+      for (int j = 0; j < 6; ++j) {
+        go(1e-5 * Pose::Unit(j));
+        slope.col(j) = (miss() - m) / 1e-5;
+        l = here;
+      }
+      const Pose by = -(slope.transpose() * slope + 1e-6 * Eigen::Matrix<double, 6, 6>::Identity()).ldlt().solve(slope.transpose() * m);
+      go(by * std::min(1.0, 0.2 / std::max(by.norm(), 1e-9)));
+    }
   }
 
   // ---- one step on
@@ -1135,6 +1234,23 @@ public:
       *a = (1 - share_) * *a + share_ * *b;
       a->segment<4>(at::attitude) = turn;
       normalize(*a);
+    }
+    return a;
+  }
+  Learnt learnt() const
+  {
+    Learnt       a = doubts_.learnt();
+    const double s = trusts_.formation() ? share_ : 0.0;
+    if (s > 0) {
+      const Learnt b = trusts_.learnt();
+      const auto   mix = [s](auto& to, const auto& other) { to = (1 - s) * to + s * other; };
+      for (int i = 0; i < 4; ++i) {
+        mix(a.uavs[i].position, b.uavs[i].position), mix(a.uavs[i].velocity, b.uavs[i].velocity), mix(a.uavs[i].rate, b.uavs[i].rate);
+        a.uavs[i].attitude = a.uavs[i].attitude.slerp(s, b.uavs[i].attitude);
+        mix(a.tension[i], b.tension[i]), mix(a.length[i], b.length[i]), mix(a.uav_push[i], b.uav_push[i]), mix(a.strength[i], b.strength[i]);
+      }
+      mix(a.give, b.give), mix(a.push, b.push);
+      a.deviation = std::sqrt(this->placeCovariance().trace());
     }
     return a;
   }

@@ -6,11 +6,14 @@
 #include "../test/flight.h"
 #include "joint_filter.h"
 
+#include <ctime>
+
 namespace slung_load::lab {
 
 struct JointOnboard : test::Onboard
 {
   JointPair                  joint;
+  double                     micros{0};  ///< of the processor, that the filters took in the last step
   std::optional<JointFilter> single;  ///< if it is there it is fed, and not the pair
 
   JointOnboard(const Plant& plant, const Vehicle& vehicle, const Effects& effects, const std::optional<JointTuning>& alone = {})
@@ -28,6 +31,7 @@ struct JointOnboard : test::Onboard
     using test::Part;
     if (k % 2 != 0) {
       ++k;
+      micros = 0;
       return nullptr;
     }
     tick_ = Tick{};
@@ -86,11 +90,18 @@ struct JointOnboard : test::Onboard
       }
     }
     ++k;
+    const auto cpu = [] {
+      timespec t{};
+      clock_gettime(CLOCK_THREAD_CPUTIME_ID, &t);
+      return 1e6 * static_cast<double>(t.tv_sec) + 1e-3 * static_cast<double>(t.tv_nsec);
+    };
+    const double before = cpu();
     if (single) {
       single->step(tick_);
     } else {
       joint.step(tick_);
     }
+    micros = cpu() - before;
     return &tick_;
   }
 
