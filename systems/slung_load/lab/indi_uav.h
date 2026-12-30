@@ -32,6 +32,8 @@ struct IndiGains
   double along{knob("ALONG", 0)};         ///< and along it: the aircraft gives way there
   double torque{knob("TORQUE", 1)};       ///< the cable's torque from the accelerometer (1) or from the wanted pull (0)
   double jerk{knob("JERK", 1)};           ///< the turn that the feedback asks for is told to the attitude
+  double surprise{0};                     ///< s, over which that part of the pull is smoothed that nobody planned. In a stiff cable the pull answers the
+                                          ///< thrust at once, so that taking it away is an integrator with this time: faster than the aircraft tilts it swings up
   bool   learn{true};                     ///< how strong the rotors are and what the air does, from the load cell
   bool   incremental{false};              ///< torque from what the rotors give now and the derivative of the gyro, as INDI has it, not from a model
   double gyro{knob("GYRO", 0.008)};       ///< s, of each of the two filters over that derivative and that torque
@@ -164,7 +166,12 @@ public:
     const Vec3               up = x_.attitude * Vec3::UnitZ(), gravity(0, 0, v_.gravity);
     const double size_pull = pull.norm();
     const Vec3   s = size_pull > 1e-3 ? Vec3(pull / size_pull) : Vec3(-Vec3::UnitZ());
-    const Vec3   surprise = pull_ - pull, lengthwise = s.dot(surprise) * s;
+    if (g_.surprise > 0) {
+      surprise_ += (1 - std::exp(-0.001 / g_.surprise)) * (pull_ - pull - surprise_);
+    } else {
+      surprise_ = pull_ - pull;
+    }
+    const Vec3   surprise = surprise_, lengthwise = s.dot(surprise) * s;
     Vec3 force = v_.uav_mass * (want.acceleration + more + gravity) - pull - air() -
                  g_.across * (surprise - lengthwise) - std::max(g_.along, stand) * lengthwise;
     bool free = true;
@@ -221,6 +228,7 @@ private:
   Vehicle               v_;
   IndiGains             g_;
   std::optional<double> time_;
+  Vec3                  surprise_{Vec3::Zero()};
   bool                  turned_{false};
   Vec3                  x_measured_{Vec3::Zero()};
   std::array<Vec3, 2>   spin_{Vec3::Zero(), Vec3::Zero()}, gives_{Vec3::Zero(), Vec3::Zero()};
