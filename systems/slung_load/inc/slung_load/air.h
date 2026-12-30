@@ -121,6 +121,9 @@ public:
   /// The same with these shakes of the four jets, each with a deviation of 1, in the place of its own; so that a sway can be foretold.
   Push onLoad(const AirScene& scene, const Shakes& shakes) const;
   Vec3 flowAt(const AirScene& scene, int uav, const Shakes& shakes) const;
+  /// What presses on the load on average over all drafts and shakes. It is more than what still jets do, since a wind presses with its square: what is to rest has to be held
+  /// against this.
+  Push meanOnLoad(const AirScene& scene) const;
   /// Of the load (-1) or an aircraft.
   Vec3 draft(int body) const;
   /// What blows at a place on a body: the jets, and how they shake.

@@ -145,7 +145,7 @@ TEST_F(Holding, ATableGoesFromStopToStopAndRefusesThoseOutOfOrder)
   EXPECT_THROW(HoverTable(vehicle, {}), std::invalid_argument);
 }
 
-TEST_F(Holding, NoDraftNoSwayAndTwiceTheDraftTwiceTheSway)
+TEST_F(Holding, NoDraftNoSwayAndTwiceTheDraftTwiceTheSwayOrMore)
 {
   const Hold      hold = holds(vehicle, this->ask(90), 12, 1).front();
   const HoverGain gain = hoverGain(slopes(model, hold.knot, {}), {});
@@ -154,11 +154,16 @@ TEST_F(Holding, NoDraftNoSwayAndTwiceTheDraftTwiceTheSway)
   };
   EXPECT_EQ(sway(0.0).corner, 0.0);
   EXPECT_GT(sway(0.5).corner, 0.0);
-  EXPECT_NEAR(sway(1.0).corner / sway(0.5).corner, 2.0, 1e-6);
-  EXPECT_NEAR(sway(1.0).aircraft[2] / sway(0.5).aircraft[2], 2.0, 1e-6);
+  for (const double more : {sway(1.0).corner / sway(0.5).corner, sway(1.0).aircraft[2] / sway(0.5).aircraft[2]}) {  // a wind presses with its square, a jet beside it in proportion
+    EXPECT_GE(more, 2.0 - 1e-6);
+    EXPECT_LE(more, 4.0);
+  }
   const Sway shaken = expectedSway(vehicle, hold, gain.x, gain.d, {.shape = shape, .turbulence = 0.25}, 1.0, 0.39);
   EXPECT_GT(shaken.corner, 0.0);  // the jets shake it without any draft
   EXPECT_GE(shaken.corner_any, shaken.corner);
+  // with a law that feels only what goes into a face, a jet along it shakes it as well, and by the size that the shakes have
+  const Sway along = expectedSway(vehicle, hold, gain.x, gain.d, {.shape = shape, .face_law = "normal_wind", .turbulence = 0.25}, 1.0, 0.39);
+  EXPECT_GT(along.corner, 0.2 * shaken.corner);
 }
 
 TEST_F(Holding, SafetyFallsWithTheWindAndWithTheWallsAndSaysWhatComesFirst)

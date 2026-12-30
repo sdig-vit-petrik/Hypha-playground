@@ -5,14 +5,15 @@
 // KNOWN: truth (its forces 0.3 s late), or joint (JointFilter on all sensors, in the harsh world). GAIN: sharp, mixed (as the law likes), gentle.
 #include "joint_onboard.h"
 #include "piano_places.h"
-#include "piano_way.h"
 
 #include "slung_load/holding.h"
 #include "slung_load/hover_gain.h"
+#include "slung_load/route.h"
 #include "slung_load/whole_law.h"
 
 #include <Eigen/Eigenvalues>
 
+#include <chrono>
 #include <complex>
 #include <cstdio>
 #include <iostream>
@@ -49,7 +50,7 @@ struct Case
 
 RestingAir jets(const Vehicle& vehicle, const std::string& law)
 {
-  const auto room = std::make_shared<RoomAir>(vehicle, RoomAirConfig{.shape = shape(), .face_law = law});
+  const auto room = std::make_shared<RoomAir>(vehicle, RoomAirConfig{.shape = shape(), .face_law = law, .draft = kFor, .turbulence = knob("TURBULENCE", 0.25)});
   return [room](const World& x) {
     const auto moving = [](const Body& b) { return Moving{b.p, b.v, b.q, b.w}; };
     AirScene   scene;
@@ -57,7 +58,7 @@ RestingAir jets(const Vehicle& vehicle, const std::string& law)
     for (int i = 0; i < 4; ++i) {
       scene.uav[i] = moving(x.uav[i]), scene.thrust[i] = x.push[i].thrust;
     }
-    return room->onLoad(scene);
+    return room->meanOnLoad(scene);
   };
 }
 
@@ -73,55 +74,59 @@ HoverTable::Stop stop(double time, const Hold& hold)
   return {time, hold.knot, {.force = hold.air.force}};
 }
 
-/// From one arm of a corner into the other. With ROUTE=file the way is read from there, and written there if there is none yet.
+/// From one arm of a corner into the other, SAFE (7) deviations from trouble. With ROUTE=file the way is read from there, and written there if there is none yet.
 Case goRound(const Vehicle& vehicle, Case made, HoldAsk ask, const std::string& law, const Weights& weights)
 {
-  constexpr double kArm = 2.4;  // m, from the inner edge, where it begins and ends
-  const double     aside = -shape().reach(ask.attitude, Vec3::UnitY()).mean(), width = knob("SIZE", 2.0);
-  ask.position = Vec3(0, 0, 3);
-  const auto        safety = [&](const Hold& hold) { return safetyOf(vehicle, hold, shape(), made.room, swayOf(vehicle, hold, kFor, law, weights)).index; };
-  lab::FormationWay way;
+  constexpr double  kArm = 2.4;  // m, from the inner edge, where it begins and ends
+  const double      middle = knob("SIZE", 2.0) / 2 - shape().reach(ask.attitude, Vec3::UnitY()).mean();
+  std::vector<Hold> way;
   const char*       file = std::getenv("ROUTE");
-  if (std::ifstream in(file != nullptr ? file : ""); in >> way.worst >> way.bound) {
-    for (Eigen::Matrix<double, 20, 1> row; std::ranges::all_of(row, [&](double& each) { return static_cast<bool>(in >> each); });) {
-      ask.position = row.head<3>(), ask.attitude = Eigen::Quaterniond(row[3], row[4], row[5], row[6]).normalized();
-      Hold hold{.pulls = Eigen::Map<const Eigen::Matrix<double, 3, 4>>(row.data() + 7)};
-      hold.knot = restingWith(vehicle, ask.position, ask.attitude, hold.pulls), hold.air = ask.air(hold.knot.x);
-      way.holds.push_back(hold), way.safety.push_back(row[19]);
+  if (std::ifstream in(file != nullptr ? file : ""); in >> made.safety) {
+    for (Eigen::Matrix<double, 19, 1> row; std::ranges::all_of(row, [&](double& each) { return static_cast<bool>(in >> each); });) {
+      const Vec3               at = row.head<3>();
+      const Eigen::Quaterniond turn = Eigen::Quaterniond(row[3], row[4], row[5], row[6]).normalized();
+      Hold                     hold{.pulls = Eigen::Map<const Eigen::Matrix<double, 3, 4>>(row.data() + 7)};
+      hold.knot = restingWith(vehicle, at, turn, hold.pulls), hold.air = ask.air(hold.knot.x);
+      way.push_back(hold);
     }
   } else {
-    way = lab::searchWay(vehicle, {.hold = ask, .turn = -std::numbers::pi / 2, .from = {-kArm, width / 2 + aside}, .to = {width / 2 + aside, -kArm}, .safety = safety});
-    if (file != nullptr && !way.holds.empty()) {
+    const auto  before = std::chrono::steady_clock::now();
+    const RouteAsk asked{.hold = ask, .start = {{-kArm, middle}, 0}, .goal = {{middle, -kArm}, -std::numbers::pi / 2},
+                         .sway = [&](const Hold& hold) { return swayOf(vehicle, hold, kFor, law, weights); }, .safe = knob("SAFE", 7), .budget = static_cast<int>(knob("BUDGET", 2000))};
+    const Route route = smoothed(vehicle, asked, findRoute(vehicle, asked), static_cast<int>(knob("SMOOTH", 60)));
+    std::fprintf(stderr, "%zu stops, at the worst %.1f deviations from trouble; %d steps, %.1f s %s\n", route.stops.size(), route.worst, route.steps,
+                 std::chrono::duration<double>(std::chrono::steady_clock::now() - before).count(), route.why);
+    if (route.stops.empty()) {
+      throw std::runtime_error("no way round this corner was found");
+    }
+    for (const Stopover& stop : route.stops) {
+      way.push_back(stop.held.hold);
+    }
+    made.safety = route.worst;
+    if (file != nullptr) {
       std::ofstream out(file);
       out.precision(12);
-      out << way.worst << ' ' << way.bound << '\n';
-      for (size_t n = 0; n < way.holds.size(); ++n) {
-        const Body& load = way.holds[n].knot.x.load;
-        out << load.p.transpose() << ' ' << load.q.w() << ' ' << load.q.vec().transpose() << ' ' << way.holds[n].pulls.reshaped().transpose() << ' ' << way.safety[n] << '\n';
+      out << route.worst << '\n';
+      for (const Hold& hold : way) {
+        const Body& load = hold.knot.x.load;
+        out << load.p.transpose() << ' ' << load.q.w() << ' ' << load.q.vec().transpose() << ' ' << hold.pulls.reshaped().transpose() << '\n';
       }
     }
   }
-  if (way.holds.empty()) {
-    throw std::runtime_error("no way round this corner was found");
-  }
   std::vector<double> gone{0.0};  // m, of the aircraft that goes farthest
-  for (size_t n = 1; n < way.holds.size(); ++n) {
+  for (size_t n = 1; n < way.size(); ++n) {
     double most = 0;
     for (int i = 0; i < 4; ++i) {
-      most = std::max(most, (way.holds[n].knot.x.uav[i].p - way.holds[n - 1].knot.x.uav[i].p).norm());
+      most = std::max(most, (way[n].knot.x.uav[i].p - way[n - 1].knot.x.uav[i].p).norm());
     }
     gone.push_back(gone.back() + std::max(most, 1e-3));
   }
   const double takes = std::numbers::pi / 2 * gone.back() / knob("SPEED", 0.3);  // slow at both ends
-  for (size_t n = 0; n < way.holds.size(); ++n) {
-    made.stops.push_back(stop(kRest + takes * std::acos(std::clamp(1 - 2 * gone[n] / gone.back(), -1.0, 1.0)) / std::numbers::pi, way.holds[n]));
+  for (size_t n = 0; n < way.size(); ++n) {
+    made.stops.push_back(stop(kRest + takes * std::acos(std::clamp(1 - 2 * gone[n] / gone.back(), -1.0, 1.0)) / std::numbers::pi, way[n]));
   }
-  made.duration = takes + 2 * kRest, made.safety = way.worst;
-  std::fprintf(stderr, "%zu places, at the worst %.1f deviations from trouble (cells: %.1f); %.1f m in %.0f s; safety along the way:", way.holds.size(), way.worst, way.bound, gone.back(), takes);
-  for (size_t n = 0; n < way.safety.size(); n += 5) {
-    std::fprintf(stderr, " %.1f", way.safety[n]);
-  }
-  std::fprintf(stderr, "\n");
+  made.duration = takes + 2 * kRest;
+  std::fprintf(stderr, "%.1f m in %.0f s\n", gone.back(), takes);
   return made;
 }
 

@@ -189,6 +189,18 @@ Knot restingWith(const Vehicle& vehicle, const Vec3& position, const Eigen::Quat
   return k;
 }
 
+Hold restingNear(const Vehicle& vehicle, const HoldAsk& ask, const Pulls& pulls)
+{
+  Hold hold{restingWith(vehicle, ask.position, ask.attitude, pulls), pulls, {}};
+  for (int k = 0; k < (ask.air ? 6 : 1); ++k) {
+    hold.air = ask.air ? ask.air(hold.knot.x) : Push{};
+    const Family family(vehicle, ask, {}, hold.air);
+    hold.pulls = family.pulls(family.nearest(hold.pulls));
+    hold.knot = restingWith(vehicle, ask.position, ask.attitude, hold.pulls);
+  }
+  return hold;
+}
+
 std::optional<Hold> holdNear(const Vehicle& vehicle, const HoldAsk& ask, const Pulls& from, const HoldLimits& limits)
 {
   return settled(vehicle, ask, limits, from, true);
@@ -235,12 +247,15 @@ Sway expectedSway(const Vehicle& vehicle, const Hold& hold, const Eigen::Matrix<
   // drafts -> forces on the load and on each aircraft, and the torque on the load
   Eigen::MatrixXd    force = Eigen::MatrixXd::Zero(kForces, kDrafts), torque = Eigen::MatrixXd::Zero(3, kDrafts);
   const double       size = config.draft / std::sqrt(3.0), shared = size * std::sqrt(config.common), own = size * std::sqrt(1 - config.common);
-  constexpr double   kSmall = 0.05;  // m/s
+  // A face feels the square of what blows into it, and nothing of a small wind along it. Asked for at this many deviations, a square has the RMS that it has, and what is in
+  // proportion stays as it is
+  constexpr double kPart = std::numbers::sqrt3;
+  const double     small = std::max(kPart * size, 0.05);  // m/s
   for (int j = 0; j < 3; ++j) {
     AirScene up = scene, down = scene;
-    up.wind = kSmall * Vec3::Unit(j), down.wind = -up.wind;
+    up.wind = small * Vec3::Unit(j), down.wind = -up.wind;
     const Push a = room.onLoad(up), b = room.onLoad(down);
-    const Vec3 f = (a.force - b.force) / (2 * kSmall), t = (a.torque - b.torque) / (2 * kSmall);
+    const Vec3 f = (a.force - b.force) / (2 * small), t = (a.torque - b.torque) / (2 * small);
     force.col(j).head<3>() = shared * f, force.col(3 + j).head<3>() = own * f;
     torque.col(j) = shared * t, torque.col(3 + j) = own * t;
     for (int i = 0; i < 4; ++i) {
@@ -250,7 +265,6 @@ Sway expectedSway(const Vehicle& vehicle, const Hold& hold, const Eigen::Matrix<
   }
   // the jets, as they shake: on the load by what its faces say, on an aircraft by what it says of a flow
   const RoomAir::Shakes calm_jets{Vec3::Zero(), Vec3::Zero(), Vec3::Zero(), Vec3::Zero()};
-  constexpr double      kPart = 0.2;  // of a deviation: a face feels the square
   for (int jet = 0; config.turbulence > 0 && jet < 4; ++jet) {
     for (int j = 0; j < 3; ++j) {
       RoomAir::Shakes up = calm_jets, down = calm_jets;
@@ -307,68 +321,89 @@ Sway expectedSway(const Vehicle& vehicle, const Hold& hold, const Eigen::Matrix<
   return sway;
 }
 
-Safety safetyOf(const Vehicle& vehicle, const Hold& hold, const LoadShape& shape, const std::optional<Room>& room, const Sway& sway, const SensorSway& sensors)
+namespace {
+
+/// What is left of everything that can go wrong, in one order.
+void leftOf(const Vehicle& vehicle, const Model& model, const World& x, const LoadShape& shape, const std::optional<Room>& room, std::vector<double>& left, std::vector<const char*>* names)
 {
-  const Model              model(vehicle);
-  std::vector<const char*> names;
-  // what is left of everything, in one order
-  const auto look = [&](const World& x, std::vector<double>& left, bool say) {
-    left.clear();
-    const auto add = [&](const char* what, double much) {
-      left.push_back(much);
-      if (say) {
-        names.push_back(what);
-      }
-    };
-    constexpr std::array       kAlong{0.1, 0.25, 0.5, 0.8, 1.1, 1.4, 1.7, 1.95};  // m, of a cable from the load
-    constexpr double           kThin = 0.01;                                      // m, half of a cable
-    std::array<Vec3, 4>        from, along;
-    const Eigen::Quaterniond   back = x.load.q.conjugate();
-    for (int i = 0; i < 4; ++i) {
-      from[i] = x.load.p + x.load.q * vehicle.load_hooks[i];
-      along[i] = (x.uav[i].p + x.uav[i].q * vehicle.uav_hook - from[i]).normalized();
-    }
-    for (const Vec3& corner : shape.corners()) {
-      if (room) {
-        add("piano to wall", room->gap(x.load.p + x.load.q * corner));
-      }
-    }
-    if (room) {
-      const auto shadow = shape.shadow(x.load.p, x.load.q);
-      for (const Eigen::Vector2d& edge : room->outline()) {
-        add("piano to wall", besideOutline(shadow, edge));
-      }
-    }
-    for (int i = 0; i < 4; ++i) {
-      if (room) {
-        add("aircraft to wall", room->gap(x.uav[i].p) - vehicle.span() / 2);
-      }
-      add("aircraft to piano", shape.distance(back * (x.uav[i].p - x.load.p)) - vehicle.span() / 2);
-      add("slack", model.pull(x.load, x.uav[i], i, {}, false).tension);
-      add("thrust", vehicle.rotor_max * 4 - x.push[i].thrust);
-      for (const double s : kAlong) {
-        const Vec3 at = from[i] + s * along[i];
-        add("cable to piano", shape.distance(back * (at - x.load.p)) - kThin);
-        if (room) {
-          add("cable to wall", room->gap(at) - kThin);
-        }
-        for (int j = 0; j < i; ++j) {
-          const double t = std::clamp((at - from[j]).dot(along[j]), 0.0, vehicle.cable_length);
-          add("cable to cable", (at - from[j] - t * along[j]).norm() - 2 * kThin);
-        }
-      }
-      for (int j = 0; j < i; ++j) {
-        add("aircraft to aircraft", (x.uav[i].p - x.uav[j].p).norm() - vehicle.span());
-      }
+  left.clear();
+  const auto add = [&](const char* what, double much) {
+    left.push_back(much);
+    if (names != nullptr) {
+      names->push_back(what);
     }
   };
-  std::vector<double> rest, up, down;
-  look(hold.knot.x, rest, true);
-  constexpr double kStep = 1e-4;
-  Eigen::MatrixXd  slope(static_cast<long>(rest.size()), kX);
+  constexpr std::array       kAlong{0.1, 0.25, 0.5, 0.8, 1.1, 1.4, 1.7, 1.95};  // m, of a cable from the load
+  constexpr double           kThin = 0.01;                                      // m, half of a cable
+  std::array<Vec3, 4>        from, along;
+  const Eigen::Quaterniond   back = x.load.q.conjugate();
+  for (int i = 0; i < 4; ++i) {
+    from[i] = x.load.p + x.load.q * vehicle.load_hooks[i];
+    along[i] = (x.uav[i].p + x.uav[i].q * vehicle.uav_hook - from[i]).normalized();
+  }
+  for (const Vec3& corner : shape.corners()) {
+    if (room) {
+      add("piano to wall", room->gap(x.load.p + x.load.q * corner));
+    }
+  }
+  if (room) {
+    const auto shadow = shape.shadow(x.load.p, x.load.q);
+    for (const Eigen::Vector2d& edge : room->outline()) {
+      add("piano to wall", besideOutline(shadow, edge));
+    }
+  }
+  for (int i = 0; i < 4; ++i) {
+    if (room) {
+      add("aircraft to wall", room->gap(x.uav[i].p) - vehicle.span() / 2);
+    }
+    add("aircraft to piano", shape.distance(back * (x.uav[i].p - x.load.p)) - vehicle.span() / 2);
+    add("slack", model.pull(x.load, x.uav[i], i, {}, false).tension);
+    add("thrust", vehicle.rotor_max * 4 - x.push[i].thrust);
+    for (const double s : kAlong) {
+      const Vec3 at = from[i] + s * along[i];
+      add("cable to piano", shape.distance(back * (at - x.load.p)) - kThin);
+      if (room) {
+        add("cable to wall", room->gap(at) - kThin);
+      }
+      for (int j = 0; j < i; ++j) {
+        const double t = std::clamp((at - from[j]).dot(along[j]), 0.0, vehicle.cable_length);
+        add("cable to cable", (at - from[j] - t * along[j]).norm() - 2 * kThin);
+      }
+    }
+    for (int j = 0; j < i; ++j) {
+      add("aircraft to aircraft", (x.uav[i].p - x.uav[j].p).norm() - vehicle.span());
+    }
+  }
+}
+
+struct Judged
+{
+  std::vector<double>      left, deviation;
+  std::vector<const char*> names;
+
+  Safety safety() const
+  {
+    Safety worst{1e9, ""};
+    for (size_t k = 0; k < left.size(); ++k) {
+      if (const double index = left[k] / deviation[k]; index < worst.index) {
+        worst = {index, names[k]};
+      }
+    }
+    return worst;
+  }
+};
+
+Judged judge(const Vehicle& vehicle, const World& at, const LoadShape& shape, const std::optional<Room>& room, const Sway& sway, const SensorSway& sensors)
+{
+  const Model model(vehicle);
+  Judged      judged;
+  leftOf(vehicle, model, at, shape, room, judged.left, &judged.names);
+  constexpr double    kStep = 1e-4;
+  std::vector<double> up, down;
+  Eigen::MatrixXd     slope(static_cast<long>(judged.left.size()), kX);
   for (int j = 0; j < kX; ++j) {
-    look(moved(hold.knot.x, kStep * Error::Unit(j)), up, false), look(moved(hold.knot.x, -kStep * Error::Unit(j)), down, false);
-    for (size_t k = 0; k < rest.size(); ++k) {
+    leftOf(vehicle, model, moved(at, kStep * Error::Unit(j)), shape, room, up, nullptr), leftOf(vehicle, model, moved(at, -kStep * Error::Unit(j)), shape, room, down, nullptr);
+    for (size_t k = 0; k < up.size(); ++k) {
       slope(static_cast<long>(k), j) = (up[k] - down[k]) / (2 * kStep);
     }
   }
@@ -378,20 +413,159 @@ Safety safetyOf(const Vehicle& vehicle, const Hold& hold, const LoadShape& shape
     of_sensors.segment<3>(uavAt(i)).setConstant(sensors.aircraft * sensors.aircraft);
     of_sensors.segment<2>(uavAt(i) + 6).setConstant(sensors.aircraft_tilt * sensors.aircraft_tilt);
   }
-  Safety safety{1e9, ""};
-  for (size_t k = 0; k < rest.size(); ++k) {
+  for (size_t k = 0; k < judged.left.size(); ++k) {
     const auto row = slope.row(static_cast<long>(k));
     double     square = (row * sway.spread).dot(row);
     // a pull that the sensors' errors would change by the stiffness of a cable is not one: the aircraft give way
-    if (const std::string_view what = names[k]; what != "slack" && what != "thrust") {
+    if (const std::string_view what = judged.names[k]; what != "slack" && what != "thrust") {
       square += (row.transpose().array().square() * of_sensors.array()).sum();
     }
-    const double index = rest[k] / std::sqrt(std::max(square, 1e-12));
-    if (index < safety.index) {
-      safety = {index, names[k]};
+    judged.deviation.push_back(std::sqrt(std::max(square, 1e-12)));
+  }
+  return judged;
+}
+
+/// The direction in which the least of some functions grows fastest: the shortest vector in the hull of their slopes. (Frank, Wolfe)
+Free steepest(const std::vector<Free>& slopes)
+{
+  Free here = slopes[0];
+  for (int k = 0; k < 200; ++k) {
+    const Free&  best = *std::ranges::min_element(slopes, {}, [&](const Free& each) { return each.dot(here); });
+    const Free   way = best - here;
+    const double gain = -here.dot(way), length = way.squaredNorm();
+    if (gain < 1e-6 * here.squaredNorm() || length < 1e-18) {
+      break;
+    }
+    here += std::min(1.0, gain / length) * way;
+  }
+  return here;
+}
+
+}  // namespace
+
+Safety safetyOf(const Vehicle& vehicle, const Hold& hold, const LoadShape& shape, const std::optional<Room>& room, const Sway& sway, const SensorSway& sensors)
+{
+  return judge(vehicle, hold.knot.x, shape, room, sway, sensors).safety();
+}
+
+std::optional<Held> judged(const Vehicle& vehicle, const HoldAsk& ask, const Hold& hold, const SwayOf& sway)
+{
+  try {
+    return Held{hold, safetyOf(vehicle, hold, ask.shape, ask.room, sway(hold))};
+  } catch (const std::runtime_error&) {
+    return std::nullopt;
+  }
+}
+
+Held safest(const Vehicle& vehicle, const HoldAsk& ask, const Held& from, const SwayOf& sway, int rounds, double reach, double enough, const HoldLimits& limits)
+{
+  constexpr int    kInner = 25;
+  constexpr double kSlope = 1e-3, kActive = 0.4, kLimit = 0.01;  // N; of the counts, that are taken for the least ones; of a sine and m, by which a limit counts for one
+  const Model      model(vehicle);
+  Held             best = from;
+  bool             steep = false;  // whether the slope of the deviations is asked for: six times the work
+  for (int round = 0; round < rounds && best.safety.index < enough; ++round) {
+    Judged now;
+    try {
+      now = judge(vehicle, best.hold.knot.x, ask.shape, ask.room, sway(best.hold), {});
+    } catch (const std::runtime_error&) {
+      break;
+    }
+    Push              air = best.hold.air;
+    const auto        rest = [&](const Pulls& pulls) { return Hold{restingWith(vehicle, ask.position, ask.attitude, pulls), pulls, air}; };
+    // while the formation moves a little its deviations stay, or change in proportion; what is left of everything, and the air on the load, are worked out each time
+    const Family      first(vehicle, ask, limits, air);
+    const Free        origin = first.nearest(best.hold.pulls);
+    Eigen::MatrixXd   change;
+    if (steep) {
+      constexpr double kFar = 0.3;  // N
+      change.setZero(static_cast<long>(now.left.size()), 6);
+      for (int j = 0; j < 6; ++j) {
+        Hold there = rest(first.pulls(origin + kFar * Free::Unit(j)));
+        there.air = ask.air ? ask.air(there.knot.x) : Push{};
+        try {
+          const Judged its = judge(vehicle, there.knot.x, ask.shape, ask.room, sway(there), {});
+          for (size_t k = 0; k < its.left.size(); ++k) {
+            change(static_cast<long>(k), j) = (its.deviation[k] - now.deviation[k]) / kFar;
+          }
+        } catch (const std::runtime_error&) {
+        }
+      }
+    }
+    const auto counts = [&](const Hold& hold, std::vector<double>& all) {
+      const World& x = hold.knot.x;
+      leftOf(vehicle, model, x, ask.shape, ask.room, all, nullptr);
+      const Free off = first.nearest(hold.pulls) - origin;
+      for (size_t k = 0; k < all.size(); ++k) {
+        all[k] /= steep ? std::max(now.deviation[k] + change.row(static_cast<long>(k)).dot(off), 0.4 * now.deviation[k]) : now.deviation[k];
+      }
+      for (int i = 0; i < 4; ++i) {
+        const double tension = hold.pulls.col(i).norm();
+        all.push_back((hold.pulls(2, i) / tension - limits.above) / kLimit);
+        for (int j = 0; j < i; ++j) {
+          all.push_back(((x.uav[i].p - x.uav[j].p).head<2>().norm() - vehicle.span()) / kLimit);
+        }
+      }
+      return *std::ranges::min_element(all);
+    };
+    const World         begin = best.hold.knot.x;
+    Hold                here = best.hold;
+    std::vector<double> all, moved_;
+    double              least = counts(here, all), step = 1.0;
+    for (int inner = 0; inner < kInner && least < enough && step > 1e-3; ++inner) {
+      const Family                family(vehicle, ask, limits, air);
+      const Free                  z = family.nearest(here.pulls);
+      std::vector<Free>           slopes;
+      std::vector<size_t>         active;
+      for (size_t k = 0; k < all.size(); ++k) {
+        if (all[k] < least + kActive) {
+          active.push_back(k);
+        }
+      }
+      slopes.resize(active.size());
+      for (int j = 0; j < 6; ++j) {
+        counts(rest(family.pulls(z + kSlope * Free::Unit(j))), moved_);
+        for (size_t k = 0; k < active.size(); ++k) {
+          slopes[k][j] = (moved_[active[k]] - all[active[k]]) / kSlope;
+        }
+      }
+      const Free way = steepest(slopes);
+      if (way.norm() < 1e-3) {
+        break;
+      }
+      bool better = false;
+      for (; !better && step > 1e-3; step *= better ? 1.6 : 0.4) {
+        const Hold   there = rest(family.pulls(z + step * way.normalized()));
+        const double its = counts(there, moved_);
+        double       far = 0;
+        for (int i = 0; i < 4; ++i) {
+          far = std::max(far, (there.knot.x.uav[i].p - begin.uav[i].p).norm());
+        }
+        better = its > least + 1e-4 && far < reach;
+        if (better) {
+          here = there, least = its, all = moved_;
+        }
+      }
+      if (ask.air) {
+        air = ask.air(here.knot.x);
+      }
+    }
+    here = restingNear(vehicle, ask, here.pulls);
+    const auto there = judged(vehicle, ask, here, sway);
+    const double gained = there ? there->safety.index - best.safety.index : -1.0;
+    if (gained > 0) {
+      best = *there;
+    }
+    if (gained < 0.1 && !steep) {
+      steep = true;
+    } else if (gained < 0.05) {
+      reach /= 3;
+      if (reach < 0.01) {
+        break;
+      }
     }
   }
-  return safety;
+  return best;
 }
 
 }  // namespace slung_load::whole

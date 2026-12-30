@@ -136,6 +136,28 @@ TEST_F(AirTest, AJetShakesWhereItBlowsAndNowhereElse)
   EXPECT_NEAR(std::sqrt(squares) / mean, 0.25, 0.01);
 }
 
+TEST_F(AirTest, ShakingJetsPressMoreThanStillOnesAndTheMeanIsForetold)
+{
+  still.jets = 1.0, still.turbulence = 0.25, still.draft = 0.5;
+  scene.load.attitude = Eigen::AngleAxisd(1.4, Vec3::UnitX());
+  scene.uav[0].position = Vec3(0.6, 0.5, 2.0), scene.uav[1].position = Vec3(-0.7, -0.4, 1.8);
+  for (const char* law : {"whole_wind", "normal_wind"}) {
+    still.face_law = law;
+    RoomAir       air(vehicle, still);
+    const Push    said = air.meanOnLoad(scene), calm = air.onLoad(scene, {Vec3::Zero(), Vec3::Zero(), Vec3::Zero(), Vec3::Zero()});
+    Push          mean;
+    constexpr int kSteps = 60000;
+    for (int k = 0; k < kSteps; ++k) {
+      air.step(1.0);
+      const Push now = air.onLoad(scene);
+      mean.force += now.force / kSteps, mean.torque += now.torque / kSteps;
+    }
+    EXPECT_GT((mean.force - calm.force).norm(), 0.3) << law;
+    EXPECT_LT((mean.force - said.force).norm(), 0.15 * (mean.force - calm.force).norm() + 0.05) << law;
+    EXPECT_LT((mean.torque - said.torque).norm(), 0.15 * (mean.torque - calm.torque).norm() + 0.05) << law;
+  }
+}
+
 TEST_F(AirTest, AWallDrawsAnAircraftThatIsNear)
 {
   still.room = Room::passage(1.6);
