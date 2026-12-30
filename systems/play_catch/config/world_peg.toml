@@ -1,0 +1,7 @@
+# The world of world.toml with a change of the machine: the string is tied to a peg below the frame. The farther down, the more an aircraft can tilt
+# towards its string before that is in its rotors: 31 degrees above it here, 22 there. At 0.09 the string's pull at that lever is more than the rotors
+# can hold. `launch.sh stroke` flies it. The other planners' motions were searched for without the peg, and are worse with it.
+like = "world.toml"
+
+[aircraft]
+hook = [0.0, 0.0, -0.06]

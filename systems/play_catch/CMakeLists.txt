@@ -70,7 +70,8 @@ function(play_catch_program name)
   target_compile_options(${name} PRIVATE -Wall -Wextra -Wpedantic)
   target_compile_definitions(${name} PRIVATE
     WORLD_FILE="${CMAKE_CURRENT_SOURCE_DIR}/config/world.toml" FLIGHT_FILE="${CMAKE_CURRENT_SOURCE_DIR}/config/flight.toml"
-    FLOW_FILE="${CMAKE_CURRENT_SOURCE_DIR}/config/flow.toml" STROKE_FILE="${CMAKE_CURRENT_SOURCE_DIR}/config/stroke.toml")
+    FLOW_FILE="${CMAKE_CURRENT_SOURCE_DIR}/config/flow.toml" STROKE_FILE="${CMAKE_CURRENT_SOURCE_DIR}/config/stroke.toml"
+    STROKE_WORLD_FILE="${CMAKE_CURRENT_SOURCE_DIR}/config/world_peg.toml")
 endfunction()
 
 function(play_catch_test name)

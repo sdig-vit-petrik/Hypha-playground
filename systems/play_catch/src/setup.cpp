@@ -4,6 +4,8 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdlib>
+#include <filesystem>
 #include <numbers>
 
 namespace play_catch {
@@ -32,7 +34,12 @@ std::array<double, 2> span(const hypha::ConfigView& table, const std::string& ke
 Setup Setup::load(const std::string& path)
 {
   const hypha::ConfigFile file(path);
-  const auto              positive = [&](const char* table, const char* key) {
+  if (const auto like = file.view("").optional<std::string>("like")) {
+    Setup setup = load(std::filesystem::path(path).replace_filename(*like));
+    setup.aircraft.uav_hook = vector(file.view("aircraft"), "hook");
+    return setup;
+  }
+  const auto positive = [&](const char* table, const char* key) {
     return file.view(table).required<double>(key, constraints::positive());
   };
   Setup setup;
@@ -97,10 +104,24 @@ Setup Setup::load(const std::string& path)
   return setup;
 }
 
+std::string worldFile()
+{
+  const std::string file = hypha::config().path("world_file");
+  const char*       other = std::getenv("PLAY_CATCH_WORLD");
+  return other == nullptr ? file : std::filesystem::path(file).replace_filename(other).string();
+}
+
 Vec3 Setup::cornerDirection(int i)
 {
   const double angle = std::numbers::pi * (1.0 + 2.0 * i / kAircraft);
   return {std::cos(angle), std::sin(angle), 0.0};
+}
+
+Vec3 Setup::hookOf(int i) const
+{
+  const Vec3& hook = aircraft.uav_hook;
+  const Vec3  inward = -cornerDirection(i);
+  return hook.x() * inward + hook.y() * Vec3::UnitZ().cross(inward) + hook.z() * Vec3::UnitZ();
 }
 
 void Flight::fly(const Setup& setup, double time)

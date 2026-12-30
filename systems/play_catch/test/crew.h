@@ -23,7 +23,7 @@ public:
   {
     for (int i = 0; i < kAircraft; ++i) {
       filters.emplace_back(setup.aircraft);
-      controllers.emplace_back(setup, gains);
+      controllers.emplace_back(setup, gains, i);
     }
     thrusts.fill({});
     for (Rotors& each : thrusts) {

@@ -20,7 +20,7 @@ constexpr int kAircraft = 3, kStations = 4;
 
 struct Setup
 {
-  /// What slung_load has for one aircraft; the values of its load and its cables are not used here.
+  /// What slung_load has for one aircraft; the values of its load and its cables are not used here. The x of its hook is towards the net (hookOf).
   slung_load::Vehicle aircraft{};
   double              aircraft_radius;
 
@@ -76,7 +76,12 @@ struct Setup
   }
   /// The direction from the middle of the net to corner @p i, level. Aircraft 0 is the one farthest from the kid.
   static Vec3 cornerDirection(int i);
+  /// Where on aircraft @p i the string is tied, from its centre of mass and in its own axes: all fly with the nose the same way.
+  Vec3 hookOf(int i) const;
 };
+
+/// The file of the world of this node: `world_file` of its configuration, or in its place the one beside it that PLAY_CATCH_WORLD names, for all nodes alike.
+std::string worldFile();
 
 /// A ball in free flight.
 struct Flight

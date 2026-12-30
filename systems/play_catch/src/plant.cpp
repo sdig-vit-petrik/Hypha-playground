@@ -61,7 +61,7 @@ std::string describe(const Setup& setup, const Grid& grid, double ball_mass)
     const auto& v = setup.aircraft;
     xml << "<body name=\"aircraft" << i << "\"><freejoint/><inertial pos=\"0 0 0\" mass=\"" << v.uav_mass << "\" diaginertia=\""
         << v.uav_inertia.transpose() << "\"/><geom name=\"aircraft" << i << "\" type=\"sphere\" size=\"" << setup.aircraft_radius
-        << "\" contype=\"1\" conaffinity=\"1\"/><site name=\"hook" << i << "\" pos=\"" << v.uav_hook.transpose() << "\"/></body>";
+        << "\" contype=\"1\" conaffinity=\"1\"/><site name=\"hook" << i << "\" pos=\"" << setup.hookOf(i).transpose() << "\"/></body>";
   }
   xml << "<flexcomp name=\"net\" type=\"direct\" dim=\"2\" radius=\"" << kThread << "\" mass=\"" << setup.net.mass << "\" point=\"";
   for (const Vec3& p : grid.points) {
@@ -159,7 +159,7 @@ void Plant::reset(const Vec3& ball)
   };
   place(ball_, ball);
   for (int i = 0; i < kAircraft; ++i) {
-    place(aircraft_[i], setup_.wait + (setup_.net.corner() + setup_.net.string) * Setup::cornerDirection(i) - setup_.aircraft.uav_hook);
+    place(aircraft_[i], setup_.wait + (setup_.net.corner() + setup_.net.string) * Setup::cornerDirection(i) - setup_.hookOf(i));
     speeds_[i].fill(setup_.aircraft.speedOf(setup_.aircraft.uav_mass * setup_.aircraft.gravity / 4 / thrust_factor_[i]));
     specific_force_[i] = Vec3(0, 0, setup_.aircraft.gravity);
   }
@@ -275,11 +275,12 @@ void Plant::look()
       touch_.ball_ground |= other == ground_geom_;
     }
   }
-  for (int i = 0; i < kAircraft; ++i) {  // a straight string that is above the middle where the rotors end has gone through them
+  for (int i = 0; i < kAircraft; ++i) {  // a straight string that goes up through the rotors' plane where they are
     const UavState state = this->aircraft(i);
-    const Vec3     hook = setup_.aircraft.uav_hook;
+    const Vec3     hook = setup_.hookOf(i);
     const Vec3     along = state.attitude.conjugate() * (this->corner(i) - state.position) - hook;
-    touch_.aircraft |= along.norm() > 0.98 * setup_.net.string && along.z() * setup_.aircraft_radius > -hook.z() * along.head<2>().norm();
+    touch_.aircraft |= along.norm() > 0.98 * setup_.net.string && along.z() > -hook.z() &&
+                       (hook.head<2>() - hook.z() / along.z() * along.head<2>()).norm() < setup_.aircraft_radius;
   }
 }
 

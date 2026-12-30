@@ -12,7 +12,7 @@ constexpr long kStateEvery = 4;  // pushes
 
 }  // namespace
 
-Tracker::Tracker() : setup_(Setup::load(hypha::config().path("world_file"))), tracker_(setup_)
+Tracker::Tracker() : setup_(Setup::load(worldFile())), tracker_(setup_)
 {
   this->setTrigger(push);
 }

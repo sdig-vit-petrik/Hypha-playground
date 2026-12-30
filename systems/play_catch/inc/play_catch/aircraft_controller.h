@@ -33,7 +33,11 @@ struct Felt
 class AircraftController
 {
 public:
-  AircraftController(const Setup& setup, const Gains& gains) : vehicle_(setup.aircraft), gains_(gains) {}
+  /// Of aircraft @p i, which differ only in where they are tied to the net.
+  AircraftController(const Setup& setup, const Gains& gains, int i) : vehicle_(setup.aircraft), gains_(gains)
+  {
+    vehicle_.uav_hook = setup.hookOf(i);
+  }
 
   /// The path from now on, whatever its start; past its end it stands still there.
   void follow(const Path& path)

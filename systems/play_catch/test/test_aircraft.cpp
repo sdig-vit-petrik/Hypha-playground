@@ -115,7 +115,7 @@ TEST(Aircraft, FlyTheSameHoweverOftenTheyAreTold)
 
 TEST(Aircraft, StayWithoutAPath)
 {
-  AircraftController controller(kSetup, kGains);
+  AircraftController controller(kSetup, kGains, 0);
   EXPECT_FALSE(controller.step(0.0, {}, {}));
 }
 

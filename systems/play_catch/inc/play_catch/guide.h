@@ -23,7 +23,7 @@ namespace play_catch {
 class Guide
 {
 public:
-  static constexpr int kSeen = 87;
+  static constexpr int kSeen = 88;
   using Seen = Eigen::Matrix<double, kSeen, 1>;
 
   /// What it goes by, all of it seen from where the ball is met, towards the kid, to the left of that and up. @p push is what the net has been told.
@@ -58,7 +58,7 @@ private:
   std::vector<Step>   steps_;
   size_t              next_{0};
   Vec2                habit_{Vec2::Zero()};
-  double              unsure_{0.2 * 0.2};  ///< the variance of it, m^2
+  Vec2                unsure_{0.2 * 0.2, 0.08 * 0.08};  ///< the variance of it, m^2
   std::optional<Vec2> learnt_;  ///< the miss that it has last learnt from
 };
 
@@ -77,6 +77,9 @@ public:
   std::optional<Course> operator()(const FlowPlanner::Known& known, const FlowPlanner& planner);
 
 private:
+  /// Where a ball is met that is seen to come down there: the kid throws to within its reach, which counts for more the less is seen yet.
+  Crossing likely(const Crossing& seen) const;
+
   Setup                   setup_;
   Stroke                  stroke_;
   Pusher                  pusher_;

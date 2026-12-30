@@ -71,11 +71,20 @@ more after it has left.
   throw will pass the kid, and has the net go faster or slower, forward and sideways, for it to pass at the chest. It goes by the tracker, by how far each
   aircraft is off its path, and by how the strings pull: that tells where in the net the ball lies. Both the forecast and what a push does are linear, and
   were [fitted](learn/README.md) to throws that had been pushed at random. No network is in it.
-- **It learns its habit.** What all throws of a rally have in common, too far or too far to the left, a Kalman filter learns from one to the next. That
-  this helps is not shown: without it, of 400 throws in other worlds 2.5 % fewer came back, and that may be chance (3 % more to 7.5 % fewer).
-- **The strings stay out of the rotors.** An aircraft that tilts towards its own string by more than 22 degrees above it has it in the rotors. The
+- **It learns its habit.** What all throws of a rally have in common, too far or too far to the left, a Kalman filter learns from one to the next, also from a
+  throw that nobody caught.
+- **It feels how much the air slows the ball** before it has thrown it once: the ball's accelerometer measures nothing else while it flies. A ball that the air
+  slows by half as much again would fall some 0.3 m short.
+- **It does not go for what cannot be.** In the first tenths of a second the stations may say that the ball comes down 2.5 m away. The kid throws to within
+  its reach, and that counts for more the less has been seen yet. Before that was so, the aircraft set off for such places and had to tilt by 60 degrees to come
+  back in time; that was most of the contacts.
+- **The strings stay out of the rotors.** An aircraft that tilts towards its own string by more than 31 degrees above it has it in the rotors. The
   strings' and the rotors' directions follow from the course, so that is known before it is flown: the net goes along with the ball less where it must, and
-  brakes long. On the way back it sinks no faster than 1.3 m/s: at 1.9 a net floats, and comes up into the rotors.
+  brakes long, though it stops to climb sooner, so that it does not go up beside the ball. On the way back it sinks no faster than 1.3 m/s: at 1.9 a net floats, and comes up into the rotors. A longer
+  string hangs at the same angle, and that the net waits looser was not seen to help.
+- **It is another machine by 2 cm**: for the stroke the string is tied to a peg 6 cm below the middle of the aircraft (`config/world_peg.toml`), for the other planners at 4 cm, where
+  those 31 degrees are 22. At 9 cm the aircraft tipped over: the string's pull at that lever is more than their rotors can hold. The planner that waits until the ball lies still
+  brought only 83 of 100 back with the peg, and came nearer than 2.5 m to the kid 18 times: its swing was searched for without.
 - **What no aircraft can do is not flown**, and the limits towards the kid are those of the network's planner.
 
 ## How well

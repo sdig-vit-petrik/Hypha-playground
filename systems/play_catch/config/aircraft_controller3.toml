@@ -4,6 +4,7 @@
 
 world_file = "world.toml"
 flight_file = "flight.toml"
+aircraft = 3                       # of the three: where the net is from it
 
 [node]
 name = "aircraft_controller3"

@@ -23,6 +23,7 @@ if [ "${1:-}" = throw ]; then  # on the game's clock: the simulator refuses what
 fi
 if [ "${1:-}" = flow ] || [ "${1:-}" = stroke ]; then
   export PLAY_CATCH_PLANNER=catch_planner_$1
+  [ "$1" = stroke ] && export PLAY_CATCH_WORLD=world_peg.toml
   set -- up "${@:2}"
 fi
 exec hypha launch "${1:-up}" launch/play_catch.toml "${@:2}"

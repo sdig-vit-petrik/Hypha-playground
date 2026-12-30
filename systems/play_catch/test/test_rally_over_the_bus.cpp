@@ -124,7 +124,9 @@ TEST_F(RallyOverTheBus, ThreeThrowsInOneMotion)
 
 TEST_F(RallyOverTheBus, ThreeStrokes)
 {
+  ASSERT_EQ(::setenv("PLAY_CATCH_WORLD", "world_peg.toml", 1), 0);
   this->playThree("catch_planner_stroke");
+  ASSERT_EQ(::unsetenv("PLAY_CATCH_WORLD"), 0);
 }
 
 /// The kid throws when it is told to and not before, and nobody waits for anyone.

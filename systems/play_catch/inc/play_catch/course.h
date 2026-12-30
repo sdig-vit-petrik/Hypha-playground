@@ -34,8 +34,9 @@ public:
   Course& pass(const Pose& there, const Pose& velocity, double length);
   /// And in @p length seconds comes to that velocity, wherever that is, held as before.
   Course& carry(const Vec3& velocity, double length);
-  /// And comes to rest in @p length seconds, wherever that is, with the lean and the radius of @p held.
-  Course& rest(double length, const Pose& held);
+  /// And comes to rest in @p length seconds, wherever that is, with the lean and the radius of @p held. Up and down it already
+  /// does after @p up_length.
+  Course& rest(double length, const Pose& held, double up_length = 1e9);
 
   Motion at(double time) const;
   /// The most that the hooks' middle is accelerated from its start on, m/s^2.

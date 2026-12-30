@@ -9,7 +9,8 @@ HYPHA_LOG_MODULE_INIT("aircraft_controller")
 namespace play_catch {
 
 Controller::Controller()
-  : setup_(Setup::load(hypha::config().path("world_file"))), controller_(setup_, Gains::load(hypha::config().path("flight_file")))
+  : setup_(Setup::load(worldFile())), controller_(setup_, Gains::load(hypha::config().path("flight_file")),
+                static_cast<int>(hypha::config().required<int64_t>("aircraft", hypha::constraints::range(1, kAircraft))) - 1)
 {
   this->setTrigger(odometry);
 }

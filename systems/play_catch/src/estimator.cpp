@@ -5,7 +5,7 @@ namespace play_catch {
 using slung_load::seconds;
 
 Estimator::Estimator()
-  : filter_(Setup::load(hypha::config().path("world_file")).aircraft),
+  : filter_(Setup::load(worldFile()).aircraft),
     frame_(hypha::config().required<std::string>("frame", hypha::constraints::nonempty()))
 {
   this->setTrigger(imu);

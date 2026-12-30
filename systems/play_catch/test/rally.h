@@ -21,7 +21,7 @@ inline constexpr Effects everything(unsigned seed)
 /// What a planner is told every 20 ms.
 inline void tell(CatchPlanner& planner, BallTracker& tracker, const Crew& crew, const Setup& setup)
 {
-  Vec3 hooks = setup.aircraft.uav_hook;
+  Vec3 hooks(0, 0, setup.aircraft.uav_hook.z());
   for (const UavState& state : crew.states) {
     hooks += state.position / kAircraft;
   }

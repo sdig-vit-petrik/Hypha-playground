@@ -26,12 +26,12 @@ int main(int argc, char** argv)
   const unsigned    first = std::strtoul(argv[2], nullptr, 10), seeds = std::strtoul(argv[3], nullptr, 10);
   const size_t      throws = argc > 4 ? std::strtoul(argv[4], nullptr, 10) : 10;
   const double      strength = argc > 5 ? std::strtod(argv[5], nullptr) : 0.0;
-  const Files       files(SOURCE_DIR);
-  const Setup&      setup = files.setup;
 
   const unsigned    workers = argc > 6 ? std::strtoul(argv[6], nullptr, 10) : std::thread::hardware_concurrency() * 4 / 5;
 
   const bool    drawn = who == "stroke" || who.ends_with(".toml"), learnt = !drawn && who != "classical" && who != "teacher";
+  const Files   files(SOURCE_DIR, drawn ? "world_peg.toml" : "world.toml");
+  const Setup&  setup = files.setup;
   const Network network = learnt ? Network::load(who) : Network({FlowPlanner::kSeen, FlowPlanner::kActions});
   std::vector<std::vector<Toss>> rallies(seeds);
   std::atomic<unsigned>          next{0};

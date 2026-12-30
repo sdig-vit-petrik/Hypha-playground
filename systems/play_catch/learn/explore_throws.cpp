@@ -109,7 +109,7 @@ int main(int argc, char** argv)
   const size_t   throws = std::strtoul(argv[4], nullptr, 10);
   const double   strength = std::strtod(argv[5], nullptr), spread = std::strtod(argv[6], nullptr);
   const unsigned workers = argc > 8 ? std::strtoul(argv[8], nullptr, 10) : std::thread::hardware_concurrency() * 4 / 5;
-  const Files    files(SOURCE_DIR);
+  const Files    files(SOURCE_DIR, "world_peg.toml");
 
   std::vector<std::vector<Row>> rallies(seeds);
   std::atomic<unsigned>         next{0};

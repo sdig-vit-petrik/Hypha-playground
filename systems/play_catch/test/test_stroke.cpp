@@ -16,7 +16,7 @@ namespace {
 
 using namespace play_catch;
 
-const Setup          kSetup = Setup::load(WORLD_FILE);
+const Setup          kSetup = Setup::load(STROKE_WORLD_FILE);
 const Gains          kGains = Gains::load(FLIGHT_FILE);
 const FlowTuning     kFlow = FlowTuning::load(FLOW_FILE);
 const Stroke::Values kValues = Stroke::load(STROKE_FILE);
@@ -52,6 +52,26 @@ TEST(Stroke, APushMakesTheNetGoSoMuchFaster)
   EXPECT_NEAR(more.x(), 0.2, 1e-6);
   EXPECT_NEAR(more.y(), 0.1, 1e-6);
   EXPECT_NEAR(more.z(), 0.0, 1e-6);
+}
+
+/// So the net does not go up beside the ball that it has thrown.
+TEST(Course, StopsToClimbFirst)
+{
+  const Motion going{{Vec3(0, 0, 2), Vec2(0.4, 0), 1.0}, {Vec3(1.2, 0.3, 2), Vec2(-0.4, 0), 1.5}, {Vec3(1, 0, -1), Vec2::Zero(), 0}};
+  const Pose   held{Vec3::Zero(), Vec2(-0.3, 0), 1.1};
+  Course       both(0.0, going), first(0.0, going);
+  both.rest(1.3, held);
+  first.rest(1.3, held, 0.9);
+  EXPECT_NEAR(first.end(), 1.3, 1e-9);
+  for (double t = 0; t < 1.3; t += 0.05) {
+    Pose off = first.at(t).pose - both.at(t).pose;
+    off.middle.z() = 0;
+    EXPECT_LT(apart(off, Pose{}), 1e-9) << t;
+    if (t > 0.9) {
+      EXPECT_NEAR(first.at(t).velocity.middle.z(), 0.0, 1e-9);
+      EXPECT_LT(first.at(t).pose.middle.z(), both.at(t).pose.middle.z() - 0.2);
+    }
+  }
 }
 
 TEST(Guide, AFileThatIsWrongIsAnErrorOfTheConfiguration)

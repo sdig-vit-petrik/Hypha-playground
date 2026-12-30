@@ -28,7 +28,7 @@ public:
     Value{"turn_vz", 0.4},   Value{"turn_lean", 0.12}, Value{"turn_radius", 0.08}, Value{"throw_s", 0.05}, Value{"throw_x", 0.1},
     Value{"throw_z", 0.08},  Value{"throw_vx", 0.4},  Value{"throw_vz", 0.4},   Value{"throw_ax", 3.0},    Value{"throw_az", 3.0},
     Value{"throw_lean", 0.1}, Value{"throw_lean_rate", 0.5}, Value{"throw_radius", 0.06}, Value{"throw_radius_rate", 0.5}, Value{"farther", 0.2},
-    Value{"stop_s", 0.12},   Value{"stop_lean", 0.1}, Value{"stop_radius", 0.03}};
+    Value{"stop_s", 0.12},   Value{"stop_lean", 0.1}, Value{"stop_radius", 0.03}, Value{"stop_up_s", 0.1}};
   static constexpr double kSooner = 0.4;  ///< of the way that a change of the velocity at the end of a leg would make in it, that end is moved
   static constexpr size_t kCount = kValues.size();
   using Values = std::array<double, kCount>;

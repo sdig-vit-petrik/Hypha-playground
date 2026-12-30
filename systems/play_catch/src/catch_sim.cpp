@@ -32,7 +32,7 @@ bool openLoop()
 
 }  // namespace
 
-CatchSim::CatchSim() : CatchSim(Setup::load(hypha::config().path("world_file")), readEffects()) {}
+CatchSim::CatchSim() : CatchSim(Setup::load(worldFile()), readEffects()) {}
 
 CatchSim::CatchSim(const Setup& setup, const Effects& effects)
   : setup_(setup), plant_(setup, effects), sensors_(plant_, setup, effects), kid_(setup, effects.seed)

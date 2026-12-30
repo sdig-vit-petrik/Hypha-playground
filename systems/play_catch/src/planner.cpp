@@ -39,7 +39,7 @@ std::variant<CatchPlanner, FlowPlanner> makePlanner(const Setup& setup)
 
 }  // namespace
 
-Planner::Planner() : setup_(Setup::load(hypha::config().path("world_file"))), planner_(makePlanner(setup_))
+Planner::Planner() : setup_(Setup::load(worldFile())), planner_(makePlanner(setup_))
 {
   for (int i = 1; i <= kAircraft; ++i) {
     const std::string aircraft = "aircraft" + std::to_string(i);
@@ -76,7 +76,7 @@ void Planner::step(const hypha::CycleTime& time)
     this->say(flow->phase() == FlowPlanner::Phase::kWaiting ? "waiting" : "flowing");
   } else {
     CatchPlanner& planner = std::get<CatchPlanner>(planner_);
-    Vec3          hooks = setup_.aircraft.uav_hook;
+    Vec3          hooks(0, 0, setup_.aircraft.uav_hook.z());
     std::ranges::for_each(aircraft, [&](const UavState& state) { hooks += state.position / kAircraft; });
     planner.step(now, tracked->ball, tracked->meet, hooks);
     where = planner.lies();

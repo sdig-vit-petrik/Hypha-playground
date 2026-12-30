@@ -2,6 +2,8 @@
 
 #include <hypha/hypha.h>
 
+#include <Eigen/LU>
+
 #include <algorithm>
 #include <cmath>
 
@@ -9,11 +11,11 @@ namespace play_catch {
 
 namespace {
 
-constexpr double kLast = 0.2;     // s before the ball comes: from then on the place stays
+constexpr double kLast = 0.3;     // s before the ball comes: from then on the place stays. It is hardly known better later, and to go there takes the harder a tilt
 constexpr double kLate = 0.1;     // s before the net has thrown: too late to aim
-constexpr double kPushMost = 0.6;  // m/s, each way
-constexpr double kChance = 0.25;     // m: so far a throw goes astray by chance
-constexpr double kAstrayMost = 0.8;  // m: farther was no throw to learn from
+const Vec2       kPushLeast(-0.6, -0.6), kPushMost(0.9, 0.6);  // m/s, towards the kid and to the left. To the side the net does not throw as far when it goes faster
+constexpr std::array kChance{0.25, 0.18};  // m, along and across: so far a throw goes astray by chance
+constexpr double kAstrayMost = 0.8;  // m: what went farther along teaches no more than that, and what went farther across was no throw
 
 }  // namespace
 
@@ -30,6 +32,7 @@ Guide::Seen Guide::see(const Setup& setup, const FlowPlanner::Known& known, cons
   vector(known.ball.ball.position - Vec3(met.place.x(), met.place.y(), setup.wait.z()));
   vector(known.ball.ball.velocity);
   put(known.ball.flying);
+  put(known.ball.drag - 1);
   put(planner.landed().value_or(known.time) - met.time);
   vector(planner.comes());
   level(setup.wait.head<2>() - met.place);
@@ -46,7 +49,7 @@ Guide::Seen Guide::see(const Setup& setup, const FlowPlanner::Known& known, cons
   for (int i = 0; i < kAircraft; ++i) {
     vector(planner.calm()[i]);
   }
-  const std::array far{seen[2], seen[3], seen[4], seen[10], seen[11], seen[12], seen[13], seen[14]};  // the ball, how it came, and from where it is thrown
+  const std::array far{seen[2], seen[3], seen[4], seen[11], seen[12], seen[13], seen[14], seen[15]};  // the ball, how it came, and from where it is thrown
   for (size_t a = 0; a < far.size(); ++a) {
     for (size_t b = a; b < far.size(); ++b) {
       put(far[a] * far[b]);
@@ -79,9 +82,15 @@ void Guide::begin(const FlowPlanner& planner, const Crossing& met)
   }
   learnt_ = planner.miss();
   const Vec2   ahead = (setup_.kid.at - met.place).normalized(), left(-ahead.y(), ahead.x());
-  const double share = unsure_ / (unsure_ + kChance * kChance);
-  habit_ += share * Vec2(learnt_->dot(ahead), learnt_->dot(left)).cwiseMax(-kAstrayMost).cwiseMin(kAstrayMost);  // it was aimed as if the habit had been known
-  unsure_ *= 1 - share;
+  const Vec2   astray(learnt_->dot(ahead), learnt_->dot(left));
+  if (std::abs(astray.y()) > kAstrayMost) {
+    return;
+  }
+  for (int k = 0; k < 2; ++k) {
+    const double share = unsure_[k] / (unsure_[k] + kChance[k] * kChance[k]);
+    habit_[k] += share * std::clamp(astray[k], -kAstrayMost, kAstrayMost);  // it was aimed as if the habit had been known
+    unsure_[k] *= 1 - share;
+  }
 }
 
 Vec2 Guide::operator()(double since, const FlowPlanner::Known& known, const FlowPlanner& planner, const Crossing& met, const Vec2& push)
@@ -91,7 +100,15 @@ Vec2 Guide::operator()(double since, const FlowPlanner::Known& known, const Flow
     const Step& step = steps_[next_];
     now -= step.push * (step.offset + step.weights * see(setup_, known, planner, met, now) + habit_);
   }
-  return now.cwiseMax(-kPushMost).cwiseMin(kPushMost);
+  return now.cwiseMax(kPushLeast).cwiseMin(kPushMost);
+}
+
+Crossing Thrower::likely(const Crossing& seen) const
+{
+  const double          spread = setup_.kid.reach * setup_.kid.reach / 4;  // of what is as likely anywhere in a circle
+  const Vec2            middle = setup_.wait.head<2>();
+  const Eigen::Matrix2d kept = spread * (seen.covariance + spread * Eigen::Matrix2d::Identity()).inverse();
+  return {seen.time, middle + kept * (seen.place - middle), kept * seen.covariance};
 }
 
 std::optional<Course> Thrower::operator()(const FlowPlanner::Known& known, const FlowPlanner& planner)
@@ -106,14 +123,15 @@ std::optional<Course> Thrower::operator()(const FlowPlanner::Known& known, const
     return draw(0.55);
   };
   if (!planner.landed()) {
-    if (planner.meet()->time - known.time < kLast || (met_ && met_->time == planner.meet()->time)) {
+    const Crossing meet = this->likely(*planner.meet());
+    if (meet.time - known.time < kLast || (met_ && met_->time == meet.time)) {
       return std::nullopt;
     }
-    const auto along = stroke_.along(known.time, now, planner.meet()->time, planner.meet()->place);
+    const auto along = stroke_.along(known.time, now, meet.time, meet.place);
     if (!along && met_ && met_->time > known.time) {
       return std::nullopt;  // where the ball was to come down has jumped, too late to get there: rather there than nowhere
     }
-    met_ = planner.meet();
+    met_ = meet;
     push_ = {.along = along.value_or(1.0)};
     if (guide_) {
       guide_->begin(planner, *met_);
