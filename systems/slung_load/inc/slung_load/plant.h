@@ -53,6 +53,13 @@ struct Harsh
   double range_off{0.0};   ///< m, RMS, of each range, for a flight
 };
 
+/// A real flight as far as it can be guessed: sizes from blade element theory, data sheets and the literature, none of them measured here.
+inline Harsh harshWorld()
+{
+  return {.stiffer = 10.0, .substeps = 2, .inflow = 0.39, .rotor_drag = 1.0, .jets = 1.0, .cable_area = 0.01, .spin_down = 0.045,
+          .late = 2, .fix_wander = 0.02, .imu_noise = 3.0, .speed_off = 0.01, .range_off = 0.03};
+}
+
 struct Effects
 {
   bool     rotor_lag{false};
@@ -104,6 +111,7 @@ public:
   Rotors   rotorSpeeds(int i) const;
   /// Of the load (0) or an aircraft (1 to 4) in the last step: all forces but gravity over the mass, in its own frame.
   Vec3     specificForce(int body) const;
+  bool     whole(int i) const;   ///< the cable of that aircraft is not broken
 
   // What was drawn, for scoring.
   double loadMass() const

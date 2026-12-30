@@ -66,10 +66,7 @@ inline const std::vector<Scenario>& scenarios()
       (cut ? c.effects.cut : c.effects.dead) = what;
     };
   };
-  const auto real = [](Conditions& c) {
-    c.effects.harsh = {.stiffer = 10.0, .substeps = 2, .inflow = 0.39, .rotor_drag = 1.0, .jets = 1.0, .cable_area = 0.01, .spin_down = 0.045,
-                       .late = 2, .fix_wander = 0.02, .imu_noise = 3.0, .speed_off = 0.01, .range_off = 0.03};
-  };
+  const auto real = [](Conditions& c) { c.effects.harsh = harshWorld(); };
   // every part of the harsh world between 0.4 and 2.5 times as strong, each by itself
   const auto wild = [=](Conditions& c) {
     real(c);
@@ -101,7 +98,7 @@ inline const std::vector<Scenario>& scenarios()
     // for good, at a moment of the loop that the seed says, to an aircraft that it says
     {"loop_cut", "loop", loss(true)},
     {"loop_dead", "loop", loss(false)},
-    // the same in a harsh world: sizes from blade element theory, data sheets and the literature, none of them measured
+    // the same in a harsh world
     {"real_loop", "loop", real},
     {"real_back", "back", real},
     {"real_hover", "hover", real},
@@ -179,7 +176,7 @@ inline Result fly(Law& law, const Vehicle& vehicle, const Plan& plan, const Scen
   Plant plant(scenario.other_vehicle ? strange(vehicle, seed) : vehicle, MODEL_FILE, conditions.effects);
   plant.reset(plan.state(0));
   test::Onboard plain(plant, vehicle, conditions.effects);
-  // ESTIMATOR=joint in the environment: the formation comes from lab/joint_filter.h and not from LoadFilter; all else, and every sample, stays the same
+  // ESTIMATOR=joint in the environment: the formation comes from JointPair and not from LoadFilter; all else, and every sample, stays the same
   std::optional<JointOnboard> joint;
   if (const char* which = std::getenv("ESTIMATOR"); which != nullptr && std::string(which) == "joint") {
     joint.emplace(plant, vehicle, conditions.effects);

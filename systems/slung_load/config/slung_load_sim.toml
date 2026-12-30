@@ -30,6 +30,7 @@ wind = true
 wind_mean = 2.0                      # m/s, horizontal, from a direction of the seed
 wind_turbulence = 0.5                # m/s RMS, of each axis
 seed = 1                             # of everything that is drawn
+harsh = false                        # true: a world as rough as a real one is thought to be (harshWorld in plant.h)
 
 # A push on the load, a gust on all, a knock on aircraft 1 and a lie of its load cell, from_s after the start of the flight, for
 # a while. Take the # away to have them.

@@ -81,9 +81,8 @@ Plant::Cable Plant::cable(int i) const
                      (uav.attitude * uav.rate).cross(hook);
   const double length = along.norm(), stretch = length - lengths_[i];
   const Vec3   direction = along / length;
-  const bool   whole = !effects_.cut || effects_.cut->aircraft != i || time() < effects_.cut->from - 1e-9;
   const double pull = stiffness_ * stretch + vehicle_.cable_damping * speed.dot(direction);
-  return {direction, direction.cross(speed) / length, whole && stretch > 0 ? std::max(0.0, pull) : 0.0};
+  return {direction, direction.cross(speed) / length, this->whole(i) && stretch > 0 ? std::max(0.0, pull) : 0.0};
 }
 
 void Plant::reset(const State& nominal)
@@ -260,6 +259,11 @@ UavState Plant::uav(int i) const
 double Plant::tension(int i) const
 {
   return cable(i).tension;
+}
+
+bool Plant::whole(int i) const
+{
+  return !effects_.cut || effects_.cut->aircraft != i || time() < effects_.cut->from - 1e-9;
 }
 
 double Plant::length(int i) const
