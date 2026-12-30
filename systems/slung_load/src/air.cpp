@@ -135,6 +135,36 @@ Push RoomAir::onLoad(const AirScene& scene, const Shakes& shakes) const
   return sum;
 }
 
+Push RoomAir::meanOnLoad(const AirScene& scene) const
+{
+  // Gauss and Hermite, for a deviation of one. Across the face only the mean square counts, which is good to a few per cent
+  constexpr std::array<std::pair<double, double>, 7> kPoints{{{0.0, 0.457142857}, {1.154405395, 0.240123179}, {-1.154405395, 0.240123179}, {2.366759411, 0.030757124},
+                                                              {-2.366759411, 0.030757124}, {3.750439718, 0.000548269}, {-3.750439718, 0.000548269}}};
+  const Moving& load = scene.load;
+  const Vec3    spin = load.attitude * load.rate;
+  const double  draft = config_.draft * config_.draft / 3;
+  Push          sum;
+  for (const LoadShape::Patch& patch : patches_) {
+    const Vec3 lever = load.attitude * patch.at, normal = load.attitude * patch.normal;
+    Vec3       wind = scene.wind - load.velocity - spin.cross(lever);
+    double     variance = draft;  // of each axis
+    for (int j = 0; j < kUavs; ++j) {
+      const Vec3 mean = config_.jets * jetAt(vehicle_, scene, load.position + lever, j);
+      wind += mean, variance += config_.turbulence * config_.turbulence * mean.squaredNorm();
+    }
+    const double into = -wind.dot(normal), across = (wind + into * normal).squaredNorm() + 2 * variance, deviation = std::sqrt(variance);
+    double       square = 0;
+    for (const auto& [at, weight] : kPoints) {
+      if (const double each = into + at * deviation; each > 0) {
+        square += weight * law_->square(each * -normal + std::sqrt(across) * normal.unitOrthogonal(), each);
+      }
+    }
+    const Vec3 force = -0.5 * vehicle_.air_density * config_.drag * patch.area * square * normal;
+    sum.force += force, sum.torque += lever.cross(force);
+  }
+  return sum;
+}
+
 Vec3 RoomAir::flowAt(const AirScene& scene, int uav) const
 {
   return this->flowAt(scene, uav, shakes_);
