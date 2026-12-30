@@ -3,6 +3,8 @@
     python -m slung_load.plan loop     find the loop and write data/loop_plan.csv
     python -m slung_load.plan check    check that file
     python -m slung_load.plan back     write data/back_plan.csv, 20 m from the end of the loop to its start
+    python -m slung_load.plan back_free    write data/back_free_plan.csv, the same for data/loop_free_plan.csv: from the
+                                       formation in which that loop ends to the one in which it begins
 """
 import sys
 from dataclasses import dataclass, field
@@ -277,17 +279,27 @@ def _solve(model, x, u, dt, options, marks=(), stretch=None, scales=None, log=Fa
 
 
 def plan_transport(model, start, goal, duration) -> Plan:
-    """From a hover to a hover, in a straight line."""
+    """From a hover to a hover, in a straight line. Each is a place of the load, or a whole state at rest."""
+    start, goal = (model.hover(at)[0] if len(at) == 3 else at for at in (start, goal))
     count = round(duration / STEP)
     t = STEP * np.arange(count + 1)
     s = t / t[-1]
     blend, slope = 10 * s**3 - 15 * s**4 + 6 * s**5, (30 * s**2 - 60 * s**3 + 30 * s**4) / t[-1]
-    x = np.tile(model.hover(start)[0], (count + 1, 1))
-    way = np.subtract(goal, start)
-    x[:, P] += blend[:, None] * way
-    x[:, V] = slope[:, None] * way
+    x = start + blend[:, None] * (goal - start)
+    for part in (Q, *(S(i) for i in range(4))):
+        x[:, part] /= np.linalg.norm(x[:, part], axis=1)[:, None]
+    x[:, V] = slope[:, None] * (goal - start)[P]
     x, u, _ = _solve(model, x, np.zeros((count, NU)), np.full(count, STEP), _Options(model.params.tension_min_plan))
     return Plan(t, x, u)
+
+
+def _at_rest(x):
+    """That state as the hover it is meant to be: a planner ends in it but for a rounding, and once round."""
+    x = x.copy()
+    x[Q] /= np.copysign(np.linalg.norm(x[Q]), x[Q][0])
+    for part in (V, W, *(R(i) for i in range(4)), *(A(i) for i in range(4))):
+        x[part] = 0
+    return x
 
 
 def _marks(radius):
@@ -365,6 +377,10 @@ def main(what):
     model, path = Model(load_params()), DATA / "loop_plan.csv"
     if what == "back":
         plan_transport(model, [10.0, 0, 5], [-10.0, 0, 5], 10.0).save(DATA / "back_plan.csv")
+        return 0
+    if what == "back_free":
+        loop = Plan.load(DATA / "loop_free_plan.csv")
+        plan_transport(model, _at_rest(loop.x[-1]), _at_rest(loop.x[0]), 10.0).save(DATA / "back_free_plan.csv")
         return 0
     if what == "loop":
         plan_loop(model, DATA / "loop_guess.csv").save(path)
