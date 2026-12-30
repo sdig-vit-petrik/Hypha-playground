@@ -195,6 +195,7 @@ TEST_F(FormationControllerStep, OnceAllHasHungStillForAWhileItCommandsAllFourEve
     formations += harness.sent(node.formation).size();
     for (const auto& message : harness.sent(node.formation)) {
       EXPECT_LT((fromMessage(message.pose.position) - kThere).norm(), 0.05);
+      EXPECT_NEAR(harness.sent(node.pulls[3]).at(0).wrench.force.z, held.plant.tension(3), 0.5);
     }
   }
   EXPECT_NEAR(static_cast<double>(formations), 25, 1);

@@ -2,6 +2,7 @@
 
 include = ["flight_supervisor.toml"]
 
+wind_m_s = 7.0                       # it flies the loop in 9, but air that the aircraft blow on each other counts here too
 slack_s = 0.2                        # when a cable has broken no other plan begins. 3600.0: the three that are left go on, loop after loop
 
 [[plans]]
@@ -14,3 +15,15 @@ file = "../data/back_free_plan.csv"
 
 [ports.inputs.step_ms]
 topic = "/formation_controller/step_ms"
+
+[ports.inputs.uav1_tension]
+topic = "/formation_controller/uav1_pull"
+
+[ports.inputs.uav2_tension]
+topic = "/formation_controller/uav2_pull"
+
+[ports.inputs.uav3_tension]
+topic = "/formation_controller/uav3_pull"
+
+[ports.inputs.uav4_tension]
+topic = "/formation_controller/uav4_pull"

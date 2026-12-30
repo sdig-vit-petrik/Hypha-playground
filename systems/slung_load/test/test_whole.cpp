@@ -22,7 +22,8 @@ const Effects kEverything{.rotor_lag = true, .drag = true, .noise = true, .misma
 /// What the sensors say at one time; every tenth has also the slow ones.
 Tick measure(Sensors& sensors, double now, bool slow)
 {
-  Tick tick{.time = now};
+  Tick tick;
+  tick.time = now;
   for (int i = 0; i < kUavs; ++i) {
     auto& from = tick.aircraft[i];
     from.imu = sensors.uavImu(i), from.rotor_speeds = sensors.rotorSpeeds(i), from.cell = sensors.tension(i);

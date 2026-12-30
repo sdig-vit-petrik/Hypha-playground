@@ -46,6 +46,9 @@ silence_ms = 200
 [ports.outputs.uav1_command]
 topic = "/uav1/command"
 
+[ports.outputs.uav1_pull]
+topic = "/formation_controller/uav1_pull"
+
 [ports.inputs.uav2_imu]
 topic = "/uav2/imu"
 silence_ms = 50
@@ -64,6 +67,9 @@ silence_ms = 200
 
 [ports.outputs.uav2_command]
 topic = "/uav2/command"
+
+[ports.outputs.uav2_pull]
+topic = "/formation_controller/uav2_pull"
 
 [ports.inputs.uav3_imu]
 topic = "/uav3/imu"
@@ -84,6 +90,9 @@ silence_ms = 200
 [ports.outputs.uav3_command]
 topic = "/uav3/command"
 
+[ports.outputs.uav3_pull]
+topic = "/formation_controller/uav3_pull"
+
 [ports.inputs.uav4_imu]
 topic = "/uav4/imu"
 silence_ms = 50
@@ -102,6 +111,9 @@ silence_ms = 200
 
 [ports.outputs.uav4_command]
 topic = "/uav4/command"
+
+[ports.outputs.uav4_pull]
+topic = "/formation_controller/uav4_pull"
 
 [ports.outputs.formation]
 topic = "/formation"

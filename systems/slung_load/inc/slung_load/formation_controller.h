@@ -14,6 +14,8 @@
 ///   out  uav1_command ..   slung_load_msgs/RotorSpeeds, for the aircraft to pass on. Its stamp is the time of the newest samples in it. Nothing before all has hung still
 ///                          for settle_s, or when nothing has been heard for 0.1 s: the aircraft then fly by themselves.
 ///   out  formation         slung_load_msgs/FormationState, for every second sample
+///   out  uav1_pull ..      geometry_msgs/WrenchStamped, with it: the pull of each cable as the filter has it, force.z. In a world that is not that of the file a load cell alone
+///                          is soon doubted; the filter weighs it against all else
 ///   out  step_ms           std_msgs/Float64: how long this step took, all of it, by the clock on the wall
 ///   out  step_cpu_ms       std_msgs/Float64: the same by the processor time of the thread
 
@@ -48,11 +50,12 @@ public:
   std::deque<hypha::Arrivals<geometry_msgs::WrenchStamped>> tension;
   std::deque<hypha::Arrivals<slung_load_msgs::RotorSpeeds>> counted;
   std::deque<hypha::Arrivals<slung_load_msgs::Fix>>         fix;
-  hypha::Arrivals<slung_load_msgs::Ranges>                  ranges{*this, "ranges"};
-  hypha::Arrivals<sensor_msgs::Imu>                         load_imu{*this, "load_imu"};
+  hypha::Arrivals<slung_load_msgs::Ranges>                  ranges{*this, "ranges", hypha::perStep(32)};
+  hypha::Arrivals<sensor_msgs::Imu>                         load_imu{*this, "load_imu", hypha::perStep(32)};
   hypha::Latest<slung_load_msgs::Maneuver>                  maneuver{*this, "maneuver", hypha::advisory};
   hypha::Latest<std_msgs::Bool>                             airborne{*this, "airborne", hypha::advisory, hypha::unsupervised};
   std::deque<hypha::Output<slung_load_msgs::RotorSpeeds>>   commands;
+  std::deque<hypha::Output<geometry_msgs::WrenchStamped>>   pulls;
   hypha::Output<slung_load_msgs::FormationState>            formation{*this, "formation"};
   hypha::Output<std_msgs::Float64>                          step_ms{*this, "step_ms"};
   hypha::Output<std_msgs::Float64>                          step_cpu_ms{*this, "step_cpu_ms"};

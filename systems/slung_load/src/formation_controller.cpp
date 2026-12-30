@@ -15,6 +15,7 @@ namespace slung_load {
 
 namespace {
 
+constexpr auto   kKept = hypha::perStep(32);  // samples: a step that comes 60 ms late still has all of them
 constexpr double kBlind = 0.1;  // s: an older estimate is not flown on
 constexpr double kOver = 2.0;   // s, from the hover after one plan to the one before the next
 constexpr double kOnto = 1.0;   // s, from that onto the plan with three aircraft: there the two do not meet
@@ -38,11 +39,12 @@ FormationController::FormationController()
   courses_ = whole::makeCourses(vehicle_, orders_.plans(), folder, losses);
   for (int i = 1; i <= kUavs; ++i) {
     const std::string uav = "uav" + std::to_string(i);
-    imu.emplace_back(*this, uav + "_imu");
-    tension.emplace_back(*this, uav + "_tension");
-    counted.emplace_back(*this, uav + "_counted");
-    fix.emplace_back(*this, uav + "_fix");
+    imu.emplace_back(*this, uav + "_imu", kKept);
+    tension.emplace_back(*this, uav + "_tension", kKept);
+    counted.emplace_back(*this, uav + "_counted", kKept);
+    fix.emplace_back(*this, uav + "_fix", kKept);
     commands.emplace_back(*this, uav + "_command");
+    pulls.emplace_back(*this, uav + "_pull");
   }
   this->setTrigger(load_imu);
 }
@@ -85,6 +87,13 @@ void FormationController::hear(double now)
     slung_load_msgs::FormationState message = toMessage(*state, filter_.outside());
     message.header.stamp = hypha::toRosTime(hypha::Time::fromSeconds(filter_.time()));
     formation.send(message);
+    const Learnt learnt = filter_.learnt();
+    for (int i = 0; i < kUavs; ++i) {
+      geometry_msgs::WrenchStamped pull;
+      pull.header.stamp = message.header.stamp;
+      pull.wrench.force.z = learnt.tension[i];
+      pulls[i].send(pull);
+    }
   }
 }
 

@@ -31,7 +31,8 @@ Tick* TickGatherer::at(double time)
   }
   auto place = std::ranges::find_if(ticks_, [&](const Tick& tick) { return tick.time > time - kSame; });
   if (place == ticks_.end() || place->time > time + kSame) {
-    place = ticks_.insert(place, Tick{.time = time});
+    place = ticks_.insert(place, Tick{});
+    place->time = time;
   }
   return &*place;
 }
