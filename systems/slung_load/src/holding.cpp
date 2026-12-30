@@ -9,6 +9,7 @@
 #include <algorithm>
 #include <cmath>
 #include <stdexcept>
+#include <string_view>
 
 namespace slung_load::whole {
 
@@ -302,7 +303,89 @@ Sway expectedSway(const Vehicle& vehicle, const Hold& hold, const Eigen::Matrix<
     const Eigen::Matrix2d spread = p.block(uavAt(i), uavAt(i), 2, 2);
     sway.aircraft[i] = std::sqrt(spread(1, 1)), sway.aircraft_any[i] = any(spread);
   }
+  sway.spread = p.topLeftCorner(kX, kX);
   return sway;
+}
+
+Safety safetyOf(const Vehicle& vehicle, const Hold& hold, const LoadShape& shape, const std::optional<Room>& room, const Sway& sway, const SensorSway& sensors)
+{
+  const Model              model(vehicle);
+  std::vector<const char*> names;
+  // what is left of everything, in one order
+  const auto look = [&](const World& x, std::vector<double>& left, bool say) {
+    left.clear();
+    const auto add = [&](const char* what, double much) {
+      left.push_back(much);
+      if (say) {
+        names.push_back(what);
+      }
+    };
+    constexpr std::array       kAlong{0.1, 0.25, 0.5, 0.8, 1.1, 1.4, 1.7, 1.95};  // m, of a cable from the load
+    constexpr double           kThin = 0.01;                                      // m, half of a cable
+    std::array<Vec3, 4>        from, along;
+    const Eigen::Quaterniond   back = x.load.q.conjugate();
+    for (int i = 0; i < 4; ++i) {
+      from[i] = x.load.p + x.load.q * vehicle.load_hooks[i];
+      along[i] = (x.uav[i].p + x.uav[i].q * vehicle.uav_hook - from[i]).normalized();
+    }
+    for (const Vec3& corner : shape.corners()) {
+      if (room) {
+        add("piano to wall", room->gap(x.load.p + x.load.q * corner));
+      }
+    }
+    for (int i = 0; i < 4; ++i) {
+      if (room) {
+        add("aircraft to wall", room->gap(x.uav[i].p) - vehicle.span() / 2);
+      }
+      add("aircraft to piano", shape.distance(back * (x.uav[i].p - x.load.p)) - vehicle.span() / 2);
+      add("slack", model.pull(x.load, x.uav[i], i, {}, false).tension);
+      add("thrust", vehicle.rotor_max * 4 - x.push[i].thrust);
+      for (const double s : kAlong) {
+        const Vec3 at = from[i] + s * along[i];
+        add("cable to piano", shape.distance(back * (at - x.load.p)) - kThin);
+        if (room) {
+          add("cable to wall", room->gap(at) - kThin);
+        }
+        for (int j = 0; j < i; ++j) {
+          const double t = std::clamp((at - from[j]).dot(along[j]), 0.0, vehicle.cable_length);
+          add("cable to cable", (at - from[j] - t * along[j]).norm() - 2 * kThin);
+        }
+      }
+      for (int j = 0; j < i; ++j) {
+        add("aircraft to aircraft", (x.uav[i].p - x.uav[j].p).norm() - vehicle.span());
+      }
+    }
+  };
+  std::vector<double> rest, up, down;
+  look(hold.knot.x, rest, true);
+  constexpr double kStep = 1e-4;
+  Eigen::MatrixXd  slope(static_cast<long>(rest.size()), kX);
+  for (int j = 0; j < kX; ++j) {
+    look(moved(hold.knot.x, kStep * Error::Unit(j)), up, false), look(moved(hold.knot.x, -kStep * Error::Unit(j)), down, false);
+    for (size_t k = 0; k < rest.size(); ++k) {
+      slope(static_cast<long>(k), j) = (up[k] - down[k]) / (2 * kStep);
+    }
+  }
+  Error of_sensors = Error::Zero();
+  of_sensors.head<3>().setConstant(sensors.load * sensors.load), of_sensors.segment<3>(6).setConstant(sensors.load_turn * sensors.load_turn);
+  for (int i = 0; i < 4; ++i) {
+    of_sensors.segment<3>(uavAt(i)).setConstant(sensors.aircraft * sensors.aircraft);
+    of_sensors.segment<2>(uavAt(i) + 6).setConstant(sensors.aircraft_tilt * sensors.aircraft_tilt);
+  }
+  Safety safety{1e9, ""};
+  for (size_t k = 0; k < rest.size(); ++k) {
+    const auto row = slope.row(static_cast<long>(k));
+    double     square = (row * sway.spread).dot(row);
+    // a pull that the sensors' errors would change by the stiffness of a cable is not one: the aircraft give way
+    if (const std::string_view what = names[k]; what != "slack" && what != "thrust") {
+      square += (row.transpose().array().square() * of_sensors.array()).sum();
+    }
+    const double index = rest[k] / std::sqrt(std::max(square, 1e-12));
+    if (index < safety.index) {
+      safety = {index, names[k]};
+    }
+  }
+  return safety;
 }
 
 }  // namespace slung_load::whole

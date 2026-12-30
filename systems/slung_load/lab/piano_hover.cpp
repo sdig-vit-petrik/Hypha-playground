@@ -67,21 +67,6 @@ Sway swayOf(const Vehicle& vehicle, const Hold& hold, double draft, const std::s
   return expectedSway(vehicle, hold, gain.x, gain.d, {.shape = shape(), .face_law = law, .draft = draft, .turbulence = knob("TURBULENCE", 0.25)}, harsh.rotor_drag, harsh.inflow);
 }
 
-/// m, that is left to the walls when all stray by four deviations; without walls as if they were a metre away.
-double toSpare(const Vehicle& vehicle, const Hold& hold, const Sway& sway, const std::optional<Room>& room, bool along)
-{
-  const Body& load = hold.knot.x.load;
-  const auto  gap = [&](const Vec3& at) { return room ? room->gap(at) : 1.0; };
-  double      least = 1e9;
-  for (const Vec3& corner : shape().corners()) {
-    least = std::min(least, gap(load.p + load.q * corner) - 4 * (along ? sway.corner : sway.corner_any));
-  }
-  for (int i = 0; i < 4; ++i) {
-    least = std::min(least, gap(hold.knot.x.uav[i].p) - vehicle.span() / 2 - 4 * (along ? sway.aircraft[i] : sway.aircraft_any[i]));
-  }
-  return least;
-}
-
 Case prepare(const Vehicle& vehicle, const std::string& name, double draft, const std::string& law, const Weights& weights)
 {
   const auto attitude = [&](double deg) { return Eigen::Quaterniond(Eigen::AngleAxisd(deg * std::numbers::pi / 180, Vec3::UnitX()) * vehicle.load_lies); };
@@ -126,7 +111,7 @@ Case prepare(const Vehicle& vehicle, const std::string& name, double draft, cons
   std::vector<std::pair<double, size_t>> order;
   for (size_t k = 0; k < all.size(); ++k) {
     try {
-      order.emplace_back(-toSpare(vehicle, all[k], swayOf(vehicle, all[k], kFor, law, weights), made.room, made.width > 0), k);
+      order.emplace_back(-safetyOf(vehicle, all[k], shape(), made.room, swayOf(vehicle, all[k], kFor, law, weights)).index, k);
     } catch (const std::runtime_error&) {
     }
   }
@@ -139,7 +124,8 @@ Case prepare(const Vehicle& vehicle, const std::string& name, double draft, cons
     const Hold& best = all[order[0].second];
     made.stops = {stop(0, best)};
     made.expected = swayOf(vehicle, best, draft, law, weights);
-    std::fprintf(stderr, "%zu formations; the best has %.0f cm to spare beside four deviations at %.1f m/s\n", all.size(), -100 * order[0].first, kFor);
+    const Safety safety = safetyOf(vehicle, best, shape(), made.room, swayOf(vehicle, best, kFor, law, weights));
+    std::fprintf(stderr, "%zu formations; the safest is %.1f deviations from trouble at %.1f m/s (%s)\n", all.size(), safety.index, kFor, safety.what);
     return made;
   }
   // from its side down to flat, a little at a time; the first of the best that gets there without a jump

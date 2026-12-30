@@ -61,9 +61,27 @@ struct Sway
   std::array<double, 4> aircraft;  ///< m, RMS along y
   double                corner_any;    ///< the same in the direction of the plane in which each strays most
   std::array<double, 4> aircraft_any;
+  Eigen::Matrix<double, kX, kX> spread;  ///< covariance of all errors
 };
 /// @p draft and @p config: as of a RoomAir. The gain knows the forces 0.3 s late.
 Sway expectedSway(const Vehicle& vehicle, const Hold& hold, const Eigen::Matrix<double, kU, kX>& gain, const Eigen::Matrix<double, kU, kP>& feed,
                   const RoomAirConfig& config, double rotor_drag, double inflow);
+
+/// What the sensors leave open beside the wind: deviations of each axis, as they were on the bench without any (JointFilter, harsh world, the piano on its side).
+struct SensorSway
+{
+  double load{0.008}, load_turn{0.018};      ///< m, rad
+  double aircraft{0.02}, aircraft_tilt{0.009};
+};
+
+/// How safe a formation is: of everything that can go wrong, how many of its own deviations there are until it does, and the least of these counts. At 3 one is left
+/// about once in a thousand looks, at 4 hardly ever; below 2 it is a matter of seconds.
+struct Safety
+{
+  double      index;
+  const char* what;  ///< that comes first: "piano to wall", "aircraft to wall", and so on
+};
+/// @p room: none for a hall
+Safety safetyOf(const Vehicle& vehicle, const Hold& hold, const LoadShape& shape, const std::optional<Room>& room, const Sway& sway, const SensorSway& sensors = {});
 
 }  // namespace slung_load::whole

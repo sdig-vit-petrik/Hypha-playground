@@ -161,6 +161,19 @@ TEST_F(Holding, NoDraftNoSwayAndTwiceTheDraftTwiceTheSway)
   EXPECT_GE(shaken.corner_any, shaken.corner);
 }
 
+TEST_F(Holding, SafetyFallsWithTheWindAndWithTheWallsAndSaysWhatComesFirst)
+{
+  const Hold      hold = holds(vehicle, this->ask(90), 12, 1).front();
+  const HoverGain gain = hoverGain(slopes(model, hold.knot, {}), {});
+  const auto      safety = [&](double draft, const std::optional<Room>& room) {
+    return safetyOf(vehicle, hold, shape, room, expectedSway(vehicle, hold, gain.x, gain.d, {.shape = shape, .draft = draft}, 1.0, 0.39));
+  };
+  EXPECT_GT(safety(0.2, {}).index, safety(1.0, {}).index);
+  EXPECT_GE(safety(0.5, {}).index, safety(0.5, Room::passage(1.5)).index);
+  EXPECT_LT(safety(0.5, Room::passage(0.9)).index, 0.0);  // it does not fit
+  EXPECT_NE(std::string(safety(0.5, Room::passage(0.9)).what).find("wall"), std::string::npos);
+}
+
 TEST(RoomTest, WallsAreWhereTheyAre)
 {
   EXPECT_NEAR(Room::passage(1.5).gap({3, 0.5, 1}), 0.25, 1e-12);
