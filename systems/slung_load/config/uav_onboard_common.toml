@@ -1,0 +1,23 @@
+# What the four uav_onboard have in common: uav_onboard1.toml .. uav_onboard4.toml include it.
+
+include = ["plans_free.toml"]        # its own copy, for when the controller falls silent
+
+vehicle_file = "vehicle.toml"
+alone_after_s = 0.02                 # without a command for so long it flies by itself
+
+# As uav_common.toml has them.
+[gains]
+position = 8.0                       # 1/s^2
+velocity = 5.0                       # 1/s
+tilt = 220.0                         # 1/s^2
+tilt_rate = 26.0                     # 1/s
+heading = 4.0                        # 1/s^2
+heading_rate = 4.0                   # 1/s
+
+[ports.inputs.maneuver]
+topic = "/maneuver"
+silence_ms = 1000
+
+[log]
+level = "info"
+console = true

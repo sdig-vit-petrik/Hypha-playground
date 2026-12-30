@@ -51,7 +51,7 @@ include(aircraft.cmake)
 # The algorithms, which know nothing of the bus: only their values come from a TOML file, which Hypha reads.
 add_library(slung_load_core STATIC src/plan.cpp src/formation_mpc.cpp src/trajectory.cpp src/uav_controller.cpp
   src/formation_pilot.cpp src/cell_watch.cpp src/load_filter.cpp src/joint_filter.cpp src/whole_model.cpp
-  src/whole_design.cpp src/whole_law.cpp)
+  src/whole_design.cpp src/whole_law.cpp src/tick_gatherer.cpp)
 target_link_libraries(slung_load_core PUBLIC slung_load_aircraft PRIVATE slung_load_solver)
 target_compile_options(slung_load_core PRIVATE -Wall -Wextra -Wpedantic)
 
@@ -68,12 +68,15 @@ hypha_add_node(slung_load_view src/view_node.cpp)
 target_link_libraries(slung_load_view PRIVATE slung_load_view_core)
 target_compile_options(slung_load_view PRIVATE -Wall -Wextra -Wpedantic)
 
-# The nodes: the world, the estimators of an aircraft and of the load, the controller of one aircraft, the MPC of all, and what they are to fly.
+# The nodes: the world, the estimators of an aircraft and of the load, the controller of one aircraft, the MPC of all, and what they are to fly. Beside them the one
+# controller of all, and what an aircraft has on board below it.
 add_library(slung_load_nodes STATIC src/messages.cpp src/sim.cpp src/uav_estimator.cpp src/load_estimator.cpp
-  src/uav.cpp src/mpc.cpp src/mission.cpp src/orders.cpp src/supervisor.cpp)
+  src/uav.cpp src/mpc.cpp src/mission.cpp src/orders.cpp src/supervisor.cpp
+  src/formation_controller.cpp src/uav_onboard.cpp)
 target_link_libraries(slung_load_nodes PUBLIC slung_load_plant slung_load_msgs)
 target_compile_options(slung_load_nodes PRIVATE -Wall -Wextra -Wpedantic)
-foreach(node IN ITEMS "slung_load_sim sim" "uav_estimator uav_estimator" "load_estimator load_estimator" "uav_controller uav" "formation_mpc mpc" "flight_supervisor supervisor" "slung_load_mission mission")
+foreach(node IN ITEMS "slung_load_sim sim" "uav_estimator uav_estimator" "load_estimator load_estimator" "uav_controller uav" "formation_mpc mpc" "flight_supervisor supervisor" "slung_load_mission mission"
+    "formation_controller formation_controller" "uav_onboard uav_onboard")
   separate_arguments(node)
   list(GET node 0 program)
   list(GET node 1 source)
@@ -82,7 +85,13 @@ foreach(node IN ITEMS "slung_load_sim sim" "uav_estimator uav_estimator" "load_e
   target_compile_options(${program} PRIVATE -Wall -Wextra -Wpedantic)
 endforeach()
 
+# The designs of that controller are made before the first flight, or by it if they are not there.
+add_executable(whole_designs src/whole_designs.cpp)
+target_link_libraries(whole_designs PRIVATE slung_load_core)
+target_compile_options(whole_designs PRIVATE -Wall -Wextra -Wpedantic)
+
 install(TARGETS slung_load_view slung_load_sim uav_estimator load_estimator uav_controller formation_mpc flight_supervisor slung_load_mission
+  formation_controller uav_onboard whole_designs
   RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}")
 install(DIRECTORY config/ DESTINATION "${CMAKE_INSTALL_DATADIR}/hypha-ports/slung_load/config")
 install(DIRECTORY model/ DESTINATION "${CMAKE_INSTALL_DATADIR}/hypha-ports/slung_load/model")
@@ -116,6 +125,7 @@ slung_load_test(test_uav)
 slung_load_test(test_plant)
 slung_load_test(test_flight)
 slung_load_test(test_filters)
+slung_load_test(test_whole)
 
 add_executable(test_view test/test_view.cpp)
 target_link_libraries(test_view PRIVATE slung_load_view_core GTest::gtest_main)
@@ -125,14 +135,16 @@ target_compile_definitions(test_view PRIVATE
   LOOP_PLAN="${CMAKE_CURRENT_SOURCE_DIR}/data/loop_plan.csv")
 hypha_add_test(test_view)
 
-add_executable(test_nodes test/test_nodes.cpp)
-target_link_libraries(test_nodes PRIVATE slung_load_nodes GTest::gtest_main)
-target_compile_options(test_nodes PRIVATE -Wall -Wextra -Wpedantic)
-target_compile_definitions(test_nodes PRIVATE
-  CONFIG_DIR="${CMAKE_CURRENT_SOURCE_DIR}/config"
-  MODEL_FILE="${CMAKE_CURRENT_SOURCE_DIR}/model/formation.xml"
-  DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data")
-hypha_add_test(test_nodes)
+foreach(name IN ITEMS test_nodes test_whole_nodes)
+  add_executable(${name} test/${name}.cpp)
+  target_link_libraries(${name} PRIVATE slung_load_nodes GTest::gtest_main)
+  target_compile_options(${name} PRIVATE -Wall -Wextra -Wpedantic)
+  target_compile_definitions(${name} PRIVATE
+    CONFIG_DIR="${CMAKE_CURRENT_SOURCE_DIR}/config"
+    MODEL_FILE="${CMAKE_CURRENT_SOURCE_DIR}/model/formation.xml"
+    DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data")
+  hypha_add_test(${name})
+endforeach()
 
 # the flight as deployed: it starts the programs itself
 add_executable(test_flight_over_the_bus test/test_flight_over_the_bus.cpp)
@@ -146,10 +158,19 @@ target_compile_definitions(test_flight_over_the_bus PRIVATE
   UAV_BINARY="$<TARGET_FILE:uav_controller>"
   MPC_BINARY="$<TARGET_FILE:formation_mpc>"
   SUPERVISOR_BINARY="$<TARGET_FILE:flight_supervisor>"
-  MISSION_BINARY="$<TARGET_FILE:slung_load_mission>")
-add_dependencies(test_flight_over_the_bus slung_load_sim uav_estimator load_estimator uav_controller formation_mpc flight_supervisor slung_load_mission)
+  MISSION_BINARY="$<TARGET_FILE:slung_load_mission>"
+  FORMATION_CONTROLLER_BINARY="$<TARGET_FILE:formation_controller>"
+  UAV_ONBOARD_BINARY="$<TARGET_FILE:uav_onboard>")
+add_dependencies(test_flight_over_the_bus slung_load_sim uav_estimator load_estimator uav_controller formation_mpc flight_supervisor slung_load_mission
+  formation_controller uav_onboard)
 hypha_add_test(test_flight_over_the_bus COMMAND test_flight_over_the_bus --gtest_filter=*.TheLoop)
 hypha_add_test(test_crash_over_the_bus COMMAND test_flight_over_the_bus --gtest_filter=*.TheLoopWithoutAnMpcFromTheTopOn)
+# with one controller: its designs take minutes the first time, so they are made before
+hypha_add_test(whole_designs_are_made COMMAND whole_designs "${CMAKE_CURRENT_SOURCE_DIR}/config/vehicle.toml" "${CMAKE_CURRENT_SOURCE_DIR}/data/loop_free_plan.csv")
+hypha_add_test(test_whole_over_the_bus COMMAND test_flight_over_the_bus --gtest_filter=*.TheLoopUnderOneControllerWhileACableBreaks)
+hypha_add_test(test_whole_crash_over_the_bus COMMAND test_flight_over_the_bus --gtest_filter=*.TheLoopWithoutItsOneControllerFromTheTopOn)
+set_tests_properties(whole_designs_are_made PROPERTIES FIXTURES_SETUP whole_designs)
+set_tests_properties(test_whole_over_the_bus test_whole_crash_over_the_bus PROPERTIES FIXTURES_REQUIRED whole_designs)
 
 # scripts/build.sh runs the tests of a system by its label
 get_property(tests DIRECTORY PROPERTY TESTS)

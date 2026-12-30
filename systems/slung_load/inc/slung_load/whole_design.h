@@ -11,6 +11,7 @@
 #include "slung_load/whole_model.h"
 
 #include <array>
+#include <map>
 #include <memory>
 #include <string>
 #include <vector>
@@ -51,7 +52,8 @@ class Design
 {
 public:
   static constexpr double kStep = 0.005;
-  static constexpr double kSettle = 4.0;  // s
+  static constexpr double kSettle = 4.0;  // s, of hover after the plan
+  static constexpr double kRest = 3.0;    // s, of it that are flown. A motion of three aircraft moves again before its end: nothing there says that it has to stay
   static constexpr int    kInner = 3;  // steps of the model in one of the design
 
   /// Of the whole formation. It is read from @p folder if it was made before, and else kept there; not if that is empty.
@@ -67,7 +69,7 @@ public:
   const Model&   model() const { return model_; }
   const Unknown& base() const { return base_; }  ///< what it takes for granted
 
-  /// The reference at any time: between two knots in proportion.
+  /// The reference at any time: between two knots in proportion, and kRest after the plan at rest.
   Knot at(double time) const;
   /// @p gentle: from 0, the one that holds the load as tightly as it can, to 1, the one that lets go before it does harm.
   Gain gainAt(double time, double gentle = 0) const;
@@ -87,6 +89,8 @@ public:
 
 private:
   static constexpr int kPasses = 5;
+
+  double last() const;  ///< the place of the last knot that is flown
 
   /// Improves the motion, @p most times or until there is nothing more to be had.
   void seek(int most);
@@ -150,6 +154,16 @@ struct Designs
 
 /// Takes from @p folder what is there and makes the others, on three threads: with @p losses nine designs, that take a minute and 20 MB each.
 std::shared_ptr<const Designs> makeDesigns(const Vehicle& vehicle, const Plan& plan, const std::string& folder, bool losses = true);
+
+/// All that is flown of a plan: the hover in which it begins, for as long as that takes, and the plan with the hover after it. (The gain with which a plan begins is one for
+/// what comes; it does not hover well.)
+struct Course
+{
+  std::shared_ptr<const Designs> before, plan;
+  double                         before_start;  ///< s: when `before` begins. It is over for long
+};
+/// Of each plan. The hover before one is that after another that ends in the same formation; if there is none, designs are made for a hover alone.
+std::map<std::string, Course> makeCourses(const Vehicle& vehicle, const std::map<std::string, Plan>& plans, const std::string& folder, bool losses = true);
 
 /// Where they are kept if nobody says where: $XDG_CACHE_HOME/slung_load or ~/.cache/slung_load.
 std::string designFolder();

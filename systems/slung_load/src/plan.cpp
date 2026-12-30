@@ -59,8 +59,14 @@ Plan Plan::hover(const Vehicle& vehicle, const Vec3& load)
     x.segment<3>(at::cable(i)) << -std::sin(kConeAngle) * outwards, -std::cos(kConeAngle);
     x[at::tension(i)] = vehicle.load_mass * vehicle.gravity / 4 / std::cos(kConeAngle);
   }
+  return still(x);
+}
+
+Plan Plan::still(const State& state, double duration)
+{
   Plan plan;
-  plan.x_ = {x, x};
+  plan.step_ = duration;
+  plan.x_ = {state, state};
   plan.u_ = {Input::Zero()};
   return plan;
 }

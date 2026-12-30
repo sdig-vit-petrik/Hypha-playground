@@ -1,0 +1,117 @@
+# formation_controller: one filter on all sensors and one gain over the whole machine, 1000 times a second.
+#
+#   formation_controller config/formation_controller.toml
+
+include = ["plans_free.toml"]
+
+vehicle_file = "vehicle.toml"
+settle_s = 3.0                       # so long all has to hang still and be heard before it says anything
+losses = true                        # also the designs for three aircraft, one for each that can be lost
+# design_folder = "..."              # where the designs are kept, if not in ~/.cache/slung_load
+
+[node]
+name = "formation_controller"
+
+[ports.inputs.load_imu]
+topic = "/load/imu"
+silence_ms = 50
+
+[ports.inputs.ranges]
+topic = "/load/ranges"
+silence_ms = 200
+
+[ports.inputs.maneuver]
+topic = "/maneuver"
+silence_ms = 1000
+
+[ports.inputs.airborne]
+topic = "/airborne"
+
+[ports.inputs.uav1_imu]
+topic = "/uav1/imu"
+silence_ms = 50
+
+[ports.inputs.uav1_tension]
+topic = "/uav1/tension"
+silence_ms = 50
+
+[ports.inputs.uav1_counted]
+topic = "/uav1/rotors_counted"
+silence_ms = 50
+
+[ports.inputs.uav1_fix]
+topic = "/uav1/fix"
+silence_ms = 200
+
+[ports.outputs.uav1_command]
+topic = "/uav1/command"
+
+[ports.inputs.uav2_imu]
+topic = "/uav2/imu"
+silence_ms = 50
+
+[ports.inputs.uav2_tension]
+topic = "/uav2/tension"
+silence_ms = 50
+
+[ports.inputs.uav2_counted]
+topic = "/uav2/rotors_counted"
+silence_ms = 50
+
+[ports.inputs.uav2_fix]
+topic = "/uav2/fix"
+silence_ms = 200
+
+[ports.outputs.uav2_command]
+topic = "/uav2/command"
+
+[ports.inputs.uav3_imu]
+topic = "/uav3/imu"
+silence_ms = 50
+
+[ports.inputs.uav3_tension]
+topic = "/uav3/tension"
+silence_ms = 50
+
+[ports.inputs.uav3_counted]
+topic = "/uav3/rotors_counted"
+silence_ms = 50
+
+[ports.inputs.uav3_fix]
+topic = "/uav3/fix"
+silence_ms = 200
+
+[ports.outputs.uav3_command]
+topic = "/uav3/command"
+
+[ports.inputs.uav4_imu]
+topic = "/uav4/imu"
+silence_ms = 50
+
+[ports.inputs.uav4_tension]
+topic = "/uav4/tension"
+silence_ms = 50
+
+[ports.inputs.uav4_counted]
+topic = "/uav4/rotors_counted"
+silence_ms = 50
+
+[ports.inputs.uav4_fix]
+topic = "/uav4/fix"
+silence_ms = 200
+
+[ports.outputs.uav4_command]
+topic = "/uav4/command"
+
+[ports.outputs.formation]
+topic = "/formation"
+
+[ports.outputs.step_ms]
+topic = "/formation_controller/step_ms"
+
+[ports.outputs.step_cpu_ms]
+topic = "/formation_controller/step_cpu_ms"
+
+[log]
+level = "info"
+console = true

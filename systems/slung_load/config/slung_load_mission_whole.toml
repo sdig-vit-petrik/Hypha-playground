@@ -1,0 +1,11 @@
+# slung_load_mission above formation_controller: the same, with the plans of plans_free.toml.
+
+include = ["slung_load_mission.toml"]
+
+[[plans]]
+name = "loop"
+file = "../data/loop_free_plan.csv"
+
+[[plans]]
+name = "back"
+file = "../data/back_free_plan.csv"

@@ -80,11 +80,24 @@ Design::Design(const Vehicle& vehicle, const Plan& plan, const Left& left, const
   this->write(file);
 }
 
+double Design::last() const
+{
+  const auto most = static_cast<double>(knots_.size() - 1);
+  return model_.left().without < 0 ? most : std::max(0.0, most - (kSettle - kRest) / kStep);
+}
+
 Knot Design::at(double time) const
 {
-  const double place = std::clamp(time / kStep, 0.0, static_cast<double>(knots_.size() - 1));
+  const double place = std::clamp(time / kStep, 0.0, this->last());
   const size_t k = std::min(static_cast<size_t>(place + 1e-6), knots_.size() - 1);
   const double s = std::clamp(place - static_cast<double>(k), 0.0, 1.0);
+  if (model_.left().without >= 0 && place == this->last()) {
+    Knot rest = knots_[k];
+    for (Body* body : {&rest.x.load, &rest.x.uav[0], &rest.x.uav[1], &rest.x.uav[2], &rest.x.uav[3]}) {
+      body->v.setZero(), body->w.setZero();
+    }
+    return rest;
+  }
   if (k + 1 >= knots_.size() || s < 1e-6) {
     return knots_[k];
   }
@@ -93,7 +106,7 @@ Knot Design::at(double time) const
 
 Gain Design::gainAt(double time, double gentle) const
 {
-  const auto k = static_cast<size_t>(std::lround(std::clamp(time / kStep, 0.0, static_cast<double>(knots_.size() - 1))));
+  const auto k = static_cast<size_t>(std::lround(std::clamp(time / kStep, 0.0, this->last())));
   const auto g = static_cast<float>(gentle);
   if (g == 0 || gentle_.empty()) {
     return sharp_[k];
@@ -557,6 +570,30 @@ std::shared_ptr<const Designs> makeDesigns(const Vehicle& vehicle, const Plan& p
     worker.join();
   }
   return designs;
+}
+
+std::map<std::string, Course> makeCourses(const Vehicle& vehicle, const std::map<std::string, Plan>& plans, const std::string& folder, bool losses)
+{
+  constexpr double              kSame = 0.05;  // of a state: m, and the directions of the cables
+  constexpr double              kLongAgo = -1e12;  // s
+  std::map<std::string, Course> courses;
+  for (const auto& [name, plan] : plans) {
+    courses[name].plan = makeDesigns(vehicle, plan, folder, losses);
+  }
+  for (auto& [name, course] : courses) {
+    const State begin = plans.at(name).state(0);
+    const auto  other = std::ranges::find_if(plans, [&](const auto& each) {
+      const State end = each.second.state(each.second.duration());
+      bool        same = (part(end, at::position) - part(begin, at::position)).norm() < kSame;
+      for (int i = 0; i < kUavs; ++i) {
+        same &= (part(end, at::cable(i)) - part(begin, at::cable(i))).norm() < kSame;
+      }
+      return same;
+    });
+    course.before = other != plans.end() ? courses.at(other->first).plan : makeDesigns(vehicle, Plan::still(begin, 2.0), folder, losses);
+    course.before_start = kLongAgo;
+  }
+  return courses;
 }
 
 std::string designFolder()

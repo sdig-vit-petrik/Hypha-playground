@@ -22,6 +22,9 @@
 
 namespace slung_load {
 
+/// Of the table [gains]. @throws hypha::ConfigError
+UavGains readGains();
+
 class Uav final : public hypha::CycleNode
 {
 public:

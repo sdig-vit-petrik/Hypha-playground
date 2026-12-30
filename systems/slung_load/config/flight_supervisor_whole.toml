@@ -1,0 +1,16 @@
+# flight_supervisor above formation_controller: the same, with the plans of plans_free.toml.
+
+include = ["flight_supervisor.toml"]
+
+slack_s = 0.2                        # when a cable has broken no other plan begins. 3600.0: the three that are left go on, loop after loop
+
+[[plans]]
+name = "loop"
+file = "../data/loop_free_plan.csv"
+
+[[plans]]
+name = "back"
+file = "../data/back_free_plan.csv"
+
+[ports.inputs.step_ms]
+topic = "/formation_controller/step_ms"

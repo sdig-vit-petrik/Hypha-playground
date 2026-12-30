@@ -326,6 +326,7 @@ TEST(SimConfiguration, WhatGoesWrongIsWhatTheFileSays)
   std::ofstream(path) << "include = [\"" << configFile("slung_load_sim.toml") << "\"]\n[effects.push]\nnewtons = [6.0, 8.0, 0.0]\nfrom_s = 1.0\n"
                       << "for_s = 0.5\n[effects.gust]\nmeters_per_s = [0.0, 5.0, 0.0]\nfrom_s = 2.0\nfor_s = 1.0\n"
                       << "[effects.knock]\nnewtons = [0.0, 0.0, -9.0]\nfrom_s = 3.0\nfor_s = 1.0\n"
+                      << "[effects.cut]\naircraft = 2\nfrom_s = 5.0\n[effects.dead]\naircraft = 4\nfrom_s = 6.0\n"
                       << "[effects.cell]\nfactor = 0.5\noffset_newtons = -1.0\nfrom_s = 4.0\nfor_s = 2.0\n";
   const Effects effects = [&] {
     hypha::ConfigContext configuration{path};
@@ -345,20 +346,44 @@ TEST(SimConfiguration, WhatGoesWrongIsWhatTheFileSays)
   EXPECT_DOUBLE_EQ(effects.cell->from, 4.0);
   EXPECT_DOUBLE_EQ(effects.cell->until, 6.0);
 
-  hypha::ConfigContext shipped{configFile("slung_load_sim.toml")};
-  EXPECT_FALSE(readEffects().push || readEffects().gust || readEffects().knock || readEffects().cell);
+  ASSERT_TRUE(effects.cut && effects.dead);
+  EXPECT_EQ(effects.cut->aircraft, 1);
+  EXPECT_DOUBLE_EQ(effects.cut->from, 5.0);
+  EXPECT_EQ(effects.dead->aircraft, 3);
+
+  for (const char* file : {"slung_load_sim.toml", "slung_load_sim_whole.toml"}) {
+    hypha::ConfigContext shipped{configFile(file)};
+    const Effects        as_is = readEffects();
+    EXPECT_FALSE(as_is.push || as_is.gust || as_is.knock || as_is.cell || as_is.cut || as_is.dead) << file;
+    EXPECT_EQ(as_is.harsh.stiffer, 1.0) << file;
+  }
+}
+
+TEST(SimConfiguration, TheHarshWorldIsASwitchAndAPlanSaysHowAllHangsAtFirst)
+{
+  const std::string path = (std::filesystem::temp_directory_path() / ("slung_load_harsh_" + std::to_string(::getpid()) + ".toml")).string();
+  std::ofstream(path) << "include = [\"" << configFile("slung_load_sim_whole.toml") << "\"]\n[effects]\nharsh = true\n";
+  {
+    hypha::ConfigContext configuration{path};
+    EXPECT_EQ(readEffects().harsh.stiffer, harshWorld().stiffer);
+    const SlungLoadSim node;
+    const State        start = Plan::load(std::string(DATA_DIR) + "/loop_free_plan.csv").state(0);
+    EXPECT_LT((part(node.plant().formation(), at::position) - part(start, at::position)).norm(), 1e-6);
+    EXPECT_LT((part(node.plant().formation(), at::cable(1)) - part(start, at::cable(1))).norm(), 0.02);
+  }
+  std::filesystem::remove(path);
 }
 
 // --- what may read what
 
-// An aircraft hears of no other. (/load/trail and /tf, which the view makes of the truth, have no reader here either.)
+// An aircraft hears of no other; only the one controller of the whole machine hears all. (/load/trail and /tf, which the view makes of the truth, have no reader here either.)
 TEST(ParameterFiles, WhoeverFliesReadsNoTruthAndNoOtherAircraft)
 {
   const std::regex topic(R"re(topic\s*=\s*"([^"]+)")re");
   int              files = 0;
   for (const auto& entry : std::filesystem::directory_iterator(CONFIG_DIR)) {
     const std::string name = entry.path().stem().string();
-    if (name == "slung_load_sim" || name == "slung_load_view") {
+    if (name.starts_with("slung_load_sim") || name.starts_with("slung_load_view")) {
       continue;
     }
     ++files;
@@ -369,16 +394,18 @@ TEST(ParameterFiles, WhoeverFliesReadsNoTruthAndNoOtherAircraft)
     for (std::sregex_iterator it(all.begin(), all.end(), topic), end; it != end; ++it) {
       const std::string where = (*it)[1];
       EXPECT_FALSE(where.starts_with("/truth")) << name << " " << where;
-      if (name.starts_with("uav") && name != "uav_common") {
+      if (name.starts_with("uav") && !name.ends_with("_common")) {
         EXPECT_TRUE(where.starts_with("/uav" + name.substr(name.size() - 1) + "/")) << name << " " << where;
       }
     }
   }
-  EXPECT_EQ(files, 15);  // eight of the aircraft and what they share, the vehicle, the plans, the load, the MPC, the supervisor, the mission
+  // eight of the aircraft and what they share, the vehicle, the plans, the load, the MPC, the supervisor, the mission; and with one controller: four of the aircraft and
+  // what they share, the plans, the controller, the supervisor, the mission
+  EXPECT_EQ(files, 15 + 9);
 }
 
 // Who takes a cell at its word flies into the ground when it lies.
-TEST(ParameterFiles, OnlyTheEstimatorOfAnAircraftReadsItsLoadCell)
+TEST(ParameterFiles, OnlyAnEstimatorThatDoubtsThemReadsTheLoadCells)
 {
   int readers = 0;
   for (const auto& entry : std::filesystem::directory_iterator(CONFIG_DIR)) {
@@ -386,12 +413,12 @@ TEST(ParameterFiles, OnlyTheEstimatorOfAnAircraftReadsItsLoadCell)
     std::ifstream     in(entry.path());
     std::stringstream text;
     text << in.rdbuf();
-    if (name != "slung_load_sim" && std::regex_search(text.str(), std::regex(R"re("/uav\d/tension")re"))) {
+    if (!name.starts_with("slung_load_sim") && std::regex_search(text.str(), std::regex(R"re("/uav\d/tension")re"))) {
       ++readers;
-      EXPECT_TRUE(name.starts_with("uav_estimator")) << name;
+      EXPECT_TRUE(name.starts_with("uav_estimator") || name.starts_with("uav_onboard") || name == "formation_controller") << name;
     }
   }
-  EXPECT_EQ(readers, 4);
+  EXPECT_EQ(readers, 4 + 4 + 1);
 }
 
 // --- the estimators
@@ -830,17 +857,18 @@ TEST_F(UavStep, WithoutTheMpcItFliesWhatIsOrdered)
 
 // --- what is flown, out of what is ordered
 
+slung_load_msgs::Maneuver order(const std::string& plan, double start, const Vec3& hover = Vec3::Zero())
+{
+  slung_load_msgs::Maneuver message;
+  message.plan = plan;
+  message.start = hypha::toRosTime(hypha::Time::fromSeconds(start));
+  toMessage(hover, message.hover);
+  return message;
+}
+
 class OrdersTest : public ::testing::Test
 {
 protected:
-  static slung_load_msgs::Maneuver order(const std::string& plan, double start, const Vec3& hover = Vec3::Zero())
-  {
-    slung_load_msgs::Maneuver message;
-    message.plan = plan;
-    message.start = hypha::toRosTime(hypha::Time::fromSeconds(start));
-    toMessage(hover, message.hover);
-    return message;
-  }
   Vec3 loadAt(double time) const
   {
     return part(orders.plan()->state(time - orders.start()), at::position);
@@ -904,6 +932,38 @@ TEST_F(OrdersTest, WhatIsNoOrderChangesNothing)
   ASSERT_TRUE(orders.hear(order("", 0, begin), 100));
   EXPECT_FALSE(orders.hear(order("no such plan", 102), 100));
   EXPECT_LT((loadAt(105) - begin).norm(), 1e-6);
+}
+
+/// With hovers as the plans have them.
+class OrdersAsPlanned : public ::testing::Test
+{
+protected:
+  hypha::ConfigContext configuration{configFile("formation_controller.toml")};
+  Vehicle              vehicle = Vehicle::load(configFile("vehicle.toml"));
+  Orders               planned{vehicle, Orders::Hover::as_planned};
+  Vec3                 there = part(planned.plans().at("loop").state(0), at::position), beyond = part(planned.plans().at("back").state(0), at::position);
+};
+
+TEST_F(OrdersAsPlanned, AHoverIsTheOneBeforeAPlanOrAfterIt)
+{
+  EXPECT_FALSE(planned.hear(order("", 0, Vec3(1, 2, 3)), 99)) << "no plan begins there";
+  ASSERT_TRUE(planned.hear(order("", 0, there), 100));
+  EXPECT_EQ(planned.name(), "loop");
+  EXPECT_EQ(planned.start(), Orders::kNever);
+  EXPECT_FALSE(planned.hear(order("", 0, there), 100.1)) << "the same again";
+  EXPECT_LT((planned.plan()->state(101 - planned.start()) - planned.plans().at("loop").state(0)).norm(), 1e-9);
+
+  ASSERT_TRUE(planned.hear(order("loop", 105), 102.5));
+  ASSERT_TRUE(planned.hear(order("", 0, there), 104)) << "taken back";
+  EXPECT_EQ(planned.start(), Orders::kNever);
+  ASSERT_TRUE(planned.hear(order("loop", 108), 105.5));
+  EXPECT_EQ(planned.start(), 108);
+  EXPECT_FALSE(planned.hear(order("", 0, there), 110)) << "a plan is being flown";
+  const double end = 108 + planned.plan()->duration();
+  EXPECT_FALSE(planned.hear(order("", 0, beyond), end + 0.1)) << "it hovers there anyway";
+  EXPECT_EQ(planned.name(), "loop");
+  ASSERT_TRUE(planned.hear(order("back", end + 5), end + 2.5));
+  EXPECT_EQ(planned.name(), "back");
 }
 
 // --- the supervisor

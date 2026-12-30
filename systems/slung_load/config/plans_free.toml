@@ -1,0 +1,9 @@
+# The flights of the whole-body controller by name: loops and ways back in a formation that no angle was given for.
+
+[[plans]]
+name = "loop"
+file = "../data/loop_free_plan.csv"
+
+[[plans]]
+name = "back"
+file = "../data/back_free_plan.csv"
