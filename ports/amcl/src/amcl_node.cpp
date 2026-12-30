@@ -876,6 +876,20 @@ AmclNode::processPending(const hypha::CycleTime& time)
   }
 }
 
+void
+AmclNode::scheduleStep(const hypha::CycleTime& time)
+{
+  if (!pending_.empty()) {
+    setDeadline(time.now + kTransformRetry);
+  } else if (map_call_) {
+    setDeadline(map_call_deadline_);
+  } else if (map_ == nullptr && !use_map_topic_) {
+    setDeadline(map_retry_at_);
+  } else {
+    clearDeadline();
+  }
+}
+
 hypha::State
 AmclNode::step(const hypha::CycleTime& time)
 {
@@ -930,6 +944,7 @@ AmclNode::step(const hypha::CycleTime& time)
     pending_.push_back(laser_scan);
   }
   processPending(time);
+  scheduleStep(time);
 
   // 15 s without a laser scan is a warning
   if (check_laser_timer_.poll(time)) {

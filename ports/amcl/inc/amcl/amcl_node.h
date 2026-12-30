@@ -104,6 +104,8 @@ public:
 
   // A step processes at most kMaxScansPerStep scans, and sends at most that many of each.
   static constexpr uint32_t kMaxScansPerStep = 4;
+  // A scan that waits for its transform looks for it again after this long.
+  static constexpr hypha::Duration kTransformRetry = hypha::Duration::fromNanos(5'000'000);
 
   hypha::Output<tf2_msgs::TFMessage>                           tf;
   hypha::Output<geometry_msgs::PoseWithCovarianceStamped>      amcl_pose;
@@ -169,6 +171,8 @@ private:
   void requestMap(const hypha::CycleTime& time);
   void checkLaserReceived(const hypha::CycleTime& time);
   void processPending(const hypha::CycleTime& time);
+  /// Asks for a step without a scan when a scan waits for its transform, or the map is still to come.
+  void scheduleStep(const hypha::CycleTime& time);
 
   /// The transform of base_frame_id_ in odom_frame_id_ at @p stamp.
   std::expected<Transform, hypha::TransformError> getOdomTransform(hypha::Time stamp) const;
