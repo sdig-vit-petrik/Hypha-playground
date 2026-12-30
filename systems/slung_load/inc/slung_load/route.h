@@ -54,4 +54,7 @@ std::vector<Stopover> slide(const Vehicle& vehicle, const HoldAsk& ask, const St
 /// is next, eight at a time, and the result does not depend on how many cores there are.
 Route findRoute(const Vehicle& vehicle, const RouteAsk& ask);
 
+/// The same way without its kinks: each stop but the first and the last is drawn to the middle between its neighbours, pose and pulls, as long as it stays as safe as @p ask wants.
+Route smoothed(const Vehicle& vehicle, const RouteAsk& ask, Route route, int passes = 60);
+
 }  // namespace slung_load::whole

@@ -48,6 +48,9 @@ struct Hold
 /// The world at rest with these pulls on the load.
 Knot restingWith(const Vehicle& vehicle, const Vec3& position, const Eigen::Quaterniond& attitude, const Eigen::Matrix<double, 3, 4>& pulls);
 
+/// At rest with the pulls nearest to these that carry the load, in the air that is there then. Whether anything is broken it does not ask.
+Hold restingNear(const Vehicle& vehicle, const HoldAsk& ask, const Eigen::Matrix<double, 3, 4>& pulls);
+
 /// Near to @p from, as when a formation follows a load that turns a little; nothing if no condition-keeping one is found.
 std::optional<Hold> holdNear(const Vehicle& vehicle, const HoldAsk& ask, const Eigen::Matrix<double, 3, 4>& from, const HoldLimits& limits = {});
 

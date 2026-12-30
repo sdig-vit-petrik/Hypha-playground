@@ -189,6 +189,18 @@ Knot restingWith(const Vehicle& vehicle, const Vec3& position, const Eigen::Quat
   return k;
 }
 
+Hold restingNear(const Vehicle& vehicle, const HoldAsk& ask, const Pulls& pulls)
+{
+  Hold hold{restingWith(vehicle, ask.position, ask.attitude, pulls), pulls, {}};
+  for (int k = 0; k < (ask.air ? 6 : 1); ++k) {
+    hold.air = ask.air ? ask.air(hold.knot.x) : Push{};
+    const Family family(vehicle, ask, {}, hold.air);
+    hold.pulls = family.pulls(family.nearest(hold.pulls));
+    hold.knot = restingWith(vehicle, ask.position, ask.attitude, hold.pulls);
+  }
+  return hold;
+}
+
 std::optional<Hold> holdNear(const Vehicle& vehicle, const HoldAsk& ask, const Pulls& from, const HoldLimits& limits)
 {
   return settled(vehicle, ask, limits, from, true);
@@ -536,13 +548,7 @@ Held safest(const Vehicle& vehicle, const HoldAsk& ask, const Held& from, const 
         air = ask.air(here.knot.x);
       }
     }
-    // the pulls as they are with the air that is there now
-    for (int k = 0; ask.air && k < 6; ++k) {
-      const Family family(vehicle, ask, limits, air);
-      here = rest(family.pulls(family.nearest(here.pulls)));
-      air = ask.air(here.knot.x);
-    }
-    here.air = air;
+    here = restingNear(vehicle, ask, here.pulls);
     const auto there = judged(vehicle, ask, here, sway);
     const double gained = there ? there->safety.index - best.safety.index : -1.0;
     if (gained > 0) {

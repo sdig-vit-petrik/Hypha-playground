@@ -91,9 +91,9 @@ Case goRound(const Vehicle& vehicle, Case made, HoldAsk ask, const std::string& 
     }
   } else {
     const auto  before = std::chrono::steady_clock::now();
-    const Route route = findRoute(vehicle, {.hold = ask, .start = {{-kArm, middle}, 0}, .goal = {{middle, -kArm}, -std::numbers::pi / 2},
-                                            .sway = [&](const Hold& hold) { return swayOf(vehicle, hold, kFor, law, weights); }, .safe = knob("SAFE", 7),
-                                            .budget = static_cast<int>(knob("BUDGET", 2000))});
+    const RouteAsk asked{.hold = ask, .start = {{-kArm, middle}, 0}, .goal = {{middle, -kArm}, -std::numbers::pi / 2},
+                         .sway = [&](const Hold& hold) { return swayOf(vehicle, hold, kFor, law, weights); }, .safe = knob("SAFE", 7), .budget = static_cast<int>(knob("BUDGET", 2000))};
+    const Route route = smoothed(vehicle, asked, findRoute(vehicle, asked), static_cast<int>(knob("SMOOTH", 60)));
     std::fprintf(stderr, "%zu stops, at the worst %.1f deviations from trouble; %d steps, %.1f s %s\n", route.stops.size(), route.worst, route.steps,
                  std::chrono::duration<double>(std::chrono::steady_clock::now() - before).count(), route.why);
     if (route.stops.empty()) {

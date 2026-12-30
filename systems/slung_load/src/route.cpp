@@ -27,6 +27,11 @@ double farthest(const Hold& a, const Hold& b)
   return most;
 }
 
+Eigen::Matrix3d turned(double yaw)
+{
+  return Eigen::AngleAxisd(yaw, Vec3::UnitZ()).toRotationMatrix();
+}
+
 using Cell = std::array<int, 3>;  // x, y, yaw
 
 /// How far it is to the goal for the load alone, from every cell where it has some room.
@@ -150,12 +155,7 @@ std::vector<Stopover> slide(const Vehicle& vehicle, const HoldAsk& ask, const St
     const double    part = static_cast<double>(k) / parts;
     const FloorPose pose{from.pose.position + part * (to.position - from.pose.position), from.pose.yaw + part * turn};
     const HoldAsk   here = askAt(ask, pose);
-    Hold            slid = last.held.hold;
-    slid.pulls = Eigen::AngleAxisd(pose.yaw - last.pose.yaw, Vec3::UnitZ()).toRotationMatrix() * slid.pulls;
-    slid.air.force = Eigen::AngleAxisd(pose.yaw - last.pose.yaw, Vec3::UnitZ()) * slid.air.force;
-    slid.air.torque = Eigen::AngleAxisd(pose.yaw - last.pose.yaw, Vec3::UnitZ()) * slid.air.torque;
-    slid.knot = restingWith(vehicle, here.position, here.attitude, slid.pulls);
-    auto now = judged(vehicle, here, slid, sway);
+    auto            now = judged(vehicle, here, restingNear(vehicle, here, turned(pose.yaw - last.pose.yaw) * last.held.hold.pulls), sway);
     if (!now) {
       return {};
     }
@@ -283,6 +283,35 @@ Route findRoute(const Vehicle& vehicle, const RouteAsk& ask)
     }
   }
   route.why = open.empty() ? "blocked" : "budget";
+  return route;
+}
+
+Route smoothed(const Vehicle& vehicle, const RouteAsk& ask, Route route, int passes)
+{
+  auto&     stops = route.stops;
+  const int inner = static_cast<int>(stops.size()) - 2;
+  for (int pass = 0; pass < 2 * passes && inner > 0; ++pass) {  // every other stop, so that its neighbours stay meanwhile
+    inParallel((inner + 1 - pass % 2) / 2, [&](int k) {
+      const auto      n = static_cast<size_t>(1 + pass % 2 + 2 * k);
+      const Stopover &before = stops[n - 1], &after = stops[n + 1];
+      Stopover&       stop = stops[n];
+      const double    yaw = (before.pose.yaw + after.pose.yaw) / 2;
+      // most of the way there, or less if that is not safe
+      for (const double part : {0.7, 0.2}) {
+        const FloorPose pose{stop.pose.position + part * ((before.pose.position + after.pose.position) / 2 - stop.pose.position), stop.pose.yaw + part * (yaw - stop.pose.yaw)};
+        const auto      pulls = [&](const Stopover& of) -> Eigen::Matrix<double, 3, 4> { return turned(pose.yaw - of.pose.yaw) * of.held.hold.pulls; };
+        const HoldAsk   here = askAt(ask.hold, pose);
+        const auto      held = judged(vehicle, here, restingNear(vehicle, here, (1 - part) * pulls(stop) + part / 2 * (pulls(before) + pulls(after))), ask.sway);
+        if (held && held->safety.index >= std::min(ask.safe + 0.02, stop.held.safety.index)) {
+          stop = {pose, *held};
+          break;
+        }
+      }
+    });
+  }
+  if (!stops.empty()) {
+    route.worst = std::ranges::min(stops, {}, [](const Stopover& stop) { return stop.held.safety.index; }).held.safety.index;
+  }
   return route;
 }
 
