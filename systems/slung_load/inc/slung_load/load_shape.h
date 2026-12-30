@@ -49,6 +49,9 @@ public:
   /// Along an axis of the world, from the least to the most, when it lies in this attitude.
   Eigen::Vector2d reach(const Eigen::Quaterniond& attitude, const Vec3& axis) const;
 
+  /// Its outline seen from above, against the clock, with the hollows filled.
+  std::vector<Eigen::Vector2d> shadow(const Vec3& position, const Eigen::Quaterniond& attitude) const;
+
   const std::vector<Eigen::Vector2d>& outline() const { return outline_; }
   const std::vector<Leg>&             legs() const { return legs_; }
 

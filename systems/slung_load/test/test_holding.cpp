@@ -184,6 +184,17 @@ TEST(RoomTest, WallsAreWhereTheyAre)
   EXPECT_NEAR(corner.gap({-3, 0.2, 0}), 0.2, 1e-12);
   EXPECT_LT(corner.gap({-1, -1, 0}), 0.0);
   EXPECT_NEAR(Room::square(4.0).gap({1.5, 0, 0}), 0.5, 1e-12);
+  EXPECT_EQ(corner.toWalls({1.5, 1.5, 0}).size(), 5u);  // the inner edge is one and not two
+}
+
+TEST(RoomTest, AnEdgeOfTheRoomThatSticksIntoASideOfTheLoadIsFound)
+{
+  const LoadShape          plank = LoadShape::box({2.0, 0.4, 0.3});
+  const Eigen::Quaterniond across(Eigen::AngleAxisd(-std::numbers::pi / 4, Vec3::UnitZ()));
+  const Room               corner = Room::corner(2.0);
+  const auto               gap = [&](double at) { return corner.gap(plank.shadow({at, at, 0}, across)); };
+  EXPECT_NEAR(gap(0.4), 0.4 * std::numbers::sqrt2 - 0.2, 1e-9);  // its corners are farther from any wall
+  EXPECT_LT(gap(0.1), 0.0);
 }
 
 }  // namespace

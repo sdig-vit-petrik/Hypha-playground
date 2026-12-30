@@ -147,16 +147,18 @@ Vec3 RoomAir::flowAt(const AirScene& scene, int uav, const Shakes& shakes) const
 
 Push RoomAir::onAircraft(const AirScene& scene, int uav) const
 {
-  if (config_.width <= 0) {
+  if (!config_.room) {
     return {};
   }
   const double most = config_.wall_pull * vehicle_.uav_mass * vehicle_.gravity;
-  const auto   draw = [&](double gap) {
-    const double near = std::clamp(1 - gap / config_.wall_reach, 0.0, 1.0);
-    return most * near * near;
-  };
-  const double y = scene.uav[uav].position.y(), room = (config_.width - vehicle_.span()) / 2;
-  return {Vec3(0, draw(room - y) - draw(room + y), 0), Vec3::Zero()};
+  Push         sum;
+  for (const Eigen::Vector2d& way : config_.room->toWalls(scene.uav[uav].position)) {
+    const double far = way.norm(), near = std::clamp(1 - (far - vehicle_.span() / 2) / config_.wall_reach, 0.0, 1.0);
+    if (near > 0 && far > 0) {
+      sum.force.head<2>() += most * near * near / far * way;
+    }
+  }
+  return sum;
 }
 
 }  // namespace slung_load

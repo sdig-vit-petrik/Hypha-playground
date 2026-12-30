@@ -1,6 +1,6 @@
 """Films flights that piano_hover wrote (FILM=file), as a grand piano and not as the box that the physics has.
 
-    python lab/piano_film.py out.mp4 "caption" flight.txt [--walls 1.3] [--seconds 20] [--still out.png SECOND]
+    python lab/piano_film.py out.mp4 "caption" flight.txt [--walls 1.3 | --corner 2.4] [--seconds 20] [--still out.png SECOND]
 
 Needs mujoco, numpy, pillow and ffmpeg. Shape, legs and the places of the cables are those of config/grand.toml, as in the physics.
 """
@@ -119,7 +119,7 @@ def piano():
     return assets, g
 
 
-def world(walls):
+def world(walls, corner=0):
     assets, grand = piano()
     uavs = ""
     for i, colour in enumerate(COLOURS):
@@ -130,6 +130,11 @@ def world(walls):
                       f'<geom type="cylinder" pos="{x:.4f} {y:.4f} 0.034" size="0.167 0.002" rgba="{colour} 0.38"/>')
         uavs += f'<body name="uav{i}" mocap="true">{parts}</body>'
     sides = "" if not walls else "".join(f'<geom type="box" pos="0 {s * (walls / 2 + 0.03)} 2.25" size="4.2 0.03 2.25" rgba="{c}"/>' for s, c in ((1, "0.80 0.78 0.74 1"), (-1, "0.75 0.85 0.95 0.13")))
+    if corner:  # the inner walls are glass, so that one sees through them
+        solid, glass, w, far = "0.80 0.78 0.74 1", "0.75 0.85 0.95 0.16", corner, 4.6
+        box = lambda x, y, a, b, c: f'<geom type="box" pos="{x} {y} 1.6" size="{a} {b} 1.6" rgba="{c}"/>'
+        sides = (box((w - far) / 2, w + 0.03, (w + far) / 2, 0.03, solid) + box(w + 0.03, (w - far) / 2, 0.03, (w + far) / 2 + 0.06, solid)
+                 + box(-far / 2, -0.03, far / 2, 0.03, glass) + box(-0.03, -far / 2, 0.03, far / 2, glass))
     lacquer = "0.025 0.025 0.03"
     return f"""<mujoco><visual><global offwidth="1280" offheight="720" fovy="38"/><quality shadowsize="4096"/><headlight ambient="0.33 0.33 0.33" diffuse="0.32 0.32 0.32" specular="0.2 0.2 0.2"/></visual>
 <asset><texture name="sky" type="skybox" builtin="gradient" rgb1="0.90 0.91 0.93" rgb2="0.62 0.66 0.72" width="256" height="256"/>
@@ -145,14 +150,16 @@ def main():
     p = argparse.ArgumentParser()
     p.add_argument("out"), p.add_argument("caption"), p.add_argument("flight")
     p.add_argument("--walls", type=float, default=0), p.add_argument("--seconds", type=float, default=1e9), p.add_argument("--still", nargs=2)
+    p.add_argument("--corner", type=float, default=0, help="m, the width of both arms of a corner, seen from above its inner side")
+    p.add_argument("--fast", type=int, default=1, help="times as fast")
     p.add_argument("--lower", type=float, default=1.75, help="m, that all is shown lower: the bench flies at 3 m and has no floor")
     a = p.parse_args()
     flight = np.loadtxt(a.flight)
-    flight = flight[flight[:, 0] <= a.seconds]
+    flight = flight[flight[:, 0] <= a.seconds][::a.fast]
     flight[:, [3, 10, 17, 24, 31]] -= a.lower
     if a.still:
         flight = flight[[np.argmin(abs(flight[:, 0] - float(a.still[1])))]]
-    model = mujoco.MjModel.from_xml_string(world(a.walls))
+    model = mujoco.MjModel.from_xml_string(world(a.walls, a.corner))
     data = mujoco.MjData(model)
     renderer = mujoco.Renderer(model, 720, 1280)
     camera = mujoco.MjvCamera()
@@ -173,6 +180,9 @@ def main():
         mujoco.mj_forward(model, data)
         camera.lookat[:] = [0, 0, 1.75]
         camera.distance, camera.elevation, camera.azimuth = (9.2, -9, 118 + 0.5 * t) if a.walls else (7.6, -17, 108 + 0.9 * t)
+        if a.corner:
+            camera.lookat[:] = [0.1, 0.1, 0.9]
+            camera.distance, camera.elevation, camera.azimuth = 11.5, -52, 45
         renderer.update_scene(data, camera)
         for i in range(4):
             u = row[8 + 7 * i:15 + 7 * i]

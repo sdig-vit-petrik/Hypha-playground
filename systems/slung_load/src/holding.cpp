@@ -333,6 +333,12 @@ Safety safetyOf(const Vehicle& vehicle, const Hold& hold, const LoadShape& shape
         add("piano to wall", room->gap(x.load.p + x.load.q * corner));
       }
     }
+    if (room) {
+      const auto shadow = shape.shadow(x.load.p, x.load.q);
+      for (const Eigen::Vector2d& edge : room->outline()) {
+        add("piano to wall", besideOutline(shadow, edge));
+      }
+    }
     for (int i = 0; i < 4; ++i) {
       if (room) {
         add("aircraft to wall", room->gap(x.uav[i].p) - vehicle.span() / 2);

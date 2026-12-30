@@ -8,10 +8,12 @@
 #include "slung_load/load_shape.h"
 #include "slung_load/random.h"
 #include "slung_load/registry.h"
+#include "slung_load/room.h"
 #include "slung_load/vehicle.h"
 
 #include <array>
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -99,7 +101,7 @@ struct RoomAirConfig
   double      turbulence{0.0};          ///< of a jet, wherever one blows: RMS of each axis over its mean speed there. A free round jet has about 0.25
   double      turbulence_time{0.1};     ///< s, over which that is alike: a width of the jet at its speed
   double      common{0.5};              ///< the part of its variance that all bodies feel alike
-  double      width{0.0};               ///< m, of a corridor along x about y = 0; 0: no walls
+  std::optional<Room> room{};           ///< none: no walls
   double      wall_pull{0.1};           ///< most that a wall draws an aircraft with, over its weight
   double      wall_reach{0.15};         ///< m from the tip of a rotor, where that begins
   unsigned    seed{1};

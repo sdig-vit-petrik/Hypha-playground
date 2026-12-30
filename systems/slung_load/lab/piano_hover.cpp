@@ -1,10 +1,11 @@
 // A grand piano at rest and on its way from flat to its side, in MuJoCo, in the wind that the aircraft make themselves.
 //   piano_hover CASE DRAFT FACE_LAW KNOWN GAIN FIRST_SEED LAST_SEED
 // CASE: flat (hall), spread, compact (on its side, corridor of PASSAGE, 1.5 m), roll (hall, flat to its side and back in 15 s each).
-// corner: half way round one of SIZE m; room: in a square of SIZE m; both at YAW degrees.
+// corner: half way round one of SIZE m; room: in a square of SIZE m; both at YAW degrees. round: from one arm of such a corner into the other, at SPEED m/s at most.
 // KNOWN: truth (its forces 0.3 s late), or joint (JointFilter on all sensors, in the harsh world). GAIN: sharp, mixed (as the law likes), gentle.
 #include "joint_onboard.h"
 #include "piano_places.h"
+#include "piano_way.h"
 
 #include "slung_load/holding.h"
 #include "slung_load/hover_gain.h"
@@ -41,7 +42,7 @@ double knob(const char* name, double usual)
 struct Case
 {
   std::vector<HoverTable::Stop> stops;
-  double                        width{0}, duration{kHover};
+  double                        duration{kHover}, safety{0};  ///< safety: of the worst place
   std::optional<Room>           room{};
   Sway                          expected{};
 };
@@ -67,32 +68,91 @@ Sway swayOf(const Vehicle& vehicle, const Hold& hold, double draft, const std::s
   return expectedSway(vehicle, hold, gain.x, gain.d, {.shape = shape(), .face_law = law, .draft = draft, .turbulence = knob("TURBULENCE", 0.25)}, harsh.rotor_drag, harsh.inflow);
 }
 
+HoverTable::Stop stop(double time, const Hold& hold)
+{
+  return {time, hold.knot, {.force = hold.air.force}};
+}
+
+/// From one arm of a corner into the other. With ROUTE=file the way is read from there, and written there if there is none yet.
+Case goRound(const Vehicle& vehicle, Case made, HoldAsk ask, const std::string& law, const Weights& weights)
+{
+  constexpr double kArm = 2.4;  // m, from the inner edge, where it begins and ends
+  const double     aside = -shape().reach(ask.attitude, Vec3::UnitY()).mean(), width = knob("SIZE", 2.0);
+  ask.position = Vec3(0, 0, 3);
+  const auto        safety = [&](const Hold& hold) { return safetyOf(vehicle, hold, shape(), made.room, swayOf(vehicle, hold, kFor, law, weights)).index; };
+  lab::FormationWay way;
+  const char*       file = std::getenv("ROUTE");
+  if (std::ifstream in(file != nullptr ? file : ""); in >> way.worst >> way.bound) {
+    for (Eigen::Matrix<double, 20, 1> row; std::ranges::all_of(row, [&](double& each) { return static_cast<bool>(in >> each); });) {
+      ask.position = row.head<3>(), ask.attitude = Eigen::Quaterniond(row[3], row[4], row[5], row[6]).normalized();
+      Hold hold{.pulls = Eigen::Map<const Eigen::Matrix<double, 3, 4>>(row.data() + 7)};
+      hold.knot = restingWith(vehicle, ask.position, ask.attitude, hold.pulls), hold.air = ask.air(hold.knot.x);
+      way.holds.push_back(hold), way.safety.push_back(row[19]);
+    }
+  } else {
+    way = lab::searchWay(vehicle, {.hold = ask, .turn = -std::numbers::pi / 2, .from = {-kArm, width / 2 + aside}, .to = {width / 2 + aside, -kArm}, .safety = safety});
+    if (file != nullptr && !way.holds.empty()) {
+      std::ofstream out(file);
+      out.precision(12);
+      out << way.worst << ' ' << way.bound << '\n';
+      for (size_t n = 0; n < way.holds.size(); ++n) {
+        const Body& load = way.holds[n].knot.x.load;
+        out << load.p.transpose() << ' ' << load.q.w() << ' ' << load.q.vec().transpose() << ' ' << way.holds[n].pulls.reshaped().transpose() << ' ' << way.safety[n] << '\n';
+      }
+    }
+  }
+  if (way.holds.empty()) {
+    throw std::runtime_error("no way round this corner was found");
+  }
+  std::vector<double> gone{0.0};  // m, of the aircraft that goes farthest
+  for (size_t n = 1; n < way.holds.size(); ++n) {
+    double most = 0;
+    for (int i = 0; i < 4; ++i) {
+      most = std::max(most, (way.holds[n].knot.x.uav[i].p - way.holds[n - 1].knot.x.uav[i].p).norm());
+    }
+    gone.push_back(gone.back() + std::max(most, 1e-3));
+  }
+  const double takes = std::numbers::pi / 2 * gone.back() / knob("SPEED", 0.3);  // slow at both ends
+  for (size_t n = 0; n < way.holds.size(); ++n) {
+    made.stops.push_back(stop(kRest + takes * std::acos(std::clamp(1 - 2 * gone[n] / gone.back(), -1.0, 1.0)) / std::numbers::pi, way.holds[n]));
+  }
+  made.duration = takes + 2 * kRest, made.safety = way.worst;
+  std::fprintf(stderr, "%zu places, at the worst %.1f deviations from trouble (cells: %.1f); %.1f m in %.0f s; safety along the way:", way.holds.size(), way.worst, way.bound, gone.back(), takes);
+  for (size_t n = 0; n < way.safety.size(); n += 5) {
+    std::fprintf(stderr, " %.1f", way.safety[n]);
+  }
+  std::fprintf(stderr, "\n");
+  return made;
+}
+
 Case prepare(const Vehicle& vehicle, const std::string& name, double draft, const std::string& law, const Weights& weights)
 {
+  constexpr std::array kCases{"flat", "spread", "compact", "roll", "corner", "room", "round"};
+  if (std::ranges::find(kCases, name) == kCases.end()) {
+    throw std::invalid_argument("no case '" + name + "'");
+  }
   const auto attitude = [&](double deg) { return Eigen::Quaterniond(Eigen::AngleAxisd(deg * std::numbers::pi / 180, Vec3::UnitX()) * vehicle.load_lies); };
   const double side = knob("SIDE", 90);  // 90: the curved side is up, -90: the straight one
   HoldAsk    ask{.attitude = attitude(name == "flat" ? 0 : side), .position = Vec3(0, 0, 3), .shape = shape(), .air = jets(vehicle, law)};
   Case       made;
   if (name == "spread" || name == "compact") {
-    made.width = knob("PASSAGE", 1.5);
+    made.room = Room::passage(knob("PASSAGE", 1.5));
     ask.reach = name == "compact" ? 1.5 + vehicle.span() / 2 : 0.0;
     ask.position.y() = -shape().reach(ask.attitude, Vec3::UnitY()).mean();  // in the middle between the walls
   }
-  if (made.width > 0) {
-    made.room = Room::passage(made.width);
-  }
   std::vector<Hold> all;
   const double      size = knob("SIZE", 2.0);
+  if (name == "round") {
+    made.room = ask.room = Room::corner(size);
+    return goRound(vehicle, made, ask, law, weights);
+  }
   if (name == "corner" || name == "room") {  // half way round, or somewhere on a turn; as a whole wherever there is most room
-    made.room = name == "corner" ? Room::corner(size) : Room::square(size);
+    made.room = name == "room" ? Room::square(size) : Room::corner(size);
     ask.attitude = Eigen::Quaterniond(Eigen::AngleAxisd(knob("YAW", -45) * std::numbers::pi / 180, Vec3::UnitZ()) * ask.attitude);
     double best = -1e9;
     for (double x = -1; x < size; x += 0.02) {
       for (double y = -1; y < size; y += 0.02) {
-        double least = 1e9;
-        for (const Vec3& corner : shape().corners()) {
-          least = std::min(least, made.room->gap(Vec3(x, y, 0) + ask.attitude * corner));
-        }
+        const double least = made.room->gap(shape().shadow({x, y, 0}, ask.attitude));
         if (least > best) {
           best = least, ask.position.head<2>() << x, y;
         }
@@ -116,15 +176,18 @@ Case prepare(const Vehicle& vehicle, const std::string& name, double draft, cons
     }
   }
   std::ranges::sort(order);
-  const auto stop = [](double time, const Hold& hold) { return HoverTable::Stop{time, hold.knot, {.force = hold.air.force}}; };
   if (order.empty()) {
     throw std::runtime_error("nothing holds it: " + name);
   }
   if (name != "roll") {
+    if (const double index = knob("INDEX", 0); index > 0) {  // not the safest but one that is this safe, to see what the number is worth
+      std::ranges::sort(order, {}, [&](const auto& each) { return std::abs(-each.first - index); });
+    }
     const Hold& best = all[order[0].second];
     made.stops = {stop(0, best)};
     made.expected = swayOf(vehicle, best, draft, law, weights);
     const Safety safety = safetyOf(vehicle, best, shape(), made.room, swayOf(vehicle, best, kFor, law, weights));
+    made.safety = safety.index;
     std::fprintf(stderr, "%zu formations; the safest is %.1f deviations from trouble at %.1f m/s (%s)\n", all.size(), safety.index, kFor, safety.what);
     return made;
   }
@@ -234,12 +297,12 @@ Flight fly(const Vehicle& vehicle, const Case& what, const std::shared_ptr<const
     effects.harsh.stiffer = 1, effects.harsh.substeps = 1, effects.harsh.fix_wander = 0;
   }
   Plant plant(vehicle, MODEL_FILE, effects,
-              std::make_unique<RoomAir>(vehicle, RoomAirConfig{.shape = shape(), .face_law = law, .draft = draft, .turbulence = knob("TURBULENCE", 0.25), .width = what.width, .seed = seed + 100000}));
+              std::make_unique<RoomAir>(vehicle, RoomAirConfig{.shape = shape(), .face_law = law, .draft = draft, .turbulence = knob("TURBULENCE", 0.25), .room = what.room, .seed = seed + 100000}));
   const Knot begin = table->at(0);
   plant.reset(stateOf(vehicle, begin));
   Truth truth(vehicle);
   truth.know(what.stops.front().base.force);
-  lab::JointOnboard onboard(plant, vehicle, effects);
+  lab::JointOnboard onboard(plant, vehicle, effects, {}, indoors());
   WholeLaw          flyer(vehicle);
   flyer.fly(std::make_shared<Designs>(Designs{table, {}, {}}), 0.0);
 
@@ -300,13 +363,14 @@ Flight fly(const Vehicle& vehicle, const Case& what, const std::shared_ptr<const
     drifts += counts ? (part(x, at::velocity) - want.x.load.v).squaredNorm() : 0.0;
     for (size_t c = 0; c < corners.size(); ++c) {
       const Vec3 at = corners[c], off = p + q * at - want.x.load.p - want.x.load.q * at;
-      if (what.room && what.room->gap(p + q * at) < 0) {
-        f.lost = "piano";
-      }
       if (counts) {
         y[c] += off.y() * off.y(), z[c] += off.z() * off.z(), f.corner_most = std::max(f.corner_most, std::abs(off.y()));
       }
     }
+    if (what.room && what.room->gap(shape().shadow(p, q)) < 0) {
+      f.lost = "piano";
+    }
+    std::array<std::vector<Vec3>, 4> cable;
     for (int i = 0; i < 4; ++i) {
       const UavState u = plant.uav(i);
       const Vec3     hook = p + q * vehicle.load_hooks[i], along = -part(x, at::cable(i));
@@ -320,7 +384,23 @@ Flight fly(const Vehicle& vehicle, const Case& what, const std::shared_ptr<const
       }
       f.tension = std::min(f.tension, plant.tension(i)), f.thrust = std::max(f.thrust, thrust);
       for (double s = 0.1; s < vehicle.cable_length; s += 0.1) {
-        f.clear = std::min(f.clear, shape().distance(q.conjugate() * (hook + s * along - p)));
+        const Vec3 at = hook + s * along;
+        f.clear = std::min(f.clear, shape().distance(q.conjugate() * (at - p)));
+        if (what.room && what.room->gap(at) < 0) {
+          f.lost = "cable to wall";
+        }
+        cable[i].push_back(at);
+      }
+      for (int j = 0; j < i; ++j) {
+        const Vec3 from = cable[j].front(), way = cable[j].back() - from;
+        for (const Vec3& at : cable[i]) {
+          if ((at - from - std::clamp((at - from).dot(way) / way.squaredNorm(), 0.0, 1.0) * way).norm() < 0.02) {
+            f.lost = "cables";
+          }
+        }
+      }
+      if (shape().near(q.conjugate() * (u.position - p), vehicle.span()) < vehicle.span() / 2) {
+        f.lost = "aircraft to piano";
       }
       for (int j = 0; j < i; ++j) {
         if ((u.position - plant.uav(j).position).norm() < vehicle.span()) {
@@ -357,7 +437,7 @@ Flight fly(const Vehicle& vehicle, const Case& what, const std::shared_ptr<const
 int main(int argc, char** argv)
 {
   if (argc != 8) {
-    std::cerr << "usage: piano_hover flat|spread|compact|roll|corner|room DRAFT whole_wind|normal_wind truth|joint sharp|mixed|gentle FIRST LAST\n";
+    std::cerr << "usage: piano_hover flat|spread|compact|roll|corner|room|round DRAFT whole_wind|normal_wind truth|joint sharp|mixed|gentle FIRST LAST\n";
     return 2;
   }
   const std::string name = argv[1], law = argv[3], known = argv[4], kind = argv[5];
@@ -366,14 +446,12 @@ int main(int argc, char** argv)
   if (const char* hooks = std::getenv("HOOKS"); hooks != nullptr) {
     lab::tie(vehicle, hooks);
   }
-  // against those of the loop: a piano that turns to and fro is worth stopping, and so is an aircraft that rocks
-  Weights           weights;
-  weights.load_tilt = 0.1, weights.load_rate = 0.2, weights.uav_v = 0.3, weights.uav_rate = 0.7;
+  Weights           weights = sailWeights();
   weights.load_v = knob("W_load_v", weights.load_v), weights.load_tilt = knob("W_load_tilt", weights.load_tilt), weights.load_rate = knob("W_load_rate", weights.load_rate);
   weights.uav_p = knob("W_uav_p", weights.uav_p), weights.uav_v = knob("W_uav_v", weights.uav_v), weights.uav_tilt = knob("W_uav_tilt", weights.uav_tilt);
   weights.uav_rate = knob("W_uav_rate", weights.uav_rate), weights.thrust = knob("W_thrust", weights.thrust), weights.torque = knob("W_torque", weights.torque);
   weights.thrust_slew = knob("W_thrust_slew", weights.thrust_slew), weights.torque_slew = knob("W_torque_slew", weights.torque_slew);
-  weights.tension = knob("W_tension", weights.tension), weights.gentle = knob("W_gentle", weights.gentle);
+  weights.tension = knob("W_tension", weights.tension), weights.gentle = knob("W_gentle", weights.gentle), weights.force_time = knob("W_force_time", weights.force_time);
   if (kind == "gentle") {
     weights.load_p = weights.gentle;
   } else if (kind == "sharp") {
@@ -424,9 +502,9 @@ int main(int argc, char** argv)
         film = std::make_unique<std::ofstream>(file);
       }
       const Flight f = fly(vehicle, what, table, draft, law, known == "joint", static_cast<unsigned>(seed), film.get());
-      std::printf("%s,%g,%s,%s,%s,%d,%s,%.1f,%.1f,%.1f,%.1f,%.1f,%.1f,%.1f,%.1f,%.1f,%.1f,%.0f,%.1f,%.1f\n", name.c_str(), draft, law.c_str(), known.c_str(), kind.c_str(), seed,
+      std::printf("%s,%g,%s,%s,%s,%d,%s,%.1f,%.1f,%.1f,%.1f,%.1f,%.1f,%.1f,%.1f,%.1f,%.1f,%.0f,%.1f,%.1f,%.2f\n", name.c_str(), draft, law.c_str(), known.c_str(), kind.c_str(), seed,
                   *f.lost != 0 ? f.lost : "-", f.until, 100 * f.corner, 100 * f.corner_z, 100 * f.uav, 100 * f.corner_most, 100 * f.uav_most, 100 * what.expected.corner,
-                  100 * *std::ranges::max_element(what.expected.aircraft), f.tension, 100 * f.clear, f.thrust, f.rocking, f.drifting);
+                  100 * *std::ranges::max_element(what.expected.aircraft), f.tension, 100 * f.clear, f.thrust, f.rocking, f.drifting, what.safety);
       std::fflush(stdout);
     }
   } catch (const std::exception& error) {

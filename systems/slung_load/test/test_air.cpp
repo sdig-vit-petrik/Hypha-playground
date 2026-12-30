@@ -138,7 +138,7 @@ TEST_F(AirTest, AJetShakesWhereItBlowsAndNowhereElse)
 
 TEST_F(AirTest, AWallDrawsAnAircraftThatIsNear)
 {
-  still.width = 1.6;
+  still.room = Room::passage(1.6);
   const RoomAir air(vehicle, still);
   const auto    at = [&](double y) {
     scene.uav[1].position = Vec3(0, y, 0);
@@ -149,8 +149,23 @@ TEST_F(AirTest, AWallDrawsAnAircraftThatIsNear)
   EXPECT_GT(at(room - 0.05), 0.0);
   EXPECT_GT(at(room - 0.02), at(room - 0.05));
   EXPECT_NEAR(at(room), most, 1e-12);
-  EXPECT_NEAR(at(room + 1.0), most, 1e-12);
+  EXPECT_NEAR(at(room + 0.2), most, 1e-12);
   EXPECT_NEAR(at(-room + 0.05), -at(room - 0.05), 1e-12);
+}
+
+TEST_F(AirTest, InACornerEachWallDrawsAndItsInnerEdgeOnce)
+{
+  still.room = Room::corner(2.4);
+  const RoomAir air(vehicle, still);
+  const double  most = 0.1 * vehicle.uav_mass * vehicle.gravity, near = vehicle.span() / 2;
+  const auto    at = [&](double x, double y) {
+    scene.uav[1].position = Vec3(x, y, 0);
+    return air.onAircraft(scene, 1).force;
+  };
+  EXPECT_LT((at(2.4 - near, 2.4 - near) - Vec3(most, most, 0)).norm(), 1e-9);  // both outer walls
+  const double edge = near / std::numbers::sqrt2;
+  EXPECT_LT((at(edge, edge) + most * Vec3(1, 1, 0).normalized()).norm(), 1e-9);
+  EXPECT_EQ(at(1.2, 1.2).norm(), 0.0);
 }
 
 TEST_F(AirTest, TheSimulatorFliesTheSameWithTheAirThatItWouldMakeItself)

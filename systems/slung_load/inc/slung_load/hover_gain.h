@@ -20,6 +20,15 @@ struct HoverGain
   double                        slowest;
 };
 
+/// For a large load under the jets of those who carry it. Against those of the loop: a load that turns to and fro is worth stopping, and so is an aircraft that rocks. And what
+/// shakes it is over in a tenth of a second: whoever takes it to last throws the aircraft against a gust that is gone.
+inline Weights sailWeights()
+{
+  Weights w;
+  w.load_tilt = 0.1, w.load_rate = 0.2, w.uav_v = 0.3, w.uav_rate = 0.7, w.force_time = 0.3;
+  return w;
+}
+
 /// @throws std::runtime_error if nothing holds it.
 HoverGain hoverGain(const Slopes& slopes, const Weights& weights);
 

@@ -110,6 +110,32 @@ double besideOutline(const std::vector<Vec2>& outline, const Vec2& point)
   return inside ? -std::sqrt(least) : std::sqrt(least);
 }
 
+std::vector<Vec2> LoadShape::shadow(const Vec3& position, const Eigen::Quaterniond& attitude) const
+{
+  std::vector<Vec2> all;
+  for (const Vec3& corner : corners_) {
+    all.emplace_back((position + attitude * corner).head<2>());
+  }
+  std::ranges::sort(all, [](const Vec2& a, const Vec2& b) { return a.x() < b.x() || (a.x() == b.x() && a.y() < b.y()); });
+  std::vector<Vec2> hull;
+  for (int side = 0; side < 2; ++side) {  // the lower half from left to right, then the upper one back
+    const size_t from = hull.size();
+    for (const Vec2& point : all) {
+      while (hull.size() >= from + 2) {
+        const Vec2 a = hull.back() - hull[hull.size() - 2], b = point - hull.back();
+        if (a.x() * b.y() - a.y() * b.x() > 0) {
+          break;
+        }
+        hull.pop_back();
+      }
+      hull.push_back(point);
+    }
+    hull.pop_back();  // where the other half begins
+    std::ranges::reverse(all);
+  }
+  return hull;
+}
+
 double LoadShape::distance(const Vec3& point) const
 {
   const double aside = besideOutline(outline_, point.head<2>()), above = std::max(low_ - point.z(), point.z() - high_);
